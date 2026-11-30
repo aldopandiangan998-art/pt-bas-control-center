@@ -3,32 +3,17 @@ import { Truck, Scale, Sparkles } from 'lucide-react';
 import { calculateKubikasi } from '../../utils/formatters';
 import { useApp } from '../../context/AppContext';
 
-export const TRUCK_PRESETS = [
-  { name: 'Tronton 28', p: 650, l: 250, t: 200, label: '32.5 m³' },
-  { name: 'Dump Index 24', p: 620, l: 240, t: 160, label: '23.8 m³' },
-  { name: 'Colt Diesel (CDD)', p: 420, l: 190, t: 100, label: '8.0 m³' },
-  { name: 'Engkel Standar', p: 310, l: 160, t: 100, label: '5.0 m³' },
-];
-
 export default function TruckVisualizer({
   panjangCm = 650,
   lebarCm = 250,
   tinggiCm = 200,
   koreksiCm = 0,
-  onApplyPreset,
 }) {
   const { isDark } = useApp();
 
   const calc = useMemo(() => {
     return calculateKubikasi(panjangCm, lebarCm, tinggiCm, koreksiCm);
   }, [panjangCm, lebarCm, tinggiCm, koreksiCm]);
-
-  // Determine active preset if dimensions match
-  const activePreset = useMemo(() => {
-    return TRUCK_PRESETS.find(
-      (pr) => pr.p === Number(panjangCm) && pr.l === Number(lebarCm) && pr.t === Number(tinggiCm)
-    );
-  }, [panjangCm, lebarCm, tinggiCm]);
 
   // Scaled dimensions for technical blueprint SVG
   const svgWidth = 340;
@@ -75,43 +60,6 @@ export default function TruckVisualizer({
           {Number(koreksiCm) !== 0 && (
             <span className="text-[10px] text-amber-500 font-bold">({koreksiCm > 0 ? `+${koreksiCm}` : koreksiCm})</span>
           )}
-        </div>
-      </div>
-
-      {/* Preset Armada Buttons: Clean 2x2 Grid */}
-      <div className="space-y-1">
-        <div className={`flex items-center justify-between text-[10px] font-mono uppercase tracking-wider ${
-          isDark ? 'text-neutral-400' : 'text-slate-500'
-        }`}>
-          <span>Preset Tipe Armada:</span>
-          {activePreset && (
-            <span className="text-[#F4511E] font-bold lowercase">{activePreset.name}</span>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {TRUCK_PRESETS.map((preset) => {
-            const isSelected = activePreset?.name === preset.name;
-            return (
-              <button
-                key={preset.name}
-                type="button"
-                onClick={() => onApplyPreset && onApplyPreset(preset.p, preset.l, preset.t)}
-                className={`px-2 py-1.5 rounded-md text-[11px] transition-all font-mono flex items-center justify-between gap-1 cursor-pointer truncate ${
-                  isSelected
-                    ? 'bg-[#F4511E] text-white font-bold shadow-xs border border-[#F4511E]'
-                    : isDark
-                    ? 'bg-[#181B1E] hover:bg-[#202326] border border-[#2D3339] text-neutral-300 hover:text-white'
-                    : 'bg-slate-100 hover:bg-slate-200/80 border border-slate-300 text-slate-800 hover:text-slate-950 font-medium shadow-2xs'
-                }`}
-                title={`${preset.name}: P=${preset.p} L=${preset.l} T=${preset.t} cm`}
-              >
-                <span className="truncate">{preset.name}</span>
-                <span className={isSelected ? 'text-white font-bold shrink-0' : 'text-[#F4511E] font-bold shrink-0'}>
-                  {preset.label}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 

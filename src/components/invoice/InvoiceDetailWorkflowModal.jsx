@@ -833,7 +833,7 @@ export default function InvoiceDetailWorkflowModal({
                 )}
 
                 {/* Superadmin Decision Actions */}
-                {isSuperAdmin && (isPendingVerification || (isApproved && latestDocument.status === 'SUBMITTED')) && (
+                {isSuperAdmin && isPendingVerification && (
                   <div className="p-4 bg-[#14171A] rounded-xl border border-[#F4511E]/30 space-y-3 mt-4">
                     <div className="flex items-center gap-2 text-xs font-bold text-white font-mono">
                       <ShieldCheck className="w-4 h-4 text-[#F4511E]" />

@@ -722,32 +722,22 @@ export default function InvoicePage() {
           </button>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-              {activeTab === 'list' ? 'Data Invoice' : 'Buat Invoice Baru'}
+              Data Invoice
             </h1>
             <p className="text-[11px] text-neutral-400">
-              {activeTab === 'list'
-                ? 'Daftar tagihan material B2B, verifikasi berkas tanda tangan fisik & pelunasan'
-                : 'Formulir penerbitan faktur invoice dari order selesai 100%'}
+              Daftar tagihan material B2B (otomatis dibuat saat BKK Cash-Out diajukan) &amp; approval Superadmin
             </p>
           </div>
         </div>
 
-        {/* Tab switcher: [Daftar Invoice (X)]  [+ Buat Invoice] */}
+        {/* Tab switcher: [Daftar Invoice (X)] */}
         <div className="flex items-center gap-1.5 bg-[#131517] p-1 rounded-md border border-[#24282C] self-start sm:self-auto">
           <Button
             size="xs"
-            variant={activeTab === 'list' ? 'primary' : 'ghost'}
+            variant="primary"
             onClick={() => setActiveTab('list')}
           >
             Daftar Invoice ({invoiceList.length})
-          </Button>
-          <Button
-            size="xs"
-            variant={activeTab === 'create' ? 'primary' : 'ghost'}
-            icon={Plus}
-            onClick={() => setActiveTab('create')}
-          >
-            Buat Invoice
           </Button>
         </div>
       </div>
@@ -985,10 +975,8 @@ export default function InvoicePage() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════════
-          VIEW 2 — BUAT INVOICE BARU (Clean, Balanced & Symmetrical 2-Column Console)
-         ════════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'create' && (
+      {/* Invoice creation is automatic upon BKK Cash-Out creation */}
+      {false && activeTab === 'create' && (
         <div className="space-y-4 max-w-5xl mx-auto">
           {/* Status Messages */}
           {createSuccessMsg && (

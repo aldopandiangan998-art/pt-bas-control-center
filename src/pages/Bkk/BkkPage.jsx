@@ -424,21 +424,16 @@ export default function BkkPage() {
   const [formAmount, setFormAmount] = useState(0);
   const [formJurnalId, setFormJurnalId] = useState('');
   const [formPreOrderId, setFormPreOrderId] = useState('');
+  const [selectedJurnalIds, setSelectedJurnalIds] = useState([]);
 
   const [keteranganList, setKeteranganList] = useState([
     { id: 1, type: 'general', deskripsi: '' },
   ]);
 
-  // ── Available Orders that DO NOT have an existing BKK (Requirement 1 - live from database)
+  // ── Available LOCKED Journal lines that DO NOT have an active BKK yet (live from database)
   const [availableOrders, setAvailableOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Keep a ref of bkkList so loadAvailableOrders does not get recreated on polling
-  const bkkListRef = useRef(bkkList);
-  useEffect(() => {
-    bkkListRef.current = bkkList;
-  }, [bkkList]);
 
   const loadAvailableOrders = useCallback(async (isInitial = false) => {
     if (isInitial || availableOrders.length === 0) {
@@ -446,21 +441,10 @@ export default function BkkPage() {
     }
     try {
       const orders = await fetchAvailableOrdersForBkk();
-      // Double check client-side against bkkList
-      const currentBkkList = bkkListRef.current || [];
-      const filtered = (orders || []).filter((o) => {
-        return !currentBkkList.some(
-          (b) =>
-            String(b.status || '').toUpperCase() !== 'REJECTED' &&
-            ((o.nomorRO && b.nomorRO === o.nomorRO) ||
-              (o.poNumber && o.poNumber !== '-' && b.poNumber === o.poNumber) ||
-              (o.jurnalId && b.jurnalId === o.jurnalId) ||
-              (o.preOrderId && b.preOrderId === o.preOrderId))
-        );
-      });
+      const list = Array.isArray(orders) ? orders : [];
       setAvailableOrders((prev) => {
-        if (JSON.stringify(prev) === JSON.stringify(filtered)) return prev;
-        return filtered;
+        if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
+        return list;
       });
     } catch (err) {
       console.error('Failed to load available orders:', err);
@@ -476,6 +460,118 @@ export default function BkkPage() {
     }
   }, [activeTab, loadAvailableOrders]);
 
+  // Step 1: Unique PTs (Customers) that have available LOCKED Journals for BKK
+  const availableCustomers = useMemo(() => {
+    const map = new Map();
+    for (const o of availableOrders) {
+      const cid = o.customerId !== undefined && o.customerId !== null ? String(o.customerId) : o.customer;
+      if (!cid) continue;
+      if (!map.has(cid)) {
+        const master = customers.find((c) => String(c.id) === String(o.customerId) || c.name === o.customer);
+        map.set(cid, {
+          id: master?.id ?? o.customerId ?? cid,
+          name: master?.name || o.customer || '-',
+          kodePrefix: master?.kodePrefix || '',
+          roSet: new Set(),
+          jurnalSet: new Set(),
+        });
+      }
+      const entry = map.get(cid);
+      if (o.nomorRO) entry.roSet.add(o.nomorRO);
+      if (o.jurnalId) entry.jurnalSet.add(o.jurnalId);
+    }
+    return Array.from(map.values()).map((c) => ({
+      ...c,
+      roCount: c.roSet.size,
+      jurnalCount: c.jurnalSet.size,
+    }));
+  }, [availableOrders, customers]);
+
+  // Step 2: Unique ROs belonging to the selected PT (Customer)
+  const availableRosForCustomer = useMemo(() => {
+    if (!formCustomerId) return [];
+    const selectedCust = customers.find((c) => String(c.id) === String(formCustomerId));
+    const map = new Map();
+    for (const o of availableOrders) {
+      const matchById = o.customerId !== undefined && o.customerId !== null && String(o.customerId) === String(formCustomerId);
+      const matchByName = selectedCust && o.customer && o.customer.toLowerCase() === selectedCust.name.toLowerCase();
+      if (!matchById && !matchByName) continue;
+
+      const roKey = o.nomorRO || String(o.preOrderId);
+      if (!map.has(roKey)) {
+        map.set(roKey, {
+          nomorRO: o.nomorRO,
+          preOrderId: o.preOrderId,
+          poNumber: o.poNumber || '',
+          customerId: o.customerId,
+          customer: o.customer,
+          supplierId: o.supplierId,
+          defaultSupplierName: o.defaultSupplierName,
+          jurnalSet: new Set(),
+          totalVolume: 0,
+        });
+      }
+      const grp = map.get(roKey);
+      if (o.jurnalId) grp.jurnalSet.add(o.jurnalId);
+      if (o.parentRoMaterialId === null || o.parentRoMaterialId === undefined) {
+        grp.totalVolume = Number((grp.totalVolume + (Number(o.totalVolume) || 0)).toFixed(2));
+      }
+    }
+    return Array.from(map.values()).map((r) => ({
+      ...r,
+      jurnalCount: r.jurnalSet.size,
+    }));
+  }, [availableOrders, formCustomerId, customers]);
+
+  // Step 4: Available LOCKED Journals for the selected RO (grouped by jurnalId)
+  const availableJurnalsForRo = useMemo(() => {
+    if (!formRoNumber) return [];
+    const map = new Map();
+    for (const o of availableOrders) {
+      if (o.nomorRO !== formRoNumber) continue;
+      const jId = Number(o.jurnalId);
+      if (!jId) continue;
+      if (!map.has(jId)) {
+        map.set(jId, {
+          jurnalId: jId,
+          tanggalJurnal: o.tanggalJurnal || '-',
+          jumlahSj: Number(o.jumlahSj || 0),
+          totalVolume: 0,
+          totalNominalBeli: 0,
+          materials: [],
+          jurnalMaterialIds: [],
+        });
+      }
+      const grp = map.get(jId);
+      grp.jurnalMaterialIds.push(o.jurnalMaterialId);
+      grp.totalNominalBeli += Number(o.nominalBeli || 0);
+      if (o.parentRoMaterialId === null || o.parentRoMaterialId === undefined) {
+        grp.totalVolume = Number((grp.totalVolume + (Number(o.totalVolume) || 0)).toFixed(2));
+        if (Number(o.jumlahSj || 0) > grp.jumlahSj) grp.jumlahSj = Number(o.jumlahSj || 0);
+      }
+      if (o.material && !grp.materials.includes(o.material)) {
+        grp.materials.push(o.material);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      String(a.tanggalJurnal || '').localeCompare(String(b.tanggalJurnal || '')) || a.jurnalId - b.jurnalId
+    );
+  }, [availableOrders, formRoNumber]);
+
+  const selectedJurnalsSummary = useMemo(() => {
+    const selectedSet = new Set(selectedJurnalIds.map(Number));
+    const chosen = availableJurnalsForRo.filter((j) => selectedSet.has(j.jurnalId));
+    const totalVolume = Number(chosen.reduce((sum, j) => sum + j.totalVolume, 0).toFixed(2));
+    const totalNominalBeli = chosen.reduce((sum, j) => sum + j.totalNominalBeli, 0);
+    const mats = [...new Set(chosen.flatMap((j) => j.materials))];
+    return {
+      count: chosen.length,
+      totalVolume,
+      totalNominalBeli,
+      materialLabel: mats.join(' + ') || formMaterial || 'SIRTU',
+    };
+  }, [availableJurnalsForRo, selectedJurnalIds, formMaterial]);
+
   // Current matched journal based on active form numbers
   const currentMatchedJournal = useMemo(() => {
     if (!formRoNumber && !formPoNumber) return null;
@@ -490,37 +586,19 @@ export default function BkkPage() {
     );
   }, [availableOrders, rekapanList, formRoNumber, formPoNumber]);
 
-  // Business Rule Validation 1: Check if order has >= 1 LOCKED Jurnal (or is in availableOrders)
-  const isCurrentOrderCompleted = useMemo(() => {
-    if (!formRoNumber) return false;
-    const inAvailable = availableOrders.find((r) => r.nomorRO === formRoNumber);
-    if (inAvailable) return true;
+  const handleSelectCustomer = (custId) => {
+    setFormCustomerId(custId);
+    setFormRoNumber('');
+    setFormPreOrderId('');
+    setFormPoNumber('');
+    setFormJurnalId('');
+    setSelectedJurnalIds([]);
+    setFormVolume(0);
+    setFormHargaBeli(0);
+    setFormAmount(0);
+  };
 
-    return (rekapanList || []).some(
-      (r) =>
-        r.statusLock === 'LOCKED' &&
-        ((formRoNumber && r.nomorRO === formRoNumber) ||
-          (formPreOrderId && r.preOrderId === formPreOrderId) ||
-          (formJurnalId && r.id === formJurnalId))
-    );
-  }, [availableOrders, rekapanList, formRoNumber, formPreOrderId, formJurnalId]);
-
-  // Business Rule Validation 2: Check if duplicate BKK already exists
-  const existingOrderBkk = useMemo(() => {
-    if (!formRoNumber && !formPoNumber && !formJurnalId) return null;
-    return (
-      (bkkList || []).find(
-        (b) =>
-          String(b.status || '').toUpperCase() !== 'REJECTED' &&
-          ((formRoNumber && b.nomorRO && b.nomorRO === formRoNumber) ||
-            (formPoNumber && formPoNumber !== '-' && b.poNumber === formPoNumber) ||
-            (formJurnalId && b.jurnalId === formJurnalId) ||
-            (formPreOrderId && b.preOrderId === formPreOrderId))
-      ) || null
-    );
-  }, [bkkList, formRoNumber, formPoNumber, formJurnalId, formPreOrderId]);
-
-  // Select available completed order from dropdown
+  // Select available RO from dropdown
   const handleSelectCompletedOrder = (roNumber) => {
     if (!roNumber) {
       setFormRoNumber('');
@@ -530,47 +608,49 @@ export default function BkkPage() {
       setFormAmount(0);
       setFormJurnalId('');
       setFormPreOrderId('');
+      setSelectedJurnalIds([]);
       return;
     }
 
+    const matchedRo = availableRosForCustomer.find((r) => r.nomorRO === roNumber);
     const matched = availableOrders.find((r) => r.nomorRO === roNumber) ||
       (rekapanList || []).find((r) => r.nomorRO === roNumber);
-    if (!matched) return;
+    if (!matched && !matchedRo) return;
 
-    setFormRoNumber(matched.nomorRO);
-    setFormPoNumber(matched.poNumber || matched.poNomorPo || '-');
-    setFormMaterial(matched.material || 'SIRTU');
-    const vol = Number(matched.totalVolume) || 0;
-    const hBeli = Number(matched.hargaBeli) || 0;
-    setFormVolume(vol);
-    setFormHargaBeli(hBeli);
-    setFormAmount(Number(matched.nominalBeli) || Math.round(vol * hBeli));
-    setFormJurnalId(matched.jurnalId || matched.id || '');
-    setFormPreOrderId(matched.preOrderId || matched.poId || '');
-
-    // Auto-match Customer
-    if (matched.customerId) {
-      setFormCustomerId(matched.customerId);
-    } else if (matched.customer) {
-      const c = customers.find((x) => x.name.toLowerCase().includes(matched.customer.toLowerCase()));
-      if (c) setFormCustomerId(c.id);
-    }
+    setFormRoNumber(roNumber);
+    setFormPoNumber((matchedRo?.poNumber || matched?.poNumber || '').trim());
+    setFormMaterial(matched?.material || 'SIRTU');
+    setFormPreOrderId(matchedRo?.preOrderId || matched?.preOrderId || '');
+    setSelectedJurnalIds([]);
+    setFormJurnalId('');
+    setFormVolume(0);
+    setFormHargaBeli(Number(matched?.hargaBeli) || 0);
+    setFormAmount(0);
 
     // Auto-match Supplier
-    if (matched.supplierId) {
-      setFormSupplierId(matched.supplierId);
-    } else if (matched.defaultSupplierName) {
+    const supId = matchedRo?.supplierId || matched?.supplierId;
+    if (supId) {
+      setFormSupplierId(supId);
+    } else if (matched?.defaultSupplierName) {
       const s = suppliers.find((x) => x.name.toLowerCase().includes(matched.defaultSupplierName.toLowerCase()));
       if (s) setFormSupplierId(s.id);
     }
   };
 
-  // Set initial default selections once master data loads
-  useEffect(() => {
-    if (!formCustomerId && defaultCustomer) {
-      setFormCustomerId(defaultCustomer.id);
+  const handleToggleJurnal = (jurnalId) => {
+    const idNum = Number(jurnalId);
+    setSelectedJurnalIds((prev) =>
+      prev.includes(idNum) ? prev.filter((id) => id !== idNum) : [...prev, idNum]
+    );
+  };
+
+  const handleSelectAllJurnals = () => {
+    if (selectedJurnalIds.length === availableJurnalsForRo.length) {
+      setSelectedJurnalIds([]);
+    } else {
+      setSelectedJurnalIds(availableJurnalsForRo.map((j) => j.jurnalId));
     }
-  }, [defaultCustomer, formCustomerId]);
+  };
 
   useEffect(() => {
     if (!formSupplierId && defaultSupplier) {
@@ -584,19 +664,19 @@ export default function BkkPage() {
     if (location.state?.order && !locationOrderHandledRef.current) {
       locationOrderHandledRef.current = true;
       const o = location.state.order;
-      const contractVol = Number(o.targetVolume || o.totalOrder || o.totalVolume || 0);
-      const unitHarga = Number(o.hargaBeli || 0);
-      if (o.nomorRO) setFormRoNumber(o.nomorRO);
-      if (o.poNumber) setFormPoNumber(o.poNumber);
-      if (o.material) setFormMaterial(o.material);
-      if (contractVol > 0) setFormVolume(contractVol);
-      if (unitHarga > 0) setFormHargaBeli(unitHarga);
-      if (contractVol > 0 && unitHarga > 0) {
-        setFormAmount(Math.round(contractVol * unitHarga));
-      } else if (o.nominalBeli) {
-        setFormAmount(Number(o.nominalBeli) || 0);
+      if (o.customerId) {
+        setFormCustomerId(o.customerId);
+      } else if (o.customer) {
+        const c = customers.find((x) => x.name.toLowerCase().includes(o.customer.toLowerCase()));
+        if (c) setFormCustomerId(c.id);
       }
-      if (o.id) setFormJurnalId(o.id);
+      if (o.nomorRO) setFormRoNumber(o.nomorRO);
+      setFormPoNumber((o.poNumber && !String(o.poNumber).startsWith('RO-') ? o.poNumber : '') || '');
+      if (o.material) setFormMaterial(o.material);
+      if (o.id) {
+        setFormJurnalId(o.id);
+        setSelectedJurnalIds([Number(o.id)].filter((x) => Number.isFinite(x)));
+      }
       if (o.preOrderId) setFormPreOrderId(o.preOrderId);
 
       const matchedPo = (preOrders || []).find(
@@ -607,10 +687,6 @@ export default function BkkPage() {
         setFormSupplierId(resolvedSupId);
       }
 
-      if (o.customer) {
-        const c = customers.find((x) => x.name.toLowerCase().includes(o.customer.toLowerCase()));
-        if (c) setFormCustomerId(c.id);
-      }
       if (location.state?.fromRekapan || location.state?.activeTab === 'create') {
         setActiveTab('create');
       }
@@ -722,29 +798,23 @@ export default function BkkPage() {
     );
   };
 
-  // ── Submit Buat Cash Out (Strict manual submission after 100% order completion)
+  // ── Submit Buat Cash Out (Multi-Journal LOCKED selection)
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (!formRoNumber) {
-      addToast('Silakan pilih Nomor RO yang telah selesai dikirim.', 'error');
+    if (!formCustomerId) {
+      addToast('Silakan pilih PT (Customer) terlebih dahulu.', 'error');
       return;
     }
 
-    if (!isCurrentOrderCompleted) {
-      addToast(
-        'Gagal: Minimal harus ada 1 Jurnal harian yang berstatus LOCKED untuk Order ini sebelum BKK dapat dibuat.',
-        'error'
-      );
+    if (!formRoNumber || !formPreOrderId) {
+      addToast('Silakan pilih Nomor RO terlebih dahulu.', 'error');
       return;
     }
 
-    if (existingOrderBkk) {
-      addToast(
-        `Gagal: BKK untuk Order ${formRoNumber} sudah pernah dibuat (${existingOrderBkk.kodeTransaksi || existingOrderBkk.id}). Sistem mencegah duplikasi BKK.`,
-        'error'
-      );
+    if (selectedJurnalIds.length === 0) {
+      addToast('Pilih minimal 1 Jurnal yang sudah berstatus LOCKED untuk diajukan BKK.', 'error');
       return;
     }
 
@@ -758,11 +828,12 @@ export default function BkkPage() {
         .join(' | ');
 
       const today = new Date().toISOString().split('T')[0];
-      const resolvedVol = formVolume > 0 ? formVolume : Number(currentMatchedJournal?.totalVolume || 0);
-      const resolvedHarga = formHargaBeli > 0 ? formHargaBeli : Number(currentMatchedJournal?.hargaBeli || 0);
-      const resolvedAmount = formAmount > 0 ? formAmount : Math.round(resolvedVol * resolvedHarga);
+      const resolvedVol = selectedJurnalsSummary.totalVolume;
+      const resolvedAmount = selectedJurnalsSummary.totalNominalBeli;
 
       const newBkkData = {
+        roId: Number(formPreOrderId),
+        jurnalIds: selectedJurnalIds.map(Number),
         tanggal: today,
         timestamp: `${today} ${new Date().toTimeString().slice(0, 8)}`,
         supplierId: formSupplierId,
@@ -774,15 +845,14 @@ export default function BkkPage() {
         rekeningAtasNama: rekeningAtasNamaDisplay,
         customerId: formCustomerId,
         customer: cust?.name || currentMatchedJournal?.customer || '-',
-        poNumber: formPoNumber || currentMatchedJournal?.poNumber || '-',
+        poNumber: formPoNumber.trim() || null,
         nomorRO: formRoNumber || currentMatchedJournal?.nomorRO,
-        jurnalId: formJurnalId || currentMatchedJournal?.id || null,
-        preOrderId: formPreOrderId || currentMatchedJournal?.preOrderId || null,
-        material: formMaterial || currentMatchedJournal?.material || 'SIRTU',
+        jurnalId: selectedJurnalIds[0] || null,
+        preOrderId: Number(formPreOrderId),
+        material: selectedJurnalsSummary.materialLabel,
         volume: resolvedVol,
         kubikasi: resolvedVol,
         satuan: currentMatchedJournal?.satuan || 'm³',
-        hargaSatuan: resolvedHarga,
         amount: resolvedAmount,
         subDetail: keteranganText || `${cust?.name || currentMatchedJournal?.customer || 'Customer'} (${formRoNumber})`,
         statusBayar: 'Belum Dibayar',
@@ -799,6 +869,7 @@ export default function BkkPage() {
         setFormAmount(0);
         setFormJurnalId('');
         setFormPreOrderId('');
+        setSelectedJurnalIds([]);
         await loadAvailableOrders(true);
         setActiveTab('list');
       }
@@ -1142,92 +1213,169 @@ export default function BkkPage() {
 
             <form onSubmit={handleCreateSubmit} className="space-y-3.5">
 
-              {/* 1. Pilih Nomor RO (Hanya menampilkan RO yang belum pernah dibuatkan BKK) */}
+              {/* 1. Pilih PT (Customer) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                    <span>Nomor RO (Order Selesai Kirim)</span>
+                    <span>1. PT (Customer)</span>
                     <span className="text-[#F4511E]">*</span>
                   </label>
                   <span className="text-[10px] font-mono text-neutral-500">
-                    {loadingOrders && availableOrders.length === 0 ? 'Memuat database...' : `${availableOrders.length} RO Tersedia`}
+                    {loadingOrders && availableOrders.length === 0 ? 'Memuat database...' : `${availableCustomers.length} PT Tersedia`}
                   </span>
                 </div>
 
                 <div className="relative">
                   <select
-                    value={formRoNumber}
+                    value={formCustomerId}
                     disabled={loadingOrders && availableOrders.length === 0}
-                    onChange={(e) => handleSelectCompletedOrder(e.target.value)}
+                    onChange={(e) => handleSelectCustomer(e.target.value)}
                     className="w-full bg-[#181B1E] text-white text-xs sm:text-sm font-medium rounded-xl px-3 py-2.5 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     required
                   >
                     <option value="" className="text-neutral-500">
                       {loadingOrders && availableOrders.length === 0
                         ? '— Sedang memeriksa database... —'
-                        : availableOrders.length === 0
-                          ? '— Tidak ada RO yang tersedia (Semua order telah memiliki BKK) —'
-                          : '— Pilih Nomor Received Order (RO) —'}
+                        : availableCustomers.length === 0
+                          ? '— Tidak ada PT dengan Jurnal LOCKED tersedia —'
+                          : '— Pilih PT (Customer) —'}
                     </option>
-                    {/* Fallback option if formRoNumber is selected but not currently in availableOrders list */}
-                    {formRoNumber && !availableOrders.some((o) => o.nomorRO === formRoNumber) && (
-                      <option value={formRoNumber} className="bg-[#181B1E]">
-                        {formRoNumber} &bull; {currentMatchedJournal?.customer || selectedCustomer?.name || 'Customer'} ({formVolume || 0} m³ - {formMaterial || 'SIRTU'})
-                      </option>
-                    )}
-                    {availableOrders.map((o) => (
-                      <option key={o.nomorRO || o.jurnalId} value={o.nomorRO} className="bg-[#181B1E]">
-                        {o.nomorRO} &bull; {o.customer} ({o.totalVolume} m³ - {o.material})
+                    {availableCustomers.map((c) => (
+                      <option key={c.id} value={c.id} className="bg-[#181B1E]">
+                        {c.kodePrefix ? `${c.kodePrefix} - ${c.name}` : c.name} ({c.roCount} RO • {c.jurnalCount} Jurnal)
                       </option>
                     ))}
                   </select>
                   <ChevronDown className="w-4 h-4 text-neutral-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
-
-                {availableOrders.length === 0 && !loadingOrders && (
-                  <div className="p-2.5 rounded-xl bg-neutral-900/60 border border-neutral-800 text-[11px] text-neutral-400 flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Semua pesanan yang telah selesai dikirim saat ini sudah memiliki rekapan BKK.</span>
-                  </div>
-                )}
               </div>
 
-              {/* 2. Informasi PO & Customer (2 Kolom Slim) */}
+              {/* 2. Pilih Nomor RO & 3. Nomor PO */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-neutral-400">Nomor PO</label>
-                  <input
-                    type="text"
-                    value={formPoNumber}
-                    onChange={(e) => setFormPoNumber(e.target.value)}
-                    placeholder="PO Number"
-                    className="w-full bg-[#181B1E] text-xs font-mono text-white rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E]"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-neutral-400">Pelanggan (Customer)</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-neutral-300">
+                      2. Nomor RO <span className="text-[#F4511E]">*</span>
+                    </label>
+                    {formCustomerId && (
+                      <span className="text-[10px] font-mono text-neutral-500">
+                        {availableRosForCustomer.length} RO Tersedia
+                      </span>
+                    )}
+                  </div>
                   <div className="relative">
                     <select
-                      value={formCustomerId}
-                      onChange={(e) => setFormCustomerId(e.target.value)}
-                      className="w-full bg-[#181B1E] text-white text-xs font-medium rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer truncate"
+                      value={formRoNumber}
+                      disabled={!formCustomerId || availableRosForCustomer.length === 0}
+                      onChange={(e) => handleSelectCompletedOrder(e.target.value)}
+                      className="w-full bg-[#181B1E] text-white text-xs font-medium rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       required
                     >
-                      <option value="" className="text-neutral-500">— Pilih Pelanggan —</option>
-                      {customers.filter((c) => c.aktif !== false).map((c) => (
-                        <option key={c.id} value={c.id} className="bg-[#181B1E]">
-                          {c.kodePrefix ? `${c.kodePrefix} - ${c.name}` : c.name}
+                      <option value="" className="text-neutral-500">
+                        {!formCustomerId
+                          ? '— Pilih PT terlebih dahulu —'
+                          : availableRosForCustomer.length === 0
+                            ? '— Tidak ada RO tersedia —'
+                            : '— Pilih Nomor RO —'}
+                      </option>
+                      {availableRosForCustomer.map((ro) => (
+                        <option key={ro.nomorRO} value={ro.nomorRO} className="bg-[#181B1E]">
+                          {ro.nomorRO} ({ro.jurnalCount} Jurnal • {ro.totalVolume} m³)
                         </option>
                       ))}
                     </select>
                     <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-neutral-400">3. Nomor PO Customer (Opsional)</label>
+                  <input
+                    type="text"
+                    value={formPoNumber}
+                    onChange={(e) => setFormPoNumber(e.target.value)}
+                    placeholder="Belum ada PO (dapat diisi manual)"
+                    disabled={!formRoNumber}
+                    className="w-full bg-[#181B1E] text-xs font-mono text-white rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] disabled:opacity-50"
+                  />
+                </div>
               </div>
 
-              {/* 3. Supplier & Rekening Pembayaran */}
+              {/* 4. Pilih Jurnal Harian LOCKED (Multi-Select) */}
+              <div className="space-y-2 pt-1 border-t border-[#22262B]">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
+                    <span>4. Pilih Jurnal Harian (Status LOCKED)</span>
+                    <span className="text-[#F4511E]">*</span>
+                  </label>
+                  {availableJurnalsForRo.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleSelectAllJurnals}
+                      className="text-[11px] text-[#F4511E] hover:underline font-semibold cursor-pointer"
+                    >
+                      {selectedJurnalIds.length === availableJurnalsForRo.length ? 'Batal Pilih Semua' : 'Pilih Semua'}
+                    </button>
+                  )}
+                </div>
+
+                {!formRoNumber ? (
+                  <div className="p-3 rounded-xl bg-[#181B1E]/60 border border-dashed border-[#2B3037] text-[11px] text-neutral-500 font-mono text-center">
+                    Pilih PT dan Nomor RO terlebih dahulu untuk melihat daftar Jurnal LOCKED yang tersedia.
+                  </div>
+                ) : availableJurnalsForRo.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-neutral-900/60 border border-neutral-800 text-[11px] text-neutral-400 flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>Tidak ada Jurnal LOCKED yang tersisa untuk RO ini (semua sudah masuk BKK atau masih OPEN).</span>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                    {availableJurnalsForRo.map((j) => {
+                      const isChecked = selectedJurnalIds.includes(j.jurnalId);
+                      return (
+                        <label
+                          key={j.jurnalId}
+                          className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors font-mono text-xs ${
+                            isChecked
+                              ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white'
+                              : 'bg-[#181B1E] border-[#2B3037] text-neutral-300 hover:border-neutral-600'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleToggleJurnal(j.jurnalId)}
+                              className="w-4 h-4 accent-[#F4511E] rounded cursor-pointer shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-white">{j.tanggalJurnal}</span>
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
+                                  LOCKED
+                                </span>
+                                <span className="text-[11px] text-amber-300 font-semibold truncate">
+                                  {j.materials.join(' + ')}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-neutral-400 mt-0.5">
+                                {j.jumlahSj} GI &bull; <strong className="text-neutral-200">{j.totalVolume} m³</strong>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="text-xs font-bold text-[#F4511E]">
+                              {formatCurrency(j.totalNominalBeli)}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Supplier & Rekening Pembayaran */}
               <div className="space-y-2 pt-1 border-t border-[#22262B]">
                 <div className="space-y-1">
                   <label className="text-[11px] font-medium text-neutral-400">Supplier Vendor</label>
@@ -1315,17 +1463,17 @@ export default function BkkPage() {
               {/* 5. Ringkasan Finansial (Slim 3-Column Box) */}
               <div className="p-3 bg-[#181B1E] border border-[#282C33] rounded-xl grid grid-cols-3 gap-2 text-center font-mono text-xs">
                 <div>
-                  <span className="text-[10px] text-neutral-500 block uppercase">Volume Kirim</span>
-                  <span className="text-white font-bold">{formVolume || 0} m³</span>
+                  <span className="text-[10px] text-neutral-500 block uppercase">Jurnal Dipilih</span>
+                  <span className="text-white font-bold">{selectedJurnalsSummary.count} Jurnal</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-500 block uppercase">Harga Beli</span>
-                  <span className="text-neutral-300 font-bold">Rp {(formHargaBeli || 0).toLocaleString('id-ID')}</span>
+                  <span className="text-[10px] text-neutral-500 block uppercase">Volume Kirim</span>
+                  <span className="text-white font-bold">{selectedJurnalsSummary.totalVolume} m³</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-neutral-500 block uppercase">Total Nilai BKK</span>
                   <span className="text-[#F4511E] font-black text-sm">
-                    {formatCurrency(formAmount || Math.round((formVolume || 0) * (formHargaBeli || 0)))}
+                    {formatCurrency(selectedJurnalsSummary.totalNominalBeli)}
                   </span>
                 </div>
               </div>
@@ -1337,7 +1485,7 @@ export default function BkkPage() {
                   variant="primary"
                   size="md"
                   icon={Lock}
-                  disabled={!formRoNumber || isSubmitting}
+                  disabled={!formCustomerId || !formRoNumber || selectedJurnalIds.length === 0 || isSubmitting}
                   className="w-full sm:flex-1 cursor-pointer"
                 >
                   {isSubmitting ? 'Mengajukan...' : 'Ajukan BKK (Menunggu Approval)'}

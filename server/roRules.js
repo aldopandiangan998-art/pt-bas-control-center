@@ -1,15 +1,8 @@
 /**
- * roRules.js - Centralized Business Rules for Receive Order (RO) Items (Backend)
- *
- * Rules:
- * 1. JASA ANGKUT + MATERIAL:
- *    - Item Material (dengan satuan) yang dipilih dan kuantitas diinput pada baris Material.
- *    - Sistem otomatis membuat baris Jasa Angkut (tanpa satuan) yang kuantitasnya mengikuti kuantitas Material.
- * 2. MATERIAL SAJA:
- *    - Hanya item Material yang boleh ditambahkan (Jasa Angkut dilarang).
- * 3. JASA ANGKUT SAJA:
- *    - Hanya item Jasa Angkut yang boleh ditambahkan (Material dilarang).
+ * server/roRules.js
+ * Canonical RO classification & item validation helpers (D-01..D-04, D-42, V-03).
  */
+import { HttpError, toX100 } from './timeUtils.js';
 
 export const ITEM_TYPES = {
   MATERIAL: 'MATERIAL',
@@ -17,147 +10,257 @@ export const ITEM_TYPES = {
 };
 
 export const RO_TYPES = {
-  JASA_ANGKUT_MATERIAL: 'JASA ANGKUT + MATERIAL',
-  MATERIAL_SAJA: 'MATERIAL SAJA',
-  JASA_ANGKUT_SAJA: 'JASA ANGKUT SAJA',
+  JASA_ANGKUT_MATERIAL: 'JASA_ANGKUT_MATERIAL',
+  MATERIAL_SAJA: 'MATERIAL_SAJA',
+  JASA_ANGKUT_SAJA: 'JASA_ANGKUT_SAJA',
 };
 
-export const RO_ITEM_RULES = {
-  [RO_TYPES.JASA_ANGKUT_MATERIAL]: {
-    allowedItemTypes: [ITEM_TYPES.MATERIAL],
-    autoCreateJasaAngkut: true,
-    autoCreateMaterial: false,
-    label: 'Jasa Angkut + Material',
-    description: 'Item Material dipilih; item Jasa Angkut dibuat otomatis oleh sistem dan mengikuti kuantitas material',
-  },
-  [RO_TYPES.MATERIAL_SAJA]: {
-    allowedItemTypes: [ITEM_TYPES.MATERIAL],
-    autoCreateJasaAngkut: false,
-    autoCreateMaterial: false,
-    label: 'Material Saja',
-    description: 'Hanya item Material yang dapat ditambahkan',
-  },
-  [RO_TYPES.JASA_ANGKUT_SAJA]: {
-    allowedItemTypes: [ITEM_TYPES.JASA_ANGKUT],
-    autoCreateJasaAngkut: false,
-    autoCreateMaterial: false,
-    label: 'Jasa Angkut Saja',
-    description: 'Hanya item Jasa Angkut yang dapat ditambahkan',
-  },
+export const BENTUK_MUATAN = {
+  CURAH: 'CURAH',
+  BORONG: 'BORONG',
 };
 
-/**
- * Normalizes input string to canonical RO_TYPES value
- */
-export function normalizeRoType(roType) {
-  if (!roType) return RO_TYPES.JASA_ANGKUT_MATERIAL;
-  const upper = String(roType).trim().toUpperCase();
-  if (upper.includes('JASA ANGKUT + MATERIAL') || upper === 'JASA_ANGKUT_MATERIAL') {
+export function normalizeRoType(value) {
+  const raw = String(value || '').trim().toUpperCase();
+  if (raw === 'JASA_ANGKUT_MATERIAL' || raw === 'MATERIAL_DAN_JASA' || raw === 'JASA ANGKUT + MATERIAL') {
     return RO_TYPES.JASA_ANGKUT_MATERIAL;
   }
-  if (upper.includes('MATERIAL SAJA') || upper === 'MATERIAL_SAJA') {
+  if (raw === 'MATERIAL_SAJA' || raw === 'MATERIAL SAJA' || raw === 'MATERIAL ONLY') {
     return RO_TYPES.MATERIAL_SAJA;
   }
-  if (upper.includes('JASA ANGKUT SAJA') || upper === 'JASA_ANGKUT_SAJA') {
+  if (raw === 'JASA_ANGKUT_SAJA' || raw === 'JASA_ONLY' || raw === 'JASA ANGKUT ONLY') {
     return RO_TYPES.JASA_ANGKUT_SAJA;
   }
-  return roType;
+  return raw;
 }
 
-/**
- * Classifies an item into ITEM_TYPES.MATERIAL or ITEM_TYPES.JASA_ANGKUT
- */
-export function getItemType(item) {
-  if (!item) return ITEM_TYPES.MATERIAL;
-  if (item.itemType === ITEM_TYPES.JASA_ANGKUT || item.itemType === ITEM_TYPES.MATERIAL) {
-    return item.itemType;
-  }
-  const cat = String(item.category || '').toLowerCase();
-  const name = String(item.name || item.nama || '').toUpperCase();
-  if (cat === 'jasa' || name.includes('JASA ANGKUT') || name.includes('ANGKUT')) {
-    return ITEM_TYPES.JASA_ANGKUT;
-  }
+export function getItemType(material) {
+  if (!material) return ITEM_TYPES.MATERIAL;
+  const t = String(material.itemType || '').trim().toUpperCase();
+  if (t === ITEM_TYPES.JASA_ANGKUT) return ITEM_TYPES.JASA_ANGKUT;
+  if (t === ITEM_TYPES.MATERIAL) return ITEM_TYPES.MATERIAL;
+  const cat = String(material.category || '').trim().toLowerCase();
+  const name = String(material.name || '').trim().toUpperCase();
+  if (cat === 'jasa' || name.includes('JASA ANGKUT')) return ITEM_TYPES.JASA_ANGKUT;
   return ITEM_TYPES.MATERIAL;
 }
 
 /**
- * Returns allowed item types for a given RO type
+ * Validates & normalizes RO items against master materials and supplier_materials.
+ * Returns normalized root items, each optionally carrying pairedChild (for JASA_ANGKUT_MATERIAL).
  */
-export function getAllowedItemTypes(roType) {
-  const norm = normalizeRoType(roType);
-  return RO_ITEM_RULES[norm]?.allowedItemTypes || [ITEM_TYPES.MATERIAL, ITEM_TYPES.JASA_ANGKUT];
-}
-
-/**
- * Returns whether the RO type requires automatic generation of Jasa Angkut items
- */
-export function shouldAutoCreateJasaAngkut(roType) {
-  const norm = normalizeRoType(roType);
-  return Boolean(RO_ITEM_RULES[norm]?.autoCreateJasaAngkut);
-}
-
-/**
- * Backward compatibility alias
- */
-export function shouldAutoCreateMaterial(roType) {
-  return shouldAutoCreateJasaAngkut(roType);
-}
-
-/**
- * Checks if a specific item is allowed under the given RO type
- */
-export function isItemAllowed(roType, item) {
-  const allowed = getAllowedItemTypes(roType);
-  const type = getItemType(item);
-  return allowed.includes(type);
-}
-
-/**
- * Validates a list of items against RO rules.
- * Returns { isValid: boolean, error: string | null }
- */
-export function validateRoItems(roType, items = []) {
-  const norm = normalizeRoType(roType);
+export function validateRoItems(db, { jenisRO, supplierId, jenisWajibPajak, items }) {
+  if (!Object.values(RO_TYPES).includes(jenisRO)) {
+    throw new HttpError(400, `Jenis RO "${jenisRO}" tidak valid.`);
+  }
   if (!Array.isArray(items) || items.length === 0) {
-    return { isValid: false, error: 'Daftar item tidak boleh kosong' };
+    throw new HttpError(400, 'Minimal 1 item wajib dipilih dalam RO.');
   }
 
-  if (norm === RO_TYPES.MATERIAL_SAJA) {
-    const hasJasa = items.some((it) => getItemType(it) === ITEM_TYPES.JASA_ANGKUT);
-    if (hasJasa) {
-      return {
-        isValid: false,
-        error: 'Item Jasa Angkut tidak diizinkan pada RO jenis Material Saja',
-      };
+  const defaultKenaPpn = String(jenisWajibPajak || '').trim().toUpperCase() === 'PKP' ? 1 : 0;
+
+  const getMaterialStmt = db.prepare(`
+    SELECT m.*, sm.aktif AS supplierMappingAktif, sm.hargaBeliDefault
+    FROM materials m
+    LEFT JOIN supplier_materials sm ON sm.materialId = m.id AND sm.supplierId = ?
+    WHERE m.id = ?
+  `);
+
+  const fetchSupplierMaterial = (materialId, label, { requireSupplierMapping = true } = {}) => {
+    if (!materialId) {
+      throw new HttpError(400, `${label}: materialId wajib dipilih.`);
+    }
+    const row = getMaterialStmt.get(supplierId, String(materialId));
+    if (!row || !row.aktif) {
+      throw new HttpError(400, `${label}: material "${materialId}" tidak ditemukan atau tidak aktif.`);
+    }
+    if (requireSupplierMapping && !row.supplierMappingAktif) {
+      throw new HttpError(
+        400,
+        `${label} (${row.name}) belum diaktifkan dalam katalog supplier yang dipilih.`
+      );
+    }
+    return row;
+  };
+
+  const resolveKenaPpn = (rawVal) => {
+    if (rawVal === undefined || rawVal === null) return defaultKenaPpn;
+    return Number(Boolean(rawVal)) ? 1 : 0;
+  };
+
+  // Support both structured root items (with optional pairedJasaAngkut / pairedChild)
+  // AND flat items array with parentIndex or parentItemId (compat convenience).
+  const rootInputs = [];
+  const flatChildrenByParentIdx = new Map();
+  const idToOriginalIdx = new Map();
+
+  items.forEach((item, idx) => {
+    if (
+      item &&
+      !item.isAutoGenerated &&
+      (item.parentIndex === undefined || item.parentIndex === null) &&
+      (item.parentItemId === undefined || item.parentItemId === null) &&
+      item.id !== undefined &&
+      item.id !== null
+    ) {
+      idToOriginalIdx.set(String(item.id), idx);
+    }
+  });
+
+  items.forEach((item, idx) => {
+    if (item && item.parentIndex !== undefined && item.parentIndex !== null) {
+      flatChildrenByParentIdx.set(Number(item.parentIndex), item);
+    } else if (
+      item &&
+      item.parentItemId !== undefined &&
+      item.parentItemId !== null &&
+      idToOriginalIdx.has(String(item.parentItemId))
+    ) {
+      flatChildrenByParentIdx.set(idToOriginalIdx.get(String(item.parentItemId)), item);
+    } else {
+      rootInputs.push({ raw: item, originalIndex: idx });
+    }
+  });
+
+  if (rootInputs.length === 0) {
+    throw new HttpError(400, 'Item utama RO tidak ditemukan.');
+  }
+
+  const seenRootMaterialIds = new Set();
+  const normalizedRoots = [];
+
+  for (let i = 0; i < rootInputs.length; i += 1) {
+    const { raw, originalIndex } = rootInputs[i];
+    if (!raw || !raw.materialId) {
+      throw new HttpError(400, `Baris item #${i + 1}: Material wajib dipilih.`);
+    }
+    if (seenRootMaterialIds.has(raw.materialId)) {
+      throw new HttpError(400, `Material "${raw.materialId}" duplikat dalam satu RO.`);
+    }
+    seenRootMaterialIds.add(raw.materialId);
+
+    const mat = fetchSupplierMaterial(raw.materialId, `Item #${i + 1}`);
+    const itemType = getItemType(mat);
+
+    const rawTargetVol = raw.targetVolume ?? raw.volume ?? raw.kuantitas;
+    const targetVolumeX100 =
+      raw.targetVolumeX100 !== undefined
+        ? toX100(Number(raw.targetVolumeX100) / 100, { allowZero: false, label: `Target Volume ${mat.name}` })
+        : toX100(rawTargetVol, { allowZero: false, label: `Target Volume ${mat.name}` });
+
+    const hargaJualX100 =
+      raw.hargaJualX100 !== undefined
+        ? toX100(Number(raw.hargaJualX100) / 100, { allowZero: true, label: `Harga Jual ${mat.name}` })
+        : toX100(raw.hargaJual ?? 0, { allowZero: true, label: `Harga Jual ${mat.name}` });
+
+    const hargaBeliX100 =
+      raw.hargaBeliX100 !== undefined
+        ? toX100(Number(raw.hargaBeliX100) / 100, { allowZero: true, label: `Harga Beli ${mat.name}` })
+        : toX100(raw.hargaBeli ?? 0, { allowZero: true, label: `Harga Beli ${mat.name}` });
+
+    if (jenisRO === RO_TYPES.MATERIAL_SAJA) {
+      if (itemType !== ITEM_TYPES.MATERIAL) {
+        throw new HttpError(400, `RO Material Saja hanya menerima item bertipe MATERIAL ("${mat.name}" adalah ${itemType}).`);
+      }
+      if (raw.pairedJasaAngkut || raw.pairedChild || flatChildrenByParentIdx.has(originalIndex)) {
+        throw new HttpError(400, 'RO Material Saja tidak boleh memiliki item Jasa Angkut.');
+      }
+      normalizedRoots.push({
+        materialId: mat.id,
+        materialName: mat.name,
+        itemType,
+        targetVolumeX100,
+        hargaJualX100,
+        hargaBeliX100,
+        kenaPpn: resolveKenaPpn(raw.kenaPpn),
+        urutan: i,
+        pairedChild: null,
+      });
+    } else if (jenisRO === RO_TYPES.JASA_ANGKUT_SAJA) {
+      if (itemType !== ITEM_TYPES.JASA_ANGKUT) {
+        throw new HttpError(400, `RO Jasa Angkut Saja hanya menerima item bertipe JASA_ANGKUT ("${mat.name}" adalah ${itemType}).`);
+      }
+      if (raw.pairedJasaAngkut || raw.pairedChild || flatChildrenByParentIdx.has(originalIndex)) {
+        throw new HttpError(400, 'RO Jasa Angkut Saja tidak boleh memiliki pasangan nested.');
+      }
+      normalizedRoots.push({
+        materialId: mat.id,
+        materialName: mat.name,
+        itemType,
+        targetVolumeX100,
+        hargaJualX100,
+        hargaBeliX100,
+        kenaPpn: resolveKenaPpn(raw.kenaPpn),
+        urutan: i,
+        pairedChild: null,
+      });
+    } else {
+      // JASA_ANGKUT_MATERIAL (Option C / D-42)
+      if (itemType !== ITEM_TYPES.MATERIAL) {
+        throw new HttpError(400, `Item utama pada RO Jasa Angkut + Material harus bertipe MATERIAL ("${mat.name}" adalah ${itemType}).`);
+      }
+      const rawChild = raw.pairedJasaAngkut || raw.pairedChild || flatChildrenByParentIdx.get(originalIndex);
+      if (!rawChild || !rawChild.materialId) {
+        throw new HttpError(400, `Item "${mat.name}" wajib memiliki tepat 1 pasangan Jasa Angkut.`);
+      }
+      const childMat = fetchSupplierMaterial(rawChild.materialId, `Pasangan Jasa Angkut (${mat.name})`, {
+        requireSupplierMapping: false,
+      });
+      if (getItemType(childMat) !== ITEM_TYPES.JASA_ANGKUT) {
+        throw new HttpError(400, `Item pasangan "${childMat.name}" harus bertipe JASA_ANGKUT.`);
+      }
+
+      // D-42: Pass-through rate -> hargaBeliX100 === hargaJualX100
+      let childRateX100;
+      if (rawChild.hargaX100 !== undefined) {
+        childRateX100 = toX100(Number(rawChild.hargaX100) / 100, { allowZero: true, label: `Tarif Jasa Angkut ${mat.name}` });
+      } else if (rawChild.harga !== undefined) {
+        childRateX100 = toX100(rawChild.harga, { allowZero: true, label: `Tarif Jasa Angkut ${mat.name}` });
+      } else {
+        const jual = rawChild.hargaJualX100 !== undefined
+          ? toX100(Number(rawChild.hargaJualX100) / 100, { allowZero: true, label: 'Harga Jual Jasa Angkut' })
+          : toX100(rawChild.hargaJual ?? rawChild.hargaBeli ?? 0, { allowZero: true, label: 'Harga Jual Jasa Angkut' });
+        const beli = rawChild.hargaBeliX100 !== undefined
+          ? toX100(Number(rawChild.hargaBeliX100) / 100, { allowZero: true, label: 'Harga Beli Jasa Angkut' })
+          : toX100(rawChild.hargaBeli ?? rawChild.hargaJual ?? 0, { allowZero: true, label: 'Harga Beli Jasa Angkut' });
+        if (jual !== beli) {
+          throw new HttpError(400, `Tarif Jasa Angkut (${childMat.name}) harus pass-through (harga beli sama dengan harga jual).`);
+        }
+        childRateX100 = jual;
+      }
+
+      const rawChildVol = rawChild.targetVolume ?? rawChild.volume ?? rawChild.kuantitas;
+      if (rawChildVol !== undefined || rawChild.targetVolumeX100 !== undefined) {
+        const childVolX100 = rawChild.targetVolumeX100 !== undefined
+          ? toX100(Number(rawChild.targetVolumeX100) / 100, { allowZero: false, label: 'Target Volume Jasa Angkut' })
+          : toX100(rawChildVol, { allowZero: false, label: 'Target Volume Jasa Angkut' });
+        if (childVolX100 !== targetVolumeX100) {
+          throw new HttpError(400, `Target volume pasangan Jasa Angkut untuk "${mat.name}" harus sama persis dengan target volume Material.`);
+        }
+      }
+
+      normalizedRoots.push({
+        materialId: mat.id,
+        materialName: mat.name,
+        itemType,
+        targetVolumeX100,
+        hargaJualX100,
+        hargaBeliX100,
+        kenaPpn: resolveKenaPpn(raw.kenaPpn),
+        urutan: i * 2,
+        pairedChild: {
+          materialId: childMat.id,
+          materialName: childMat.name,
+          itemType: ITEM_TYPES.JASA_ANGKUT,
+          targetVolumeX100,
+          hargaJualX100: childRateX100,
+          hargaBeliX100: childRateX100,
+          kenaPpn: resolveKenaPpn(rawChild.kenaPpn),
+          urutan: i * 2 + 1,
+        },
+      });
     }
   }
 
-  if (norm === RO_TYPES.JASA_ANGKUT_SAJA) {
-    const hasMaterial = items.some((it) => getItemType(it) === ITEM_TYPES.MATERIAL);
-    if (hasMaterial) {
-      return {
-        isValid: false,
-        error: 'Item Material tidak diizinkan pada RO jenis Jasa Angkut Saja',
-      };
-    }
-  }
-
-  if (norm === RO_TYPES.JASA_ANGKUT_MATERIAL) {
-    const manualItems = items.filter((it) => !it.isAutoGenerated);
-    if (manualItems.length === 0) {
-      return {
-        isValid: false,
-        error: 'Harus memilih minimal 1 item Material',
-      };
-    }
-    const invalidManual = manualItems.some((it) => getItemType(it) !== ITEM_TYPES.MATERIAL);
-    if (invalidManual) {
-      return {
-        isValid: false,
-        error: 'Hanya item Material yang boleh dipilih pada RO jenis Jasa Angkut + Material',
-      };
-    }
-  }
-
-  return { isValid: true, error: null };
+  return normalizedRoots;
 }

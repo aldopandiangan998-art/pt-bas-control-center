@@ -58,12 +58,16 @@ function getAuthHeaders() {
   const user = getAuthUser();
   if (user) {
     const isSA = isUserSuperAdmin(user);
-    return {
+    const headers = {
       'x-user-role': isSA ? 'superadmin' : (user.role || 'admin'),
       'x-user-email': user.email || (isSA ? 'superadmin@ptbas.co.id' : ''),
       'x-user-id': user.id || '',
       'x-user-name': user.name || user.nama || (isSA ? 'David Rusiah (Super Admin / Direktur)' : 'Admin'),
     };
+    if (user.token) {
+      headers['authorization'] = `Bearer ${user.token}`;
+    }
+    return headers;
   }
   return {
     'x-user-role': 'superadmin',
@@ -308,117 +312,38 @@ export const INITIAL_CURRENCIES = [
   },
 ];
 
+// Immediately purge stale transactional caches so the UI strictly mirrors the empty database
+try {
+  localStorage.removeItem(STORAGE_KEYS.preOrders);
+  localStorage.removeItem(STORAGE_KEYS.suratJalan);
+  localStorage.removeItem(STORAGE_KEYS.bkk);
+  localStorage.removeItem(STORAGE_KEYS.invoices);
+  localStorage.removeItem(STORAGE_KEYS.rekapan);
+} catch (e) {}
+
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
   const { addToast } = useToast();
 
   // ==========================================
-  // 1. DATA TRANSAKSI OPERASIONAL
+  // 1. DATA TRANSAKSI OPERASIONAL (STRICTLY SYNCHRONIZED WITH DATABASE)
   // ==========================================
 
-  // Pre Order list per PT BAS Gresik (starts clean, dummy records removed)
-  const [preOrders, setPreOrders] = useState(() => {
-    const raw = loadStorage(STORAGE_KEYS.preOrders, []);
-    const filtered = Array.isArray(raw)
-      ? raw.filter(
-          (p) =>
-            p.id !== 'PO-DRAFT-01' &&
-            p.id !== 'PO-DRAFT-02' &&
-            p.id !== 'PO-DRAFT-03' &&
-            p.id !== 1795062000001 &&
-            p.id !== 1795062166339 &&
-            p.id !== 1795062530575 &&
-            p.id !== 1795073959896 &&
-            p.id !== '1795062000001' &&
-            p.id !== '1795062166339' &&
-            p.id !== '1795062530575' &&
-            p.id !== '1795073959896'
-        )
-      : [];
-    try {
-      localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(filtered));
-    } catch (e) {}
-    return filtered;
-  });
+  // Pre Order list (starts clean/empty, synced with SQLite)
+  const [preOrders, setPreOrders] = useState([]);
 
-  // Surat Jalan (Good Issue) list (cleaned of dummy data, synchronized with Pre Orders)
-  const [suratJalanList, setSuratJalanList] = useState(() => {
-    const raw = loadStorage(STORAGE_KEYS.suratJalan, []);
-    const filtered = Array.isArray(raw)
-      ? raw.filter(
-          (s) =>
-            s.id !== 'SJ-202611-0089' &&
-            s.id !== 'SJ-202611-0090' &&
-            s.id !== 'SJ-202611-0091' &&
-            s.poNumber !== 'PO-LW-2026-089'
-        )
-      : [];
-    try {
-      localStorage.setItem(STORAGE_KEYS.suratJalan, JSON.stringify(filtered));
-    } catch (e) {}
-    return filtered;
-  });
+  // Surat Jalan (Goods Issued) list (starts clean/empty, synced with SQLite)
+  const [suratJalanList, setSuratJalanList] = useState([]);
 
-  // BKK (Cash Out) transactions strictly synchronized with SQLite and purged of dummy records
-  const [bkkList, setBkkList] = useState(() => {
-    const raw = loadStorage(STORAGE_KEYS.bkk, []);
-    const filtered = Array.isArray(raw)
-      ? raw.filter(
-          (b) =>
-            !['co-1', 'co-2', 'co-3', 'co-4', 'co-5', 'bkk-0', 'bkk-1', 'bkk-2', 'bkk-3'].includes(b.id) &&
-            !String(b.id || '').startsWith('dummy') &&
-            !String(b.kodeTransaksi || '').includes('POS-2608') &&
-            !String(b.kodeTransaksi || '').includes('POL-2607') &&
-            !String(b.kodeTransaksi || '').includes('4500391980') &&
-            !['TRX-202611-001', 'TRX-202611-002', 'TRX-202611-003'].includes(b.kodeTransaksi)
-        )
-      : [];
-    try {
-      localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(filtered));
-    } catch (e) {}
-    return filtered.map(normalizeBkkItem);
-  });
+  // BKK (Cash Out) transactions (starts clean/empty, synced with SQLite)
+  const [bkkList, setBkkList] = useState([]);
 
-  // Invoices strictly synchronized with SQLite and purged of dummy records
-  const [invoiceList, setInvoiceList] = useState(() => {
-    const raw = loadStorage(STORAGE_KEYS.invoices, []);
-    const filtered = Array.isArray(raw)
-      ? raw.filter(
-          (inv) =>
-            !['inv-1', 'inv-2', 'inv-3', 'inv-4', 'inv-5', 'inv-6'].includes(inv.id) &&
-            !String(inv.id || '').startsWith('dummy') &&
-            !String(inv.kodeTransaksi || '').includes('POS-2608') &&
-            !String(inv.kodeTransaksi || '').includes('POL-2607') &&
-            !String(inv.kodeTransaksi || '').includes('4500391980') &&
-            !String(inv.kodeTransaksi || '').includes('4510010537') &&
-            !String(inv.kodeTransaksi || '').includes('4590011130')
-        )
-      : [];
-    const normalized = filtered.map(normalizeInvoiceItem);
-    try {
-      localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(normalized));
-    } catch (e) {}
-    return normalized;
-  });
+  // Invoices (starts clean/empty, synced with SQLite)
+  const [invoiceList, setInvoiceList] = useState([]);
 
-  // Jurnal GI / Rekapan list per PT BAS (cleaned of dummy data, synchronized with Pre Orders)
-  const [rekapanList, setRekapanList] = useState(() => {
-    const raw = loadStorage(STORAGE_KEYS.rekapan, []);
-    const filtered = Array.isArray(raw)
-      ? raw.filter(
-          (r) =>
-            r.id !== 'REK-202611-0001' &&
-            r.id !== 'REK-202611-0002' &&
-            r.poNumber !== 'PO-LW-2026-089' &&
-            r.poNumber !== 'PO-SI-2026-014'
-        )
-      : [];
-    try {
-      localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(filtered));
-    } catch (e) {}
-    return filtered;
-  });
+  // Jurnal GI / Rekapan list (starts clean/empty, synced with SQLite)
+  const [rekapanList, setRekapanList] = useState([]);
 
   // ==========================================
   // 2. DATA MASTER (FAITHFUL TO SCREENSHOTS)
@@ -952,7 +877,7 @@ export function DataProvider({ children }) {
   // Sync with backend SQLite database on mount
   const fetchPreOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/pre-orders');
+      const res = await fetch('/api/pre-orders', { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -970,13 +895,10 @@ export function DataProvider({ children }) {
               p.id !== '1795062530575' &&
               p.id !== '1795073959896'
           );
-          setPreOrders((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(cleaned)) return prev;
-            try {
-              localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(cleaned));
-            } catch (e) {}
-            return cleaned;
-          });
+          setPreOrders(cleaned);
+          try {
+            localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(cleaned));
+          } catch (e) {}
         }
       }
     } catch (err) {
@@ -986,7 +908,7 @@ export function DataProvider({ children }) {
 
   const fetchSuratJalan = useCallback(async () => {
     try {
-      const res = await fetch('/api/surat-jalan');
+      const res = await fetch('/api/surat-jalan', { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -997,13 +919,10 @@ export function DataProvider({ children }) {
               s.id !== 'SJ-202611-0091' &&
               s.poNumber !== 'PO-LW-2026-089'
           );
-          setSuratJalanList((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(cleaned)) return prev;
-            try {
-              localStorage.setItem(STORAGE_KEYS.suratJalan, JSON.stringify(cleaned));
-            } catch (e) {}
-            return cleaned;
-          });
+          setSuratJalanList(cleaned);
+          try {
+            localStorage.setItem(STORAGE_KEYS.suratJalan, JSON.stringify(cleaned));
+          } catch (e) {}
         }
       }
     } catch (err) {}
@@ -1011,7 +930,7 @@ export function DataProvider({ children }) {
 
   const fetchBkk = useCallback(async () => {
     try {
-      const res = await fetch('/api/bkk');
+      const res = await fetch('/api/bkk', { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -1026,13 +945,10 @@ export function DataProvider({ children }) {
                 !['TRX-202611-001', 'TRX-202611-002', 'TRX-202611-003'].includes(b.kodeTransaksi)
             )
             .map(normalizeBkkItem);
-          setBkkList((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(cleaned)) return prev;
-            try {
-              localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(cleaned));
-            } catch (e) {}
-            return cleaned;
-          });
+          setBkkList(cleaned);
+          try {
+            localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(cleaned));
+          } catch (e) {}
         }
       }
     } catch (err) {}
@@ -1040,7 +956,7 @@ export function DataProvider({ children }) {
 
   const fetchInvoices = useCallback(async () => {
     try {
-      const res = await fetch('/api/invoices');
+      const res = await fetch('/api/invoices', { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -1056,13 +972,10 @@ export function DataProvider({ children }) {
                 !String(inv.kodeTransaksi || '').includes('4590011130')
             )
             .map(normalizeInvoiceItem);
-          setInvoiceList((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(cleaned)) return prev;
-            try {
-              localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(cleaned));
-            } catch (e) {}
-            return cleaned;
-          });
+          setInvoiceList(cleaned);
+          try {
+            localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(cleaned));
+          } catch (e) {}
         }
       }
     } catch (err) {}
@@ -1070,7 +983,7 @@ export function DataProvider({ children }) {
 
   const fetchRekapan = useCallback(async () => {
     try {
-      const res = await fetch('/api/jurnal-gi');
+      const res = await fetch('/api/jurnal-gi', { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -1081,13 +994,10 @@ export function DataProvider({ children }) {
               r.poNumber !== 'PO-LW-2026-089' &&
               r.poNumber !== 'PO-SI-2026-014'
           );
-          setRekapanList((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(cleaned)) return prev;
-            try {
-              localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(cleaned));
-            } catch (e) {}
-            return cleaned;
-          });
+          setRekapanList(cleaned);
+          try {
+            localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(cleaned));
+          } catch (e) {}
         }
       }
     } catch (err) {}
@@ -1271,7 +1181,7 @@ export function DataProvider({ children }) {
       throw new Error(result?.message || 'Gagal menyimpan Received Order ke database');
     }
 
-    const savedPo = result?.data || newPo;
+    const savedPo = result?.po || result?.data || newPo;
     setPreOrders((prev) => {
       const updated = [savedPo, ...prev.filter((p) => p.id !== id && p.id !== savedPo.id)];
       try {
@@ -1434,7 +1344,7 @@ export function DataProvider({ children }) {
     try {
       const res = await fetch(`/api/pre-orders/${encodeURIComponent(id)}/customer-po`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
           poNumber: cleanPo,
           syncWaybills,
@@ -1452,6 +1362,7 @@ export function DataProvider({ children }) {
       } else {
         const errJson = await res.json().catch(() => ({}));
         console.warn('Backend update customer PO failed:', res.status, errJson);
+        await fetchPreOrders();
         addToast(errJson.message || 'Gagal menyimpan Nomor PO ke database', 'error');
         throw new Error(errJson.message || 'Gagal menyimpan Nomor PO ke database');
       }
@@ -1478,6 +1389,14 @@ export function DataProvider({ children }) {
         addToast(data.message || 'Gagal menghapus Received Order: Akses ditolak.', 'error');
         await fetchPreOrders();
         return { success: false, message: data.message };
+      }
+      if (res.ok) {
+        await Promise.allSettled([
+          fetchSuratJalan(),
+          fetchRekapan(),
+          fetchBkk(),
+          fetchInvoices(),
+        ]);
       }
     } catch (err) {
       console.warn('Backend delete pre-order failed, updated in localStorage:', err);
@@ -1517,7 +1436,7 @@ export function DataProvider({ children }) {
       throw new Error('Received Order tidak ditemukan');
     }
 
-    if (targetPo.status !== 'APPROVED') {
+    if (!['APPROVED', 'SELESAI', 'SELESAI_KIRIM', 'COMPLETED'].includes(String(targetPo.status || '').toUpperCase())) {
       addToast(`Surat Jalan ditolak: Received Order berstatus ${targetPo.status} (wajib APPROVED oleh Super Admin)!`, 'error');
       throw new Error('Received Order belum disetujui');
     }
@@ -1549,7 +1468,14 @@ export function DataProvider({ children }) {
     const isNumericOrDraft = (str) => {
       if (!str) return true;
       const s = String(str).trim();
-      return s === '' || s === 'MENUNGGU SURAT JALAN PERTAMA' || s.startsWith('PO-DRAFT-') || /^\d{10,}$/.test(s);
+      return (
+        s === '' ||
+        s === 'MENUNGGU SURAT JALAN PERTAMA' ||
+        s.startsWith('PO-DRAFT-') ||
+        s.startsWith('RO-') ||
+        s === finalNomorRo ||
+        /^\d{10,}$/.test(s)
+      );
     };
 
     let assignedPoNum = null;
@@ -1565,11 +1491,13 @@ export function DataProvider({ children }) {
       ...sjData,
       id: sjId,
       poNumber: assignedPoNum,
+      nomorPoCustomer: assignedPoNum,
       nomorRO: finalNomorRo,
       preOrderId: targetPo.id,
       tanggal: tglDibuat,
       tanggalDibuat: tglDibuat,
       tanggalJadwal: tglJadwal,
+      tanggalGi: sjData.tanggalGi || tglJadwal,
       volumeAkhir: calc.volumeAkhir,
       statusRekap: 'DIREKAP',
     };
@@ -1628,6 +1556,35 @@ export function DataProvider({ children }) {
     return { success: true, data: savedSj };
   };
 
+  const updateSuratJalanNota = async (id, nomorNota) => {
+    try {
+      const res = await fetch(`/api/surat-jalan/${encodeURIComponent(id)}/nota`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ nomorNota }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        const msg = data.message || 'Gagal memperbarui No. Nota Timbangan.';
+        addToast(msg, 'error');
+        return { success: false, message: msg };
+      }
+      const updatedSj = data.suratJalan || data.data;
+      await Promise.allSettled([fetchSuratJalan(), fetchRekapan()]);
+      addToast(
+        updatedSj?.nomorNota
+          ? `No. Nota Timbangan berhasil disimpan: ${updatedSj.nomorNota}`
+          : 'No. Nota Timbangan berhasil dikosongkan.',
+        'success'
+      );
+      return { success: true, data: updatedSj };
+    } catch (err) {
+      const msg = err?.message || 'Gagal memperbarui No. Nota Timbangan.';
+      addToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  };
+
   // BKK Cash Out Actions
   const createBkk = async (bkkData) => {
     const user = getAuthUser();
@@ -1660,11 +1617,13 @@ export function DataProvider({ children }) {
         return { success: false, message: errorMsg };
       }
 
-      const normalized = normalizeBkkItem({
-        ...newBkkPayload,
-        kodeTransaksi: data.kodeTransaksi || newBkkPayload.kodeTransaksi,
-        status: 'MENUNGGU_APPROVAL',
-      });
+      const normalized = normalizeBkkItem(
+        data.bkk || {
+          ...newBkkPayload,
+          kodeTransaksi: data.kodeTransaksi || newBkkPayload.kodeTransaksi,
+          status: 'MENUNGGU_APPROVAL',
+        }
+      );
 
       setBkkList((prev) => {
         const updated = [normalized, ...prev.filter((b) => b.id !== id)];
@@ -1680,9 +1639,13 @@ export function DataProvider({ children }) {
         ch.close();
       } catch (e) {}
 
-      await fetchBkk();
-      addToast(data.message || `BKK Cash Out ${normalized.kodeTransaksi} berhasil diajukan! (Status: Menunggu Approval)`, 'success');
-      return { success: true, data: normalized };
+      await Promise.allSettled([fetchBkk(), fetchInvoices()]);
+      const autoInvMsg = data.invoice?.nomorInvoice ? ` & Invoice ${data.invoice.nomorInvoice} otomatis dibuat` : '';
+      addToast(
+        data.message || `BKK Cash Out ${normalized.kodeTransaksi} berhasil diajukan${autoInvMsg}! (Status: Menunggu Approval)`,
+        'success'
+      );
+      return { success: true, data: normalized, invoice: data.invoice || null };
     } catch (err) {
       const msg = err.message || 'Koneksi ke backend gagal saat membuat BKK.';
       addToast(msg, 'error');
@@ -1868,7 +1831,7 @@ export function DataProvider({ children }) {
   // Fetch available orders for BKK (Live from backend database)
   const fetchAvailableOrdersForBkk = useCallback(async () => {
     try {
-      const res = await fetch('/api/bkk/available-orders');
+      const res = await fetch('/api/bkk/available-orders', { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data || [];
@@ -1882,7 +1845,7 @@ export function DataProvider({ children }) {
   // Fetch BKK print data (Live from backend database with grouped GI by date)
   const fetchBkkPrintData = useCallback(async (bkkId) => {
     try {
-      const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/print-data`);
+      const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/print-data`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data || null;
@@ -2094,7 +2057,7 @@ export function DataProvider({ children }) {
   // Fetch document history & versions for a BKK
   const fetchBkkDocuments = useCallback(async (bkkId) => {
     try {
-      const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/documents`);
+      const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/documents`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data || [];
@@ -2108,7 +2071,7 @@ export function DataProvider({ children }) {
   // Fetch immutable audit trail for a BKK
   const fetchBkkAuditTrail = useCallback(async (bkkId) => {
     try {
-      const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/audit-trail`);
+      const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/audit-trail`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data || [];
@@ -2164,7 +2127,7 @@ export function DataProvider({ children }) {
   // ------------------------------------------
   const fetchAvailableOrdersForInvoice = useCallback(async () => {
     try {
-      const res = await fetch('/api/invoices/available-orders');
+      const res = await fetch('/api/invoices/available-orders', { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         const rawOrders = json.data || [];
@@ -2370,7 +2333,7 @@ export function DataProvider({ children }) {
 
   const fetchInvoicePrintData = useCallback(async (invoiceId) => {
     try {
-      const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/print-data`);
+      const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/print-data`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data;
@@ -2585,7 +2548,7 @@ export function DataProvider({ children }) {
 
   const fetchInvoiceDocuments = useCallback(async (invoiceId) => {
     try {
-      const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/documents`);
+      const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/documents`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data || [];
@@ -2598,7 +2561,7 @@ export function DataProvider({ children }) {
 
   const fetchInvoiceAuditTrail = useCallback(async (invoiceId) => {
     try {
-      const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/audit-trail`);
+      const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/audit-trail`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
         return json.data || [];
@@ -3192,8 +3155,7 @@ export function DataProvider({ children }) {
       const data = await parseJsonSafe(res);
       if (!res.ok) throw new Error(data.message || 'Gagal mengunci Jurnal');
       addToast(data.message || 'Jurnal berhasil dikunci (LOCKED)', 'success');
-      await fetchRekapan();
-      await fetchSuratJalan();
+      await Promise.allSettled([fetchRekapan(), fetchSuratJalan(), fetchPreOrders()]);
       return data;
     } catch (err) {
       addToast(err.message, 'error');
@@ -3211,7 +3173,7 @@ export function DataProvider({ children }) {
       const data = await parseJsonSafe(res);
       if (!res.ok) throw new Error(data.message || 'Gagal membuka kunci Jurnal');
       addToast(data.message || 'Jurnal berhasil dibuka (OPEN)', 'success');
-      await fetchRekapan();
+      await Promise.allSettled([fetchRekapan(), fetchSuratJalan(), fetchPreOrders()]);
       return data;
     } catch (err) {
       addToast(err.message, 'error');
@@ -3312,6 +3274,7 @@ export function DataProvider({ children }) {
         deletePreOrder,
         closePreOrder,
         createSuratJalan,
+        updateSuratJalanNota,
         lockJurnal,
         unlockJurnal,
         fetchJurnalAuditLogs,

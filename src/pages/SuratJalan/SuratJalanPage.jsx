@@ -18,6 +18,7 @@ import {
   AlertCircle,
   RotateCcw,
   Lock,
+  Unlock,
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
@@ -43,9 +44,11 @@ export default function SuratJalanPage() {
     (preOrderState.customer && preOrderState.nomorRo)
   );
 
-  // List of only APPROVED POs
+  // List of only APPROVED / SELESAI ROs
   const approvedPos = useMemo(() => {
-    return (preOrders || []).filter((po) => po.status === 'APPROVED');
+    return (preOrders || []).filter((po) =>
+      ['APPROVED', 'SELESAI', 'SELESAI_KIRIM', 'COMPLETED'].includes(String(po.status || '').toUpperCase())
+    );
   }, [preOrders]);
 
   // Helper for normalizing service type to standard values
@@ -133,7 +136,9 @@ export default function SuratJalanPage() {
     );
   }, [preOrders, preOrderState]);
 
-  const isNavPoUnapproved = Boolean(navPo && navPo.status !== 'APPROVED');
+  const isNavPoUnapproved = Boolean(
+    navPo && !['APPROVED', 'SELESAI', 'SELESAI_KIRIM', 'COMPLETED'].includes(String(navPo.status || '').toUpperCase())
+  );
 
   // Resolved values when coming from "Create GI Waybill"
   const matchedPo = useMemo(() => {
@@ -148,8 +153,15 @@ export default function SuratJalanPage() {
     );
   }, [approvedPos, preOrderState, isFromCreateGi]);
 
+  const getCleanCustomerPo = (po) => {
+    const val = po?.nomorPoCustomer || '';
+    return val && !String(val).startsWith('RO-') ? val : '';
+  };
+
   const targetCustomer = isFromCreateGi ? (preOrderState.customer || matchedPo?.customer || '') : '';
-  const targetPoNumber = isFromCreateGi ? (preOrderState.nomorPo || matchedPo?.nomorPo || matchedPo?.nomorPoCustomer || '') : '';
+  const targetPoNumber = isFromCreateGi
+    ? (preOrderState.nomorPoCustomer || (preOrderState.nomorPo && !String(preOrderState.nomorPo).startsWith('RO-') ? preOrderState.nomorPo : '') || getCleanCustomerPo(matchedPo))
+    : '';
   const targetRoNumber = isFromCreateGi
     ? (preOrderState.nomorRO || preOrderState.nomorRo || matchedPo?.nomorRO || (matchedPo ? (generateNomorRO ? generateNomorRO(matchedPo.customer, preOrders, matchedPo.tanggal, customers) : '') : ''))
     : '';
@@ -173,12 +185,12 @@ export default function SuratJalanPage() {
   const [conflictPayload, setConflictPayload] = useState(null);
   const [conflictData, setConflictData] = useState(null);
   const [submittingUnlock, setSubmittingUnlock] = useState(false);
+  const [dimensionsUnlocked, setDimensionsUnlocked] = useState(false);
 
   // Form state: ALL FIELDS ARE BLANK BY DEFAULT unless user navigated via "Create GI Waybill"
   const [formData, setFormData] = useState(() => {
     const todayStr = getWibDateString();
     if (isFromCreateGi) {
-      const defaultArmada = armadaList[0] || {};
       const timeStr = getWibTimeString();
 
       return {
@@ -193,13 +205,16 @@ export default function SuratJalanPage() {
         tanggal: todayStr,
         waktu: timeStr,
         nomorNota: preOrderState.nomorNota || '',
-        nomorPolisi: defaultArmada.nopol || 'W 9821 UB',
+        nomorPolisi: '',
         isPpn: preOrderState.isPpn ?? (matchedPo?.jenisWajibPajak === 'PKP'),
         fotoSuratJalan: null,
         fotoPreview: null,
-        panjangCm: defaultArmada.panjangCm || 650,
-        lebarCm: defaultArmada.lebarCm || 250,
-        tinggiCm: defaultArmada.tinggiCm || 200,
+        defaultPanjangCm: '',
+        defaultLebarCm: '',
+        defaultTinggiCm: '',
+        panjangCm: '',
+        lebarCm: '',
+        tinggiCm: '',
         koreksiTinggiCm: 0,
       };
     }
@@ -221,6 +236,9 @@ export default function SuratJalanPage() {
       isPpn: false,
       fotoSuratJalan: null,
       fotoPreview: null,
+      defaultPanjangCm: '',
+      defaultLebarCm: '',
+      defaultTinggiCm: '',
       panjangCm: '',
       lebarCm: '',
       tinggiCm: '',
@@ -283,7 +301,8 @@ export default function SuratJalanPage() {
   useEffect(() => {
     if (location.state?.fromCreateGi || location.state?.fromPreOrder || location.state?.customer) {
       const selectedCust = location.state.customer || '';
-      const targetPo = location.state.nomorPo || location.state.nomorPoCustomer || '';
+      const rawStatePo = location.state.nomorPoCustomer || location.state.nomorPo || '';
+      const targetPo = rawStatePo && !String(rawStatePo).startsWith('RO-') ? rawStatePo : '';
       let targetMat = location.state.materialId;
       if (!targetMat && location.state.materialName) {
         const match = materials.find(
@@ -292,7 +311,6 @@ export default function SuratJalanPage() {
         if (match) targetMat = match.id;
       }
 
-      const defaultArmada = armadaList[0] || {};
       const todayStr = getWibDateString();
       const timeStr = getWibTimeString();
 
@@ -309,10 +327,7 @@ export default function SuratJalanPage() {
         tanggal: todayStr,
         waktu: prev.waktu || timeStr,
         nomorNota: prev.nomorNota || location.state.nomorNota || '',
-        nomorPolisi: prev.nomorPolisi || defaultArmada.nopol || 'W 9821 UB',
-        panjangCm: prev.panjangCm || defaultArmada.panjangCm || 650,
-        lebarCm: prev.lebarCm || defaultArmada.lebarCm || 250,
-        tinggiCm: prev.tinggiCm || defaultArmada.tinggiCm || 200,
+        nomorPolisi: prev.nomorPolisi || '',
         isPpn: location.state.isPpn ?? prev.isPpn,
       }));
     }
@@ -322,7 +337,7 @@ export default function SuratJalanPage() {
   useEffect(() => {
     if (formData.customer && !formData.preOrderId && customerApprovedPos.length > 0) {
       const topPo = customerApprovedPos[0];
-      const detectedPoVal = topPo.nomorPo || topPo.nomorPoCustomer || '';
+      const detectedPoVal = getCleanCustomerPo(topPo);
       const detectedRo = topPo.nomorRO || topPo.nomorRo || (generateNomorRO ? generateNomorRO(topPo.customer, preOrders, topPo.tanggal, customers) : '');
 
       let newMatId = topPo.materialId;
@@ -369,12 +384,11 @@ export default function SuratJalanPage() {
       });
 
     const targetPo = matchingPos[0];
-    const defaultArmada = armadaList[0] || {};
     const timeStr = getWibTimeString();
     const todayStr = getWibDateString();
 
     if (targetPo) {
-      const detectedPoVal = targetPo.nomorPo || targetPo.nomorPoCustomer || '';
+      const detectedPoVal = getCleanCustomerPo(targetPo);
       const detectedRo = targetPo.nomorRO || targetPo.nomorRo || (generateNomorRO ? generateNomorRO(targetPo.customer, preOrders, targetPo.tanggal, customers) : '');
 
       let newMatId = targetPo.materialId;
@@ -402,10 +416,7 @@ export default function SuratJalanPage() {
         waktu: prev.waktu || timeStr,
         nomorNota: prev.nomorNota || '',
         jenis: normalizeServiceType(targetPo.jenisRO || targetPo.jenis || prev.jenis || 'Jasa Angkut + Material'),
-        nomorPolisi: prev.nomorPolisi || defaultArmada.nopol || 'W 9821 UB',
-        panjangCm: prev.panjangCm || defaultArmada.panjangCm || 650,
-        lebarCm: prev.lebarCm || defaultArmada.lebarCm || 250,
-        tinggiCm: prev.tinggiCm || defaultArmada.tinggiCm || 200,
+        nomorPolisi: prev.nomorPolisi || '',
         koreksiTinggiCm: prev.koreksiTinggiCm || 0,
       }));
 
@@ -468,7 +479,7 @@ export default function SuratJalanPage() {
     setFormData((prev) => ({
       ...prev,
       preOrderId: selectedPo.id || '',
-      poNumber: selectedPo.nomorPo || selectedPo.nomorPoCustomer || '',
+      poNumber: getCleanCustomerPo(selectedPo),
       nomorRo: resolvedRo,
       materialId: newMatId || prev.materialId,
       isPpn: selectedPo.jenisWajibPajak === 'PKP',
@@ -478,10 +489,14 @@ export default function SuratJalanPage() {
 
   // Armada dropdown change handler
   const handleArmadaChange = (val) => {
+    setDimensionsUnlocked(false);
     if (!val) {
       setFormData((prev) => ({
         ...prev,
         nomorPolisi: '',
+        defaultPanjangCm: '',
+        defaultLebarCm: '',
+        defaultTinggiCm: '',
         panjangCm: '',
         lebarCm: '',
         tinggiCm: '',
@@ -495,6 +510,9 @@ export default function SuratJalanPage() {
       setFormData((prev) => ({
         ...prev,
         nomorPolisi: val,
+        defaultPanjangCm: arm.panjangCm,
+        defaultLebarCm: arm.lebarCm,
+        defaultTinggiCm: arm.tinggiCm,
         panjangCm: arm.panjangCm,
         lebarCm: arm.lebarCm,
         tinggiCm: arm.tinggiCm,
@@ -506,28 +524,38 @@ export default function SuratJalanPage() {
   };
 
   const kubikasi = useMemo(() => {
-    return calculateKubikasi(
+    const finalCalc = calculateKubikasi(
       formData.panjangCm,
       formData.lebarCm,
       formData.tinggiCm,
       formData.koreksiTinggiCm
     );
-  }, [formData.panjangCm, formData.lebarCm, formData.tinggiCm, formData.koreksiTinggiCm]);
+    const defaultCalc = calculateKubikasi(
+      formData.defaultPanjangCm !== '' && formData.defaultPanjangCm !== undefined ? formData.defaultPanjangCm : formData.panjangCm,
+      formData.defaultLebarCm !== '' && formData.defaultLebarCm !== undefined ? formData.defaultLebarCm : formData.lebarCm,
+      formData.defaultTinggiCm !== '' && formData.defaultTinggiCm !== undefined ? formData.defaultTinggiCm : formData.tinggiCm,
+      0
+    );
+    return {
+      tinggiHasilKoreksi: finalCalc.tinggiHasilKoreksi,
+      volumeDefault: defaultCalc.volumeDefault,
+      volumeAkhir: finalCalc.volumeAkhir,
+    };
+  }, [
+    formData.panjangCm,
+    formData.lebarCm,
+    formData.tinggiCm,
+    formData.koreksiTinggiCm,
+    formData.defaultPanjangCm,
+    formData.defaultLebarCm,
+    formData.defaultTinggiCm,
+  ]);
 
   const handleKoreksiChange = (delta) => {
+    if (!dimensionsUnlocked || !formData.nomorPolisi) return;
     setFormData((prev) => ({
       ...prev,
       koreksiTinggiCm: (Number(prev.koreksiTinggiCm) || 0) + delta,
-    }));
-  };
-
-  const handleApplyPreset = (p, l, t) => {
-    setFormData((prev) => ({
-      ...prev,
-      panjangCm: p,
-      lebarCm: l,
-      tinggiCm: t,
-      koreksiTinggiCm: 0,
     }));
   };
 
@@ -544,6 +572,7 @@ export default function SuratJalanPage() {
 
   const handleResetFormToBlank = () => {
     const todayStr = getWibDateString();
+    setDimensionsUnlocked(false);
     setFormData({
       customer: '',
       poNumber: '',
@@ -560,6 +589,9 @@ export default function SuratJalanPage() {
       isPpn: false,
       fotoSuratJalan: null,
       fotoPreview: null,
+      defaultPanjangCm: '',
+      defaultLebarCm: '',
+      defaultTinggiCm: '',
       panjangCm: '',
       lebarCm: '',
       tinggiCm: '',
@@ -612,8 +644,21 @@ export default function SuratJalanPage() {
       return;
     }
 
+    const todayStr = getWibDateString();
+    const minDeliveryDate = currentPo?.tanggalMulaiKontrak || currentPo?.tanggal || '';
+
     if (!formData.tanggalJadwal) {
-      addToast('Harap isi Tanggal Jadwal Pengiriman (GI).', 'warning');
+      addToast('Harap isi Tanggal Pengiriman.', 'warning');
+      return;
+    }
+
+    if (minDeliveryDate && formData.tanggalJadwal < minDeliveryDate) {
+      addToast(`Tanggal Pengiriman tidak boleh sebelum Tanggal Mulai Kontrak (${minDeliveryDate}).`, 'warning');
+      return;
+    }
+
+    if (formData.tanggalJadwal > todayStr) {
+      addToast(`Tanggal Pengiriman tidak boleh melebihi tanggal hari ini (${todayStr}).`, 'warning');
       return;
     }
 
@@ -632,13 +677,12 @@ export default function SuratJalanPage() {
 
     const selectedMat = materials.find((m) => m.id === formData.materialId);
     const finalRoNumber = currentPo?.nomorRO || currentPo?.nomorRo || formData.nomorRo || (generateNomorRO ? generateNomorRO(formData.customer, preOrders, formData.tanggal, customers) : '');
-    const resolvedPo = currentPo?.nomorPo || currentPo?.nomorPoCustomer || formData.poNumber || null;
+    const resolvedPo = formData.poNumber || getCleanCustomerPo(currentPo) || null;
     const finalPoNumber = resolvedPo && resolvedPo !== 'MENUNGGU SURAT JALAN PERTAMA' && String(resolvedPo).trim() !== ''
       ? String(resolvedPo).trim().slice(0, 50)
       : null;
     const finalJenis = normalizeServiceType(currentPo?.jenisRO || currentPo?.jenis || formData.jenis || 'Jasa Angkut + Material');
 
-    const todayStr = getWibDateString();
     const tglDibuat = formData.tanggalDibuat || todayStr;
     const tglJadwal = formData.tanggalJadwal || tglDibuat;
 
@@ -646,6 +690,7 @@ export default function SuratJalanPage() {
       ...formData,
       jenis: finalJenis,
       poNumber: finalPoNumber,
+      nomorPoCustomer: finalPoNumber,
       nopol: formData.nomorPolisi,
       nomorRo: finalRoNumber,
       nomorRO: finalRoNumber,
@@ -655,6 +700,7 @@ export default function SuratJalanPage() {
       driver: 'Supir Armada Terjadwal',
       tanggalDibuat: tglDibuat,
       tanggalJadwal: tglJadwal,
+      tanggalGi: tglJadwal,
       tanggal: tglDibuat,
     };
 
@@ -861,27 +907,20 @@ export default function SuratJalanPage() {
                 )}
               </div>
 
-              {/* Field 3: Nomor PO Customer (Disabled, Mengikuti Received Order) */}
+              {/* Field 3: Nomor PO Customer (Manual Input by Admin) */}
               <div>
                 <Input
-                  label="Nomor PO Customer (Otomatis dari Received Order)"
+                  label="Nomor PO Customer"
                   icon={Ticket}
-                  disabled
-                  readOnly
                   placeholder={
                     formData.customer
-                      ? (formData.poNumber ? '' : 'Tanpa PO Customer (Kosong Sesuai Received Order)')
+                      ? 'Masukkan Nomor PO dari Customer (contoh: PO-CUST-001)'
                       : 'Pilih Customer & Pre Order terlebih dahulu'
                   }
                   value={formData.poNumber || ''}
-                  helperText={
-                    formData.poNumber
-                      ? `Nomor PO terkunci otomatis sesuai Received Order: ${formData.poNumber}`
-                      : formData.customer
-                        ? 'Tidak ada Nomor PO pada Received Order (dikosongkan).'
-                        : 'Pilih Customer & Pre Order terlebih dahulu untuk memuat Nomor PO.'
-                  }
-                  className="font-mono font-bold text-neutral-300 cursor-not-allowed select-all"
+                  onChange={(e) => setFormData({ ...formData, poNumber: e.target.value.slice(0, 50) })}
+                  helperText="Nomor Purchase Order unik dari customer (diisi manual oleh Admin)"
+                  className="font-mono font-bold"
                 />
               </div>
 
@@ -962,26 +1001,22 @@ export default function SuratJalanPage() {
                 </div>
               </div>
 
-              {/* Row 5: Tanggal Input Sistem, Tanggal Jadwal & Waktu */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Row 5: Tanggal Pengiriman & Waktu Muat (Input Sistem terintegrasi) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="Tanggal Input Sistem (Dibuat)"
-                  icon={Calendar}
-                  type="date"
-                  disabled
-                  value={formData.tanggalDibuat}
-                  helperText="Terkunci hari ini (menentukan buku Jurnal)"
-                  className="cursor-not-allowed opacity-80"
-                />
-
-                <Input
-                  label="Tanggal Jadwal Pengiriman (GI)"
+                  label="Tanggal Pengiriman"
                   icon={Calendar}
                   type="date"
                   required
+                  min={currentPo?.tanggalMulaiKontrak || currentPo?.tanggal || undefined}
+                  max={getWibDateString()}
                   value={formData.tanggalJadwal}
                   onChange={(e) => setFormData({ ...formData, tanggalJadwal: e.target.value })}
-                  helperText="Tanggal aktual jadwal kirim (terpisah dari tanggal GI dibuat)"
+                  helperText={
+                    currentPo?.tanggalMulaiKontrak || currentPo?.tanggal
+                      ? `Rentang tanggal valid: ${currentPo.tanggalMulaiKontrak || currentPo.tanggal} s/d ${getWibDateString()}`
+                      : `Maksimal tanggal hari ini (${getWibDateString()})`
+                  }
                 />
 
                 <Input
@@ -990,6 +1025,7 @@ export default function SuratJalanPage() {
                   type="time"
                   value={formData.waktu}
                   onChange={(e) => setFormData({ ...formData, waktu: e.target.value })}
+                  helperText={`Tanggal input sistem: ${formData.tanggalDibuat || getWibDateString()}`}
                 />
               </div>
 
@@ -1022,15 +1058,60 @@ export default function SuratJalanPage() {
                 </Select>
               </div>
 
-              {/* TRUCK DIMENSIONS SECTION (Screenshot 1) */}
+              {/* TRUCK DIMENSIONS SECTION */}
               <div className="pt-3 border-t border-[#24282C] space-y-3">
-                {/* Koreksi Tinggi Stepper */}
+                {/* Dimension Lock / Unlock Toggle */}
                 <div className="flex items-center justify-between p-2.5 rounded-md bg-[#181B1E] border border-[#2B3036]">
+                  <div className="flex items-center gap-2 text-xs">
+                    {dimensionsUnlocked && formData.nomorPolisi ? (
+                      <Unlock className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                    )}
+                    <div>
+                      <span className="font-semibold text-neutral-200 block">
+                        Koreksi Dimensi Armada
+                      </span>
+                      <span className="text-[10px] text-neutral-400">
+                        {!formData.nomorPolisi
+                          ? 'Pilih armada terlebih dahulu untuk mengaktifkan koreksi'
+                          : dimensionsUnlocked
+                            ? 'Terbuka — ubah P, L, T atau Koreksi Tinggi untuk menghitung ulang Kubikasi Akhir'
+                            : 'Terkunci — aktifkan toggle untuk mengoreksi dimensi armada'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={dimensionsUnlocked && Boolean(formData.nomorPolisi)}
+                    disabled={!formData.nomorPolisi}
+                    onClick={() => setDimensionsUnlocked((prev) => !prev)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
+                      !formData.nomorPolisi
+                        ? 'bg-[#262A30] opacity-40 cursor-not-allowed'
+                        : dimensionsUnlocked
+                          ? 'bg-[#F4511E] cursor-pointer'
+                          : 'bg-[#323840] cursor-pointer'
+                    }`}
+                    title={dimensionsUnlocked ? 'Kunci koreksi dimensi' : 'Buka kunci koreksi dimensi'}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                        dimensionsUnlocked && formData.nomorPolisi ? 'translate-x-4.5' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Koreksi Tinggi Stepper */}
+                <div className={`flex items-center justify-between p-2.5 rounded-md bg-[#181B1E] border border-[#2B3036] ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-60' : ''}`}>
                   <div className="text-xs text-neutral-300 font-medium flex items-center">
                     <span>Koreksi Tinggi (K):</span>
                     <input
                       type="number"
                       placeholder="0"
+                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       value={formData.koreksiTinggiCm === 0 ? '' : formData.koreksiTinggiCm}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -1041,7 +1122,7 @@ export default function SuratJalanPage() {
                       style={{
                         width: `${Math.max(1, String(formData.koreksiTinggiCm === 0 ? 0 : formData.koreksiTinggiCm).length)}ch`,
                       }}
-                      className="ml-1.5 p-0 bg-transparent border-none text-white placeholder:text-white font-mono font-bold text-xs text-center focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="ml-1.5 p-0 bg-transparent border-none text-white placeholder:text-white font-mono font-bold text-xs text-center focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                     <span className="text-white font-mono font-bold ml-1">cm</span>
                   </div>
@@ -1051,6 +1132,7 @@ export default function SuratJalanPage() {
                       size="xs"
                       variant="secondary"
                       icon={Minus}
+                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       onClick={() => handleKoreksiChange(-5)}
                       title="Kurangi 5 cm"
                     />
@@ -1058,13 +1140,14 @@ export default function SuratJalanPage() {
                       size="xs"
                       variant="secondary"
                       icon={Plus}
+                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       onClick={() => handleKoreksiChange(5)}
                       title="Tambah 5 cm"
                     />
                   </div>
                 </div>
 
-                {/* Tinggi Hasil Koreksi (TK) Header from Screenshot 1 */}
+                {/* Tinggi Hasil Koreksi (TK) Header */}
                 <div className="text-xs font-semibold text-neutral-300 flex items-center justify-between">
                   <span>Tinggi Hasil Koreksi (TK):</span>
                   <span className="text-[#F4511E] font-mono font-bold text-sm">
@@ -1074,12 +1157,13 @@ export default function SuratJalanPage() {
 
                 {/* 3 Dimension Inputs: P, L, T */}
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center">
+                  <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
                     <span className="block text-[10px] text-neutral-400 mb-0.5">Panjang (P) *</span>
                     <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
                       <input
                         type="number"
                         placeholder="0"
+                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                         value={formData.panjangCm === '' ? '' : formData.panjangCm}
                         onFocus={(e) => {
                           if (e.target.value === '0') e.target.select();
@@ -1089,18 +1173,19 @@ export default function SuratJalanPage() {
                           const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
                           setFormData({ ...formData, panjangCm: clean });
                         }}
-                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E]"
+                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E] disabled:cursor-not-allowed"
                       />
                       <span className="text-[10px] text-neutral-500 font-normal">cm</span>
                     </div>
                   </div>
 
-                  <div className="bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center">
+                  <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
                     <span className="block text-[10px] text-neutral-400 mb-0.5">Lebar (L) *</span>
                     <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
                       <input
                         type="number"
                         placeholder="0"
+                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                         value={formData.lebarCm === '' ? '' : formData.lebarCm}
                         onFocus={(e) => {
                           if (e.target.value === '0') e.target.select();
@@ -1110,18 +1195,19 @@ export default function SuratJalanPage() {
                           const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
                           setFormData({ ...formData, lebarCm: clean });
                         }}
-                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E]"
+                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E] disabled:cursor-not-allowed"
                       />
                       <span className="text-[10px] text-neutral-500 font-normal">cm</span>
                     </div>
                   </div>
 
-                  <div className="bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center">
+                  <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
                     <span className="block text-[10px] text-neutral-400 mb-0.5">Tinggi (T) *</span>
                     <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
                       <input
                         type="number"
                         placeholder="0"
+                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                         value={formData.tinggiCm === '' ? '' : formData.tinggiCm}
                         onFocus={(e) => {
                           if (e.target.value === '0') e.target.select();
@@ -1131,7 +1217,7 @@ export default function SuratJalanPage() {
                           const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
                           setFormData({ ...formData, tinggiCm: clean });
                         }}
-                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E]"
+                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E] disabled:cursor-not-allowed"
                       />
                       <span className="text-[10px] text-neutral-500 font-normal">cm</span>
                     </div>
@@ -1207,7 +1293,6 @@ export default function SuratJalanPage() {
               lebarCm={Number(formData.lebarCm) || 0}
               tinggiCm={Number(formData.tinggiCm) || 0}
               koreksiCm={formData.koreksiTinggiCm}
-              onApplyPreset={handleApplyPreset}
             />
 
             <Card className={`p-4 space-y-3 shadow-md border transition-colors ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'

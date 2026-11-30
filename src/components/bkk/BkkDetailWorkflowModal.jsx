@@ -559,6 +559,59 @@ export default function BkkDetailWorkflowModal({
               </div>
             </div>
 
+            {/* Rincian Kalkulasi per Jurnal & Item */}
+            {Array.isArray(bkkItem.lines) && bkkItem.lines.length > 0 && (
+              <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
+                <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between">
+                  <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">
+                    Rincian Kalkulasi Jurnal ({bkkItem.lines.length} Baris)
+                  </span>
+                  {Number(bkkItem.totalPotonganPph) > 0 && (
+                    <span className="text-[10px] text-amber-400 font-semibold">
+                      Potongan PPh: -{formatCurrency(bkkItem.totalPotonganPph)}
+                    </span>
+                  )}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-[11px] font-mono">
+                    <thead>
+                      <tr className="bg-[#14171A] text-[10px] text-neutral-500 uppercase border-b border-[#262A2F]">
+                        <th className="py-2 px-3">Tgl Jurnal</th>
+                        <th className="py-2 px-3">Item / Layanan</th>
+                        <th className="py-2 px-3 text-right">Volume</th>
+                        <th className="py-2 px-3 text-right">Harga Beli</th>
+                        <th className="py-2 px-3 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#22262A]">
+                      {bkkItem.lines.map((ln, idx) => (
+                        <tr key={ln.id || idx} className="hover:bg-[#1E2226]/60">
+                          <td className="py-2 px-3 text-neutral-300">{ln.tanggalJurnal}</td>
+                          <td className="py-2 px-3 text-white font-semibold">
+                            {ln.materialNama}
+                            {ln.jenisPajak && ln.jenisPajak !== 'NONE' && (
+                              <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                {ln.jenisPajak}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right text-neutral-300">
+                            {Number(ln.volume || 0).toFixed(2)} m³
+                          </td>
+                          <td className="py-2 px-3 text-right text-neutral-300">
+                            {formatCurrency(ln.hargaSatuan)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold text-amber-400">
+                            {formatCurrency(ln.jumlahBruto)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {/* Entity Information (Supplier, Customer, Order & Transaction Details) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">

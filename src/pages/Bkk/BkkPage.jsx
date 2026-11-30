@@ -118,6 +118,19 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
   const docCode = item.kodeTransaksi || item.nomorRO || '-';
   const companyName = item.customer || item.perusahaan || '-';
   const supplierName = item.perusahaan;
+  const journals = Array.isArray(item.journals) ? item.journals : [];
+  const [showJournalsDropdown, setShowJournalsDropdown] = useState(false);
+  const [openJurnalGiIds, setOpenJurnalGiIds] = useState(() => new Set());
+
+  const toggleJurnalGi = (e, jId) => {
+    e.stopPropagation();
+    setOpenJurnalGiIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(jId)) next.delete(jId);
+      else next.add(jId);
+      return next;
+    });
+  };
 
   const statusBadge = getBkkStatusBadge(item);
 
@@ -205,6 +218,60 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
               </span>
             </div>
           </div>
+
+          {journals.length > 0 && (
+            <div className="pt-1 font-mono text-[11px]">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowJournalsDropdown((p) => !p);
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#16191D] border border-[#22262B] hover:border-neutral-600 text-neutral-300 cursor-pointer transition-colors"
+              >
+                <span className="text-[10px] uppercase tracking-wider text-neutral-400">
+                  Jurnal Termasuk ({journals.length})
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${showJournalsDropdown ? 'rotate-180' : ''}`} />
+              </button>
+
+              {showJournalsDropdown && (
+                <div className="mt-1.5 space-y-1">
+                  {journals.map((j) => {
+                    const isGiOpen = openJurnalGiIds.has(j.jurnalId);
+                    return (
+                      <div key={j.jurnalId} className="bg-[#16191D] border border-[#24282E] rounded-lg px-2 py-1.5 space-y-1">
+                        <button
+                          type="button"
+                          onClick={(e) => toggleJurnalGi(e, j.jurnalId)}
+                          className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                        >
+                          <span className="text-white font-semibold">{j.tanggal}</span>
+                          <span className="flex items-center gap-1 text-amber-400">
+                            <span>{j.giCount ?? (j.gis?.length || 0)} GI &bull; {Number(j.totalVolume || 0).toFixed(2)} m³</span>
+                            <ChevronDown className={`w-3 h-3 text-neutral-400 transition-transform ${isGiOpen ? 'rotate-180' : ''}`} />
+                          </span>
+                        </button>
+                        {isGiOpen && Array.isArray(j.gis) && j.gis.length > 0 && (
+                          <div className="pt-1 border-t border-[#1F2328] space-y-0.5 text-[10px] text-neutral-400">
+                            {j.gis.map((g, giIdx) => (
+                              <div key={g.id || giIdx} className="flex items-center justify-between gap-2">
+                                <span className="truncate">
+                                  {g.nopol} &bull; {g.materialNama}
+                                  {g.nomorNota ? ` (Nota: ${g.nomorNota})` : ''}
+                                </span>
+                                <span className="text-neutral-200 shrink-0">{Number(g.volume || 0).toFixed(2)} m³</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Bottom Footer: Amount & Actions */}
@@ -318,7 +385,74 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
               <span className="text-neutral-500">Mat:</span>
               <strong className="text-white font-semibold">{material || 'SIRTU'}</strong>
             </span>
+
+            {journals.length > 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowJournalsDropdown((p) => !p);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                  showJournalsDropdown
+                    ? 'bg-[#F4511E]/15 border-[#F4511E]/40 text-[#F4511E]'
+                    : 'bg-[#16191D] border-[#24282E] hover:border-neutral-500 text-neutral-300'
+                }`}
+                title="Klik untuk melihat daftar Jurnal & GI"
+              >
+                <span className="text-neutral-500">Jurnal:</span>
+                <strong className="text-white font-semibold">{journals.length}</strong>
+                <ChevronDown className={`w-3 h-3 transition-transform ${showJournalsDropdown ? 'rotate-180' : ''}`} />
+              </button>
+            )}
           </div>
+
+          {/* Collapsible Journals & GIs Dropdown */}
+          {journals.length > 0 && showJournalsDropdown && (
+            <div className="bg-[#16191D] border border-[#24282E] rounded-lg p-2 space-y-1.5 font-mono text-[11px]">
+              {journals.map((j) => {
+                const isGiOpen = openJurnalGiIds.has(j.jurnalId);
+                return (
+                  <div key={j.jurnalId} className="bg-[#121417] border border-[#22262B] rounded-md px-2.5 py-1.5 space-y-1">
+                    <button
+                      type="button"
+                      onClick={(e) => toggleJurnalGi(e, j.jurnalId)}
+                      className="w-full flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-white font-bold">{j.tanggal}</span>
+                        <span className="px-1.5 py-0.2 rounded text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
+                          {j.statusLock || 'LOCKED'}
+                        </span>
+                      </div>
+                      <span className="flex items-center gap-1.5 text-amber-400 font-semibold">
+                        <span>{j.giCount ?? (j.gis?.length || 0)} GI &bull; {Number(j.totalVolume || 0).toFixed(2)} m³</span>
+                        <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${isGiOpen ? 'rotate-180' : ''}`} />
+                      </span>
+                    </button>
+                    {isGiOpen && Array.isArray(j.gis) && j.gis.length > 0 && (
+                      <div className="pt-1 border-t border-[#1F2328] grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] text-neutral-400">
+                        {j.gis.map((g, giIdx) => (
+                          <div
+                            key={g.id || giIdx}
+                            className="flex items-center justify-between gap-2 bg-[#16191D]/70 px-2 py-1 rounded border border-[#22262B]"
+                          >
+                            <span className="truncate">
+                              <strong className="text-neutral-200">{g.nopol}</strong> &bull; {g.materialNama}
+                              {g.nomorNota ? ` • Nota: ${g.nomorNota}` : ''}
+                            </span>
+                            <span className="text-amber-300 font-semibold shrink-0">
+                              {Number(g.volume || 0).toFixed(2)} m³
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right Section: Amount & Action Buttons (Architectural Separation) */}

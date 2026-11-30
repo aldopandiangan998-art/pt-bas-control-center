@@ -1583,6 +1583,7 @@ export function createApp({
       documents: b.documents || [],
       auditLogs: b.auditLogs || [],
       lines,
+      journals: b.journals || [],
     };
   };
 

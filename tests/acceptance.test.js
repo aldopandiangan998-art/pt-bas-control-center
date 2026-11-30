@@ -1468,6 +1468,8 @@ test('Multi-BKK per RO: split LOCKED Journals across two separate Cash-Out (BKK)
       },
     });
     assert.equal(bkk1.status, 201);
+    assert.equal(bkk1.data.bkk.journals.length, 2);
+    assert.equal(bkk1.data.bkk.journals[0].gis.length, 1);
     assert.ok(bkk1.data.invoice?.id, 'BKK creation should auto-generate 1 corresponding Invoice');
     assert.equal(bkk1.data.data.status, 'PENDING');
     assert.equal(bkk1.data.invoice.status, 'pending');

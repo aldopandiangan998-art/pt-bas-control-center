@@ -32,9 +32,13 @@ function formatBkkRow(db, row) {
     .prepare(`
       SELECT
         bl.*,
+        jm.jurnalId,
+        jm.jumlahSj,
+        j.statusLock AS jurnalStatusLock,
         rm.parentRoMaterialId
       FROM bkk_line bl
       JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
+      JOIN jurnal j ON j.id = jm.jurnalId
       JOIN ro_material rm ON rm.id = jm.roMaterialId
       WHERE bl.bkkId = ?
       ORDER BY bl.tanggalJurnal ASC, bl.id ASC
@@ -46,6 +50,64 @@ function formatBkkRow(db, row) {
       hargaSatuan: fromX100(l.hargaSatuanX100),
       tarifPphPct: l.tarifPphBp / 100,
     }));
+
+  const jurnalIds = [...new Set(lines.map((l) => l.jurnalId).filter(Boolean))];
+  const gisByJurnal = new Map();
+  if (jurnalIds.length > 0) {
+    const sjRows = db
+      .prepare(`
+        SELECT
+          sj.id,
+          sj.jurnalId,
+          sj.nomorNota,
+          sj.nopol,
+          sj.driver,
+          sj.tanggalGi,
+          sj.volumeX100,
+          sj.status,
+          m.name AS materialNama
+        FROM surat_jalan sj
+        JOIN ro_material rm ON rm.id = sj.roMaterialId
+        JOIN materials m ON m.id = rm.materialId
+        WHERE sj.jurnalId IN (${jurnalIds.map(() => '?').join(',')})
+          AND sj.status IN ('SEMENTARA', 'RESMI')
+        ORDER BY sj.id ASC
+      `)
+      .all(...jurnalIds);
+    for (const s of sjRows) {
+      if (!gisByJurnal.has(s.jurnalId)) gisByJurnal.set(s.jurnalId, []);
+      gisByJurnal.get(s.jurnalId).push({
+        ...s,
+        volume: fromX100(s.volumeX100),
+      });
+    }
+  }
+
+  const journalsMap = new Map();
+  for (const l of lines) {
+    if (!l.jurnalId) continue;
+    if (!journalsMap.has(l.jurnalId)) {
+      const jGis = gisByJurnal.get(l.jurnalId) || [];
+      journalsMap.set(l.jurnalId, {
+        jurnalId: l.jurnalId,
+        tanggal: l.tanggalJurnal,
+        statusLock: l.jurnalStatusLock || 'LOCKED',
+        totalVolumeX100: 0,
+        totalBruto: 0,
+        gis: jGis,
+      });
+    }
+    const grp = journalsMap.get(l.jurnalId);
+    grp.totalBruto += Number(l.jumlahBruto || 0);
+    if (l.parentRoMaterialId === null || l.parentRoMaterialId === undefined) {
+      grp.totalVolumeX100 += Number(l.volumeX100 || 0);
+    }
+  }
+  const journals = Array.from(journalsMap.values()).map((j) => ({
+    ...j,
+    totalVolume: fromX100(j.totalVolumeX100),
+    giCount: j.gis.length,
+  }));
 
   const bupot23 = db
     .prepare('SELECT * FROM pph23_records WHERE bkkId = ? ORDER BY id ASC')
@@ -76,6 +138,7 @@ function formatBkkRow(db, row) {
   return {
     ...row,
     lines,
+    journals,
     bupotRecords: [...bupot23, ...bupot21],
     auditLogs,
     documents,

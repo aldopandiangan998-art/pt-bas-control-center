@@ -15,7 +15,7 @@ export const translations = {
     masterData: 'Master Data',
     approval: 'Persetujuan',
     settings: 'Pengaturan',
-    profile: 'Profil Akun & Keamanan',
+    profile: 'Profil Akun',
     logout: 'Keluar',
 
     // Settings page
@@ -58,7 +58,7 @@ export const translations = {
     masterData: 'Master Data',
     approval: 'Approval',
     settings: 'Settings',
-    profile: 'Account Profile and Security',
+    profile: 'Account Profile',
     logout: 'Sign Out',
 
     // Settings page

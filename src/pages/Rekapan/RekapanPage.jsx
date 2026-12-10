@@ -25,7 +25,10 @@ import {
   X,
   Filter,
   Lock,
+  Unlock,
   AlertCircle,
+  Pencil,
+  Check,
 } from 'lucide-react';
 import { formatCurrency, formatVolume } from '../../utils/formatters';
 import { Button, Badge, Card, Input, Select, Modal, SearchBar, Checkbox } from '../../components/ui';
@@ -46,7 +49,7 @@ function getJournalPendingSjs(rek, suratJalanList = []) {
 export default function RekapanPage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { rekapanList, preOrders, suratJalanList, customers, generateNomorRO, materials, lockJurnal, fetchJurnalAuditLogs } = useData();
+  const { rekapanList, preOrders, suratJalanList, customers, generateNomorRO, materials, lockJurnal, unlockJurnal, fetchJurnalAuditLogs, updateSuratJalanNota } = useData();
 
   // Active view tab: 'ledger' (Buku Besar Jurnal GI) | 'orders' (Detail Received Order & Realisasi SJ)
   const [activeTab, setActiveTab] = useState('ledger');
@@ -64,9 +67,50 @@ export default function RekapanPage() {
   // Selected Order for Waybills Modal Dialog (Popup Window)
   const [selectedOrderForModal, setSelectedOrderForModal] = useState(null);
   const [expandedCardIds, setExpandedCardIds] = useState(new Set());
+  const [collapsedRoKeys, setCollapsedRoKeys] = useState(new Set());
+  const [editingNotaSjId, setEditingNotaSjId] = useState(null);
+  const [editingNotaValue, setEditingNotaValue] = useState('');
+  const [savingNotaSjId, setSavingNotaSjId] = useState(null);
+
+  const handleStartEditNota = (sj) => {
+    setEditingNotaSjId(sj.id);
+    setEditingNotaValue(sj.nomorNota || '');
+  };
+
+  const handleCancelEditNota = () => {
+    setEditingNotaSjId(null);
+    setEditingNotaValue('');
+  };
+
+  const handleSaveNota = async (sj) => {
+    if (!updateSuratJalanNota || savingNotaSjId) return;
+    setSavingNotaSjId(sj.id);
+    try {
+      const res = await updateSuratJalanNota(sj.id, editingNotaValue);
+      if (res?.success) {
+        const updatedNota = res.data?.nomorNota ?? (editingNotaValue.trim() || null);
+        setSelectedOrderForModal((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            suratJalanDetails: (prev.suratJalanDetails || []).map((item) =>
+              item.id === sj.id ? { ...item, nomorNota: updatedNota } : item
+            ),
+          };
+        });
+        setEditingNotaSjId(null);
+        setEditingNotaValue('');
+      }
+    } finally {
+      setSavingNotaSjId(null);
+    }
+  };
 
   // Jurnal Lock & Audit Trail States
   const [lockingId, setLockingId] = useState(null);
+  const [unlockModalJurnal, setUnlockModalJurnal] = useState(null);
+  const [unlockReason, setUnlockReason] = useState('');
+  const [unlockingId, setUnlockingId] = useState(null);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
@@ -83,6 +127,31 @@ export default function RekapanPage() {
       // Error toast is already handled by DataContext.lockJurnal
     } finally {
       setLockingId(null);
+    }
+  };
+
+  const handleOpenUnlockModal = (rek) => {
+    setUnlockModalJurnal(rek);
+    setUnlockReason('');
+  };
+
+  const handleConfirmUnlock = async (e) => {
+    e?.preventDefault?.();
+    if (!unlockModalJurnal || unlockingId) return;
+    const cleanReason = unlockReason.trim();
+    if (!cleanReason) {
+      addToast('Alasan buka kunci (Unlock) Jurnal wajib diisi.', 'error');
+      return;
+    }
+    setUnlockingId(unlockModalJurnal.id);
+    try {
+      await unlockJurnal(unlockModalJurnal.id, cleanReason);
+      setUnlockModalJurnal(null);
+      setUnlockReason('');
+    } catch (err) {
+      // Error toast is already handled by DataContext.unlockJurnal
+    } finally {
+      setUnlockingId(null);
     }
   };
 
@@ -202,6 +271,61 @@ export default function RekapanPage() {
     });
   }, [rekapanList, suratJalanList, customerFilter, materialFilter, taxFilter, statusFilter, startDate, endDate, searchQuery]);
 
+  // Group filtered journals by RO (visualization only) and sort oldest -> newest by Journal date
+  const groupedLedgerData = useMemo(() => {
+    const groupsMap = new Map();
+    for (const item of filteredData) {
+      const roKey = item.nomorRO || (item.preOrderId ? `ro-${item.preOrderId}` : `jurnal-${item.id}`);
+      if (!groupsMap.has(roKey)) {
+        groupsMap.set(roKey, {
+          roKey,
+          nomorRO: item.nomorRO || '-',
+          preOrderId: item.preOrderId || null,
+          customer: item.customer || '-',
+          material: item.material || '-',
+          satuan: item.satuan || 'm3',
+          journals: [],
+        });
+      }
+      groupsMap.get(roKey).journals.push(item);
+    }
+
+    const groups = Array.from(groupsMap.values()).map((grp) => {
+      const sortedJournals = [...grp.journals].sort((a, b) => {
+        const dateCmp = String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
+        if (dateCmp !== 0) return dateCmp;
+        return Number(b.id || 0) - Number(a.id || 0);
+      });
+      const latestDate = sortedJournals[0]?.tanggal || '';
+      const totalVolume = Number(
+        sortedJournals.reduce((sum, j) => sum + (Number(j.totalVolume) || 0), 0).toFixed(2)
+      );
+      return {
+        ...grp,
+        journals: sortedJournals,
+        latestDate,
+        totalVolume,
+      };
+    });
+
+    groups.sort((a, b) => {
+      const dateCmp = String(b.latestDate || '').localeCompare(String(a.latestDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(a.nomorRO || '').localeCompare(String(b.nomorRO || ''));
+    });
+
+    return groups;
+  }, [filteredData]);
+
+  const toggleRoGroupCollapse = (roKey) => {
+    setCollapsedRoKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(roKey)) next.delete(roKey);
+      else next.add(roKey);
+      return next;
+    });
+  };
+
   // Aggregated calculations for Jurnal GI
   const stats = useMemo(() => {
     const totalSj = filteredData.reduce((acc, curr) => acc + (Number(curr.totalSj) || 0), 0);
@@ -251,11 +375,16 @@ export default function RekapanPage() {
       const sisaVolume = Math.max(0, Number((targetVol - currentVol).toFixed(2)));
       const isCompleted = po.status === 'SELESAI_KIRIM' || (targetVol > 0 && currentVol >= targetVol);
 
+      const cleanCustomerPo =
+        (po.nomorPoCustomer && !String(po.nomorPoCustomer).startsWith('RO-') ? po.nomorPoCustomer : '') ||
+        (firstJurnal?.nomorPoCustomer && !String(firstJurnal.nomorPoCustomer).startsWith('RO-') ? firstJurnal.nomorPoCustomer : '') ||
+        (po.nomorPo && !String(po.nomorPo).startsWith('RO-') ? po.nomorPo : '');
+
       list.push({
         id: firstJurnal?.id || `RO-SYNC-${po.id}`,
         nomorRO: finalRo,
         preOrderId: po.id,
-        poNumber: po.nomorPo || firstJurnal?.poNumber || 'MENUNGGU SURAT JALAN PERTAMA',
+        poNumber: cleanCustomerPo || 'MENUNGGU SURAT JALAN PERTAMA',
         customer: po.customer,
         customerAddress: po.customerAddress || firstJurnal?.customerAddress || '',
         material: matName,
@@ -586,35 +715,37 @@ export default function RekapanPage() {
 
           {/* Quick Dropdowns & Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Customer Filter with Search */}
-            <Select
-              containerClassName="min-w-[170px] sm:min-w-[190px]"
-              value={customerFilter}
-              onChange={(e) => setCustomerFilter(e.target.value)}
-              searchPlaceholder="Cari pelanggan..."
-              className="rounded-xl font-mono text-xs bg-[#1C1F24] border-[#2B3037] text-neutral-200"
-            >
-              <option value="ALL">Semua Pelanggan</option>
-              {(customers || []).map((c) => (
-                <option key={c.id} value={c.name}>
-                  {c.name} {c.alias ? `(${c.alias})` : ''}
-                </option>
-              ))}
-            </Select>
+            {/* Customer Filter */}
+            <div className="relative">
+              <select
+                value={customerFilter}
+                onChange={(e) => setCustomerFilter(e.target.value)}
+                className="bg-[#1C1F24] border border-[#2B3037] rounded-xl pl-3 pr-7 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-[#F4511E] appearance-none cursor-pointer hover:border-neutral-500 transition-colors"
+              >
+                <option value="ALL">Semua Pelanggan</option>
+                {(customers || []).map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name} {c.alias ? `(${c.alias})` : ''}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
 
-            {/* Material Filter with Search */}
-            <Select
-              containerClassName="min-w-[150px] sm:min-w-[170px]"
-              value={materialFilter}
-              onChange={(e) => setMaterialFilter(e.target.value)}
-              searchPlaceholder="Cari material..."
-              className="rounded-xl font-mono text-xs bg-[#1C1F24] border-[#2B3037] text-neutral-200"
-            >
-              <option value="ALL">Semua Material</option>
-              {availableMaterialOptions.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </Select>
+            {/* Material Filter */}
+            <div className="relative">
+              <select
+                value={materialFilter}
+                onChange={(e) => setMaterialFilter(e.target.value)}
+                className="bg-[#1C1F24] border border-[#2B3037] rounded-xl pl-3 pr-7 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-[#F4511E] appearance-none cursor-pointer hover:border-neutral-500 transition-colors"
+              >
+                <option value="ALL">Semua Material</option>
+                {availableMaterialOptions.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
 
             {/* Filter Lanjutan Toggle (Status, PPN, Tanggal) */}
             <button
@@ -993,41 +1124,6 @@ export default function RekapanPage() {
                           <Button
                             size="xs"
                             variant="outline"
-                            icon={FileText}
-                            disabled={!ro.hasLockedJurnal}
-                            onClick={() => {
-                              if (!ro.hasLockedJurnal) {
-                                addToast(
-                                  `Order ${ro.nomorRO || ro.id} belum memiliki Jurnal berstatus LOCKED. Kunci minimal 1 Jurnal harian sebelum membuat Invoice.`,
-                                  'error'
-                                );
-                                return;
-                              }
-                              navigate('/invoices', {
-                                state: {
-                                  order: ro,
-                                  fromRekapan: true,
-                                  activeTab: 'create',
-                                },
-                              });
-                              addToast(`Membuka form Input Invoice untuk ${ro.nomorRO}`, 'info');
-                            }}
-                            className={
-                              !ro.hasLockedJurnal
-                                ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500'
-                                : 'border-[#2D3339] hover:border-[#F4511E] text-white font-medium cursor-pointer'
-                            }
-                            title={
-                              !ro.hasLockedJurnal
-                                ? 'Minimal 1 Jurnal harus dikunci (LOCKED) sebelum Invoice dapat dibuat.'
-                                : 'Buat Faktur Tagihan Invoice'
-                            }
-                          >
-                            Input Invoice {!ro.hasLockedJurnal && '(Terkunci)'}
-                          </Button>
-                          <Button
-                            size="xs"
-                            variant="outline"
                             onClick={() => {
                               setActiveTab('ledger');
                               toggleExpand(ro.id);
@@ -1196,8 +1292,52 @@ export default function RekapanPage() {
               )}
             </Card>
           ) : (
-            <div className="space-y-2.5">
-              {filteredData.map((rek) => {
+            <div className="space-y-4">
+              {groupedLedgerData.map((group) => {
+                const isGroupCollapsed = collapsedRoKeys.has(group.roKey);
+                return (
+                <div
+                  key={group.roKey}
+                  className="rounded-xl border border-[#24282C] bg-[#111315]/80 p-3 sm:p-3.5 space-y-2.5"
+                >
+                  {/* RO Group Header */}
+                  <button
+                    type="button"
+                    onClick={() => toggleRoGroupCollapse(group.roKey)}
+                    className={`w-full flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${
+                      isGroupCollapsed ? '' : 'pb-2 border-b border-[#1E2226]'
+                    }`}
+                    title={isGroupCollapsed ? 'Tampilkan daftar Jurnal RO ini' : 'Minimize / sembunyikan daftar Jurnal RO ini'}
+                  >
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
+                        RO: {group.nomorRO}
+                      </span>
+                      <span className="text-white font-semibold">{group.customer}</span>
+                      {group.material && group.material !== '-' && (
+                        <>
+                          <span className="text-neutral-600">&bull;</span>
+                          <span className="text-amber-400 font-semibold">{group.material}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-neutral-400">
+                      <span className="px-2 py-0.5 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
+                        {group.journals.length} Jurnal
+                      </span>
+                      <span>
+                        Total: <strong className="text-amber-400">{formatVolume(group.totalVolume, group.satuan)}</strong>
+                      </span>
+                      <span className="p-1 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
+                        {isGroupCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* Journals in this RO (Newest -> Oldest) */}
+                  {!isGroupCollapsed && (
+                  <div className="space-y-2.5">
+                    {group.journals.map((rek) => {
                 const isExpanded = expandedCardIds.has(rek.id);
                 const details = Array.isArray(rek.suratJalanDetails) ? rek.suratJalanDetails : [];
                 const pendingSjs = getJournalPendingSjs(rek, suratJalanList);
@@ -1241,9 +1381,6 @@ export default function RekapanPage() {
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
-                            <span className="font-bold text-white bg-[#181B1E] px-2 py-0.5 rounded border border-[#2D3339]">
-                              {rek.id}
-                            </span>
                             {rek.nomorRO && (
                               <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
                                 RO: {rek.nomorRO}
@@ -1295,8 +1432,11 @@ export default function RekapanPage() {
                             } else if (Array.isArray(rek.itemsSummary)) {
                               summaryItems = rek.itemsSummary;
                             }
-                            const displaySummary = summaryItems.length > 0 ? summaryItems : pendingMatSummary;
-                            if (displaySummary.length > 1) {
+                            const rootSummaryItems = summaryItems.filter(
+                              (sm) => sm && (sm.parentRoMaterialId === null || sm.parentRoMaterialId === undefined)
+                            );
+                            const displaySummary = rootSummaryItems.length > 0 ? rootSummaryItems : pendingMatSummary;
+                            if (displaySummary.length > 0) {
                               return (
                                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                                   <span className="text-[10px] text-neutral-400 font-mono">
@@ -1304,7 +1444,7 @@ export default function RekapanPage() {
                                   </span>
                                   {displaySummary.map((sm, sIdx) => (
                                     <span key={sIdx} className="text-[10px] bg-neutral-900 border border-neutral-700 text-amber-300 px-2 py-0.5 rounded font-mono">
-                                      {sm.material}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.count ?? 0} GI)
+                                      {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} GI)
                                     </span>
                                   ))}
                                 </div>
@@ -1361,7 +1501,7 @@ export default function RekapanPage() {
 
                           {/* Operational Shortcuts & Modal Button */}
                           <div className="flex items-center gap-1.5 mt-1 pt-1.5 border-t border-[#22262A] w-full sm:w-auto justify-end flex-wrap">
-                            {rek.statusLock !== 'LOCKED' && (
+                            {rek.statusLock !== 'LOCKED' ? (
                               <Button
                                 size="xs"
                                 variant="warning"
@@ -1372,6 +1512,27 @@ export default function RekapanPage() {
                                 title="Kunci Jurnal (Lock) dan segel seluruh Surat Jalan hari ini"
                               >
                                 Kunci Jurnal (Lock)
+                              </Button>
+                            ) : (
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                icon={Unlock}
+                                isLoading={unlockingId === rek.id}
+                                disabled={Boolean(rek.hasActiveBkk || rek.hasActiveInvoice)}
+                                onClick={() => handleOpenUnlockModal(rek)}
+                                className={
+                                  rek.hasActiveBkk || rek.hasActiveInvoice
+                                    ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500'
+                                    : 'border-amber-500/40 hover:border-amber-400 text-amber-400 hover:bg-amber-500/10 cursor-pointer'
+                                }
+                                title={
+                                  rek.hasActiveBkk || rek.hasActiveInvoice
+                                    ? 'Jurnal tidak dapat di-unlock karena sudah terikat BKK atau Invoice aktif.'
+                                    : 'Buka Kunci (Unlock) Jurnal untuk menambah Surat Jalan (GI) yang terlewat'
+                                }
+                              >
+                                Unlock Jurnal
                               </Button>
                             )}
                             <Button
@@ -1433,46 +1594,16 @@ export default function RekapanPage() {
                             >
                               Ke BKK {!hasLockedJurnal && '(Terkunci)'}
                             </Button>
-                            <Button
-                              size="xs"
-                              variant="primary"
-                              icon={FileText}
-                              disabled={!hasLockedJurnal}
-                              onClick={() => {
-                                if (!hasLockedJurnal) {
-                                  addToast(
-                                    `Order ${rek.nomorRO || rek.id} belum memiliki Jurnal berstatus LOCKED. Kunci minimal 1 Jurnal harian sebelum membuat Invoice.`,
-                                    'error'
-                                  );
-                                  return;
-                                }
-                                navigate('/invoices', {
-                                  state: {
-                                    order: rek,
-                                    fromRekapan: true,
-                                    activeTab: 'create',
-                                  },
-                                });
-                                addToast(`Membuka form Input Invoice untuk ${rek.nomorRO || rek.id}`, 'info');
-                              }}
-                              title={
-                                !hasLockedJurnal
-                                  ? 'Minimal 1 Jurnal harus dikunci (LOCKED) sebelum Invoice dapat dibuat.'
-                                  : 'Terbitkan Faktur Tagihan Invoice Customer'
-                              }
-                              className={
-                                !hasLockedJurnal
-                                  ? 'opacity-40 cursor-not-allowed bg-neutral-800 text-neutral-500'
-                                  : 'bg-[#F4511E] hover:bg-[#ff6b3d] text-white font-semibold cursor-pointer'
-                              }
-                            >
-                              Input Invoice {!hasLockedJurnal && '(Terkunci)'}
-                            </Button>
                           </div>
                         </div>
                       </div>
                     </Card>
                   </motion.div>
+                );
+              })}
+                  </div>
+                  )}
+                </div>
                 );
               })}
             </div>
@@ -1573,8 +1704,7 @@ export default function RekapanPage() {
                 <table className="w-full text-left border-collapse text-xs font-mono">
                   <thead>
                     <tr className="bg-[#181B1E] text-[11px] text-neutral-400 uppercase tracking-wider border-b border-[#22262A]">
-                      <th className="py-2.5 px-3 text-center w-14">No. GI</th>
-                      <th className="py-2.5 px-3">ID GI (DO)</th>
+                      <th className="py-2.5 px-3">No. PO Customer</th>
                       <th className="py-2.5 px-3">Material</th>
                       <th className="py-2.5 px-3">Nopol Armada</th>
                       <th className="py-2.5 px-3">Tgl GI (Dibuat) &amp; Waktu</th>
@@ -1588,14 +1718,28 @@ export default function RekapanPage() {
                   <tbody className="divide-y divide-[#22262A]">
                     {selectedOrderForModal.suratJalanDetails.map((sj, idx) => (
                       <tr key={sj.id || idx} className="hover:bg-[#16181B] transition-colors">
-                        <td className="py-2.5 px-3 text-center text-[#F4511E] font-bold">
-                          GI #{idx + 1}
-                        </td>
-                        <td className="py-2.5 px-3 font-bold text-white">
-                          #{sj.id}
+                        <td className="py-2.5 px-3 text-neutral-200 font-medium">
+                          {(() => {
+                            const rawPo =
+                              sj.nomorPoCustomer ||
+                              sj.poNumber ||
+                              selectedOrderForModal.nomorPoCustomer ||
+                              selectedOrderForModal.poNumber ||
+                              '';
+                            const cleanPo = String(rawPo).trim();
+                            if (
+                              !cleanPo ||
+                              cleanPo.startsWith('RO-') ||
+                              cleanPo === selectedOrderForModal.nomorRO ||
+                              cleanPo === 'MENUNGGU SURAT JALAN PERTAMA'
+                            ) {
+                              return '-';
+                            }
+                            return cleanPo;
+                          })()}
                         </td>
                         <td className="py-2.5 px-3 text-amber-300 font-semibold">
-                          {sj.material || selectedOrderForModal.material || '-'}
+                          {sj.material || sj.materialNama || selectedOrderForModal.material || '-'}
                         </td>
                         <td className="py-2.5 px-3 text-neutral-300 font-medium">
                           {sj.nopol}
@@ -1606,8 +1750,63 @@ export default function RekapanPage() {
                         <td className="py-2.5 px-3 text-sky-300">
                           {sj.tanggalJadwal || sj.tanggalDibuat || sj.tanggal || '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-neutral-400">
-                          {sj.nomorNota || '-'}
+                        <td className="py-2.5 px-3 text-neutral-300 min-w-[170px]">
+                          {editingNotaSjId === sj.id ? (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={editingNotaValue}
+                                onChange={(e) => setEditingNotaValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleSaveNota(sj);
+                                  } else if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    handleCancelEditNota();
+                                  }
+                                }}
+                                placeholder="Input No. Nota..."
+                                autoFocus
+                                disabled={savingNotaSjId === sj.id}
+                                className="w-28 bg-[#0E1012] border border-[#F4511E]/60 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-[#F4511E]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleSaveNota(sj)}
+                                disabled={savingNotaSjId === sj.id}
+                                className="p-1 rounded bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/40 transition-colors cursor-pointer disabled:opacity-50"
+                                title="Simpan No. Nota"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleCancelEditNota}
+                                disabled={savingNotaSjId === sj.id}
+                                className="p-1 rounded bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                                title="Batal"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 group">
+                              <span className={sj.nomorNota ? 'text-white font-medium' : 'text-neutral-500 italic'}>
+                                {sj.nomorNota || 'Belum diisi'}
+                              </span>
+                              {sj.status !== 'DIBATALKAN' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditNota(sj)}
+                                  className="p-1 rounded text-neutral-500 hover:text-[#F4511E] hover:bg-[#F4511E]/10 transition-colors cursor-pointer"
+                                  title="Isi / Edit No. Nota Timbangan"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 text-neutral-400">
                           {sj.panjangCm || '-'} &times; {sj.lebarCm || '-'} &times; {sj.tinggiCm || '-'}
@@ -1647,46 +1846,8 @@ export default function RekapanPage() {
                 </div>
               </div>
 
-              {/* Right Side: Symmetrical 3 Action Buttons (Input, Invoice, Buat Surat Jalan Baru) */}
+              {/* Right Side: Action Buttons (Invoice, Buat Surat Jalan Baru) */}
               <div className="flex items-center gap-2 order-1 sm:order-2 flex-wrap sm:flex-nowrap justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  icon={FileText}
-                  disabled={!selectedOrderForModal.hasLockedJurnal}
-                  onClick={() => {
-                    const ro = selectedOrderForModal;
-                    if (!ro.hasLockedJurnal) {
-                      addToast(
-                        `Order ${ro.nomorRO || ro.id} belum memiliki Jurnal berstatus LOCKED. Kunci minimal 1 Jurnal harian sebelum membuat Invoice.`,
-                        'error'
-                      );
-                      return;
-                    }
-                    setSelectedOrderForModal(null);
-                    navigate('/invoices', {
-                      state: {
-                        order: ro,
-                        fromRekapan: true,
-                        activeTab: 'create',
-                      },
-                    });
-                    addToast(`Membuka form Input Invoice untuk ${ro.nomorRO}`, 'info');
-                  }}
-                  className={`h-9 px-3.5 text-xs border-[#2D3339] font-medium flex-1 sm:flex-none justify-center whitespace-nowrap ${
-                    !selectedOrderForModal.hasLockedJurnal
-                      ? 'opacity-40 cursor-not-allowed text-neutral-500'
-                      : 'hover:border-[#F4511E] text-neutral-200 hover:text-white cursor-pointer'
-                  }`}
-                  title={
-                    !selectedOrderForModal.hasLockedJurnal
-                      ? 'Minimal 1 Jurnal harus dikunci (LOCKED) sebelum Invoice dapat dibuat.'
-                      : 'Form Input Invoice untuk order ini'
-                  }
-                >
-                  Input
-                </Button>
-
                 <Button
                   size="sm"
                   variant="outline"
@@ -1811,6 +1972,74 @@ export default function RekapanPage() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* ======================================================== */}
+      {/* MODAL: UNLOCK JURNAL */}
+      {/* ======================================================== */}
+      <Modal
+        isOpen={Boolean(unlockModalJurnal)}
+        onClose={() => {
+          if (unlockingId) return;
+          setUnlockModalJurnal(null);
+          setUnlockReason('');
+        }}
+        title="Buka Kunci (Unlock) Jurnal Harian"
+        subtitle={
+          unlockModalJurnal
+            ? `RO: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`
+            : ''
+        }
+        maxWidth="max-w-md"
+      >
+        {unlockModalJurnal && (
+          <form onSubmit={handleConfirmUnlock} className="p-4 space-y-4 font-mono text-xs">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 leading-relaxed">
+              Membuka kunci Jurnal akan mengubah status Jurnal menjadi <strong>OPEN</strong> sehingga Anda dapat menambahkan Surat Jalan (GI) yang terlewat pada tanggal <strong>{unlockModalJurnal.tanggal}</strong>.
+              GI baru tidak akan tercatat resmi ke tabel Jurnal sebelum Anda mengunci (Lock) Jurnal ini kembali.
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-neutral-300">
+                Alasan Unlock Jurnal <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={3}
+                value={unlockReason}
+                onChange={(e) => setUnlockReason(e.target.value)}
+                placeholder="Contoh: Menambahkan GI yang terlewat pada tanggal tersebut..."
+                required
+                disabled={Boolean(unlockingId)}
+                className="w-full rounded-lg bg-[#0E1012] border border-[#2D3339] px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={Boolean(unlockingId)}
+                onClick={() => {
+                  setUnlockModalJurnal(null);
+                  setUnlockReason('');
+                }}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                variant="warning"
+                icon={Unlock}
+                isLoading={Boolean(unlockingId)}
+                className="bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
+              >
+                Ya, Unlock Jurnal
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

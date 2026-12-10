@@ -27,7 +27,7 @@ import {
   ChevronDown,
   Receipt,
 } from 'lucide-react';
-import { Button, Select } from '../../components/ui';
+import { Button } from '../../components/ui';
 import InvoicePrintModal from '../../components/invoice/InvoicePrintModal';
 import InvoiceDetailWorkflowModal from '../../components/invoice/InvoiceDetailWorkflowModal';
 
@@ -722,32 +722,22 @@ export default function InvoicePage() {
           </button>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-              {activeTab === 'list' ? 'Data Invoice' : 'Buat Invoice Baru'}
+              Data Invoice
             </h1>
             <p className="text-[11px] text-neutral-400">
-              {activeTab === 'list'
-                ? 'Daftar tagihan material B2B, verifikasi berkas tanda tangan fisik & pelunasan'
-                : 'Formulir penerbitan faktur invoice dari order selesai 100%'}
+              Daftar tagihan material B2B (otomatis dibuat saat BKK Cash-Out diajukan) &amp; approval Superadmin
             </p>
           </div>
         </div>
 
-        {/* Tab switcher: [Daftar Invoice (X)]  [+ Buat Invoice] */}
+        {/* Tab switcher: [Daftar Invoice (X)] */}
         <div className="flex items-center gap-1.5 bg-[#131517] p-1 rounded-md border border-[#24282C] self-start sm:self-auto">
           <Button
             size="xs"
-            variant={activeTab === 'list' ? 'primary' : 'ghost'}
+            variant="primary"
             onClick={() => setActiveTab('list')}
           >
             Daftar Invoice ({invoiceList.length})
-          </Button>
-          <Button
-            size="xs"
-            variant={activeTab === 'create' ? 'primary' : 'ghost'}
-            icon={Plus}
-            onClick={() => setActiveTab('create')}
-          >
-            Buat Invoice
           </Button>
         </div>
       </div>
@@ -985,10 +975,8 @@ export default function InvoicePage() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════════
-          VIEW 2 — BUAT INVOICE BARU (Clean, Balanced & Symmetrical 2-Column Console)
-         ════════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'create' && (
+      {/* Invoice creation is automatic upon BKK Cash-Out creation */}
+      {false && activeTab === 'create' && (
         <div className="space-y-4 max-w-5xl mx-auto">
           {/* Status Messages */}
           {createSuccessMsg && (
@@ -1055,29 +1043,30 @@ export default function InvoicePage() {
                       <label className="text-[11px] font-medium text-neutral-400">
                         Pilih Pesanan Selesai
                       </label>
-                      <Select
-                        value={selectedOrder ? `${selectedOrder.jurnalId}|${selectedOrder.nomorRO}` : ''}
-                        disabled={isLoadingAvailable}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (!val) {
-                            setSelectedOrder(null);
-                            return;
-                          }
-                          const [jId, ro] = val.split('|');
-                          const found = availableOrders.find((o) => o.jurnalId === jId && o.nomorRO === ro);
-                          if (found) handleSelectOrder(found);
-                        }}
-                        searchPlaceholder="Cari nomor RO, customer, volume..."
-                        className="rounded-xl text-xs font-medium bg-[#181B1E] border-[#2B3037] text-white"
-                      >
-                        <option value="">-- Pilih Pesanan Selesai --</option>
-                        {availableOrders.map((ord) => (
-                          <option key={`${ord.jurnalId}-${ord.nomorRO}`} value={`${ord.jurnalId}|${ord.nomorRO}`}>
-                            {ord.nomorRO} • {ord.customerName} ({ord.totalVolume} m³)
-                          </option>
-                        ))}
-                      </Select>
+                      <div className="relative">
+                        <select
+                          value={selectedOrder ? `${selectedOrder.jurnalId}|${selectedOrder.nomorRO}` : ''}
+                          disabled={isLoadingAvailable}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (!val) {
+                              setSelectedOrder(null);
+                              return;
+                            }
+                            const [jId, ro] = val.split('|');
+                            const found = availableOrders.find((o) => o.jurnalId === jId && o.nomorRO === ro);
+                            if (found) handleSelectOrder(found);
+                          }}
+                          className="w-full bg-[#181B1E] text-white text-xs font-medium rounded-xl px-3 py-2.5 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer truncate"
+                        >
+                          {availableOrders.map((ord) => (
+                            <option key={`${ord.jurnalId}-${ord.nomorRO}`} value={`${ord.jurnalId}|${ord.nomorRO}`}>
+                              {ord.nomorRO} • {ord.customerName} ({ord.totalVolume} m³)
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-neutral-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
 
                       {/* Quick Pills if multiple orders */}
                       {availableOrders.length > 1 && (

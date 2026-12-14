@@ -120,6 +120,50 @@ export function createApp({
     next();
   });
 
+  function inferMimeType(fileName, providedType) {
+    const cleanProvided = String(providedType || '').trim();
+    if (cleanProvided && cleanProvided !== 'application/octet-stream') return cleanProvided;
+    const ext = path.extname(String(fileName || '')).toLowerCase();
+    if (ext === '.pdf') return 'application/pdf';
+    if (ext === '.png') return 'image/png';
+    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+    if (ext === '.webp') return 'image/webp';
+    return cleanProvided || 'application/octet-stream';
+  }
+
+  function serveDocumentFile(res, doc, baseDir) {
+    if (!doc) {
+      throw new HttpError(404, 'Dokumen tidak ditemukan.');
+    }
+    const resolvedBase = path.resolve(baseDir);
+    const resolvedUploadsRoot = path.resolve(effectiveUploadsDir);
+    const candidateNames = [doc.fileName, doc.filePath ? path.basename(doc.filePath) : null].filter(Boolean);
+    let resolvedPath = null;
+    for (const name of candidateNames) {
+      const safeName = path.basename(name);
+      const full = path.resolve(resolvedBase, safeName);
+      if (full.startsWith(resolvedBase + path.sep) && fs.existsSync(full)) {
+        resolvedPath = full;
+        break;
+      }
+    }
+    if (!resolvedPath && doc.filePath) {
+      const rel = String(doc.filePath).replace(/^\/+uploads\/+/, '');
+      const full = path.resolve(resolvedUploadsRoot, rel);
+      if (full.startsWith(resolvedUploadsRoot + path.sep) && fs.existsSync(full)) {
+        resolvedPath = full;
+      }
+    }
+    if (!resolvedPath) {
+      throw new HttpError(404, 'Berkas fisik dokumen tidak ditemukan di server.');
+    }
+    const mimeType = inferMimeType(doc.originalName || doc.fileName, doc.fileType);
+    const safeDisplayName = path.basename(doc.originalName || doc.fileName || 'dokumen').replace(/["\r\n]/g, '_');
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `inline; filename="${safeDisplayName}"`);
+    return res.send(fs.readFileSync(resolvedPath));
+  }
+
   async function saveUploadedDocument(req, destDir, urlSubDir, prefix) {
     let originalName = 'lampiran.bin';
     let mimeType = 'application/octet-stream';
@@ -137,21 +181,24 @@ export function createApp({
         mimeType = file.type || mimeType;
         buf = Buffer.from(await file.arrayBuffer());
       }
-    } else if (req.body && req.body.fileDataBase64) {
+    } else if (req.body && (req.body.fileDataBase64 || req.body.fileBase64 || req.body.fileData)) {
+      const rawBase64 = req.body.fileDataBase64 || req.body.fileBase64 || req.body.fileData;
       originalName = path.basename(req.body.originalName || req.body.fileName || originalName);
       mimeType = req.body.fileType || mimeType;
       notes = String(req.body.notes || '');
-      buf = Buffer.from(String(req.body.fileDataBase64).replace(/^data:[^;]+;base64,/, ''), 'base64');
+      buf = Buffer.from(String(rawBase64).replace(/^data:[^;]+;base64,/, ''), 'base64');
     }
 
     if (!buf || buf.length === 0) {
       throw new HttpError(400, 'File lampiran wajib dipilih.');
     }
 
+    mimeType = inferMimeType(originalName, mimeType);
     fs.mkdirSync(destDir, { recursive: true });
     const ext = path.extname(originalName).slice(0, 12);
     const storedName = `${prefix}-${req.params.id || 'doc'}-${Date.now()}${ext}`;
-    fs.writeFileSync(path.join(destDir, storedName), buf);
+    const storedFullPath = path.join(destDir, storedName);
+    fs.writeFileSync(storedFullPath, buf);
     return {
       fileName: storedName,
       originalName,
@@ -159,6 +206,7 @@ export function createApp({
       fileSize: buf.length,
       fileType: mimeType,
       notes,
+      _diskPath: storedFullPath,
     };
   }
 
@@ -1571,6 +1619,9 @@ export function createApp({
   // ==========================================
   // BKK (CASH OUT) ROUTES
   // ==========================================
+  const withBkkDocUrls = (docs = []) =>
+    docs.map((d) => ({ ...d, fileUrl: `/api/bkk/documents/file/${d.id}` }));
+
   const formatBkkForFrontend = (b) => {
     const lines = b.lines || [];
     const rootLines = lines.filter((l) => l.parentRoMaterialId === null || l.parentRoMaterialId === undefined);
@@ -1583,6 +1634,7 @@ export function createApp({
       totalVolume > 0 && totalBruto > 0
         ? Math.round(totalBruto / totalVolume)
         : Number(displayLines[0]?.hargaSatuan || 0);
+    const docs = withBkkDocUrls(b.documents || []);
 
     return {
       ...b,
@@ -1611,7 +1663,10 @@ export function createApp({
       supplierNoRekening: b.supplierNoRekening,
       supplierRekeningAtasNama: b.supplierRekeningAtasNama,
       supplierTelepon: b.supplierTelepon,
-      documents: b.documents || [],
+      documents: docs,
+      latestDocument: docs[0] || null,
+      documentCount: docs.length,
+      hasSignedDocument: docs.length > 0,
       auditLogs: b.auditLogs || [],
       lines,
       journals: b.journals || [],
@@ -1724,47 +1779,63 @@ export function createApp({
     res.json(rows);
   });
 
+  app.get('/api/bkk/documents/file/:docId', (req, res) => {
+    const doc = db.prepare('SELECT * FROM bkk_documents WHERE id = ?').get(Number(req.params.docId));
+    return serveDocumentFile(res, doc, effectiveBkkUploadsDir);
+  });
+
   app.get('/api/bkk/:id/documents', (req, res) => {
     const rows = db.prepare('SELECT * FROM bkk_documents WHERE bkkId = ? ORDER BY version DESC, id DESC').all(Number(req.params.id));
-    res.json(rows);
+    res.json(withBkkDocUrls(rows));
   });
 
   app.post('/api/bkk/:id/documents', asyncRoute(async (req, res) => {
     const fileMeta = await saveUploadedDocument(req, effectiveBkkUploadsDir, 'bkk', 'BKK');
-    const doc = bkkService.addBkkDocument(db, req.user, req.params.id, fileMeta);
-    res.status(201).json({ success: true, data: doc });
+    try {
+      const doc = bkkService.addBkkDocument(db, req.user, req.params.id, fileMeta);
+      res.status(201).json({ success: true, data: { ...doc, fileUrl: `/api/bkk/documents/file/${doc.id}` } });
+    } catch (err) {
+      if (fileMeta._diskPath && fs.existsSync(fileMeta._diskPath)) {
+        try { fs.unlinkSync(fileMeta._diskPath); } catch {}
+      }
+      throw err;
+    }
   }));
 
-  app.delete('/api/bkk/:id', (req, res) => {
-    const b = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(req.params.id));
-    if (!b) return res.status(404).json({ success: false, message: 'BKK tidak ditemukan.' });
-    if (b.status === 'APPROVED') {
-      return res.status(400).json({ success: false, message: 'BKK LUNAS/APPROVED tidak dapat dihapus.' });
-    }
-    const updated = bkkService.withdrawBkk(db, req.user, b.id, 'Dihapus oleh pengguna');
-    res.json({ success: true, message: 'BKK berhasil dibatalkan / ditarik.', data: updated });
+  app.delete('/api/bkk/:id', requireSuperAdmin, (req, res) => {
+    const deleted = bkkService.hardDeleteBkk(db, req.user, req.params.id);
+    res.json({ success: true, message: 'BKK berhasil dihapus permanen.', data: deleted });
   });
 
   // ==========================================
   // INVOICE ROUTES
   // ==========================================
-  const formatInvoiceForFrontend = (inv) => ({
-    ...inv,
-    nomorInvoice: inv.nomorInvoice,
-    amount: inv.totalTagihan !== undefined ? inv.totalTagihan : inv.amount,
-    subtotalJasa: inv.totalDpp !== undefined ? inv.totalDpp : inv.subtotalJasa,
-    dpp: inv.totalDpp !== undefined ? inv.totalDpp : inv.dpp,
-    ppn: inv.totalPpn !== undefined ? inv.totalPpn : inv.ppn,
-    pph: inv.totalPph !== undefined ? inv.totalPph : inv.pph,
-    volume: inv.totalVolume !== undefined ? inv.totalVolume : inv.volume,
-    perusahaan: inv.customerNama || inv.perusahaan,
-    customerAddress: inv.customerAlamat,
-    statusBayar: inv.statusBayar || (inv.status === 'APPROVED' ? 'Lunas' : 'Belum Dibayar'),
-    status: String(inv.status || 'PENDING').toLowerCase(),
-    documents: inv.documents || [],
-    auditLogs: inv.auditLogs || [],
-    lines: inv.lines || [],
-  });
+  const withInvoiceDocUrls = (docs = []) =>
+    docs.map((d) => ({ ...d, fileUrl: `/api/invoices/documents/file/${d.id}` }));
+
+  const formatInvoiceForFrontend = (inv) => {
+    const docs = withInvoiceDocUrls(inv.documents || []);
+    return {
+      ...inv,
+      nomorInvoice: inv.nomorInvoice,
+      amount: inv.totalTagihan !== undefined ? inv.totalTagihan : inv.amount,
+      subtotalJasa: inv.totalDpp !== undefined ? inv.totalDpp : inv.subtotalJasa,
+      dpp: inv.totalDpp !== undefined ? inv.totalDpp : inv.dpp,
+      ppn: inv.totalPpn !== undefined ? inv.totalPpn : inv.ppn,
+      pph: inv.totalPph !== undefined ? inv.totalPph : inv.pph,
+      volume: inv.totalVolume !== undefined ? inv.totalVolume : inv.volume,
+      perusahaan: inv.customerNama || inv.perusahaan,
+      customerAddress: inv.customerAlamat,
+      statusBayar: inv.statusBayar || (inv.status === 'APPROVED' ? 'Lunas' : 'Belum Dibayar'),
+      status: String(inv.status || 'PENDING').toLowerCase(),
+      documents: docs,
+      latestDocument: docs[0] || null,
+      documentCount: docs.length,
+      hasSignedDocument: docs.length > 0,
+      auditLogs: inv.auditLogs || [],
+      lines: inv.lines || [],
+    };
+  };
 
   app.get('/api/invoice/available-jurnals', (req, res) => {
     res.json(invoiceService.listAvailableJurnalsForInvoice(db, req.query.roId || null));
@@ -1864,8 +1935,8 @@ export function createApp({
   });
 
   const handleInvoicePrintData = (req, res) => {
-    const inv = invoiceService.getInvoiceDetail(db, req.params.id);
-    res.json({ success: true, invoice: formatInvoiceForFrontend(inv) });
+    const printData = invoiceService.getInvoicePrintData(db, req.params.id);
+    res.json({ success: true, data: printData, invoice: printData });
   };
 
   app.get('/api/invoices/:id/print-data', handleInvoicePrintData);
@@ -1883,21 +1954,34 @@ export function createApp({
     res.json(rows);
   });
 
+  const serveInvoiceDocumentFile = (req, res) => {
+    const doc = db.prepare('SELECT * FROM invoice_documents WHERE id = ?').get(Number(req.params.docId));
+    return serveDocumentFile(res, doc, effectiveInvUploadsDir);
+  };
+
+  app.get('/api/invoices/documents/file/:docId', serveInvoiceDocumentFile);
+  app.get('/api/invoice/documents/file/:docId', serveInvoiceDocumentFile);
+
   app.get('/api/invoices/:id/documents', (req, res) => {
     const rows = db.prepare('SELECT * FROM invoice_documents WHERE invoiceId = ? ORDER BY version DESC, id DESC').all(Number(req.params.id));
-    res.json(rows);
+    res.json(withInvoiceDocUrls(rows));
   });
 
-  app.post('/api/invoice/:id/documents', asyncRoute(async (req, res) => {
+  const handleUploadInvoiceDocument = asyncRoute(async (req, res) => {
     const fileMeta = await saveUploadedDocument(req, effectiveInvUploadsDir, 'invoices', 'INV');
-    const doc = invoiceService.addInvoiceDocument(db, req.user, req.params.id, fileMeta);
-    res.status(201).json({ success: true, data: doc });
-  }));
-  app.post('/api/invoices/:id/documents', asyncRoute(async (req, res) => {
-    const fileMeta = await saveUploadedDocument(req, effectiveInvUploadsDir, 'invoices', 'INV');
-    const doc = invoiceService.addInvoiceDocument(db, req.user, req.params.id, fileMeta);
-    res.status(201).json({ success: true, data: doc });
-  }));
+    try {
+      const doc = invoiceService.addInvoiceDocument(db, req.user, req.params.id, fileMeta);
+      res.status(201).json({ success: true, data: { ...doc, fileUrl: `/api/invoices/documents/file/${doc.id}` } });
+    } catch (err) {
+      if (fileMeta._diskPath && fs.existsSync(fileMeta._diskPath)) {
+        try { fs.unlinkSync(fileMeta._diskPath); } catch {}
+      }
+      throw err;
+    }
+  });
+
+  app.post('/api/invoice/:id/documents', handleUploadInvoiceDocument);
+  app.post('/api/invoices/:id/documents', handleUploadInvoiceDocument);
 
   app.delete('/api/invoices/:id', (req, res) => {
     const inv = db.prepare('SELECT * FROM invoice WHERE id = ?').get(Number(req.params.id));

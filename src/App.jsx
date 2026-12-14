@@ -152,6 +152,7 @@ export default function App() {
                   <Route path="rekapan" element={<RekapanPage />} />
                   <Route path="bkk" element={<BkkPage />} />
                   <Route path="invoices" element={<InvoicePage />} />
+                  <Route path="invoice" element={<Navigate to="/invoices" replace />} />
                   {/* Laporan Routes strictly for Super Admin */}
                   <Route
                     path="laporan"

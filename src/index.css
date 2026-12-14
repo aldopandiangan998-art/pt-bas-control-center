@@ -2366,5 +2366,121 @@ input[type="checkbox"]:disabled {
   border-color: #F4511E !important;
 }
 
+/* ==========================================================================
+   MULTI-PAGE INVOICE & BKK PRINT LAYOUT (A4 Portrait & Landscape)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@page invoice_portrait {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@page invoice_landscape {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  :root,
+  html,
+  html[data-theme],
+  [data-theme],
+  body {
+    --bg-base: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --color-base-100: #ffffff !important;
+    --color-base-200: #ffffff !important;
+    --color-base-300: #ffffff !important;
+    --color-base-content: #000000 !important;
+    color-scheme: light !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .bkk-print-modal-overlay {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .bkk-print-modal-container {
+    background: #ffffff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .bkk-modal-action-bar {
+    display: none !important;
+  }
+
+  .bkk-print-modal-body {
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .invoice-print-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  .invoice-page-portrait {
+    page: invoice_portrait;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .invoice-page-landscape {
+    page: invoice_landscape;
+    break-before: page;
+    page-break-before: always;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .invoice-page-last {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  .jurnal-sj-table thead {
+    display: table-header-group;
+  }
+
+  .jurnal-sj-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 
 

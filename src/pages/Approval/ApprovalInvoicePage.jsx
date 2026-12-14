@@ -96,7 +96,8 @@ export default function ApprovalInvoicePage() {
   // Status helper functions
   const isPendingStatus = (inv) => {
     const s = String(inv?.status || '').toLowerCase().trim();
-    return s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending';
+    const hasDoc = Boolean(inv?.hasSignedDocument || inv?.latestDocument || (Array.isArray(inv?.documents) && inv.documents.length > 0));
+    return (s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending') && hasDoc;
   };
   const isVerificationStatus = (inv) => {
     const s = String(inv?.status || '').toLowerCase().trim();
@@ -112,7 +113,7 @@ export default function ApprovalInvoicePage() {
   };
   const isPaidStatus = (inv) => {
     const s = String(inv?.status || '').toLowerCase().trim();
-    return s === 'paid' || inv?.statusBayar === 'Lunas';
+    return s === 'paid' || String(inv?.statusBayar || '').toLowerCase().trim() === 'lunas';
   };
   const isApprovedStatus = (inv) => {
     const s = String(inv?.status || '').toLowerCase().trim();
@@ -870,7 +871,7 @@ export default function ApprovalInvoicePage() {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#16191D] hover:bg-[#20242A] text-blue-300 border border-blue-500/30 text-xs font-mono transition-colors cursor-pointer"
                       >
-                        {tr('Unggah TTD', 'Upload Signed Doc')}
+                        {item.hasSignedDocument ? tr('Lihat Berkas', 'View File') : tr('Unggah TTD', 'Upload Signed Doc')}
                       </button>
                     )}
                   </div>
@@ -1120,8 +1121,8 @@ export default function ApprovalInvoicePage() {
           onClose={() => setWorkflowModalItem(null)}
           invoiceItem={workflowModalItem}
           initialTab={workflowModalTab}
-          onOpenPrintModal={() => {
-            const item = workflowModalItem;
+          onOpenPrintModal={(inv) => {
+            const item = inv && inv.id ? inv : workflowModalItem;
             setWorkflowModalItem(null);
             setPrintModalItem(item);
           }}

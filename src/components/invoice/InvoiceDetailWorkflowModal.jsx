@@ -238,18 +238,14 @@ export default function InvoiceDetailWorkflowModal({
         throw new Error(uploadRes?.message || tr('Gagal mengunggah dokumen.', 'Failed to upload document.'));
       }
 
-<<<<<<< HEAD
       if (autoSubmit) {
         const submitRes = await submitInvoiceDocumentForVerification(invoiceItem.id);
         if (submitRes?.success) {
-          addToast(tr('Dokumen fisik berhasil diunggah & diajukan ke Superadmin!', 'Signed document uploaded & submitted to Super Admin!'), 'success');
+          addToast(tr('Dokumen fisik bertanda tangan berhasil diunggah & diajukan untuk Approval Super Admin!', 'Signed physical document uploaded & submitted for Super Admin Approval!'), 'success');
         }
       } else {
         addToast(tr('Dokumen berhasil disimpan sebagai draf.', 'Document saved as draft.'), 'success');
       }
-=======
-      addToast('Dokumen fisik bertanda tangan berhasil diunggah & diajukan untuk Approval Super Admin!', 'success');
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
 
       setSelectedFile(null);
       setFileBase64('');
@@ -332,29 +328,13 @@ export default function InvoiceDetailWorkflowModal({
               {tr('Alur Bisnis Faktur Invoice PT BAS', 'PT BAS Invoice Business Workflow')}
             </span>
             <span className="text-[#F4511E] font-bold">
-<<<<<<< HEAD
-              {isPaid
-                ? tr('Tahap 6/6: LUNAS', 'Stage 6/6: PAID')
-                : isPendingVerification
-                ? tr('Tahap 5/6: Menunggu Verifikasi', 'Stage 5/6: Pending Verification')
-                : isRevisionRequired
-                ? tr('Tahap 4/6: Perlu Revisi TTD', 'Stage 4/6: Signature Revision Needed')
-                : isApproved
-                ? documents.length > 0
-                  ? tr('Tahap 4/6: Siap Diajukan', 'Stage 4/6: Ready to Submit')
-                  : tr('Tahap 3/6: Cetak & TTD Fisik', 'Stage 3/6: Print & Physical Sign')
-                : isRejected
-                ? tr('Pengajuan Ditolak', 'Submission Rejected')
-                : tr('Tahap 1/6: Menunggu Approval', 'Stage 1/6: Pending Approval')}
-=======
               {isRejected
-                ? 'Pengajuan Ditolak'
+                ? tr('Pengajuan Ditolak', 'Submission Rejected')
                 : isApproved || isPaid
-                  ? 'Tahap 4/4: Disetujui & LUNAS'
-                  : hasSignedDoc
-                    ? 'Tahap 4/4: Menunggu Approval Super Admin'
-                    : 'Tahap 2-3/4: Cetak & Unggah Berkas TTD'}
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                ? tr('Tahap 4/4: Disetujui & LUNAS', 'Stage 4/4: Approved & PAID')
+                : hasSignedDoc
+                ? tr('Tahap 4/4: Menunggu Approval Super Admin', 'Stage 4/4: Pending Super Admin Approval')
+                : tr('Tahap 2-3/4: Cetak & Unggah Berkas TTD', 'Stage 2-3/4: Print & Upload Signed Doc')}
             </span>
           </div>
 
@@ -362,13 +342,8 @@ export default function InvoiceDetailWorkflowModal({
             {/* Step 1: Pembuatan */}
             <div className="p-2.5 rounded-xl border transition-all text-xs bg-[#181B1E] border-emerald-500/40 text-emerald-300">
               <div className="flex items-center gap-1.5 font-bold mb-1">
-<<<<<<< HEAD
-                <CheckCircle2 className={`w-3.5 h-3.5 ${currentStep > 1 ? 'text-[#F4511E]' : 'text-[#F4511E]'} shrink-0`} />
-                <span>{tr('1. Pembuatan', '1. Creation')}</span>
-=======
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>1. Pembuatan</span>
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                <span>{tr('1. Pembuatan', '1. Creation')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
                 {tr('Order 100% selesai dikirim', 'Order 100% delivered')}
@@ -385,46 +360,12 @@ export default function InvoiceDetailWorkflowModal({
                 }`}
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
-<<<<<<< HEAD
-                {isRejected ? (
-                  <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                ) : currentStep > 2 ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F4511E]" />
-                ) : (
-                  <Lock className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
-                )}
-                <span>2. Approval</span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-sans">
-                {tr('Otorisasi oleh Direksi', 'Authorization by Directors')}
-              </p>
-            </div>
-
-            {/* Step 3: Cetak Dokumen A4 */}
-            <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                currentStep === 3
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : currentStep > 3
-                  ? 'bg-[#181B1E] border-neutral-700/60 text-neutral-200'
-                  : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold mb-1">
-                {currentStep > 3 ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F4511E]" />
-                ) : (
-                  <Printer className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
-                )}
-                <span>{tr('3. Cetak & TTD', '3. Print & Sign')}</span>
-=======
                 {currentStep > 2 ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
                   <Printer className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>2. Cetak &amp; TTD</span>
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                <span>{tr('2. Cetak & TTD', '2. Print & Sign')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
                 {tr('Cetak fisik & tanda tangan', 'Physical print & signature')}
@@ -446,17 +387,10 @@ export default function InvoiceDetailWorkflowModal({
                 ) : (
                   <Upload className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-<<<<<<< HEAD
-                <span>{tr('4. Unggah', '4. Upload')}</span>
+                <span>{tr('3. Unggah Berkas', '3. Upload File')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                {isRevisionRequired ? tr('Revisi scan bertanda tangan', 'Revise signed scan') : tr('Unggah berkas bertanda tangan', 'Upload signed document')}
-=======
-                <span>3. Unggah Berkas</span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-sans">
-                Unggah berkas bertanda tangan
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                {tr('Unggah berkas bertanda tangan', 'Upload signed document')}
               </p>
             </div>
 
@@ -481,34 +415,10 @@ export default function InvoiceDetailWorkflowModal({
                 ) : (
                   <Lock className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
                 )}
-<<<<<<< HEAD
-                <span>{tr('5. Verifikasi', '5. Verification')}</span>
+                <span>{tr('4. Approval & Lunas', '4. Approval & Paid')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                {tr('Super Admin audit keabsahan', 'Super Admin validity audit')}
-              </p>
-            </div>
-
-            {/* Step 6: LUNAS */}
-            <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                isPaid
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold mb-1">
-                <CheckCircle2 className={`w-3.5 h-3.5 ${isPaid ? 'text-[#F4511E]' : 'text-neutral-500'} shrink-0`} />
-                <span>{tr('6. Lunas', '6. Paid')}</span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-sans">
-                {isPaid ? tr('Status Sah & Selesai', 'Valid & Completed') : tr('Menunggu Pelunasan', 'Awaiting Payment')}
-=======
-                <span>4. Approval &amp; Lunas</span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-sans">
-                Otorisasi Super Admin &amp; pelunasan
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                {tr('Otorisasi Super Admin & pelunasan', 'Super Admin authorization & settlement')}
               </p>
             </div>
           </div>
@@ -769,21 +679,12 @@ export default function InvoiceDetailWorkflowModal({
                   {isPaid
                     ? tr('LUNAS (TERVERIFIKASI SAH)', 'PAID (VERIFIED)')
                     : isPendingVerification
-<<<<<<< HEAD
                     ? tr('MENUNGGU VERIFIKASI SUPERADMIN', 'PENDING SUPER ADMIN VERIFICATION')
                     : isRevisionRequired
                     ? tr('PERLU REVISI DOKUMEN TTD', 'SIGNATURE REVISION REQUIRED')
                     : isApproved
                     ? tr('DISETUJUI (SIAP CETAK & TTD)', 'APPROVED (READY TO PRINT & SIGN)')
                     : tr('MENUNGGU APPROVAL', 'PENDING APPROVAL')}
-=======
-                      ? 'MENUNGGU VERIFIKASI SUPERADMIN'
-                      : isRevisionRequired
-                        ? 'PERLU REVISI DOKUMEN TTD'
-                        : isApproved
-                          ? 'DISETUJUI (SIAP CETAK & TTD)'
-                          : 'MENUNGGU APPROVAL'}
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
                 </span>
               </div>
 
@@ -826,15 +727,9 @@ export default function InvoiceDetailWorkflowModal({
                 size="sm"
                 variant="primary"
                 icon={Printer}
-<<<<<<< HEAD
-                onClick={onOpenPrintModal}
-                disabled={isPendingApproval}
-                title={isPendingApproval ? tr('Invoice harus disetujui Superadmin terlebih dahulu', 'Invoice must be approved by Super Admin first') : tr('Buka dialog cetak', 'Open print dialog')}
-=======
                 onClick={() => onOpenPrintModal && onOpenPrintModal(invoiceItem)}
                 disabled={!canPrintInvoice}
-                title={canPrintInvoice ? 'Buka dialog cetak' : 'Invoice ditolak atau ditarik tidak dapat dicetak'}
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                title={canPrintInvoice ? tr('Buka dialog cetak', 'Open print dialog') : tr('Invoice ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')}
               >
                 {tr('Cetak Faktur', 'Print Invoice')}
               </Button>
@@ -943,36 +838,6 @@ export default function InvoiceDetailWorkflowModal({
                   </div>
                 </div>
 
-<<<<<<< HEAD
-                {/* Inline Preview if Image */}
-                {latestDocument.fileType?.startsWith('image/') && (
-                  <div className="rounded-lg overflow-hidden border border-[#2A2E34] bg-black/50 max-h-96 flex items-center justify-center p-2">
-                    <img
-                      src={latestDocument.fileUrl}
-                      alt={tr('Pratinjau Dokumen Bertanda Tangan', 'Signed Document Preview')}
-                      className="max-h-80 object-contain rounded"
-                    />
-                  </div>
-                )}
-
-                {/* PDF Notice */}
-                {latestDocument.fileType?.includes('pdf') && (
-                  <div className="p-3 bg-[#16191D] rounded-lg border border-[#24282E] flex items-center justify-between text-xs font-mono text-neutral-300">
-                    <span className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-neutral-400" />
-                      {tr('Berkas PDF Terverifikasi', 'Verified PDF File')} ({((latestDocument.fileSize || 0) / 1024).toFixed(1)} KB)
-                    </span>
-                    <a
-                      href={latestDocument.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#F4511E] hover:underline font-bold"
-                    >
-                      {tr('Buka Dokumen PDF', 'Open PDF Document')} &rarr;
-                    </a>
-                  </div>
-                )}
-=======
                 {/* Inline Preview (PDF & Image) */}
                 <DocumentPreviewPanel
                   doc={latestDocument}
@@ -980,7 +845,6 @@ export default function InvoiceDetailWorkflowModal({
                   heightClass="h-[450px]"
                   maxImageHeightClass="max-h-[420px]"
                 />
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
 
                 {/* Superadmin Decision Actions */}
                 {isSuperAdmin && isPendingVerification && (
@@ -1054,13 +918,7 @@ export default function InvoiceDetailWorkflowModal({
                 <FileText className="w-8 h-8 text-neutral-600 mx-auto mb-2" />
                 <div>{tr('Belum ada dokumen fisik bertanda tangan yang diunggah.', 'No signed physical document has been uploaded yet.')}</div>
                 <div className="text-[11px] text-neutral-500">
-<<<<<<< HEAD
-                  {isApproved
-                    ? tr('Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini.', 'Please print the invoice, collect physical signatures, and upload below.')
-                    : tr('Faktur harus disetujui Superadmin terlebih dahulu sebelum proses penandatanganan fisik.', 'Invoice must be approved by Super Admin first before physical signing.')}
-=======
-                  Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini untuk mengajukan Approval Super Admin.
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                  {tr('Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini untuk mengajukan Approval Super Admin.', 'Please print the invoice, collect physical signatures, and upload below to submit for Super Admin Approval.')}
                 </div>
               </div>
             )}
@@ -1099,27 +957,12 @@ export default function InvoiceDetailWorkflowModal({
                       <div className="flex items-center gap-2 justify-end pt-1">
                         <Button
                           size="sm"
-<<<<<<< HEAD
-                          variant="ghost"
-                          onClick={() => handleUploadDocument(false)}
-                          disabled={isUploading}
-                        >
-                          {tr('Simpan Draf Dokumen', 'Save Document Draft')}
-                        </Button>
-                        <Button
-                          size="sm"
-=======
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
                           variant="primary"
                           icon={Upload}
                           onClick={() => handleUploadDocument(true)}
                           disabled={isUploading}
                         >
-<<<<<<< HEAD
-                          {tr('Unggah & Ajukan ke Superadmin', 'Upload & Submit to Super Admin')}
-=======
-                          {isUploading ? 'Mengunggah...' : 'Unggah & Ajukan Approval'}
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                          {isUploading ? tr('Mengunggah...', 'Uploading...') : tr('Unggah & Ajukan Approval', 'Upload & Submit Approval')}
                         </Button>
                       </div>
                     </div>
@@ -1205,20 +1048,11 @@ export default function InvoiceDetailWorkflowModal({
                       >
                         {doc.status}
                       </span>
-<<<<<<< HEAD
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-400 hover:text-white transition-colors"
-                        title={tr('Unduh / Lihat Berkas', 'Download / View File')}
-=======
                       <button
                         type="button"
                         onClick={() => openAuthenticatedDocument(doc, 'invoice')}
                         className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-400 hover:text-white transition-colors cursor-pointer"
-                        title="Unduh / Lihat Berkas"
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                        title={tr('Unduh / Lihat Berkas', 'Download / View File')}
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </button>

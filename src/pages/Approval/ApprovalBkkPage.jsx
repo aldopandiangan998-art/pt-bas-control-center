@@ -35,12 +35,8 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatVolume, formatDate } from '../../utils/formatters';
-<<<<<<< HEAD
-import { Button, Badge, Card, Modal, Select } from '../../components/ui';
-=======
 import { openAuthenticatedDocument } from '../../utils/documentPreview';
-import { Button, Badge, Card, Modal } from '../../components/ui';
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+import { Button, Badge, Card, Modal, Select } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
 import BkkDetailWorkflowModal from '../../components/bkk/BkkDetailWorkflowModal';
 
@@ -883,13 +879,8 @@ export default function ApprovalBkkPage() {
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#F4511E]/20 hover:bg-[#F4511E]/30 text-orange-200 hover:text-white border border-[#F4511E]/40 transition-colors w-fit shrink-0 cursor-pointer"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
-<<<<<<< HEAD
                                 <span>{tr('Lihat Berkas PDF', 'View PDF File')}</span>
-                              </a>
-=======
-                                <span>Lihat Berkas</span>
                               </button>
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
                             )}
                           </div>
                         </div>

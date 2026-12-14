@@ -871,11 +871,7 @@ export default function ApprovalInvoicePage() {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#16191D] hover:bg-[#20242A] text-blue-300 border border-blue-500/30 text-xs font-mono transition-colors cursor-pointer"
                       >
-<<<<<<< HEAD
-                        {tr('Unggah TTD', 'Upload Signed Doc')}
-=======
-                        {item.hasSignedDocument ? 'Lihat Berkas' : 'Unggah TTD'}
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
+                        {item.hasSignedDocument ? tr('Lihat Berkas', 'View File') : tr('Unggah TTD', 'Upload Signed Doc')}
                       </button>
                     )}
                   </div>

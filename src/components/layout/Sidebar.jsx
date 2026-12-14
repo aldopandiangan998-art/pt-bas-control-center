@@ -90,12 +90,8 @@ export default function Sidebar() {
     if (!isSuperAdmin || !bkkList) return 0;
     return bkkList.filter((b) => {
       const s = String(b.status || '').toLowerCase();
-<<<<<<< HEAD
-      return s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
-=======
       const hasDoc = Boolean(b?.hasSignedDocument || b?.latestDocument || (Array.isArray(b?.documents) && b.documents.length > 0));
       return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
     }).length;
   }, [bkkList, isSuperAdmin]);
 
@@ -104,12 +100,8 @@ export default function Sidebar() {
     if (!isSuperAdmin || !invoiceList) return 0;
     return invoiceList.filter((inv) => {
       const s = (inv.status || '').toLowerCase();
-<<<<<<< HEAD
-      return s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
-=======
       const hasDoc = Boolean(inv?.hasSignedDocument || inv?.latestDocument || (Array.isArray(inv?.documents) && inv.documents.length > 0));
       return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
->>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
     }).length;
   }, [invoiceList, isSuperAdmin]);
 

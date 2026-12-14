@@ -1651,6 +1651,7 @@ test('Allow GIs after RO target volume is fulfilled (SELESAI RO) and calculate B
   }
 });
 
+<<<<<<< HEAD
 test('Expiry tier classification (H-7, H-3, H-1, H-0, EXPIRED) & RO TOP due date resolver', () => {
   assert.equal(classifyExpiryTier('2026-12-09', '2026-12-10').tier, 'EXPIRED');
   assert.equal(classifyExpiryTier('2026-12-10', '2026-12-10').tier, 'H-0');
@@ -1801,6 +1802,9 @@ test('Per-user Notifications (Admin & Multi-SuperAdmin) + Activity & Expiry Cale
 });
 
 test('Calendar GI creation, Jurnal LOCK detail entry, and Jurnal UNLOCK detail removal', async () => {
+=======
+test('BKK DITARIK excluded from GET /api/bkk by default & Super Admin hard-deletes PENDING/DITOLAK/DITARIK only', async () => {
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
   const h = createTempHarness();
   try {
     const sa = await h.login('superadmin@ptbas.co.id', 'superadmin123');
@@ -1812,13 +1816,17 @@ test('Calendar GI creation, Jurnal LOCK detail entry, and Jurnal UNLOCK detail r
       body: { items: [{ materialId: 'mat-8', hargaBeliDefault: 50000 }], replaceFull: false },
     });
 
+<<<<<<< HEAD
     const todayWib = getWibDate();
+=======
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
     const roRes = await h.req('/api/pre-orders', {
       method: 'POST',
       token: adm.token,
       body: {
         customerId: 1,
         supplierId: 1,
+<<<<<<< HEAD
         tanggalRO: todayWib,
         tanggalMulaiKontrak: todayWib,
         top: todayWib,
@@ -1826,28 +1834,46 @@ test('Calendar GI creation, Jurnal LOCK detail entry, and Jurnal UNLOCK detail r
         bentukMuatan: 'CURAH',
         jenisWajibPajak: 'PKP',
         items: [{ materialId: 'mat-8', kuantitas: 50, hargaBeli: 50000, hargaJual: 70000 }],
+=======
+        tanggalRO: '2026-11-10',
+        tanggalMulaiKontrak: '2026-11-10',
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 100, hargaBeli: 50000, hargaJual: 70000 }],
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
       },
     });
     assert.equal(roRes.status, 201);
     const roId = roRes.data.data.id;
     await h.req(`/api/pre-orders/${roId}/approve`, { method: 'PATCH', token: sa.token });
 
+<<<<<<< HEAD
     // 1. Create Surat Jalan (GI) -> GI creation immediately appears in calendar, locked journal summary does NOT yet exist
+=======
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
     const giRes = await h.req('/api/surat-jalan', {
       method: 'POST',
       token: adm.token,
       body: {
         preOrderId: roId,
         materialId: 'mat-8',
+<<<<<<< HEAD
         tanggalJadwal: todayWib,
         waktu: '08:00',
         nopol: 'L 7711 BAS',
+=======
+        tanggalJadwal: '2026-11-12',
+        waktu: '08:00',
+        nopol: 'W 9821 UB',
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
         panjangCm: 650,
         lebarCm: 250,
         tinggiCm: 200,
       },
     });
     assert.equal(giRes.status, 201);
+<<<<<<< HEAD
     const giId = giRes.data.data.id;
     const jurnalId = giRes.data.data.jurnalId;
 
@@ -1917,56 +1943,7 @@ test('Calendar GI creation, Jurnal LOCK detail entry, and Jurnal UNLOCK detail r
     const topNotif = saNotifs.data.data[0];
     assert.ok(topNotif, 'Expected top notification');
     assert.notEqual(topNotif.category, 'EXPIRY', 'Newest timed notification must appear above midnight EXPIRED alerts');
-  } finally {
-    await h.close();
-  }
-});
-
-test('BKK DITARIK excluded from GET /api/bkk by default & Super Admin hard-deletes PENDING/DITOLAK/DITARIK only', async () => {
-  const h = createTempHarness();
-  try {
-    const sa = await h.login('superadmin@ptbas.co.id', 'superadmin123');
-    const adm = await h.login('admin@ptbas.co.id', 'admin123');
-
-    await h.req('/api/master/suppliers/1/materials', {
-      method: 'POST',
-      token: sa.token,
-      body: { items: [{ materialId: 'mat-8', hargaBeliDefault: 50000 }], replaceFull: false },
-    });
-
-    const roRes = await h.req('/api/pre-orders', {
-      method: 'POST',
-      token: adm.token,
-      body: {
-        customerId: 1,
-        supplierId: 1,
-        tanggalRO: '2026-11-10',
-        tanggalMulaiKontrak: '2026-11-10',
-        jenisRO: 'MATERIAL SAJA',
-        bentukMuatan: 'CURAH',
-        jenisWajibPajak: 'PKP',
-        items: [{ materialId: 'mat-8', kuantitas: 100, hargaBeli: 50000, hargaJual: 70000 }],
-      },
-    });
-    assert.equal(roRes.status, 201);
-    const roId = roRes.data.data.id;
-    await h.req(`/api/pre-orders/${roId}/approve`, { method: 'PATCH', token: sa.token });
-
-    const giRes = await h.req('/api/surat-jalan', {
-      method: 'POST',
-      token: adm.token,
-      body: {
-        preOrderId: roId,
-        materialId: 'mat-8',
-        tanggalJadwal: '2026-11-12',
-        waktu: '08:00',
-        nopol: 'W 9821 UB',
-        panjangCm: 650,
-        lebarCm: 250,
-        tinggiCm: 200,
-      },
-    });
-    assert.equal(giRes.status, 201);
+=======
     const jurnalId = giRes.data.data.jurnalId;
     await h.req(`/api/jurnal-gi/${jurnalId}/lock`, { method: 'PUT', token: adm.token });
 
@@ -2092,11 +2069,13 @@ test('BKK DITARIK excluded from GET /api/bkk by default & Super Admin hard-delet
     const trgInv = h.db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_no_delete_invoice'").get();
     assert.ok(trgBkk, 'trg_no_delete_bkk should be restored');
     assert.ok(trgInv, 'trg_no_delete_invoice should be restored');
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
   } finally {
     await h.close();
   }
 });
 
+<<<<<<< HEAD
 test('Realtime SSE /api/notifications/stream pushes newest notification first immediately on mutation', async () => {
   const h = createTempHarness();
   let reqSocket = null;
@@ -2170,11 +2149,22 @@ test('Realtime SSE /api/notifications/stream pushes newest notification first im
     // 2. Mutation by Admin immediately triggers pushed SSE update to SuperAdmin with newest item on top
     const todayWib = getWibDate();
     const createRo = await h.req('/api/pre-orders', {
+=======
+test('BKK & Invoice document upload lock after submission and authenticated file preview', async () => {
+  const h = createTempHarness();
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'admin123');
+    const adm = await h.login('admin@ptbas.co.id', 'admin123');
+
+    // Create & approve RO, record GI, lock Jurnal, submit BKK (auto-generates Invoice)
+    const roRes = await h.req('/api/ro', {
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
       method: 'POST',
       token: adm.token,
       body: {
         customerId: 1,
         supplierId: 1,
+<<<<<<< HEAD
         tanggalRO: todayWib,
         tanggalMulaiKontrak: todayWib,
         top: todayWib,
@@ -2195,23 +2185,7 @@ test('Realtime SSE /api/notifications/stream pushes newest notification first im
   } finally {
     if (resSocket) resSocket.destroy();
     if (reqSocket) reqSocket.destroy();
-    await h.close();
-  }
-});
-
-test('BKK & Invoice document upload lock after submission and authenticated file preview', async () => {
-  const h = createTempHarness();
-  try {
-    const sa = await h.login('superadmin@ptbas.co.id', 'admin123');
-    const adm = await h.login('admin@ptbas.co.id', 'admin123');
-
-    // Create & approve RO, record GI, lock Jurnal, submit BKK (auto-generates Invoice)
-    const roRes = await h.req('/api/ro', {
-      method: 'POST',
-      token: adm.token,
-      body: {
-        customerId: 1,
-        supplierId: 1,
+=======
         tanggalRO: '2026-11-15',
         tanggalMulaiKontrak: '2026-11-15',
         jenisRO: 'MATERIAL_SAJA',
@@ -2462,6 +2436,7 @@ test('Invoice print-data returns full RO, Customer, Bank, Jurnal Surat Jalan, an
     assert.equal(pd.rekapitulasiRows[0].hargaMaterialPerCbm, 78000);
     assert.equal(pd.rekapitulasiRows[0].hargaJasaPerCbm, 44388);
   } finally {
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
     await h.close();
   }
 });

@@ -2131,12 +2131,16 @@ export function DataProvider({ children }) {
         return { success: false, message: data.message };
       }
       await fetchBkk();
+<<<<<<< HEAD
+      addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
+=======
       try {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
       } catch (e) {}
-      addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
+      addToast(data.message || 'Dokumen fisik berhasil diunggah.', 'success');
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
       return { success: true, data: data.data, document: data.data };
     } catch (err) {
       console.error('Upload document error:', err);
@@ -2376,8 +2380,12 @@ export function DataProvider({ children }) {
       ch.close();
     } catch (e) {}
 
-    await fetchInvoices();
+<<<<<<< HEAD
     addToast(tr('Bukti Kas Keluar berhasil dihapus', 'Cash Out deleted successfully'), 'info');
+=======
+    await fetchInvoices();
+    addToast('BKK kas keluar berhasil dihapus', 'info');
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
     return { success: true };
   };
 
@@ -2645,12 +2653,16 @@ export function DataProvider({ children }) {
         return { success: false, message: data.message };
       }
       await fetchInvoices();
+<<<<<<< HEAD
+      addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
+=======
       try {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
       } catch (e) {}
-      addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
+      addToast(data.message || 'Dokumen fisik berhasil diunggah.', 'success');
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Upload Invoice document error:', err);

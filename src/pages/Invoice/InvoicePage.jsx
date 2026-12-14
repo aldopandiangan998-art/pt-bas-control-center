@@ -85,17 +85,24 @@ function getInvoiceStatusBadge(item, tr) {
           <span>{tr('DITOLAK', 'REJECTED')}</span>
         </span>
       ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
+<<<<<<< HEAD
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
+          <Clock className="w-3 h-3 text-amber-400" />
+          <span>{tr('APPROVAL', 'APPROVAL')}</span>
+        </span>
+=======
         item.hasSignedDocument || item.latestDocument || (item.documents && item.documents.length > 0) ? (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
             <Clock className="w-3 h-3 text-amber-400" />
-            <span>{tr('MENUNGGU APPROVAL', 'AWAITING APPROVAL')}</span>
+            <span>MENUNGGU APPROVAL</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shrink-0">
             <Printer className="w-3 h-3 text-cyan-400" />
-            <span>{tr('SIAP CETAK & UPLOAD', 'READY TO PRINT & UPLOAD')}</span>
+            <span>SIAP CETAK &amp; UPLOAD</span>
           </span>
         )
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 border border-neutral-700 text-[10px] font-mono font-bold shrink-0">
           <Clock className="w-3 h-3 text-neutral-400" />
@@ -264,7 +271,11 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
                   ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
                   : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
               }`}
-              title={canPrintInvoice ? tr('Cetak Faktur', 'Print Invoice') : tr('Invoice ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoices cannot be printed')}
+<<<<<<< HEAD
+              title={isApprovedOrBeyond ? tr('Cetak Faktur', 'Print Invoice') : tr('Perlu Approval Superadmin', 'Requires Superadmin Approval')}
+=======
+              title={canPrintInvoice ? 'Cetak Faktur' : 'Invoice ditolak atau ditarik tidak dapat dicetak'}
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
               <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
@@ -407,7 +418,11 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
                   ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
                   : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
               }`}
-              title={canPrintInvoice ? tr('Cetak Faktur Resmi', 'Print Official Invoice') : tr('Invoice ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoices cannot be printed')}
+<<<<<<< HEAD
+              title={isApprovedOrBeyond ? tr('Cetak Faktur Invoice Resmi', 'Print Official Invoice') : tr('Perlu Approval Superadmin sebelum cetak', 'Requires Superadmin Approval before printing')}
+=======
+              title={canPrintInvoice ? 'Cetak Faktur Invoice Resmi' : 'Invoice ditolak atau ditarik tidak dapat dicetak'}
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
               <span>{tr('Cetak', 'Print')}</span>

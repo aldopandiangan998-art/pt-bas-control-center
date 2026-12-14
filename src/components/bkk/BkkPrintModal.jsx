@@ -203,15 +203,22 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
           </div>
 
           <div className="flex items-center gap-2">
+<<<<<<< HEAD
+            {!isApprovedForPrint && (
+              <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-medium">
+                <Lock className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden md:inline">{tr('Menunggu Approval Superadmin', 'Pending Super Admin Approval')}</span>
+=======
             {!canPrint && (
               <div className="px-2.5 py-1 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-1.5 font-medium">
                 <Lock className="w-3.5 h-3.5 text-rose-400" />
-                <span className="hidden md:inline">{tr('Dokumen Ditolak / Ditarik', 'Document Rejected / Withdrawn')}</span>
+                <span className="hidden md:inline">Dokumen Ditolak / Ditarik</span>
               </div>
             )}
             {canPrint && isPendingApproval && (
               <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-mono font-bold">
-                <span>{tr('MENUNGGU APPROVAL', 'AWAITING APPROVAL')}</span>
+                <span>MENUNGGU APPROVAL</span>
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
               </div>
             )}
             <button
@@ -223,14 +230,22 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                   ? 'bg-[#F4511E] hover:bg-[#E04418] shadow-[#F4511E]/20 cursor-pointer'
                   : 'bg-neutral-800 text-neutral-400 border border-neutral-700 opacity-50 cursor-not-allowed shadow-none'
               }`}
-              title={canPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan tidak diizinkan untuk BKK ditolak/ditarik', 'Printing is locked for rejected/withdrawn Cash Out')}
+<<<<<<< HEAD
+              title={isApprovedForPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan tidak diizinkan sebelum Bukti Kas Keluar disetujui Super Admin', 'Printing is locked until Cash Out is approved by Super Admin')}
+=======
+              title={canPrint ? 'Cetak Dokumen' : 'Pencetakan tidak diizinkan untuk BKK ditolak/ditarik'}
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
             >
               {canPrint ? (
                 <Printer className="w-3.5 h-3.5" />
               ) : (
                 <Lock className="w-3.5 h-3.5 text-rose-400" />
               )}
-              <span>{canPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan Terkunci', 'Printing Locked')}</span>
+<<<<<<< HEAD
+              <span>{isApprovedForPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan Terkunci', 'Printing Locked')}</span>
+=======
+              <span>{canPrint ? 'Cetak Dokumen' : 'Pencetakan Terkunci'}</span>
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
             </button>
             <button
               type="button"
@@ -271,16 +286,22 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
               }}
             >
               {/* 1. DOCUMENT TITLE (Left-aligned, Heavy Bold Sans-Serif) */}
+<<<<<<< HEAD
+              <h1 className="text-xl sm:text-[22px] font-black tracking-tight text-black uppercase mb-6 leading-none">
+                {tr('BUKTI KAS KELUAR (KEPERLUAN INTERNAL)', 'CASH OUT (INTERNAL USE)')}
+              </h1>
+=======
               <div className="flex items-center justify-between gap-4 mb-6">
                 <h1 className="text-xl sm:text-[22px] font-black tracking-tight text-black uppercase leading-none">
-                  {tr('BUKTI KAS KELUAR (KEPERLUAN INTERNAL)', 'CASH-OUT (INTERNAL USE)')}
+                  CASH-OUT (KEPERLUAN INTERNAL)
                 </h1>
                 {isPendingApproval && (
                   <span className="px-2.5 py-1 border border-black text-[10px] font-bold uppercase tracking-wider text-black">
-                    {tr('MENUNGGU APPROVAL', 'AWAITING APPROVAL')}
+                    MENUNGGU APPROVAL
                   </span>
                 )}
               </div>
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
 
               {/* 2. TOP INFORMATION SECTION (Two Columns with Slanted Badges) */}
               <div className="grid grid-cols-2 gap-8 mb-6">

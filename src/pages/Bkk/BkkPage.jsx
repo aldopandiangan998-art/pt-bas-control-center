@@ -29,6 +29,7 @@ import {
   LayoutList,
   LayoutGrid,
   Building2,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
@@ -120,11 +121,15 @@ function getBkkStatusBadge(item, tr) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CashOutCard (Balanced, Symmetrical Medium-Sized Layout)
 // ─────────────────────────────────────────────────────────────────────────────
-function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMode = 'list', tr }) {
+<<<<<<< HEAD
+function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'list', tr }) {
+=======
+function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMode = 'list' }) {
   const statusStr = String(item.status || '').toLowerCase();
   const canPrint =
     ['pending', 'pending_approval', 'menunggu_approval', 'approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) ||
     String(item.statusBayar || '').toLowerCase() === 'lunas';
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
   const volumeNum = Number(item.volume ?? item.kubikasi) || 0;
   const formattedVolume = volumeNum.toFixed(2);
   const rawSatuan = item.satuan || 'm3';
@@ -1382,9 +1387,13 @@ export default function BkkPage() {
                   viewMode="grid"
                   onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
+<<<<<<< HEAD
+                  canDelete={isSuperAdmin}
+                  tr={tr}
+=======
                   onPrint={() => setPrintModalItem(item)}
                   canDelete={canDeleteBkkItem(item)}
-                  tr={tr}
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
                 />
               ))}
             </div>
@@ -1397,9 +1406,13 @@ export default function BkkPage() {
                   viewMode="list"
                   onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
+<<<<<<< HEAD
+                  canDelete={isSuperAdmin}
+                  tr={tr}
+=======
                   onPrint={() => setPrintModalItem(item)}
                   canDelete={canDeleteBkkItem(item)}
-                  tr={tr}
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
                 />
               ))}
             </div>
@@ -1728,7 +1741,11 @@ export default function BkkPage() {
             ['pending', 'pending_approval', 'menunggu_approval', 'approved', 'pending_verification', 'revision_required', 'paid'].includes(s) ||
             item?.statusBayar === 'Lunas';
           if (!canPrint) {
-            addToast(tr('Dokumen Cash-Out (BKK) berstatus ditolak atau ditarik tidak dapat dicetak.', 'Rejected or withdrawn Cash-Out (BKK) documents cannot be printed.'), 'warning');
+<<<<<<< HEAD
+            addToast(tr('Dokumen Cash-Out (BKK) belum dapat dicetak. Menunggu persetujuan Superadmin terlebih dahulu.', 'Cash-Out (BKK) document cannot be printed yet. Awaiting Superadmin approval first.'), 'warning');
+=======
+            addToast('Dokumen Cash-Out (BKK) berstatus ditolak atau ditarik tidak dapat dicetak.', 'warning');
+>>>>>>> 56989dfc56709410a18ae760bc5fabc00b95f62d
             return;
           }
           setPrintModalItem(item);

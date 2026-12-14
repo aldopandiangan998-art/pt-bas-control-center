@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   User,
   Ticket,
-  Box,
   Monitor,
   Calendar,
   Clock,
@@ -31,6 +30,7 @@ export default function SuratJalanPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { preOrders, createSuratJalan, materials, armadaList, customers, generateNomorRO, generatePoNumber } = useData();
   const { addToast } = useToast();
 
@@ -51,20 +51,49 @@ export default function SuratJalanPage() {
     );
   }, [preOrders]);
 
-  // Helper for normalizing service type to standard values
-  const normalizeServiceType = (val) => {
-    if (!val) return '';
-    const s = String(val).toUpperCase().trim();
-    if ((s.includes('JASA ANGKUT') && s.includes('MATERIAL')) || s.includes('+')) {
-      return 'Jasa Angkut + Material';
+  // Helper for resolving delivery type (Jenis Pengiriman: BORONG / CURAH) from RO
+  const normalizeServiceType = (val, po = null) => {
+    const candidates = [po?.bentukMuatan, po?.jenisPengiriman, val, po?.jenis];
+    for (const cand of candidates) {
+      if (!cand) continue;
+      const s = String(cand).toUpperCase().trim();
+      if (s.includes('BORONG')) return 'BORONG';
+      if (s.includes('CURAH')) return 'CURAH';
     }
-    if (s.includes('MATERIAL') || s === 'CURAH' || s.includes('CURAH SAJA') || s === 'MATERIAL SAJA') {
-      return 'Material Curah Saja';
+    if (po) return 'CURAH';
+    return '';
+  };
+
+  // Helper for resolving material ID from selected RO (supports materialId, materialName, or items)
+  const resolveMaterialIdFromPo = (po) => {
+    if (!po) return '';
+    if (po.materialId) {
+      const byId = (materials || []).find((m) => String(m.id) === String(po.materialId));
+      if (byId) return byId.id;
     }
-    if (s.includes('JASA ANGKUT') || s === 'JASA' || s === 'JASA ANGKUT SAJA') {
-      return 'Jasa Angkut Saja';
+    const candidateNames = [];
+    if (po.materialName) candidateNames.push(po.materialName);
+    const poItems = Array.isArray(po.items) ? po.items : [];
+    const isJasaOnly = String(po.jenisRO || '').toUpperCase().includes('JASA ANGKUT SAJA');
+    const relevantItems = isJasaOnly
+      ? poItems
+      : poItems.filter((it) => String(it.itemType || '').toUpperCase() !== 'JASA_ANGKUT');
+    for (const it of relevantItems) {
+      if (it.materialId) {
+        const byItemId = (materials || []).find((m) => String(m.id) === String(it.materialId));
+        if (byItemId) return byItemId.id;
+      }
+      if (it.nama || it.materialNama || it.name) {
+        candidateNames.push(it.nama || it.materialNama || it.name);
+      }
     }
-    return val;
+    for (const rawName of candidateNames) {
+      const cleanName = String(rawName || '').trim().toLowerCase();
+      if (!cleanName) continue;
+      const byName = (materials || []).find((m) => String(m.name || '').trim().toLowerCase() === cleanName);
+      if (byName) return byName.id;
+    }
+    return materials.length > 0 ? materials[0].id : '';
   };
 
   // Helper for matching customer name robustly across variations (e.g. PT LION WINGS vs LION WINGS, PT)
@@ -169,23 +198,28 @@ export default function SuratJalanPage() {
 
   let targetMaterialId = '';
   if (isFromCreateGi) {
-    targetMaterialId = preOrderState.materialId || matchedPo?.materialId || '';
-    if (!targetMaterialId && (preOrderState.materialName || matchedPo?.materialName)) {
-      const matName = preOrderState.materialName || matchedPo?.materialName;
-      const match = materials.find((m) => m.name.toLowerCase() === matName.toLowerCase());
+    targetMaterialId = preOrderState.materialId || '';
+    if (targetMaterialId) {
+      const exact = (materials || []).find((m) => String(m.id) === String(targetMaterialId));
+      if (exact) targetMaterialId = exact.id;
+    }
+    if (!targetMaterialId && preOrderState.materialName) {
+      const matName = preOrderState.materialName;
+      const match = (materials || []).find((m) => String(m.name || '').toLowerCase() === matName.toLowerCase());
       if (match) targetMaterialId = match.id;
     }
-    if (!targetMaterialId && materials.length > 0) {
-      targetMaterialId = materials[0].id;
+    if (!targetMaterialId && matchedPo) {
+      targetMaterialId = resolveMaterialIdFromPo(matchedPo);
     }
   }
 
-  // Modal state for locked journal with scheduled GI
+  // Modal state for locked journal with scheduled GI & clear form confirmation
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
   const [conflictPayload, setConflictPayload] = useState(null);
   const [conflictData, setConflictData] = useState(null);
   const [submittingUnlock, setSubmittingUnlock] = useState(false);
   const [dimensionsUnlocked, setDimensionsUnlocked] = useState(false);
+  const [clearFormModalOpen, setClearFormModalOpen] = useState(false);
 
   // Form state: ALL FIELDS ARE BLANK BY DEFAULT unless user navigated via "Create GI Waybill"
   const [formData, setFormData] = useState(() => {
@@ -199,7 +233,7 @@ export default function SuratJalanPage() {
         nomorRo: targetRoNumber,
         preOrderId: targetPreOrderId,
         materialId: targetMaterialId,
-        jenis: normalizeServiceType(preOrderState.jenis || matchedPo?.jenisRO || matchedPo?.jenis || 'Jasa Angkut + Material'),
+        jenis: normalizeServiceType(preOrderState.bentukMuatan || preOrderState.jenis, matchedPo),
         tanggalDibuat: todayStr,
         tanggalJadwal: todayStr,
         tanggal: todayStr,
@@ -305,14 +339,26 @@ export default function SuratJalanPage() {
       const targetPo = rawStatePo && !String(rawStatePo).startsWith('RO-') ? rawStatePo : '';
       let targetMat = location.state.materialId;
       if (!targetMat && location.state.materialName) {
-        const match = materials.find(
-          (m) => m.name.toLowerCase() === location.state.materialName.toLowerCase()
+        const match = (materials || []).find(
+          (m) => String(m.name || '').toLowerCase() === location.state.materialName.toLowerCase()
         );
         if (match) targetMat = match.id;
       }
 
       const todayStr = getWibDateString();
       const timeStr = getWibTimeString();
+
+      const matchedStatePo = approvedPos.find(
+        (po) =>
+          (location.state.preOrderId && String(po.id) === String(location.state.preOrderId)) ||
+          (location.state.nomorRo && po.nomorRO === location.state.nomorRo) ||
+          (location.state.nomorRO && po.nomorRO === location.state.nomorRO) ||
+          (location.state.nomorPo && (po.nomorPo === location.state.nomorPo || po.nomorPoCustomer === location.state.nomorPo))
+      );
+
+      if (!targetMat && matchedStatePo) {
+        targetMat = resolveMaterialIdFromPo(matchedStatePo);
+      }
 
       setFormData((prev) => ({
         ...prev,
@@ -321,7 +367,7 @@ export default function SuratJalanPage() {
         nomorRo: location.state.nomorRo || location.state.nomorRO || prev.nomorRo,
         preOrderId: location.state.preOrderId || prev.preOrderId,
         materialId: targetMat || prev.materialId,
-        jenis: normalizeServiceType(location.state.jenis || prev.jenis || 'Jasa Angkut + Material'),
+        jenis: normalizeServiceType(location.state.bentukMuatan || location.state.jenis, matchedStatePo) || prev.jenis,
         tanggalDibuat: todayStr,
         tanggalJadwal: prev.tanggalJadwal || todayStr,
         tanggal: todayStr,
@@ -333,20 +379,28 @@ export default function SuratJalanPage() {
     }
   }, [location.state, materials, armadaList]);
 
+  // Keep Jenis Pengiriman and Material synchronized with selected RO
+  useEffect(() => {
+    if (!currentPo) return;
+    const resolvedJenis = normalizeServiceType(null, currentPo);
+    const resolvedMatId = resolveMaterialIdFromPo(currentPo);
+    setFormData((prev) => {
+      const nextJenis = resolvedJenis || prev.jenis;
+      const nextMat = resolvedMatId || prev.materialId;
+      if (nextJenis === prev.jenis && String(nextMat) === String(prev.materialId)) {
+        return prev;
+      }
+      return { ...prev, jenis: nextJenis, materialId: nextMat };
+    });
+  }, [currentPo, materials]);
+
   // Reactive auto-detection when customer is set but preOrderId is still blank
   useEffect(() => {
     if (formData.customer && !formData.preOrderId && customerApprovedPos.length > 0) {
       const topPo = customerApprovedPos[0];
       const detectedPoVal = getCleanCustomerPo(topPo);
       const detectedRo = topPo.nomorRO || topPo.nomorRo || (generateNomorRO ? generateNomorRO(topPo.customer, preOrders, topPo.tanggal, customers) : '');
-
-      let newMatId = topPo.materialId;
-      if (!newMatId && topPo.materialName) {
-        const match = materials.find(
-          (m) => m.name.toLowerCase() === topPo.materialName.toLowerCase()
-        );
-        if (match) newMatId = match.id;
-      }
+      const newMatId = resolveMaterialIdFromPo(topPo);
 
       setFormData((prev) => ({
         ...prev,
@@ -355,7 +409,7 @@ export default function SuratJalanPage() {
         preOrderId: prev.preOrderId || topPo.id,
         materialId: prev.materialId || newMatId,
         isPpn: topPo.jenisWajibPajak === 'PKP',
-        jenis: normalizeServiceType(topPo.jenisRO || topPo.jenis || prev.jenis || 'Jasa Angkut + Material'),
+        jenis: normalizeServiceType(topPo.bentukMuatan || topPo.jenis, topPo),
       }));
     }
   }, [formData.customer, formData.preOrderId, customerApprovedPos, materials]);
@@ -370,6 +424,7 @@ export default function SuratJalanPage() {
         nomorRo: '',
         preOrderId: '',
         materialId: '',
+        jenis: '',
         isPpn: false,
       }));
       return;
@@ -390,17 +445,7 @@ export default function SuratJalanPage() {
     if (targetPo) {
       const detectedPoVal = getCleanCustomerPo(targetPo);
       const detectedRo = targetPo.nomorRO || targetPo.nomorRo || (generateNomorRO ? generateNomorRO(targetPo.customer, preOrders, targetPo.tanggal, customers) : '');
-
-      let newMatId = targetPo.materialId;
-      if (!newMatId && targetPo.materialName) {
-        const match = materials.find(
-          (m) => m.name.toLowerCase() === targetPo.materialName.toLowerCase()
-        );
-        if (match) newMatId = match.id;
-      }
-      if (!newMatId && materials.length > 0) {
-        newMatId = materials[0].id;
-      }
+      const newMatId = resolveMaterialIdFromPo(targetPo);
 
       setFormData((prev) => ({
         ...prev,
@@ -408,26 +453,32 @@ export default function SuratJalanPage() {
         poNumber: detectedPoVal,
         nomorRo: detectedRo,
         preOrderId: targetPo.id || '',
-        materialId: newMatId || prev.materialId,
+        materialId: newMatId,
         isPpn: targetPo.jenisWajibPajak === 'PKP',
         tanggalDibuat: todayStr,
         tanggalJadwal: prev.tanggalJadwal || todayStr,
         tanggal: todayStr,
         waktu: prev.waktu || timeStr,
         nomorNota: prev.nomorNota || '',
-        jenis: normalizeServiceType(targetPo.jenisRO || targetPo.jenis || prev.jenis || 'Jasa Angkut + Material'),
+        jenis: normalizeServiceType(targetPo.bentukMuatan || targetPo.jenis, targetPo),
         nomorPolisi: prev.nomorPolisi || '',
         koreksiTinggiCm: prev.koreksiTinggiCm || 0,
       }));
 
       if (detectedPoVal) {
         addToast(
-          `Pre Order (${detectedRo}) terdeteksi dengan PO "${detectedPoVal}" untuk ${newCustomer}.`,
+          tr(
+            `Pesanan Masuk (${detectedRo}) terdeteksi dengan PO "${detectedPoVal}" untuk ${newCustomer}.`,
+            `Receiver Order (${detectedRo}) detected with PO "${detectedPoVal}" for ${newCustomer}.`
+          ),
           'success'
         );
       } else {
         addToast(
-          `Pre Order (${detectedRo}) terdeteksi untuk ${newCustomer}. Nomor PO bersifat opsional.`,
+          tr(
+            `Pesanan Masuk (${detectedRo}) terdeteksi untuk ${newCustomer}. Nomor PO bersifat opsional.`,
+            `Receiver Order (${detectedRo}) detected for ${newCustomer}. PO number is optional.`
+          ),
           'info'
         );
       }
@@ -438,9 +489,14 @@ export default function SuratJalanPage() {
         poNumber: '',
         nomorRo: '',
         preOrderId: '',
+        materialId: '',
+        jenis: '',
       }));
       addToast(
-        `Customer "${newCustomer}" belum memiliki RO yang disetujui (APPROVED) oleh Super Admin.`,
+        tr(
+          `Pelanggan "${newCustomer}" belum memiliki Pesanan Masuk yang disetujui oleh Super Admin.`,
+          `Customer "${newCustomer}" does not have an approved Receiver Order from Super Admin yet.`
+        ),
         'warning'
       );
     }
@@ -454,6 +510,8 @@ export default function SuratJalanPage() {
         preOrderId: '',
         poNumber: '',
         nomorRo: '',
+        materialId: '',
+        jenis: '',
       }));
       return;
     }
@@ -467,13 +525,7 @@ export default function SuratJalanPage() {
 
     if (!selectedPo) return;
 
-    let newMatId = selectedPo.materialId;
-    if (!newMatId && selectedPo.materialName) {
-      const match = materials.find(
-        (m) => m.name.toLowerCase() === selectedPo.materialName.toLowerCase()
-      );
-      if (match) newMatId = match.id;
-    }
+    const newMatId = resolveMaterialIdFromPo(selectedPo);
     const resolvedRo = selectedPo.nomorRO || selectedPo.nomorRo || (generateNomorRO ? generateNomorRO(formData.customer || selectedPo.customer, preOrders, selectedPo.tanggal, customers) : '');
 
     setFormData((prev) => ({
@@ -481,9 +533,9 @@ export default function SuratJalanPage() {
       preOrderId: selectedPo.id || '',
       poNumber: getCleanCustomerPo(selectedPo),
       nomorRo: resolvedRo,
-      materialId: newMatId || prev.materialId,
+      materialId: newMatId,
       isPpn: selectedPo.jenisWajibPajak === 'PKP',
-      jenis: normalizeServiceType(selectedPo.jenisRO || selectedPo.jenis || prev.jenis || 'Jasa Angkut + Material'),
+      jenis: normalizeServiceType(selectedPo.bentukMuatan || selectedPo.jenis, selectedPo),
     }));
   };
 
@@ -570,7 +622,7 @@ export default function SuratJalanPage() {
     }
   };
 
-  const handleResetFormToBlank = () => {
+  const handleConfirmResetFormToBlank = () => {
     const todayStr = getWibDateString();
     setDimensionsUnlocked(false);
     setFormData({
@@ -597,7 +649,24 @@ export default function SuratJalanPage() {
       tinggiCm: '',
       koreksiTinggiCm: 0,
     });
-    addToast('Formulir dikosongkan.', 'info');
+    setClearFormModalOpen(false);
+    addToast(tr('Formulir dikosongkan.', 'Form cleared.'), 'info');
+  };
+
+  const handleResetFormToBlank = () => {
+    const hasAnyInput = Boolean(
+      formData.customer ||
+      formData.preOrderId ||
+      formData.poNumber ||
+      formData.nomorNota ||
+      formData.nomorPolisi ||
+      formData.fotoSuratJalan
+    );
+    if (!hasAnyInput) {
+      handleConfirmResetFormToBlank();
+      return;
+    }
+    setClearFormModalOpen(true);
   };
 
   const handleConfirmScheduledUnlock = async () => {
@@ -612,10 +681,10 @@ export default function SuratJalanPage() {
         setUnlockModalOpen(false);
         navigate('/rekapan');
       } else {
-        addToast(res?.message || 'Gagal menerbitkan Surat Jalan', 'error');
+        addToast(res?.message || tr('Gagal menerbitkan Surat Jalan', 'Failed to issue Good Issue'), 'error');
       }
     } catch (err) {
-      addToast(err?.message || 'Gagal membuka kunci Jurnal', 'error');
+      addToast(err?.message || tr('Gagal membuka kunci Jurnal', 'Failed to unlock Journal'), 'error');
     } finally {
       setSubmittingUnlock(false);
     }
@@ -625,22 +694,22 @@ export default function SuratJalanPage() {
     e.preventDefault();
 
     if (!formData.customer) {
-      addToast('Harap pilih Customer terlebih dahulu.', 'warning');
+      addToast(tr('Harap pilih Pelanggan terlebih dahulu.', 'Please select a Customer first.'), 'warning');
       return;
     }
 
     if (!formData.preOrderId && !formData.nomorRo) {
-      addToast('Harap pilih Referensi Pre Order / RO yang valid dan telah disetujui (APPROVED).', 'warning');
+      addToast(tr('Harap pilih Referensi Pesanan Masuk yang valid dan telah disetujui.', 'Please select a valid approved Receiver Order reference.'), 'warning');
       return;
     }
 
     if (!currentPo || currentPo.status !== 'APPROVED') {
-      addToast('Surat Jalan tidak dapat dibuat! Pre Order belum disetujui oleh Super Admin.', 'error');
+      addToast(tr('Surat Jalan tidak dapat dibuat! Pesanan Masuk belum disetujui oleh Super Admin.', 'Good Issue cannot be created! Receiver Order is not yet approved by Super Admin.'), 'error');
       return;
     }
 
     if (!formData.materialId) {
-      addToast('Harap pilih Jenis Material.', 'warning');
+      addToast(tr('Harap pilih Jenis Material.', 'Please select a Material type.'), 'warning');
       return;
     }
 
@@ -648,22 +717,34 @@ export default function SuratJalanPage() {
     const minDeliveryDate = currentPo?.tanggalMulaiKontrak || currentPo?.tanggal || '';
 
     if (!formData.tanggalJadwal) {
-      addToast('Harap isi Tanggal Pengiriman.', 'warning');
+      addToast(tr('Harap isi Tanggal Pengiriman.', 'Please enter the Delivery Date.'), 'warning');
       return;
     }
 
     if (minDeliveryDate && formData.tanggalJadwal < minDeliveryDate) {
-      addToast(`Tanggal Pengiriman tidak boleh sebelum Tanggal Mulai Kontrak (${minDeliveryDate}).`, 'warning');
+      addToast(
+        tr(
+          `Tanggal Pengiriman tidak boleh sebelum Tanggal Mulai Kontrak (${minDeliveryDate}).`,
+          `Delivery Date cannot be earlier than Contract Start Date (${minDeliveryDate}).`
+        ),
+        'warning'
+      );
       return;
     }
 
     if (formData.tanggalJadwal > todayStr) {
-      addToast(`Tanggal Pengiriman tidak boleh melebihi tanggal hari ini (${todayStr}).`, 'warning');
+      addToast(
+        tr(
+          `Tanggal Pengiriman tidak boleh melebihi tanggal hari ini (${todayStr}).`,
+          `Delivery Date cannot exceed today's date (${todayStr}).`
+        ),
+        'warning'
+      );
       return;
     }
 
     if (!formData.nomorPolisi) {
-      addToast('Harap pilih Nomor Polisi Armada.', 'warning');
+      addToast(tr('Harap pilih Nomor Polisi Armada.', 'Please select the Fleet Plate Number.'), 'warning');
       return;
     }
 
@@ -671,17 +752,17 @@ export default function SuratJalanPage() {
     const l = Number(formData.lebarCm) || 0;
     const t = Number(formData.tinggiCm) || 0;
     if (p <= 0 || l <= 0 || t <= 0) {
-      addToast('Dimensi bak truk (Panjang, Lebar, Tinggi) wajib diisi dengan benar.', 'warning');
+      addToast(tr('Dimensi bak truk (Panjang, Lebar, Tinggi) wajib diisi dengan benar.', 'Truck bed dimensions (Length, Width, Height) must be entered properly.'), 'warning');
       return;
     }
 
-    const selectedMat = materials.find((m) => m.id === formData.materialId);
+    const selectedMat = (materials || []).find((m) => String(m.id) === String(formData.materialId));
     const finalRoNumber = currentPo?.nomorRO || currentPo?.nomorRo || formData.nomorRo || (generateNomorRO ? generateNomorRO(formData.customer, preOrders, formData.tanggal, customers) : '');
     const resolvedPo = formData.poNumber || getCleanCustomerPo(currentPo) || null;
     const finalPoNumber = resolvedPo && resolvedPo !== 'MENUNGGU SURAT JALAN PERTAMA' && String(resolvedPo).trim() !== ''
       ? String(resolvedPo).trim().slice(0, 50)
       : null;
-    const finalJenis = normalizeServiceType(currentPo?.jenisRO || currentPo?.jenis || formData.jenis || 'Jasa Angkut + Material');
+    const finalJenis = normalizeServiceType(currentPo?.bentukMuatan || currentPo?.jenis || formData.jenis, currentPo);
 
     const tglDibuat = formData.tanggalDibuat || todayStr;
     const tglJadwal = formData.tanggalJadwal || tglDibuat;
@@ -695,7 +776,7 @@ export default function SuratJalanPage() {
       nomorRo: finalRoNumber,
       nomorRO: finalRoNumber,
       preOrderId: currentPo?.id,
-      material: selectedMat?.name || 'SIRTU',
+      material: selectedMat?.name || currentPo?.materialName || 'SIRTU',
       volumeAkhir: kubikasi.volumeAkhir,
       driver: 'Supir Armada Terjadwal',
       tanggalDibuat: tglDibuat,
@@ -717,7 +798,7 @@ export default function SuratJalanPage() {
         navigate('/rekapan');
       }
     } catch (err) {
-      addToast(err?.message || 'Gagal menerbitkan Surat Jalan.', 'error');
+      addToast(err?.message || tr('Gagal menerbitkan Surat Jalan.', 'Failed to issue Good Issue.'), 'error');
     }
   };
 
@@ -732,16 +813,20 @@ export default function SuratJalanPage() {
             variant="ghost"
             icon={ArrowLeft}
             onClick={() => navigate('/')}
-            title="Kembali ke Dashboard"
+            title={tr('Kembali ke Dasbor', 'Back to Dashboard')}
           />
           <div>
             <h1 className={`text-base sm:text-lg font-bold tracking-tight flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'
               }`}>
-              <span>Buat Good Issue (Surat Jalan)</span>
-              <Badge size="xs" variant="primary">Pencatatan Ritase</Badge>
+              <span>{tr('Buat Surat Jalan', 'Create Good Issue')}</span>
+              <Badge size="xs" variant="primary">{tr('Pencatatan Ritase', 'Trip Recording')}</Badge>
             </h1>
             <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-              Kalkulator kubikasi bak dump truck otomatis P &times; L &times; (T + K) / 1.000.000
+              {language === 'en' ? (
+                <>Automatic dump truck bed volume calculator L &times; W &times; (H + C) / 1,000,000</>
+              ) : (
+                <>Kalkulator kubikasi bak dump truck otomatis P &times; L &times; (T + K) / 1.000.000</>
+              )}
             </p>
           </div>
         </div>
@@ -753,16 +838,16 @@ export default function SuratJalanPage() {
             variant="outline"
             icon={RotateCcw}
             onClick={handleResetFormToBlank}
-            title="Kosongkan Semua Field"
+            title={tr('Kosongkan Semua Isian', 'Clear All Fields')}
           >
-            Kosongkan Form
+            {tr('Kosongkan Formulir', 'Clear Form')}
           </Button>
 
           {/* PPN Toggle Switch matching screenshot */}
           <div className={`flex items-center gap-2 border px-3 py-1.5 rounded-md transition-colors ${isDark ? 'bg-[#131517] border-[#24282C]' : 'bg-white border-slate-300 shadow-2xs'
             }`}>
             <span className={`text-[11px] font-mono font-medium ${isDark ? 'text-neutral-300' : 'text-slate-700'
-              }`}>Format PPN:</span>
+              }`}>{tr('Format PPN:', 'VAT Format:')}</span>
             <button
               type="button"
               onClick={() => setFormData({ ...formData, isPpn: !formData.isPpn })}
@@ -785,20 +870,12 @@ export default function SuratJalanPage() {
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>
               {language === 'en' ? (
-                <>Pre Order <strong>{navPo?.customer || formData.customer}</strong> ({navPo?.nomorRO || navPo?.id || 'DRAFT'}) is still in <strong>PENDING APPROVAL</strong> status from Super Admin. Delivery Order cannot be issued!</>
+                <>Receiver Order <strong>{navPo?.customer || formData.customer}</strong> ({navPo?.nomorRO || navPo?.id || 'DRAFT'}) is still in <strong>PENDING APPROVAL</strong> status from Super Admin. Good Issue cannot be issued!</>
               ) : (
-                <>Pre Order <strong>{navPo?.customer || formData.customer}</strong> ({navPo?.nomorRO || navPo?.id || 'DRAFT'}) masih berstatus <strong>MENUNGGU PERSETUJUAN</strong> Super Admin. Surat Jalan tidak dapat diterbitkan!</>
+                <>Pesanan Masuk <strong>{navPo?.customer || formData.customer}</strong> ({navPo?.nomorRO || navPo?.id || 'DRAF'}) masih berstatus <strong>MENUNGGU PERSETUJUAN</strong> Super Admin. Surat Jalan tidak dapat diterbitkan!</>
               )}
             </span>
           </div>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => navigate('/pre-orders')}
-            className="text-rose-200 hover:text-white border border-rose-500/40 shrink-0"
-          >
-            {language === 'en' ? 'View Pre Order' : 'Lihat Pre Order'}
-          </Button>
         </div>
       )}
 
@@ -807,11 +884,15 @@ export default function SuratJalanPage() {
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
             <span>
-              Data terisi otomatis dari Pre Order: <strong>{formData.customer}</strong> &bull; [{formData.nomorRo || 'RO'}] &bull; No. PO: <strong>{formData.poNumber || 'Tanpa PO (Opsional)'}</strong>
+              {language === 'en' ? (
+                <>Auto-populated from Receiver Order: <strong>{formData.customer}</strong> &bull; [{formData.nomorRo || 'RO'}] &bull; PO No.: <strong>{formData.poNumber || 'No PO (Optional)'}</strong></>
+              ) : (
+                <>Data terisi otomatis dari Pesanan Masuk: <strong>{formData.customer}</strong> &bull; [{formData.nomorRo || 'Pesanan'}] &bull; No. PO: <strong>{formData.poNumber || 'Tanpa PO (Opsional)'}</strong></>
+              )}
             </span>
           </div>
           <span className="text-[11px] text-neutral-400 font-sans hidden sm:inline">
-            Semua field terisi otomatis &bull; Siap diterbitkan
+            {tr('Semua kolom terisi otomatis', 'All fields auto-populated')} &bull; {tr('Siap diterbitkan', 'Ready to issue')}
           </span>
         </div>
       )}
@@ -822,17 +903,13 @@ export default function SuratJalanPage() {
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#F4511E] shrink-0" />
             <span>
-              Formulir Surat Jalan Default Kosong. Silakan pilih Customer &amp; PO yang telah disetujui, atau buat langsung melalui tombol <strong>"Buat Surat Jalan GI"</strong> di halaman Pre Order.
+              {language === 'en' ? (
+                <>Blank Default Good Issue Form. Please select an approved Customer &amp; PO, or create directly via the <strong>&ldquo;Create Good Issue&rdquo;</strong> button on the Receiver Order page.</>
+              ) : (
+                <>Formulir Surat Jalan Bawaan Kosong. Silakan pilih Pelanggan &amp; PO yang telah disetujui, atau buat langsung melalui tombol <strong>&ldquo;Buat Surat Jalan&rdquo;</strong> di halaman Pesanan Masuk.</>
+              )}
             </span>
           </div>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => navigate('/pre-orders')}
-            className="text-[#F4511E] hover:text-white border border-[#F4511E]/30 shrink-0 cursor-pointer"
-          >
-            Buka Pre Order &rarr;
-          </Button>
         </div>
       )}
 
@@ -844,14 +921,14 @@ export default function SuratJalanPage() {
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {/* Field 1: Pilih Customer */}
               <Select
-                label="Pilih Customer"
+                label={tr('Pilih Pelanggan', 'Select Customer')}
                 icon={User}
                 required
-                searchPlaceholder="Cari nama atau kode customer..."
+                searchPlaceholder={tr('Cari nama atau kode pelanggan...', 'Search customer name or code...')}
                 value={formData.customer}
                 onChange={(e) => handleCustomerChange(e.target.value)}
               >
-                <option value="">-- Pilih Customer --</option>
+                <option value="">{tr('-- Pilih Pelanggan --', '-- Select Customer --')}</option>
                 {customerOptions.map((c) => (
                   <option key={c.id || c.name} value={c.name}>
                     {c.kodePrefix ? `${c.kodePrefix} - ` : ''}{c.name}
@@ -865,28 +942,28 @@ export default function SuratJalanPage() {
               {/* Field 2: Referensi Pre Order / RO (Wajib Berstatus APPROVED) */}
               <div className="space-y-1">
                 <Select
-                  label="Referensi Pre Order / RO (Wajib Berstatus APPROVED)"
+                  label={tr('Referensi Pesanan Masuk (Wajib Disetujui)', 'Receiver Order Reference (Must Be Approved)')}
                   icon={Ticket}
                   required
-                  searchPlaceholder="Cari nomor RO, PO, atau material..."
+                  searchPlaceholder={tr('Cari nomor pesanan, PO, atau material...', 'Search order number, PO, or material...')}
                   value={formData.preOrderId}
                   onChange={(e) => handlePreOrderChange(e.target.value)}
                 >
                   {!formData.customer ? (
-                    <option value="">-- Pilih Customer Terlebih Dahulu --</option>
+                    <option value="">{tr('-- Pilih Pelanggan Terlebih Dahulu --', '-- Select Customer First --')}</option>
                   ) : customerApprovedPos.length === 0 ? (
                     <option value="" disabled>
-                      -- Belum ada Pre Order disetujui (APPROVED) untuk customer ini --
+                      {tr('-- Belum ada Pesanan Masuk disetujui untuk pelanggan ini --', '-- No approved Receiver Order for this customer yet --')}
                     </option>
                   ) : (
                     <>
-                      <option value="">-- Pilih Referensi RO / Pre Order --</option>
+                      <option value="">{tr('-- Pilih Referensi Pesanan Masuk --', '-- Select Receiver Order Reference --')}</option>
                       {customerApprovedPos.map((po) => {
                         const roLabel = po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : `RO-${po.id}`);
                         const poDisplay = po.nomorPo || po.nomorPoCustomer;
                         return (
                           <option key={po.id} value={po.id}>
-                            [{roLabel}] {poDisplay ? `• PO: ${poDisplay}` : '• Tanpa PO (Opsional)'} - {po.customer} ({po.materialName || 'Material'})
+                            [{roLabel}] {poDisplay ? `• PO: ${poDisplay}` : tr('• Tanpa PO (Opsional)', '• No PO (Optional)')} - {po.customer} ({po.materialName || 'Material'})
                           </option>
                         );
                       })}
@@ -896,13 +973,13 @@ export default function SuratJalanPage() {
                 {formData.customer && customerApprovedPos.length > 0 && formData.preOrderId && (
                   <p className="text-[11px] text-emerald-400 font-mono flex items-center gap-1.5 pt-0.5">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                    <span>Pre Order terverifikasi &bull; Berstatus APPROVED oleh Super Admin.</span>
+                    <span>{tr('Pesanan Masuk terverifikasi', 'Receiver Order verified')} &bull; {tr('Disetujui oleh Super Admin.', 'Approved by Super Admin.')}</span>
                   </p>
                 )}
                 {formData.customer && customerApprovedPos.length === 0 && (
                   <p className="text-[11px] text-amber-400 font-mono flex items-center gap-1.5 pt-0.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Customer ini belum memiliki Pre Order yang disetujui Super Admin.</span>
+                    <span>{tr('Pelanggan ini belum memiliki Pesanan Masuk yang disetujui Super Admin.', 'This customer does not have a Receiver Order approved by Super Admin yet.')}</span>
                   </p>
                 )}
               </div>
@@ -910,16 +987,16 @@ export default function SuratJalanPage() {
               {/* Field 3: Nomor PO Customer (Manual Input by Admin) */}
               <div>
                 <Input
-                  label="Nomor PO Customer"
+                  label={tr('Nomor PO Pelanggan', 'Customer PO Number')}
                   icon={Ticket}
                   placeholder={
                     formData.customer
-                      ? 'Masukkan Nomor PO dari Customer (contoh: PO-CUST-001)'
-                      : 'Pilih Customer & Pre Order terlebih dahulu'
+                      ? tr('Masukkan Nomor PO dari Pelanggan (contoh: PO-CUST-001)', 'Enter Customer PO Number (e.g. PO-CUST-001)')
+                      : tr('Pilih Pelanggan & Pesanan Masuk terlebih dahulu', 'Select Customer & Receiver Order first')
                   }
                   value={formData.poNumber || ''}
                   onChange={(e) => setFormData({ ...formData, poNumber: e.target.value.slice(0, 50) })}
-                  helperText="Nomor Purchase Order unik dari customer (diisi manual oleh Admin)"
+                  helperText={tr('Nomor pesanan pembelian unik dari pelanggan (diisi manual oleh Admin)', 'Unique Purchase Order number from customer (manually entered by Admin)')}
                   className="font-mono font-bold"
                 />
               </div>
@@ -927,22 +1004,22 @@ export default function SuratJalanPage() {
               {/* Field 4: Nomor RO (Disabled, Terkunci Sesuai Pre Order Terpilih) */}
               <div>
                 <Input
-                  label="Nomor RO (Terkunci Sesuai Pre Order Terpilih)"
+                  label={tr('Nomor Pesanan (Terkunci Sesuai Kontrak Terpilih)', 'Order Number (Locked to Selected Contract)')}
                   icon={Ticket}
                   disabled
                   readOnly
                   placeholder={
                     formData.customer
-                      ? "Pilih Pre Order / RO di atas untuk menampilkan Nomor RO"
-                      : "Pilih Customer & Pre Order terlebih dahulu"
+                      ? tr('Pilih Pesanan Masuk di atas untuk menampilkan Nomor Pesanan', 'Select Receiver Order above to display Order Number')
+                      : tr('Pilih Pelanggan & Pesanan Masuk terlebih dahulu', 'Select Customer & Receiver Order first')
                   }
                   value={formData.nomorRo}
                   helperText={
                     formData.nomorRo
-                      ? "Nomor RO terkunci dari Pre Order berstatus APPROVED yang dipilih."
+                      ? tr('Nomor Pesanan terkunci dari Pesanan Masuk yang disetujui.', 'Order number is locked from the selected approved Receiver Order.')
                       : formData.customer
-                        ? "Pilih Pre Order di atas untuk memuat Nomor RO"
-                        : "Pilih Customer & Pre Order terlebih dahulu untuk memuat Nomor RO"
+                        ? tr('Pilih Pesanan Masuk di atas untuk memuat Nomor Pesanan', 'Select Receiver Order above to load Order Number')
+                        : tr('Pilih Pelanggan & Pesanan Masuk terlebih dahulu untuk memuat Nomor Pesanan', 'Select Customer & Receiver Order first to load Order Number')
                   }
                   className="font-mono font-bold text-[#F4511E] cursor-not-allowed select-all"
                 />
@@ -950,41 +1027,60 @@ export default function SuratJalanPage() {
 
               {/* Row 4: Material & Jenis */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Select
-                  label="Material"
-                  icon={Box}
-                  required
-                  searchPlaceholder="Cari jenis material..."
-                  value={formData.materialId}
-                  onChange={(e) => setFormData({ ...formData, materialId: e.target.value })}
-                >
-                  <option value="">-- Pilih Material --</option>
-                  {selectableMaterials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.satuan}) - PPH {m.pphRate}%
-                    </option>
-                  ))}
-                </Select>
-
                 <div className="space-y-1">
                   <Select
-                    label="Jenis Layanan"
+                    label={tr('Material', 'Material')}
                     icon={Lock}
                     required
                     disabled={true}
+                    hideArrow={true}
+                    value={formData.materialId}
+                    onChange={(e) => setFormData({ ...formData, materialId: e.target.value })}
+                    title={tr('Material dikunci otomatis sesuai kontrak Pesanan Masuk terpilih', 'Material is automatically locked according to the selected Receiver Order contract')}
+                    className="cursor-not-allowed opacity-80"
+                  >
+                    {!currentPo || !formData.materialId ? (
+                      <option value="">{tr('-- Terkunci Sesuai Kontrak Terpilih --', '-- Locked to Selected Contract --')}</option>
+                    ) : (
+                      selectableMaterials.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.satuan}) - PPH {m.pphRate}%
+                        </option>
+                      ))
+                    )}
+                  </Select>
+                  <p className="text-[11px] text-neutral-400 font-mono flex items-center gap-1.5 pt-0.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>
+                      {currentPo && formData.materialId
+                        ? tr(
+                            `Terkunci: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (sesuai kontrak)`,
+                            `Locked: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (per contract)`
+                          )
+                        : tr('Otomatis terkunci sesuai material Pesanan Masuk', 'Automatically locked per Receiver Order material')}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <Select
+                    label={tr('Jenis Pengiriman', 'Delivery Type')}
+                    icon={Lock}
+                    required
+                    disabled={true}
+                    hideArrow={true}
                     value={formData.jenis}
                     onChange={(e) => setFormData({ ...formData, jenis: e.target.value })}
-                    title="Jenis Layanan dikunci otomatis sesuai kontrak Receive Order (RO)"
+                    title={tr('Jenis Pengiriman dikunci otomatis sesuai kontrak Pesanan Masuk', 'Delivery Type is automatically locked according to the Receiver Order contract')}
                     className="cursor-not-allowed opacity-80"
                   >
                     {!formData.jenis ? (
-                      <option value="">-- Terkunci Sesuai RO Terpilih --</option>
+                      <option value="">{tr('-- Terkunci Sesuai Kontrak Terpilih --', '-- Locked to Selected Contract --')}</option>
                     ) : (
                       <>
-                        <option value="Jasa Angkut + Material">Jasa Angkut + Material</option>
-                        <option value="Material Curah Saja">Material Curah Saja</option>
-                        <option value="Jasa Angkut Saja">Jasa Angkut Saja</option>
-                        {!['Jasa Angkut + Material', 'Material Curah Saja', 'Jasa Angkut Saja'].includes(formData.jenis) && (
+                        <option value="BORONG">{tr('BORONG', 'Lump Sum')}</option>
+                        <option value="CURAH">{tr('CURAH', 'Bulk')}</option>
+                        {!['BORONG', 'CURAH'].includes(formData.jenis) && (
                           <option value={formData.jenis}>{formData.jenis}</option>
                         )}
                       </>
@@ -994,8 +1090,11 @@ export default function SuratJalanPage() {
                     <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span>
                       {formData.jenis
-                        ? `Terkunci: ${formData.jenis} (sesuai RO)`
-                        : 'Otomatis terkunci sesuai kontrak Receive Order (RO)'}
+                        ? tr(
+                            `Terkunci: ${formData.jenis} (sesuai kontrak)`,
+                            `Locked: ${formData.jenis === 'BORONG' ? 'Lump Sum' : formData.jenis === 'CURAH' ? 'Bulk' : formData.jenis} (per contract)`
+                          )
+                        : tr('Otomatis terkunci sesuai kontrak Pesanan Masuk', 'Automatically locked per Receiver Order contract')}
                     </span>
                   </p>
                 </div>
@@ -1004,7 +1103,7 @@ export default function SuratJalanPage() {
               {/* Row 5: Tanggal Pengiriman & Waktu Muat (Input Sistem terintegrasi) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="Tanggal Pengiriman"
+                  label={tr('Tanggal Pengiriman', 'Delivery Date')}
                   icon={Calendar}
                   type="date"
                   required
@@ -1014,42 +1113,52 @@ export default function SuratJalanPage() {
                   onChange={(e) => setFormData({ ...formData, tanggalJadwal: e.target.value })}
                   helperText={
                     currentPo?.tanggalMulaiKontrak || currentPo?.tanggal
-                      ? `Rentang tanggal valid: ${currentPo.tanggalMulaiKontrak || currentPo.tanggal} s/d ${getWibDateString()}`
-                      : `Maksimal tanggal hari ini (${getWibDateString()})`
+                      ? tr(
+                          `Rentang tanggal valid: ${currentPo.tanggalMulaiKontrak || currentPo.tanggal} s/d ${getWibDateString()}`,
+                          `Valid date range: ${currentPo.tanggalMulaiKontrak || currentPo.tanggal} to ${getWibDateString()}`
+                        )
+                      : tr(
+                          `Maksimal tanggal hari ini (${getWibDateString()})`,
+                          `Maximum date is today (${getWibDateString()})`
+                        )
                   }
                 />
 
                 <Input
-                  label="Waktu Muat"
+                  label={tr('Waktu Muat', 'Loading Time')}
                   icon={Clock}
                   type="time"
                   value={formData.waktu}
                   onChange={(e) => setFormData({ ...formData, waktu: e.target.value })}
-                  helperText={`Tanggal input sistem: ${formData.tanggalDibuat || getWibDateString()}`}
+                  helperText={tr(
+                    `Tanggal input sistem: ${formData.tanggalDibuat || getWibDateString()}`,
+                    `System entry date: ${formData.tanggalDibuat || getWibDateString()}`
+                  )}
                 />
               </div>
 
               {/* Row 6: Nomor Nota & Nomor Polisi */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="Nomor Nota Pengambilan (Opsional)"
+                  label={tr('Nomor Nota Pengambilan (Opsional)', 'Pickup Note Number (Optional)')}
                   icon={FileText}
-                  placeholder="Opsional (contoh: NT-88921)"
-                  helperText="Kosongkan jika tidak ada nota pengambilan dari lokasi muat"
+                  placeholder={tr('Opsional (contoh: NT-88921)', 'Optional (e.g. NT-88921)')}
+                  helperText={tr('Kosongkan jika tidak ada nota pengambilan dari lokasi muat', 'Leave blank if there is no pickup note from the loading site')}
                   value={formData.nomorNota}
                   onChange={(e) => setFormData({ ...formData, nomorNota: e.target.value })}
                   className="font-mono"
                 />
 
                 <Select
-                  label="Nomor Polisi Armada"
+                  label={tr('Nomor Polisi Armada', 'Fleet Plate Number')}
                   icon={Truck}
-                  searchPlaceholder="Cari nopol atau tipe armada..."
+                  required
+                  searchPlaceholder={tr('Cari nopol atau tipe armada...', 'Search plate number or fleet type...')}
                   value={formData.nomorPolisi}
                   onChange={(e) => handleArmadaChange(e.target.value)}
                   className="font-mono font-bold"
                 >
-                  <option value="">-- Pilih Armada / Nopol --</option>
+                  <option value="">{tr('-- Pilih Armada / Nopol --', '-- Select Fleet / Plate No. --')}</option>
                   {armadaList.map((a) => (
                     <option key={a.id} value={a.nopol}>
                       {a.nopol} ({a.merk} - {a.kapasitas} m³)
@@ -1070,14 +1179,14 @@ export default function SuratJalanPage() {
                     )}
                     <div>
                       <span className="font-semibold text-neutral-200 block">
-                        Koreksi Dimensi Armada
+                        {tr('Koreksi Dimensi Armada', 'Fleet Dimension Correction')}
                       </span>
                       <span className="text-[10px] text-neutral-400">
                         {!formData.nomorPolisi
-                          ? 'Pilih armada terlebih dahulu untuk mengaktifkan koreksi'
+                          ? tr('Pilih armada terlebih dahulu untuk mengaktifkan koreksi', 'Select fleet first to enable correction')
                           : dimensionsUnlocked
-                            ? 'Terbuka — ubah P, L, T atau Koreksi Tinggi untuk menghitung ulang Kubikasi Akhir'
-                            : 'Terkunci — aktifkan toggle untuk mengoreksi dimensi armada'}
+                            ? tr('Terbuka — ubah P, L, T atau Koreksi Tinggi untuk menghitung ulang Kubikasi Akhir', 'Unlocked — adjust L, W, H or Height Correction to recalculate Final Volume')
+                            : tr('Terkunci — aktifkan sakelar untuk mengoreksi dimensi armada', 'Locked — enable toggle to correct fleet dimensions')}
                       </span>
                     </div>
                   </div>
@@ -1094,7 +1203,7 @@ export default function SuratJalanPage() {
                           ? 'bg-[#F4511E] cursor-pointer'
                           : 'bg-[#323840] cursor-pointer'
                     }`}
-                    title={dimensionsUnlocked ? 'Kunci koreksi dimensi' : 'Buka kunci koreksi dimensi'}
+                    title={dimensionsUnlocked ? tr('Kunci koreksi dimensi', 'Lock dimension correction') : tr('Buka kunci koreksi dimensi', 'Unlock dimension correction')}
                   >
                     <span
                       className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
@@ -1107,7 +1216,7 @@ export default function SuratJalanPage() {
                 {/* Koreksi Tinggi Stepper */}
                 <div className={`flex items-center justify-between p-2.5 rounded-md bg-[#181B1E] border border-[#2B3036] ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-60' : ''}`}>
                   <div className="text-xs text-neutral-300 font-medium flex items-center">
-                    <span>Koreksi Tinggi (K):</span>
+                    <span>{tr('Koreksi Tinggi (K):', 'Height Correction (C):')}</span>
                     <input
                       type="number"
                       placeholder="0"
@@ -1134,7 +1243,7 @@ export default function SuratJalanPage() {
                       icon={Minus}
                       disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       onClick={() => handleKoreksiChange(-5)}
-                      title="Kurangi 5 cm"
+                      title={tr('Kurangi 5 cm', 'Decrease by 5 cm')}
                     />
                     <Button
                       size="xs"
@@ -1142,14 +1251,14 @@ export default function SuratJalanPage() {
                       icon={Plus}
                       disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       onClick={() => handleKoreksiChange(5)}
-                      title="Tambah 5 cm"
+                      title={tr('Tambah 5 cm', 'Increase by 5 cm')}
                     />
                   </div>
                 </div>
 
                 {/* Tinggi Hasil Koreksi (TK) Header */}
                 <div className="text-xs font-semibold text-neutral-300 flex items-center justify-between">
-                  <span>Tinggi Hasil Koreksi (TK):</span>
+                  <span>{tr('Tinggi Hasil Koreksi (TK):', 'Corrected Height (CH):')}</span>
                   <span className="text-[#F4511E] font-mono font-bold text-sm">
                     {kubikasi.tinggiHasilKoreksi} cm
                   </span>
@@ -1158,7 +1267,7 @@ export default function SuratJalanPage() {
                 {/* 3 Dimension Inputs: P, L, T */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
-                    <span className="block text-[10px] text-neutral-400 mb-0.5">Panjang (P) *</span>
+                    <span className="block text-[10px] text-neutral-400 mb-0.5">{tr('Panjang (P) *', 'Length (L) *')}</span>
                     <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
                       <input
                         type="number"
@@ -1180,7 +1289,7 @@ export default function SuratJalanPage() {
                   </div>
 
                   <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
-                    <span className="block text-[10px] text-neutral-400 mb-0.5">Lebar (L) *</span>
+                    <span className="block text-[10px] text-neutral-400 mb-0.5">{tr('Lebar (L) *', 'Width (W) *')}</span>
                     <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
                       <input
                         type="number"
@@ -1202,7 +1311,7 @@ export default function SuratJalanPage() {
                   </div>
 
                   <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
-                    <span className="block text-[10px] text-neutral-400 mb-0.5">Tinggi (T) *</span>
+                    <span className="block text-[10px] text-neutral-400 mb-0.5">{tr('Tinggi (T) *', 'Height (H) *')}</span>
                     <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
                       <input
                         type="number"
@@ -1228,7 +1337,7 @@ export default function SuratJalanPage() {
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className={`border rounded-md p-2.5 transition-colors ${isDark ? 'bg-[#181B1E] border-[#2B3036]' : 'bg-slate-50 border-slate-200'
                     }`}>
-                    <span className={`block text-[10px] mb-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>Kubikasi Default</span>
+                    <span className={`block text-[10px] mb-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>{tr('Kubikasi Bawaan', 'Default Volume')}</span>
                     <div className={`text-base font-bold font-mono ${isDark ? 'text-neutral-300' : 'text-slate-800'}`}>
                       {kubikasi.volumeDefault} <span className={`text-[10px] font-normal ${isDark ? 'text-neutral-500' : 'text-slate-500'}`}>m³</span>
                     </div>
@@ -1236,7 +1345,7 @@ export default function SuratJalanPage() {
 
                   <div className={`border rounded-md p-2.5 transition-colors ${isDark ? 'bg-[#1C1511] border-[#F4511E]/40' : 'bg-orange-50/70 border-orange-200'
                     }`}>
-                    <span className={`block text-[10px] mb-0.5 font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>Kubikasi Akhir</span>
+                    <span className={`block text-[10px] mb-0.5 font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>{tr('Kubikasi Akhir', 'Final Volume')}</span>
                     <div className="text-base font-bold font-mono text-[#F4511E]">
                       {kubikasi.volumeAkhir} <span className={`text-[10px] font-normal ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>m³</span>
                     </div>
@@ -1249,7 +1358,7 @@ export default function SuratJalanPage() {
                 <label className={`block text-[11px] font-medium mb-1 flex items-center gap-1 ${isDark ? 'text-neutral-400' : 'text-slate-600'
                   }`}>
                   <Camera className={`w-3.5 h-3.5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`} />
-                  Foto Bukti Fisik Surat Jalan
+                  {tr('Foto Bukti Fisik Surat Jalan', 'Physical Good Issue Photo Proof')}
                 </label>
                 <div className={`border border-dashed hover:border-[#F4511E] rounded-md p-3 text-center cursor-pointer transition-colors ${isDark ? 'border-[#333940] bg-[#101214]' : 'border-slate-300 bg-slate-50'
                   }`}>
@@ -1265,17 +1374,17 @@ export default function SuratJalanPage() {
                       <div className="flex items-center justify-center gap-3">
                         <img
                           src={formData.fotoPreview}
-                          alt="Bukti SJ"
+                          alt={tr('Bukti Surat Jalan', 'Good Issue Proof')}
                           className={`w-12 h-12 object-cover rounded border ${isDark ? 'border-[#333]' : 'border-slate-300'}`}
                         />
                         <div className="text-left font-mono text-xs">
                           <span className="text-emerald-500 font-bold block">✓ {formData.fotoSuratJalan}</span>
-                          <span className={`text-[10px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>Klik untuk mengganti berkas</span>
+                          <span className={`text-[10px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>{tr('Klik untuk mengganti berkas', 'Click to replace file')}</span>
                         </div>
                       </div>
                     ) : (
                       <span className={isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'}>
-                        Ambil Foto / Unggah Bukti Fisik Surat Jalan
+                        {tr('Ambil Foto / Unggah Bukti Fisik Surat Jalan', 'Take Photo / Upload Physical Good Issue Proof')}
                       </span>
                     )}
                   </label>
@@ -1302,64 +1411,89 @@ export default function SuratJalanPage() {
                 <div className={`flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-neutral-200' : 'text-slate-800'
                   }`}>
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Verifikasi Kiriman Harian</span>
+                  <span>{tr('Verifikasi Kiriman Harian', 'Daily Delivery Verification')}</span>
                 </div>
                 <Badge size="xs" variant={formData.isPpn ? 'primary' : 'outline'}>
-                  {formData.isPpn ? 'Format PPN' : 'Non-PPN'}
+                  {formData.isPpn ? tr('Format PPN', 'VAT Format') : tr('Non-PPN', 'Non-VAT')}
                 </Badge>
               </div>
 
               <div className="space-y-1.5 text-xs font-mono">
                 <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
                   }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>Nopol Armada:</span>
+                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('Nopol Armada:', 'Fleet Plate No.:')}</span>
                   <span className={`font-bold ${isDark ? 'text-neutral-200' : 'text-slate-900'}`}>{formData.nomorPolisi || '-'}</span>
                 </div>
                 <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
                   }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>Customer:</span>
+                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('Pelanggan:', 'Customer:')}</span>
                   <span className={`truncate max-w-[180px] font-medium ${isDark ? 'text-neutral-200' : 'text-slate-900'}`} title={formData.customer}>{formData.customer || '-'}</span>
                 </div>
                 <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
                   }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>No. PO:</span>
+                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('No. PO:', 'PO No.:')}</span>
                   <span className={isDark ? 'text-neutral-300' : 'text-slate-700'}>{formData.poNumber || '-'}</span>
                 </div>
                 <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
                   }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>Material:</span>
+                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('Material:', 'Material:')}</span>
                   <span className={`font-semibold truncate max-w-[180px] ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
-                    {materials.find((m) => m.id === formData.materialId)?.name || '-'}
+                    {(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo?.materialName || '-'}
                   </span>
                 </div>
                 <div className={`flex justify-between py-2.5 px-3 border rounded-lg items-baseline font-mono mt-1 shadow-2xs ${isDark ? 'border-[#F4511E]/30 bg-[#1C1511]' : 'border-orange-200 bg-orange-50/70'
                   }`}>
-                  <span className={`font-semibold text-xs ${isDark ? 'text-neutral-200' : 'text-slate-800'}`}>Volume Riil Diterima:</span>
+                  <span className={`font-semibold text-xs ${isDark ? 'text-neutral-200' : 'text-slate-800'}`}>{tr('Volume Riil Diterima:', 'Actual Received Volume:')}</span>
                   <span className="text-lg sm:text-xl font-black text-[#F4511E] tracking-tight">
                     {formatVolume(kubikasi.volumeAkhir)}
                   </span>
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                icon={Save}
-                onClick={handleSubmit}
-                disabled={!formData.customer || !formData.preOrderId || customerApprovedPos.length === 0 || isNavPoUnapproved}
-                className={`w-full cursor-pointer py-2.5 font-bold shadow-md shadow-[#F4511E]/20 transition-all ${!formData.customer || !formData.preOrderId || customerApprovedPos.length === 0 || isNavPoUnapproved
-                  ? 'opacity-50 cursor-not-allowed border border-[#2B3037]'
-                  : 'hover:brightness-110 active:scale-[0.99]'
-                  }`}
-                title={
-                  !formData.customer || !formData.preOrderId || customerApprovedPos.length === 0 || isNavPoUnapproved
-                    ? 'Pre Order harus dipilih dan disetujui Super Admin (APPROVED) sebelum Surat Jalan dapat disimpan'
-                    : 'Simpan Good Issue'
-                }
-              >
-                Simpan Good Issue
-              </Button>
+              {(() => {
+                const missingOrder =
+                  !formData.customer ||
+                  !formData.preOrderId ||
+                  !currentPo ||
+                  customerApprovedPos.length === 0 ||
+                  isNavPoUnapproved;
+                const hasValidDimensions =
+                  (Number(formData.panjangCm) || 0) > 0 &&
+                  (Number(formData.lebarCm) || 0) > 0 &&
+                  (Number(formData.tinggiCm) || 0) > 0;
+                const missingRequiredFields =
+                  !formData.materialId ||
+                  !formData.jenis ||
+                  !formData.tanggalJadwal ||
+                  !formData.nomorPolisi ||
+                  !hasValidDimensions;
+                const isSaveDisabled = missingOrder || missingRequiredFields;
+
+                return (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    icon={Save}
+                    onClick={handleSubmit}
+                    disabled={isSaveDisabled}
+                    className={`w-full py-2.5 font-bold shadow-md shadow-[#F4511E]/20 transition-all ${
+                      isSaveDisabled
+                        ? 'opacity-50 cursor-not-allowed border border-[#2B3037]'
+                        : 'cursor-pointer hover:brightness-110 active:scale-[0.99]'
+                    }`}
+                    title={
+                      missingOrder
+                        ? tr('Pesanan Masuk harus dipilih dan disetujui Super Admin sebelum Surat Jalan dapat disimpan', 'Receiver Order must be selected and approved by Super Admin before Good Issue can be saved')
+                        : missingRequiredFields
+                          ? tr('Harap lengkapi semua kolom wajib (*) termasuk Nomor Polisi Armada sebelum menyimpan Surat Jalan', 'Please complete all required (*) fields including Fleet Plate Number before saving Good Issue')
+                          : tr('Simpan Surat Jalan', 'Save Good Issue')
+                    }
+                  >
+                    {tr('Simpan Surat Jalan', 'Save Good Issue')}
+                  </Button>
+                );
+              })()}
             </Card>
           </div>
         </div>
@@ -1371,19 +1505,26 @@ export default function SuratJalanPage() {
       <Modal
         isOpen={unlockModalOpen}
         onClose={() => setUnlockModalOpen(false)}
-        title="Konfirmasi Buka Kunci Jurnal Terjadwal"
-        subtitle="Jurnal untuk tanggal input sistem ini telah dikunci (LOCKED)"
+        title={tr('Konfirmasi Buka Kunci Jurnal Terjadwal', 'Confirm Scheduled Journal Unlock')}
+        subtitle={tr('Jurnal untuk tanggal input sistem ini telah dikunci', 'The journal for this system entry date is locked')}
       >
         <div className="p-4 space-y-4">
           <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-3 text-amber-300 text-xs">
             <Lock className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <div className="font-bold">Jurnal Tanggal Input Sistem Sudah Terkunci (LOCKED)</div>
+              <div className="font-bold">{tr('Jurnal Tanggal Input Sistem Sudah Terkunci', 'System Entry Date Journal is Locked')}</div>
               <p className="text-neutral-300">
-                Jurnal untuk tanggal pembuatan GI (<strong>{conflictData?.tanggalDibuat}</strong>) berstatus <strong>LOCKED</strong>. Penambahan GI reguler ditolak, namun Surat Jalan ini memiliki jadwal pengiriman di masa depan (<strong>{conflictData?.tanggalJadwal}</strong>).
+                {language === 'en' ? (
+                  <>The journal for Good Issue creation date (<strong>{conflictData?.tanggalDibuat}</strong>) is <strong>LOCKED</strong>. Regular Good Issue additions are rejected; however, this Good Issue has a future delivery schedule (<strong>{conflictData?.tanggalJadwal}</strong>).</>
+                ) : (
+                  <>Jurnal untuk tanggal pembuatan Surat Jalan (<strong>{conflictData?.tanggalDibuat}</strong>) berstatus <strong>TERKUNCI</strong>. Penambahan Surat Jalan reguler ditolak, namun Surat Jalan ini memiliki jadwal pengiriman di masa depan (<strong>{conflictData?.tanggalJadwal}</strong>).</>
+                )}
               </p>
               <p className="text-neutral-400">
-                Sesuai aturan pengecualian GI terjadwal (Bagian D), sistem dapat membuka kunci sementara secara atomik untuk mendaftarkan GI terjadwal ini, lalu langsung mengunci kembali Jurnal secara otomatis beserta jejak audit (audit log).
+                {tr(
+                  'Sesuai aturan pengecualian Surat Jalan terjadwal, sistem dapat membuka kunci sementara secara atomik untuk mendaftarkan Surat Jalan terjadwal ini, lalu langsung mengunci kembali Jurnal secara otomatis beserta jejak audit.',
+                  'Per the scheduled Good Issue exception rule, the system can atomically unlock temporarily to register this scheduled Good Issue, then automatically re-lock the Journal with an audit log trail.'
+                )}
               </p>
             </div>
           </div>
@@ -1393,7 +1534,7 @@ export default function SuratJalanPage() {
               variant="ghost"
               onClick={() => setUnlockModalOpen(false)}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               variant="primary"
@@ -1401,7 +1542,37 @@ export default function SuratJalanPage() {
               onClick={handleConfirmScheduledUnlock}
               className="bg-amber-600 hover:bg-amber-700 text-white"
             >
-              Buka Kunci Sementara & Simpan GI
+              {tr('Buka Kunci Sementara & Simpan', 'Temporarily Unlock & Save')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ======================================================== */}
+      {/* MODAL: KONFIRMASI KOSONGKAN FORMULIR */}
+      {/* ======================================================== */}
+      <Modal
+        isOpen={clearFormModalOpen}
+        onClose={() => setClearFormModalOpen(false)}
+        title={tr('Konfirmasi Kosongkan Formulir', 'Confirm Clear Form')}
+        maxWidth="max-w-md"
+      >
+        <div className="p-4 space-y-4 font-sans text-xs">
+          <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-2.5 text-amber-200">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+            <p className="text-neutral-200 leading-relaxed">
+              {tr(
+                'Apakah Anda yakin ingin mengosongkan seluruh isian formulir Surat Jalan ini? Data yang telah Anda pilih/isi akan direset.',
+                'Are you sure you want to clear all fields on this Good Issue form? Selected and entered values will be reset.'
+              )}
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#24282C]">
+            <Button variant="ghost" size="sm" onClick={() => setClearFormModalOpen(false)}>
+              {tr('Batal', 'Cancel')}
+            </Button>
+            <Button variant="danger" size="sm" icon={RotateCcw} onClick={handleConfirmResetFormToBlank}>
+              {tr('Ya, Kosongkan Formulir', 'Yes, Clear Form')}
             </Button>
           </div>
         </div>

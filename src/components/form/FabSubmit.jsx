@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 
 /**
  * FabSubmit – floating action button (orange circle with checkmark) for form submission.
@@ -6,14 +7,17 @@ import { Check } from 'lucide-react';
  * States: normal, loading (spinner), disabled.
  */
 export default function FabSubmit({ loading = false, disabled = false, onClick, type = 'submit' }) {
+  const { language } = useApp();
+  const label = language === 'en' ? 'Save & Submit Receiver Order' : 'Simpan & Ajukan Pesanan Masuk';
+
   return (
     <div className="sticky bottom-6 flex justify-end pr-2 mt-4 pointer-events-none">
       <button
         type={type}
         onClick={onClick}
         disabled={disabled || loading}
-        aria-label="Simpan & Ajukan RO"
-        title="Simpan & Ajukan RO"
+        aria-label={label}
+        title={label}
         className={`
           pointer-events-auto
           w-14 h-14 rounded-full

@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
+import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { Modal, Button, Badge } from '../../components/ui';
 
@@ -52,6 +53,8 @@ export default function InvoiceDetailWorkflowModal({
     fetchInvoiceAuditTrail,
   } = useData();
   const { addToast } = useToast();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'document' | 'history' | 'audit'
   const [documents, setDocuments] = useState([]);
@@ -69,6 +72,7 @@ export default function InvoiceDetailWorkflowModal({
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [verificationRejectReason, setVerificationRejectReason] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
+  const [confirmVerifyModalOpen, setConfirmVerifyModalOpen] = useState(false);
 
   const lastOpenedIdRef = useRef(null);
 
@@ -83,9 +87,11 @@ export default function InvoiceDetailWorkflowModal({
         setUploadNotes('');
         setShowRejectBox(false);
         setVerificationRejectReason('');
+        setConfirmVerifyModalOpen(false);
       }
     } else if (!effectiveIsOpen) {
       lastOpenedIdRef.current = null;
+      setConfirmVerifyModalOpen(false);
     }
   }, [effectiveIsOpen, invoiceItem?.id, initialTab]);
 
@@ -159,7 +165,7 @@ export default function InvoiceDetailWorkflowModal({
     if (!file) return;
 
     if (file.size > 15 * 1024 * 1024) {
-      addToast('Ukuran berkas melebihi batas 15 MB.', 'error');
+      addToast(tr('Ukuran berkas melebihi batas 15 MB.', 'File size exceeds the 15 MB limit.'), 'error');
       return;
     }
 
@@ -168,13 +174,13 @@ export default function InvoiceDetailWorkflowModal({
       setSelectedFile(file);
       setFileBase64(b64);
     } catch {
-      addToast('Gagal memproses file.', 'error');
+      addToast(tr('Gagal memproses file.', 'Failed to process file.'), 'error');
     }
   };
 
   const handleUploadDocument = async (autoSubmit = true) => {
     if (!selectedFile || !fileBase64) {
-      addToast('Pilih berkas tanda tangan fisik terlebih dahulu.', 'error');
+      addToast(tr('Pilih berkas tanda tangan fisik terlebih dahulu.', 'Please select a signed document file first.'), 'error');
       return;
     }
 
@@ -191,16 +197,16 @@ export default function InvoiceDetailWorkflowModal({
       });
 
       if (!uploadRes?.success) {
-        throw new Error(uploadRes?.message || 'Gagal mengunggah dokumen.');
+        throw new Error(uploadRes?.message || tr('Gagal mengunggah dokumen.', 'Failed to upload document.'));
       }
 
       if (autoSubmit) {
         const submitRes = await submitInvoiceDocumentForVerification(invoiceItem.id);
         if (submitRes?.success) {
-          addToast('Dokumen fisik berhasil diunggah & diajukan ke Superadmin!', 'success');
+          addToast(tr('Dokumen fisik berhasil diunggah & diajukan ke Superadmin!', 'Signed document uploaded & submitted to Super Admin!'), 'success');
         }
       } else {
-        addToast('Dokumen berhasil disimpan sebagai draf.', 'success');
+        addToast(tr('Dokumen berhasil disimpan sebagai draf.', 'Document saved as draft.'), 'success');
       }
 
       setSelectedFile(null);
@@ -209,7 +215,7 @@ export default function InvoiceDetailWorkflowModal({
       await loadData();
       notifyUpdated();
     } catch (err) {
-      addToast(err.message || 'Terjadi kesalahan saat mengunggah dokumen.', 'error');
+      addToast(err.message || tr('Terjadi kesalahan saat mengunggah dokumen.', 'An error occurred while uploading the document.'), 'error');
     } finally {
       setIsUploading(false);
     }
@@ -222,7 +228,8 @@ export default function InvoiceDetailWorkflowModal({
       const verifier = `${currentUser?.name || 'David Rusiah'} (Super Admin / Direktur)`;
       const res = await approveInvoiceVerification(invoiceItem.id, { verifier });
       if (res?.success) {
-        addToast('Verifikasi fisik disetujui! Status Invoice resmi menjadi LUNAS.', 'success');
+        setConfirmVerifyModalOpen(false);
+        addToast(tr('Verifikasi fisik disetujui! Status Invoice resmi menjadi LUNAS.', 'Physical verification approved! Invoice status is now PAID.'), 'success');
         await loadData();
         notifyUpdated();
       }
@@ -234,7 +241,7 @@ export default function InvoiceDetailWorkflowModal({
   // Superadmin: Reject Document Verification (Stage 5-B -> Stage 4 Revision)
   const handleRejectVerification = async () => {
     if (!verificationRejectReason.trim()) {
-      addToast('Alasan penolakan / revisi dokumen wajib diisi.', 'error');
+      addToast(tr('Alasan penolakan / revisi dokumen wajib diisi.', 'Document rejection / revision reason is required.'), 'error');
       return;
     }
 
@@ -246,7 +253,7 @@ export default function InvoiceDetailWorkflowModal({
         { reason: verificationRejectReason.trim(), verifier }
       );
       if (res?.success) {
-        addToast('Dokumen fisik ditolak. Status Invoice dikembalikan ke Admin untuk perbaikan tanda tangan.', 'info');
+        addToast(tr('Dokumen fisik ditolak. Status Invoice dikembalikan ke Admin untuk perbaikan tanda tangan.', 'Signed document rejected. Invoice returned to Admin for signature revision.'), 'info');
         setShowRejectBox(false);
         setVerificationRejectReason('');
         await loadData();
@@ -265,10 +272,11 @@ export default function InvoiceDetailWorkflowModal({
   const pphVal = Number(invoiceItem.pphNominal || invoiceItem.pph || 0);
 
   return (
+    <>
     <Modal
       isOpen={effectiveIsOpen}
       onClose={onClose}
-      title="Alur Lengkap & Berkas Faktur Invoice"
+      title={tr('Alur Lengkap & Berkas Faktur Invoice', 'Complete Invoice Workflow & Documents')}
       subtitle={`${invoiceItem.nomorInvoice || invoiceItem.kodeTransaksi || invoiceItem.id} • ${invoiceItem.nomorRO || '-'}`}
       maxWidth="max-w-4xl"
     >
@@ -279,22 +287,22 @@ export default function InvoiceDetailWorkflowModal({
         <div className="bg-[#14171A] border border-[#24282E] rounded-2xl p-4">
           <div className="text-[11px] font-mono text-neutral-400 mb-3 flex items-center justify-between">
             <span className="font-bold uppercase tracking-wider text-neutral-300">
-              Alur Bisnis Faktur Invoice PT BAS
+              {tr('Alur Bisnis Faktur Invoice PT BAS', 'PT BAS Invoice Business Workflow')}
             </span>
             <span className="text-[#F4511E] font-bold">
               {isPaid
-                ? 'Tahap 6/6: LUNAS'
+                ? tr('Tahap 6/6: LUNAS', 'Stage 6/6: PAID')
                 : isPendingVerification
-                ? 'Tahap 5/6: Menunggu Verifikasi'
+                ? tr('Tahap 5/6: Menunggu Verifikasi', 'Stage 5/6: Pending Verification')
                 : isRevisionRequired
-                ? 'Tahap 4/6: Perlu Revisi TTD'
+                ? tr('Tahap 4/6: Perlu Revisi TTD', 'Stage 4/6: Signature Revision Needed')
                 : isApproved
                 ? documents.length > 0
-                  ? 'Tahap 4/6: Siap Diajukan'
-                  : 'Tahap 3/6: Cetak & TTD Fisik'
+                  ? tr('Tahap 4/6: Siap Diajukan', 'Stage 4/6: Ready to Submit')
+                  : tr('Tahap 3/6: Cetak & TTD Fisik', 'Stage 3/6: Print & Physical Sign')
                 : isRejected
-                ? 'Pengajuan Ditolak'
-                : 'Tahap 1/6: Menunggu Approval'}
+                ? tr('Pengajuan Ditolak', 'Submission Rejected')
+                : tr('Tahap 1/6: Menunggu Approval', 'Stage 1/6: Pending Approval')}
             </span>
           </div>
 
@@ -311,10 +319,10 @@ export default function InvoiceDetailWorkflowModal({
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
                 <CheckCircle2 className={`w-3.5 h-3.5 ${currentStep > 1 ? 'text-[#F4511E]' : 'text-[#F4511E]'} shrink-0`} />
-                <span>1. Pembuatan</span>
+                <span>{tr('1. Pembuatan', '1. Creation')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Order 100% selesai dikirim
+                {tr('Order 100% selesai dikirim', 'Order 100% delivered')}
               </p>
             </div>
 
@@ -343,7 +351,7 @@ export default function InvoiceDetailWorkflowModal({
                 <span>2. Approval</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Otorisasi oleh Direksi
+                {tr('Otorisasi oleh Direksi', 'Authorization by Directors')}
               </p>
             </div>
 
@@ -363,10 +371,10 @@ export default function InvoiceDetailWorkflowModal({
                 ) : (
                   <Printer className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>3. Cetak &amp; TTD</span>
+                <span>{tr('3. Cetak & TTD', '3. Print & Sign')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Cetak fisik &amp; tanda tangan
+                {tr('Cetak fisik & tanda tangan', 'Physical print & signature')}
               </p>
             </div>
 
@@ -390,10 +398,10 @@ export default function InvoiceDetailWorkflowModal({
                 ) : (
                   <Upload className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>4. Unggah</span>
+                <span>{tr('4. Unggah', '4. Upload')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                {isRevisionRequired ? 'Revisi scan bertanda tangan' : 'Unggah berkas bertanda tangan'}
+                {isRevisionRequired ? tr('Revisi scan bertanda tangan', 'Revise signed scan') : tr('Unggah berkas bertanda tangan', 'Upload signed document')}
               </p>
             </div>
 
@@ -413,10 +421,10 @@ export default function InvoiceDetailWorkflowModal({
                 ) : (
                   <ShieldCheck className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>5. Verifikasi</span>
+                <span>{tr('5. Verifikasi', '5. Verification')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Super Admin audit keabsahan
+                {tr('Super Admin audit keabsahan', 'Super Admin validity audit')}
               </p>
             </div>
 
@@ -430,10 +438,10 @@ export default function InvoiceDetailWorkflowModal({
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
                 <CheckCircle2 className={`w-3.5 h-3.5 ${isPaid ? 'text-[#F4511E]' : 'text-neutral-500'} shrink-0`} />
-                <span>6. Lunas</span>
+                <span>{tr('6. Lunas', '6. Paid')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                {isPaid ? 'Status Sah & Selesai' : 'Menunggu Pelunasan'}
+                {isPaid ? tr('Status Sah & Selesai', 'Valid & Completed') : tr('Menunggu Pelunasan', 'Awaiting Payment')}
               </p>
             </div>
           </div>
@@ -446,10 +454,11 @@ export default function InvoiceDetailWorkflowModal({
           <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-300 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
             <div className="text-xs space-y-1">
-              <div className="font-bold">Permintaan Revisi Tanda Tangan Dokumen Fisik</div>
+              <div className="font-bold">{tr('Permintaan Revisi Tanda Tangan Dokumen Fisik', 'Physical Document Signature Revision Request')}</div>
               <p className="text-neutral-300 font-sans">
-                Super Admin meminta perbaikan dokumen: <span className="font-semibold text-rose-200 font-mono">"{invoiceItem.rejectionReason || 'Tanda tangan belum lengkap'}"</span>.
-                Silakan cetak ulang / perbaiki tanda tangan fisik, lalu unggah berkas yang baru di tab Berkas &amp; Tanda Tangan.
+                {tr('Super Admin meminta perbaikan dokumen:', 'Super Admin requested document revision:')}{' '}
+                <span className="font-semibold text-rose-200 font-mono">"{invoiceItem.rejectionReason || tr('Tanda tangan belum lengkap', 'Incomplete signatures')}"</span>.{' '}
+                {tr('Silakan cetak ulang / perbaiki tanda tangan fisik, lalu unggah berkas yang baru di tab Berkas & Tanda Tangan.', 'Please reprint / fix the physical signatures, then upload the new file in the Documents & Signatures tab.')}
               </p>
             </div>
           </div>
@@ -459,9 +468,10 @@ export default function InvoiceDetailWorkflowModal({
           <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-300 flex items-start gap-3">
             <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
             <div className="text-xs space-y-1">
-              <div className="font-bold">Invoice Ditolak pada Tahap Otorisasi</div>
+              <div className="font-bold">{tr('Invoice Ditolak pada Tahap Otorisasi', 'Invoice Rejected at Authorization Stage')}</div>
               <p className="text-neutral-300 font-sans">
-                Alasan penolakan: <span className="font-semibold text-rose-200 font-mono">"{invoiceItem.rejectionReason || 'Ditolak oleh Direksi'}"</span>.
+                {tr('Alasan penolakan:', 'Rejection reason:')}{' '}
+                <span className="font-semibold text-rose-200 font-mono">"{invoiceItem.rejectionReason || tr('Ditolak oleh Direksi', 'Rejected by Directors')}"</span>.
               </p>
             </div>
           </div>
@@ -481,7 +491,7 @@ export default function InvoiceDetailWorkflowModal({
             }`}
           >
             <Info className="w-3.5 h-3.5 text-[#F4511E]" />
-            <span>Rincian Finansial</span>
+            <span>{tr('Rincian Finansial', 'Financial Details')}</span>
           </button>
 
           <button
@@ -494,7 +504,7 @@ export default function InvoiceDetailWorkflowModal({
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Berkas &amp; Tanda Tangan</span>
+            <span>{tr('Berkas & Tanda Tangan', 'Documents & Signatures')}</span>
             {documents.length > 0 && (
               <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] bg-white/20 text-white">
                 v{documents[documents.length - 1].version}
@@ -512,7 +522,7 @@ export default function InvoiceDetailWorkflowModal({
             }`}
           >
             <FileCheck className="w-3.5 h-3.5" />
-            <span>Riwayat Versi Dokumen ({documents.length})</span>
+            <span>{tr(`Riwayat Versi Dokumen (${documents.length})`, `Document Versions (${documents.length})`)}</span>
           </button>
 
           <button
@@ -525,7 +535,7 @@ export default function InvoiceDetailWorkflowModal({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>Jejak Audit ({auditLogs.length})</span>
+            <span>{tr(`Jejak Audit (${auditLogs.length})`, `Audit Trail (${auditLogs.length})`)}</span>
           </button>
         </div>
 
@@ -538,7 +548,7 @@ export default function InvoiceDetailWorkflowModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F]">
               <div>
                 <span className="text-neutral-500 block text-[10px] uppercase font-bold">
-                  Volume Tagihan
+                  {tr('Volume Tagihan', 'Invoiced Volume')}
                 </span>
                 <span className="text-white font-black text-base">
                   {(Number(invoiceItem.volume ?? invoiceItem.totalVolume) || 0).toFixed(2)} m³
@@ -546,7 +556,7 @@ export default function InvoiceDetailWorkflowModal({
               </div>
               <div>
                 <span className="text-neutral-500 block text-[10px] uppercase font-bold">
-                  Harga Satuan DPP
+                  {tr('Harga Satuan DPP', 'Unit Price (Tax Base)')}
                 </span>
                 <span className="text-neutral-200 font-bold text-sm">
                   Rp {(Number(invoiceItem.hargaSatuan) || 0).toLocaleString('id-ID')}
@@ -554,7 +564,7 @@ export default function InvoiceDetailWorkflowModal({
               </div>
               <div className="col-span-2">
                 <span className="text-neutral-500 block text-[10px] uppercase font-bold">
-                  Total Nilai Tagihan (Net)
+                  {tr('Total Nilai Tagihan (Net)', 'Total Invoice Amount (Net)')}
                 </span>
                 <span className="text-[#F4511E] font-black text-lg sm:text-xl">
                   {formatCurrency(grandTotal)}
@@ -566,27 +576,27 @@ export default function InvoiceDetailWorkflowModal({
             <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
               <div className="flex items-center justify-between border-b border-[#262A2F] pb-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Komposisi Pajak &amp; Perhitungan
+                  {tr('Komposisi Pajak & Perhitungan', 'Tax Breakdown & Calculation')}
                 </span>
                 <span className="text-neutral-400 text-[10px] font-mono">
-                  UU Harmonisasi Peraturan Perpajakan (HPP)
+                  {tr('UU Harmonisasi Peraturan Perpajakan (HPP)', 'Tax Regulation Harmonization Law (HPP)')}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Subtotal DPP:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Subtotal DPP:', 'Subtotal (Tax Base):')}</span>
                   <span className="text-white font-bold">{formatCurrency(subtotalDpp)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">PPN ({invoiceItem.ppnPercent || 11}%):</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('PPN', 'VAT')} ({invoiceItem.ppnPercent || 11}%):</span>
                   <span className="text-neutral-200 font-bold">+{formatCurrency(ppnVal)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">PPh 23 ({invoiceItem.pphPercent || 2}%):</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('PPh 23', 'WHT Art. 23')} ({invoiceItem.pphPercent || 2}%):</span>
                   <span className="text-neutral-200 font-bold">-{formatCurrency(pphVal)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Total Tagihan Bersih:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Total Tagihan Bersih:', 'Net Invoice Total:')}</span>
                   <span className="text-[#F4511E] font-black">{formatCurrency(grandTotal)}</span>
                 </div>
               </div>
@@ -596,31 +606,31 @@ export default function InvoiceDetailWorkflowModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Data Pelanggan (Customer) &amp; Penagihan
+                  {tr('Data Pelanggan (Customer) & Penagihan', 'Customer & Billing Details')}
                 </span>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Nama Pelanggan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Nama Pelanggan:', 'Customer Name:')}</span>
                   <span className="text-white font-bold text-sm">
                     {invoiceItem.customerName || invoiceItem.customer || invoiceItem.perusahaan || '-'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Alamat Penagihan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Alamat Penagihan:', 'Billing Address:')}</span>
                   <span className="text-neutral-300 text-[11px] block">
                     {invoiceItem.customerAddress || invoiceItem.alamat || '-'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">NPWP Pelanggan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('NPWP Pelanggan:', 'Customer Tax ID (NPWP):')}</span>
                   <span className="text-neutral-200 font-mono font-medium">
                     {invoiceItem.customerNpwp || invoiceItem.npwp || '-'}
                   </span>
                 </div>
                 {invoiceItem.tempoHari && (
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Jatuh Tempo:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Jatuh Tempo:', 'Due Term:')}</span>
                     <span className="text-neutral-200 font-mono text-[11px]">
-                      {invoiceItem.tempoHari} Hari
+                      {invoiceItem.tempoHari} {tr('Hari', 'Days')}
                     </span>
                   </div>
                 )}
@@ -628,17 +638,17 @@ export default function InvoiceDetailWorkflowModal({
 
               <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Data Pesanan &amp; Rekening PT BAS
+                  {tr('Data Pesanan & Rekening PT BAS', 'Order & PT BAS Bank Account Details')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Nomor RO:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Nomor RO:', 'RO Number:')}</span>
                     <span className="text-neutral-200 font-bold font-mono">
                       {invoiceItem.nomorRO || '-'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Nomor PO:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Nomor PO:', 'PO Number:')}</span>
                     <span className="text-neutral-200 font-mono">{invoiceItem.poNumber || '-'}</span>
                   </div>
                 </div>
@@ -650,14 +660,14 @@ export default function InvoiceDetailWorkflowModal({
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Tanggal Faktur:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Faktur:', 'Invoice Date:')}</span>
                     <span className="text-neutral-200 font-mono">
                       {invoiceItem.tanggal || (invoiceItem.createdAt ? String(invoiceItem.createdAt).slice(0, 10) : '-')}
                     </span>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Rekening Pembayaran PT BAS:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Rekening Pembayaran PT BAS:', 'PT BAS Payment Account:')}</span>
                   <span className="text-neutral-200 font-mono text-[11px] block mt-0.5">
                     {invoiceItem.bankAccount
                       ? `${invoiceItem.bankName || 'BCA'} - ${invoiceItem.bankAccount} a/n ${invoiceItem.accountName || 'PT BINTANG ANUGERAH SEJAHTERA'}`
@@ -666,7 +676,7 @@ export default function InvoiceDetailWorkflowModal({
                 </div>
                 {invoiceItem.notes && (
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Catatan Tagihan:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Catatan Tagihan:', 'Billing Notes:')}</span>
                     <span className="text-neutral-300 text-[11px] block italic">
                       "{invoiceItem.notes}"
                     </span>
@@ -679,7 +689,7 @@ export default function InvoiceDetailWorkflowModal({
             <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
               <div className="flex items-center justify-between border-b border-[#262A2F] pb-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Status &amp; Otorisasi
+                  {tr('Status & Otorisasi', 'Status & Authorization')}
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -695,36 +705,36 @@ export default function InvoiceDetailWorkflowModal({
                   }`}
                 >
                   {isPaid
-                    ? 'LUNAS (TERVERIFIKASI SAH)'
+                    ? tr('LUNAS (TERVERIFIKASI SAH)', 'PAID (VERIFIED)')
                     : isPendingVerification
-                    ? 'MENUNGGU VERIFIKASI SUPERADMIN'
+                    ? tr('MENUNGGU VERIFIKASI SUPERADMIN', 'PENDING SUPER ADMIN VERIFICATION')
                     : isRevisionRequired
-                    ? 'PERLU REVISI DOKUMEN TTD'
+                    ? tr('PERLU REVISI DOKUMEN TTD', 'SIGNATURE REVISION REQUIRED')
                     : isApproved
-                    ? 'DISETUJUI (SIAP CETAK & TTD)'
-                    : 'MENUNGGU APPROVAL'}
+                    ? tr('DISETUJUI (SIAP CETAK & TTD)', 'APPROVED (READY TO PRINT & SIGN)')
+                    : tr('MENUNGGU APPROVAL', 'PENDING APPROVAL')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Status Pelunasan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Status Pelunasan:', 'Payment Status:')}</span>
                   <span className="text-neutral-200 font-medium">
-                    {isPaid ? 'Lunas' : 'Belum Lunas'}
+                    {isPaid ? tr('Lunas', 'Paid') : tr('Belum Lunas', 'Unpaid')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Status Dokumen Fisik:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Status Dokumen Fisik:', 'Physical Document Status:')}</span>
                   <span className="text-neutral-200">
                     {latestDocument
-                      ? `Ada (v${latestDocument.version} - ${latestDocument.status})`
-                      : 'Belum Diunggah'}
+                      ? `${tr('Ada', 'Uploaded')} (v${latestDocument.version} - ${latestDocument.status})`
+                      : tr('Belum Diunggah', 'Not Uploaded')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Tanggal Pelunasan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Pelunasan:', 'Payment Date:')}</span>
                   <span className="text-neutral-300">
-                    {invoiceItem.tanggalBayar || (isPaid ? 'Terverifikasi' : 'Menunggu Pelunasan')}
+                    {invoiceItem.tanggalBayar || (isPaid ? tr('Terverifikasi', 'Verified') : tr('Menunggu Pelunasan', 'Awaiting Payment'))}
                   </span>
                 </div>
               </div>
@@ -735,10 +745,10 @@ export default function InvoiceDetailWorkflowModal({
               <div className="text-xs font-sans text-neutral-300">
                 <div className="font-bold text-white flex items-center gap-2">
                   <Printer className="w-4 h-4 text-[#F4511E]" />
-                  <span>Cetak Dokumen Fisik Faktur A4</span>
+                  <span>{tr('Cetak Dokumen Fisik Faktur A4', 'Print A4 Physical Invoice Document')}</span>
                 </div>
                 <p className="text-[11px] text-neutral-400 mt-0.5">
-                  Gunakan template resmi PT BAS untuk proses tanda tangan basah dan arsip penagihan.
+                  {tr('Gunakan template resmi PT BAS untuk proses tanda tangan basah dan arsip penagihan.', 'Use the official PT BAS template for wet signatures and billing archives.')}
                 </p>
               </div>
               <Button
@@ -747,9 +757,9 @@ export default function InvoiceDetailWorkflowModal({
                 icon={Printer}
                 onClick={onOpenPrintModal}
                 disabled={isPendingApproval}
-                title={isPendingApproval ? 'Invoice harus disetujui Superadmin terlebih dahulu' : 'Buka dialog cetak'}
+                title={isPendingApproval ? tr('Invoice harus disetujui Superadmin terlebih dahulu', 'Invoice must be approved by Super Admin first') : tr('Buka dialog cetak', 'Open print dialog')}
               >
-                Cetak Faktur
+                {tr('Cetak Faktur', 'Print Invoice')}
               </Button>
             </div>
           </div>
@@ -771,7 +781,7 @@ export default function InvoiceDetailWorkflowModal({
                         {latestDocument.originalName || latestDocument.fileName}
                       </div>
                       <div className="text-[11px] text-neutral-400 font-mono">
-                        Versi {latestDocument.version} &bull; Diunggah oleh {latestDocument.uploadedBy} pada {formatDate(latestDocument.uploadedAt)}
+                        {tr('Versi', 'Version')} {latestDocument.version} &bull; {tr('Diunggah oleh', 'Uploaded by')} {latestDocument.uploadedBy} {tr('pada', 'on')} {formatDate(latestDocument.uploadedAt)}
                       </div>
                     </div>
                   </div>
@@ -796,7 +806,7 @@ export default function InvoiceDetailWorkflowModal({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-300 hover:text-white transition-colors cursor-pointer"
-                      title="Buka berkas di tab baru"
+                      title={tr('Buka berkas di tab baru', 'Open file in new tab')}
                     >
                       <ExternalLink className="w-4 h-4" />
                     </a>
@@ -808,7 +818,7 @@ export default function InvoiceDetailWorkflowModal({
                   <div className="rounded-lg overflow-hidden border border-[#2A2E34] bg-black/50 max-h-96 flex items-center justify-center p-2">
                     <img
                       src={latestDocument.fileUrl}
-                      alt="Pratinjau Dokumen Bertanda Tangan"
+                      alt={tr('Pratinjau Dokumen Bertanda Tangan', 'Signed Document Preview')}
                       className="max-h-80 object-contain rounded"
                     />
                   </div>
@@ -819,7 +829,7 @@ export default function InvoiceDetailWorkflowModal({
                   <div className="p-3 bg-[#16191D] rounded-lg border border-[#24282E] flex items-center justify-between text-xs font-mono text-neutral-300">
                     <span className="flex items-center gap-2">
                       <FileText className="w-4 h-4 text-neutral-400" />
-                      Berkas PDF Terverifikasi ({((latestDocument.fileSize || 0) / 1024).toFixed(1)} KB)
+                      {tr('Berkas PDF Terverifikasi', 'Verified PDF File')} ({((latestDocument.fileSize || 0) / 1024).toFixed(1)} KB)
                     </span>
                     <a
                       href={latestDocument.fileUrl}
@@ -827,7 +837,7 @@ export default function InvoiceDetailWorkflowModal({
                       rel="noopener noreferrer"
                       className="text-[#F4511E] hover:underline font-bold"
                     >
-                      Buka Dokumen PDF &rarr;
+                      {tr('Buka Dokumen PDF', 'Open PDF Document')} &rarr;
                     </a>
                   </div>
                 )}
@@ -837,21 +847,21 @@ export default function InvoiceDetailWorkflowModal({
                   <div className="p-4 bg-[#14171A] rounded-xl border border-[#F4511E]/30 space-y-3 mt-4">
                     <div className="flex items-center gap-2 text-xs font-bold text-white font-mono">
                       <ShieldCheck className="w-4 h-4 text-[#F4511E]" />
-                      <span>Keputusan Verifikasi Fisik Dokumen (Super Admin / Direksi)</span>
+                      <span>{tr('Keputusan Verifikasi Fisik Dokumen (Super Admin / Direksi)', 'Physical Document Verification Decision (Super Admin / Directors)')}</span>
                     </div>
                     <p className="text-[11px] text-neutral-400 font-sans">
-                      Pastikan keabsahan tanda tangan pihak terkait pada fisik faktur invoice sebelum mengesahkan pelunasan.
+                      {tr('Pastikan keabsahan tanda tangan pihak terkait pada fisik faktur invoice sebelum mengesahkan pelunasan.', 'Verify the authenticity of all signatures on the physical invoice document before confirming payment.')}
                     </p>
 
                     {showRejectBox ? (
                       <div className="space-y-2 bg-[#181B1E] p-3 rounded-lg border border-rose-500/40">
                         <label className="text-xs font-bold text-rose-300 block font-mono">
-                          Alasan Penolakan / Permintaan Revisi Dokumen:
+                          {tr('Alasan Penolakan / Permintaan Revisi Dokumen:', 'Document Rejection / Revision Reason:')}
                         </label>
                         <textarea
                           value={verificationRejectReason}
                           onChange={(e) => setVerificationRejectReason(e.target.value)}
-                          placeholder="Contoh: Tanda tangan stempel customer tidak terbaca / kurang tanda tangan direktur..."
+                          placeholder={tr('Contoh: Tanda tangan stempel customer tidak terbaca / kurang tanda tangan direktur...', 'e.g.: Customer stamp/signature unreadable / missing director signature...')}
                           rows={2}
                           className="w-full bg-[#14171A] border border-[#2E3339] rounded-lg p-2 text-xs text-white focus:outline-hidden focus:border-rose-500 font-sans"
                         />
@@ -861,7 +871,7 @@ export default function InvoiceDetailWorkflowModal({
                             onClick={() => setShowRejectBox(false)}
                             className="px-3 py-1 rounded-lg text-neutral-400 hover:text-white text-xs cursor-pointer font-mono"
                           >
-                            Batal
+                            {tr('Batal', 'Cancel')}
                           </button>
                           <Button
                             size="xs"
@@ -869,7 +879,7 @@ export default function InvoiceDetailWorkflowModal({
                             onClick={handleRejectVerification}
                             disabled={isVerifying || !verificationRejectReason.trim()}
                           >
-                            Kirim Penolakan ke Admin
+                            {tr('Kirim Penolakan ke Admin', 'Send Rejection to Admin')}
                           </Button>
                         </div>
                       </div>
@@ -879,10 +889,10 @@ export default function InvoiceDetailWorkflowModal({
                           size="sm"
                           variant="primary"
                           icon={CheckCircle2}
-                          onClick={handleApproveVerification}
+                          onClick={() => setConfirmVerifyModalOpen(true)}
                           disabled={isVerifying}
                         >
-                          Verifikasi Sah &amp; Tandai LUNAS
+                          {tr('Verifikasi Sah & Tandai LUNAS', 'Verify & Mark PAID')}
                         </Button>
                         <Button
                           size="sm"
@@ -892,7 +902,7 @@ export default function InvoiceDetailWorkflowModal({
                           disabled={isVerifying}
                           className="text-rose-400 border-rose-500/40 hover:bg-rose-500/10"
                         >
-                          Minta Revisi Dokumen
+                          {tr('Minta Revisi Dokumen', 'Request Document Revision')}
                         </Button>
                       </div>
                     )}
@@ -902,11 +912,11 @@ export default function InvoiceDetailWorkflowModal({
             ) : (
               <div className="p-6 text-center border border-dashed border-[#2A2E34] rounded-xl text-neutral-400 text-xs font-mono space-y-1">
                 <FileText className="w-8 h-8 text-neutral-600 mx-auto mb-2" />
-                <div>Belum ada dokumen fisik bertanda tangan yang diunggah.</div>
+                <div>{tr('Belum ada dokumen fisik bertanda tangan yang diunggah.', 'No signed physical document has been uploaded yet.')}</div>
                 <div className="text-[11px] text-neutral-500">
                   {isApproved
-                    ? 'Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini.'
-                    : 'Faktur harus disetujui Superadmin terlebih dahulu sebelum proses penandatanganan fisik.'}
+                    ? tr('Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini.', 'Please print the invoice, collect physical signatures, and upload below.')
+                    : tr('Faktur harus disetujui Superadmin terlebih dahulu sebelum proses penandatanganan fisik.', 'Invoice must be approved by Super Admin first before physical signing.')}
                 </div>
               </div>
             )}
@@ -916,7 +926,7 @@ export default function InvoiceDetailWorkflowModal({
               <div className="bg-[#181B1E] border border-[#262A2F] p-4 rounded-xl space-y-3">
                 <div className="text-xs font-bold text-white uppercase font-mono flex items-center gap-2">
                   <Upload className="w-4 h-4 text-[#F4511E]" />
-                  <span>Unggah Berkas Faktur Bertanda Tangan Fisik</span>
+                  <span>{tr('Unggah Berkas Faktur Bertanda Tangan Fisik', 'Upload Signed Physical Invoice Document')}</span>
                 </div>
 
                 <div className="space-y-2 text-xs">
@@ -928,7 +938,7 @@ export default function InvoiceDetailWorkflowModal({
                       className="block w-full text-xs text-neutral-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F4511E]/20 file:text-[#F4511E] hover:file:bg-[#F4511E]/30 cursor-pointer"
                     />
                     <span className="text-[10px] text-neutral-500 font-mono mt-1 block">
-                      Maksimal 15 MB &bull; Format: PDF, PNG, JPG (Pastikan tanda tangan &amp; stempel terbaca jelas)
+                      {tr('Maksimal 15 MB • Format: PDF, PNG, JPG (Pastikan tanda tangan & stempel terbaca jelas)', 'Max 15 MB • Formats: PDF, PNG, JPG (Ensure signatures & stamps are clearly legible)')}
                     </span>
                   </div>
 
@@ -938,7 +948,7 @@ export default function InvoiceDetailWorkflowModal({
                         type="text"
                         value={uploadNotes}
                         onChange={(e) => setUploadNotes(e.target.value)}
-                        placeholder="Catatan dokumen (opsional, misal: 'Ditandatangani oleh Pak David & Customer')"
+                        placeholder={tr("Catatan dokumen (opsional, misal: 'Ditandatangani oleh Pak David & Customer')", "Document notes (optional, e.g.: 'Signed by Mr. David & Customer')")}
                         className="w-full bg-[#14171A] border border-[#2E3339] rounded-lg p-2 text-xs text-white focus:outline-hidden focus:border-[#F4511E] font-sans"
                       />
 
@@ -949,7 +959,7 @@ export default function InvoiceDetailWorkflowModal({
                           onClick={() => handleUploadDocument(false)}
                           disabled={isUploading}
                         >
-                          Simpan Draf Dokumen
+                          {tr('Simpan Draf Dokumen', 'Save Document Draft')}
                         </Button>
                         <Button
                           size="sm"
@@ -958,7 +968,7 @@ export default function InvoiceDetailWorkflowModal({
                           onClick={() => handleUploadDocument(true)}
                           disabled={isUploading}
                         >
-                          Unggah &amp; Ajukan ke Superadmin
+                          {tr('Unggah & Ajukan ke Superadmin', 'Upload & Submit to Super Admin')}
                         </Button>
                       </div>
                     </div>
@@ -976,7 +986,7 @@ export default function InvoiceDetailWorkflowModal({
           <div className="space-y-3">
             {documents.length === 0 ? (
               <div className="py-12 text-center text-xs font-mono text-neutral-500">
-                Belum ada riwayat dokumen yang tercatat.
+                {tr('Belum ada riwayat dokumen yang tercatat.', 'No document history recorded yet.')}
               </div>
             ) : (
               <div className="divide-y divide-[#262A2F] border border-[#262A2F] rounded-xl overflow-hidden bg-[#181B1E]">
@@ -989,12 +999,12 @@ export default function InvoiceDetailWorkflowModal({
                       <div>
                         <div className="font-bold text-white font-mono">{doc.originalName || doc.fileName}</div>
                         <div className="text-[11px] text-neutral-400 font-mono">
-                          Diunggah oleh {doc.uploadedBy} &bull; {formatDate(doc.uploadedAt)}
-                          {doc.notes && ` &bull; "${doc.notes}"`}
+                          {tr('Diunggah oleh', 'Uploaded by')} {doc.uploadedBy} &bull; {formatDate(doc.uploadedAt)}
+                          {doc.notes && ` • "${doc.notes}"`}
                         </div>
                         {doc.rejectionReason && (
                           <div className="text-[11px] text-rose-400 font-sans mt-0.5">
-                            Alasan revisi: "{doc.rejectionReason}"
+                            {tr('Alasan revisi:', 'Revision reason:')} "{doc.rejectionReason}"
                           </div>
                         )}
                       </div>
@@ -1019,7 +1029,7 @@ export default function InvoiceDetailWorkflowModal({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-400 hover:text-white transition-colors"
-                        title="Unduh / Lihat Berkas"
+                        title={tr('Unduh / Lihat Berkas', 'Download / View File')}
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
@@ -1038,7 +1048,7 @@ export default function InvoiceDetailWorkflowModal({
           <div className="space-y-3">
             {auditLogs.length === 0 ? (
               <div className="py-12 text-center text-xs font-mono text-neutral-500">
-                Belum ada catatan aktivitas audit trail.
+                {tr('Belum ada catatan aktivitas audit trail.', 'No audit trail activity recorded yet.')}
               </div>
             ) : (
               <div className="space-y-2">
@@ -1058,7 +1068,7 @@ export default function InvoiceDetailWorkflowModal({
                         </span>
                       </div>
                       <div className="text-[11px] text-neutral-400 mt-0.5">
-                        Aktor: <span className="text-neutral-200">{log.actorName}</span> ({log.actorRole})
+                        {tr('Aktor:', 'Actor:')} <span className="text-neutral-200">{log.actorName}</span> ({log.actorRole})
                       </div>
                       {log.details && (
                         <div className="text-[10px] text-neutral-400 bg-[#14171A] p-2 rounded mt-1.5 font-mono overflow-x-auto">
@@ -1076,13 +1086,50 @@ export default function InvoiceDetailWorkflowModal({
         {/* Modal Bottom Footer */}
         <div className="pt-3 border-t border-[#24282C] flex items-center justify-between">
           <div className="text-[11px] font-mono text-neutral-400">
-            ID: {invoiceItem.id} &bull; Dibuat oleh {invoiceItem.createdBy || 'Admin'}
+            ID: {invoiceItem.id} &bull; {tr('Dibuat oleh', 'Created by')} {invoiceItem.createdBy || 'Admin'}
           </div>
           <Button size="sm" variant="outline" onClick={onClose}>
-            Tutup
+            {tr('Tutup', 'Close')}
           </Button>
         </div>
       </div>
     </Modal>
+
+    {/* Verification Finalization Confirmation Modal */}
+    <Modal
+      isOpen={confirmVerifyModalOpen}
+      onClose={() => !isVerifying && setConfirmVerifyModalOpen(false)}
+      title={tr('Konfirmasi Verifikasi Sah & Pelunasan', 'Confirm Verification & Payment Settlement')}
+      subtitle={`${invoiceItem.nomorInvoice || invoiceItem.kodeTransaksi || invoiceItem.id} • ${invoiceItem.customerName || invoiceItem.customer || '-'}`}
+      maxWidth="max-w-md"
+    >
+      <div className="p-4 space-y-4 font-sans text-xs">
+        <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/30 text-emerald-200 flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+          <p className="text-neutral-200 leading-relaxed">
+            {tr(
+              'Apakah tanda tangan fisik pada faktur sudah lengkap dan sah? Setelah disetujui, status Faktur resmi menjadi LUNAS dan terkunci permanen.',
+              'Are all physical signatures on the invoice complete and valid? Once approved, Invoice status will permanently change to PAID and lock all transaction details.'
+            )}
+          </p>
+        </div>
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
+          <Button size="sm" variant="ghost" disabled={isVerifying} onClick={() => setConfirmVerifyModalOpen(false)}>
+            {tr('Batal', 'Cancel')}
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            icon={CheckCircle2}
+            isLoading={isVerifying}
+            onClick={handleApproveVerification}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+          >
+            {tr('Ya, Tandai LUNAS', 'Yes, Mark PAID')}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+    </>
   );
 }

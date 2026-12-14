@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Monitor,
@@ -24,18 +24,14 @@ import { Button, Badge, Modal, Select } from '../../components/ui';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, roleLabel } = useAuth();
   const { addToast } = useToast();
-  const { isDark, toggleTheme, language, setLanguage, t } = useApp();
-
-  // Route protection: Settings reserved for Super Admin
-  if (!isSuperAdmin) {
-    return <Navigate to="/" replace />;
-  }
+  const { isDark, toggleTheme, language, setLanguage } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // System settings states
   const [quickLoginEnabled, setQuickLoginEnabled] = useState(true);
-  const [deviceType] = useState('Web Desktop Console (Chrome)');
+  const deviceType = tr('Konsol Web Desktop (Chrome)', 'Web Desktop Console (Chrome)');
   const [activeModal, setActiveModal] = useState(null);
 
   // Report issue form state
@@ -49,8 +45,8 @@ export default function SettingsPage() {
     setQuickLoginEnabled(nextState);
     addToast(
       nextState
-        ? 'Quick Login biometrik / FaceID berhasil diaktifkan'
-        : 'Quick Login biometrik dinonaktifkan',
+        ? tr('Quick Login biometrik / FaceID berhasil diaktifkan', 'Biometric / FaceID Quick Login enabled')
+        : tr('Quick Login biometrik dinonaktifkan', 'Biometric Quick Login disabled'),
       'info'
     );
   };
@@ -58,7 +54,13 @@ export default function SettingsPage() {
   const handleSendReport = (e) => {
     e.preventDefault();
     if (!reportForm.pesan) return;
-    addToast('Laporan kendala berhasil dikirim ke Tim IT PT BAS Gresik!', 'success');
+    addToast(
+      tr(
+        'Laporan kendala berhasil dikirim ke Tim IT PT BAS Gresik!',
+        'Issue report successfully sent to PT BAS Gresik IT Team!'
+      ),
+      'success'
+    );
     setReportForm({ kategori: 'Bug / Masalah Tampilan', pesan: '' });
     setActiveModal(null);
   };
@@ -75,7 +77,7 @@ export default function SettingsPage() {
           variant="ghost"
           icon={ArrowLeft}
           onClick={() => navigate(-1)}
-          title="Kembali"
+          title={tr('Kembali', 'Back')}
         />
         <div className="flex-1">
           <div className="flex items-center justify-between">
@@ -83,14 +85,17 @@ export default function SettingsPage() {
               className={`text-base sm:text-lg font-bold tracking-tight flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'
                 }`}
             >
-              <span>Pengaturan Sistem</span>
+              <span>{tr('Pengaturan Sistem', 'System Settings')}</span>
             </h1>
-            <Badge size="xs" variant="danger">
-              Super Admin
+            <Badge size="xs" variant={isSuperAdmin ? 'danger' : 'success'}>
+              {roleLabel || (isSuperAdmin ? 'Super Admin' : 'Admin')}
             </Badge>
           </div>
           <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-            Preferensi perangkat, autentikasi biometrik, bantuan lapangan, dan ketentuan legalitas
+            {tr(
+              'Preferensi perangkat, autentikasi biometrik, bantuan lapangan, dan ketentuan legalitas',
+              'Device preferences, biometric authentication, field support, and legal terms'
+            )}
           </p>
         </div>
       </div>
@@ -98,7 +103,7 @@ export default function SettingsPage() {
       {/* SECTION 1: UMUM */}
       <div className="space-y-1.5">
         <div className="text-xs font-bold text-[#F4511E] uppercase tracking-wider px-2 font-mono">
-          Umum
+          {tr('Umum', 'General')}
         </div>
 
         <div
@@ -120,7 +125,7 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Jenis Perangkat
+                  {tr('Jenis Perangkat', 'Device Type')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                   {deviceType}
@@ -128,7 +133,7 @@ export default function SettingsPage() {
               </div>
             </div>
             <Badge size="xs" variant="success" dot>
-              Terverifikasi
+              {tr('Terverifikasi', 'Verified')}
             </Badge>
           </div>
 
@@ -145,10 +150,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Quick Login
+                  {tr('Login Cepat', 'Quick Login')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Login menggunakan biometrik
+                  {tr('Masuk menggunakan biometrik', 'Sign in using biometrics')}
                 </div>
               </div>
             </div>
@@ -172,7 +177,9 @@ export default function SettingsPage() {
             onClick={() => {
               toggleTheme();
               addToast(
-                `Tema diubah ke ${isDark ? 'Mode Terang (Light Mode)' : 'Mode Gelap (Dark Mode)'}`,
+                isDark
+                  ? tr('Tema diubah ke Mode Terang', 'Theme changed to Light Mode')
+                  : tr('Tema diubah ke Mode Gelap', 'Theme changed to Dark Mode'),
                 'info'
               );
             }}
@@ -187,10 +194,12 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Mode Tampilan (Tema)
+                  {tr('Mode Tampilan (Tema)', 'Display Mode (Theme)')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  {!isDark ? 'Mode Terang (Light Mode Aktif)' : 'Mode Gelap (Dark Mode Aktif)'}
+                  {!isDark
+                    ? tr('Mode Terang Aktif', 'Light Mode Active')
+                    : tr('Mode Gelap Aktif', 'Dark Mode Active')}
                 </div>
               </div>
             </div>
@@ -201,7 +210,7 @@ export default function SettingsPage() {
                 className={`text-[10px] font-mono font-bold uppercase tracking-wider hidden sm:inline-block ${isDark ? 'text-neutral-400' : 'text-slate-500'
                   }`}
               >
-                {!isDark ? 'Light' : 'Dark'}
+                {!isDark ? tr('Terang', 'Light') : tr('Gelap', 'Dark')}
               </span>
 
               <button
@@ -212,8 +221,9 @@ export default function SettingsPage() {
                   e.stopPropagation();
                   toggleTheme();
                   addToast(
-                    `Tema diubah ke ${isDark ? 'Mode Terang (Light Mode)' : 'Mode Gelap (Dark Mode)'
-                    }`,
+                    isDark
+                      ? tr('Tema diubah ke Mode Terang', 'Theme changed to Light Mode')
+                      : tr('Tema diubah ke Mode Gelap', 'Theme changed to Dark Mode'),
                     'info'
                   );
                 }}
@@ -221,9 +231,9 @@ export default function SettingsPage() {
                   ? 'bg-gradient-to-r from-amber-400 to-orange-400 border-amber-300 shadow-md shadow-amber-500/20'
                   : 'bg-[#14171A] border-[#2B3037] shadow-inner'
                   }`}
-                title={isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+                title={isDark ? tr('Beralih ke Mode Terang', 'Switch to Light Mode') : tr('Beralih ke Mode Gelap', 'Switch to Dark Mode')}
               >
-                <span className="sr-only">Toggle Mode Terang / Gelap</span>
+                <span className="sr-only">{tr('Ubah Mode Terang / Gelap', 'Toggle Light / Dark Mode')}</span>
 
                 {/* Track background icons (visible only on the opposite/uncovered side) */}
                 <div className="absolute inset-0 flex items-center justify-between px-1.5 pointer-events-none">
@@ -316,7 +326,7 @@ export default function SettingsPage() {
       {/* SECTION 2: BANTUAN */}
       <div className="space-y-1.5">
         <div className="text-xs font-bold text-[#F4511E] uppercase tracking-wider px-2 font-mono">
-          Bantuan
+          {tr('Bantuan', 'Help')}
         </div>
 
         <div
@@ -339,10 +349,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  FAQ
+                  {tr('Tanya Jawab (FAQ)', 'FAQ')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Frequently Asked Questions
+                  {tr('Pertanyaan yang Sering Diajukan', 'Frequently Asked Questions')}
                 </div>
               </div>
             </div>
@@ -363,10 +373,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Laporkan Masalah
+                  {tr('Laporkan Masalah', 'Report an Issue')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Bantuan teknis & kendala lapangan
+                  {tr('Bantuan teknis & kendala lapangan', 'Technical support & field incidents')}
                 </div>
               </div>
             </div>
@@ -378,7 +388,7 @@ export default function SettingsPage() {
       {/* SECTION 3: LEGAL */}
       <div className="space-y-1.5">
         <div className="text-xs font-bold text-[#F4511E] uppercase tracking-wider px-2 font-mono">
-          Legal
+          {tr('Legalitas', 'Legal')}
         </div>
 
         <div
@@ -401,10 +411,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Ketentuan-Ketentuan Penggunaan
+                  {tr('Ketentuan-Ketentuan Penggunaan', 'Terms of Use')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  SOP Operasional Truk & Tagihan
+                  {tr('SOP Operasional Truk & Tagihan', 'Truck & Invoice Operational SOP')}
                 </div>
               </div>
             </div>
@@ -425,10 +435,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Kebijakan Privasi
+                  {tr('Kebijakan Privasi', 'Privacy Policy')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Keamanan data transaksi & perbankan
+                  {tr('Keamanan data transaksi & perbankan', 'Transaction & banking data security')}
                 </div>
               </div>
             </div>
@@ -440,7 +450,7 @@ export default function SettingsPage() {
       {/* SECTION 4: TENTANG */}
       <div className="space-y-1.5">
         <div className="text-xs font-bold text-[#F4511E] uppercase tracking-wider px-2 font-mono">
-          Tentang
+          {tr('Tentang', 'About')}
         </div>
 
         <div
@@ -463,10 +473,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Pengembang
+                  {tr('Pengembang', 'Developer')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Tim IT PT Berkah Alam Semesta
+                  {tr('Tim IT PT Berkah Alam Semesta', 'IT Team of PT Berkah Alam Semesta')}
                 </div>
               </div>
             </div>
@@ -487,10 +497,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Catatan Rilis
+                  {tr('Catatan Rilis', 'Release Notes')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Pembaruan sistem & fitur terbaru
+                  {tr('Pembaruan sistem & fitur terbaru', 'System updates & latest features')}
                 </div>
               </div>
             </div>
@@ -510,7 +520,7 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Versi Aplikasi
+                  {tr('Versi Aplikasi', 'App Version')}
                 </div>
                 <div className="text-xs font-mono text-amber-500 font-bold">1.1.12.rc220</div>
               </div>
@@ -531,10 +541,10 @@ export default function SettingsPage() {
                 <div
                   className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
                 >
-                  Atribusi Data
+                  {tr('Atribusi Data', 'Data Attribution')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  Hak cipta sistem & izin operasional
+                  {tr('Hak cipta sistem & izin operasional', 'System copyright & operating licenses')}
                 </div>
               </div>
             </div>
@@ -551,8 +561,8 @@ export default function SettingsPage() {
       <Modal
         isOpen={activeModal === 'faq'}
         onClose={() => setActiveModal(null)}
-        title="Frequently Asked Questions (FAQ)"
-        subtitle="Panduan operasional harian dispatch material PT BAS Gresik"
+        title={tr('Pertanyaan Umum (FAQ)', 'Frequently Asked Questions (FAQ)')}
+        subtitle={tr('Panduan operasional harian dispatch material PT BAS Gresik', 'Daily material dispatch operational guide for PT BAS Gresik')}
       >
         <div
           className={`p-4 space-y-3 text-xs ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}
@@ -562,10 +572,13 @@ export default function SettingsPage() {
               }`}
           >
             <div className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Bagaimana rumus perhitungan kubikasi truk?
+              {tr('Bagaimana rumus perhitungan kubikasi truk?', 'How is truck cubication calculated?')}
             </div>
             <div className="text-neutral-400 font-mono">
-              Kubikasi = (Panjang &times; Lebar &times; (Tinggi + Koreksi)) / 1.000.000 m³
+              {tr(
+                'Kubikasi = (Panjang × Lebar × (Tinggi + Koreksi)) / 1.000.000 m³',
+                'Cubication = (Length × Width × (Height + Correction)) / 1,000,000 m³'
+              )}
             </div>
           </div>
 
@@ -574,11 +587,13 @@ export default function SettingsPage() {
               }`}
           >
             <div className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Kapan Nomor PO digenerate?
+              {tr('Kapan Nomor PO dibuat?', 'When is the PO Number generated?')}
             </div>
             <div className={isDark ? 'text-neutral-400' : 'text-slate-600'}>
-              Peraturan PT BAS: Pre Order awal tidak memiliki nomor PO. Nomor PO resmi otomatis
-              digenerate saat Surat Jalan (Good Issue) pertama dicetak!
+              {tr(
+                'Peraturan PT BAS: Pesanan awal (RO) tidak wajib memiliki nomor PO. Nomor PO customer dapat diisi saat pembuatan atau pembaruan operasional.',
+                'PT BAS policy: Initial Received Order (RO) does not require a PO number upfront and can be updated operationally.'
+              )}
             </div>
           </div>
 
@@ -587,11 +602,13 @@ export default function SettingsPage() {
               }`}
           >
             <div className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Siapa yang berwenang menyetujui Pre Order?
+              {tr('Siapa yang berwenang menyetujui Received Order?', 'Who is authorized to approve Received Orders?')}
             </div>
             <div className={isDark ? 'text-neutral-400' : 'text-slate-600'}>
-              Hanya akun dengan role <strong>Super Admin (Direktur)</strong> yang memiliki akses
-              untuk menyetujui atau menolak Pre Order.
+              {tr(
+                'Hanya akun dengan peran Super Admin (Direktur) yang memiliki akses untuk menyetujui atau menolak Received Order.',
+                'Only Super Admin (Director) accounts have authority to approve or reject Received Orders.'
+              )}
             </div>
           </div>
 
@@ -600,12 +617,13 @@ export default function SettingsPage() {
               }`}
           >
             <div className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Berapa tarif pajak PPN dan PPH?
+              {tr('Berapa tarif pajak PPN dan PPh?', 'What are the VAT (PPN) and Income Tax (PPh) rates?')}
             </div>
             <div className={isDark ? 'text-neutral-400' : 'text-slate-600'}>
-              PPN adalah 11%. Sedangkan tarif PPH adalah 2.0% untuk material Curah (Limestone Curah,
-              Sirtu Curah, Pasir) dan 2.65% untuk material Padat (Base Course, Batu Boulder, Limestone
-              Padat).
+              {tr(
+                'PPN adalah 11%. Sedangkan tarif PPh adalah 2.0% untuk material Curah (Limestone Curah, Sirtu Curah, Pasir) dan 2.65% untuk material Padat (Base Course, Batu Boulder, Limestone Padat).',
+                'VAT (PPN) is 11%. Income Tax (PPh) is 2.0% for Bulk materials and 2.65% for Solid materials.'
+              )}
             </div>
           </div>
         </div>
@@ -615,20 +633,21 @@ export default function SettingsPage() {
       <Modal
         isOpen={activeModal === 'report'}
         onClose={() => setActiveModal(null)}
-        title="Laporkan Masalah Sistem"
-        subtitle="Sampaikan kendala teknis atau lapangan ke tim IT PT BAS"
+        title={tr('Laporkan Masalah Sistem', 'Report System Issue')}
+        subtitle={tr('Sampaikan kendala teknis atau lapangan ke tim IT PT BAS', 'Submit technical or field issues to the PT BAS IT team')}
       >
         <form onSubmit={handleSendReport} className="p-4 space-y-3">
           <Select
-            label="Kategori Kendala"
+            label={tr('Kategori Kendala', 'Issue Category')}
             value={reportForm.kategori}
             onChange={(e) => setReportForm({ ...reportForm, kategori: e.target.value })}
+            searchPlaceholder={tr('Cari kategori...', 'Search category...')}
           >
-            <option value="Bug / Masalah Tampilan">Bug / Masalah Tampilan</option>
-            <option value="Perhitungan Kubikasi Tidak Sesuai">Perhitungan Kubikasi Tidak Sesuai</option>
-            <option value="Kendala Upload Foto Surat Jalan">Kendala Upload Foto Surat Jalan</option>
+            <option value="Bug / Masalah Tampilan">{tr('Bug / Masalah Tampilan', 'Bug / Display Issue')}</option>
+            <option value="Perhitungan Kubikasi Tidak Sesuai">{tr('Perhitungan Kubikasi Tidak Sesuai', 'Cubication Calculation Mismatch')}</option>
+            <option value="Kendala Upload Foto Surat Jalan">{tr('Kendala Unggah Foto Surat Jalan', 'Delivery Order Photo Upload Issue')}</option>
             <option value="Masalah Sinkronisasi BKK / Kas Keluar">
-              Masalah Sinkronisasi BKK / Kas Keluar
+              {tr('Masalah Sinkronisasi BKK / Kas Keluar', 'BKK / Cash Out Sync Issue')}
             </option>
           </Select>
 
@@ -637,14 +656,14 @@ export default function SettingsPage() {
               className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-slate-700'
                 }`}
             >
-              Detail Kendala
+              {tr('Detail Kendala', 'Issue Details')}
             </label>
             <textarea
               required
               rows={4}
               value={reportForm.pesan}
               onChange={(e) => setReportForm({ ...reportForm, pesan: e.target.value })}
-              placeholder="Jelaskan langkah kejadian dan nomor transaksi jika relevan..."
+              placeholder={tr('Jelaskan langkah kejadian dan nomor transaksi jika relevan...', 'Describe the steps and transaction number if relevant...')}
               className={`w-full rounded-md px-3 py-2 text-xs border outline-none focus:ring-1 focus:ring-[#F4511E] ${isDark
                 ? 'bg-[#181B1E] border-[#2D3339] text-white placeholder-neutral-500 focus:border-[#F4511E]'
                 : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E]'
@@ -657,10 +676,10 @@ export default function SettingsPage() {
               }`}
           >
             <Button variant="ghost" onClick={() => setActiveModal(null)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Send}>
-              Kirim Laporan
+              {tr('Kirim Laporan', 'Send Report')}
             </Button>
           </div>
         </form>
@@ -672,30 +691,38 @@ export default function SettingsPage() {
         onClose={() => setActiveModal(null)}
         title={
           activeModal === 'legal'
-            ? 'Ketentuan Penggunaan Sistem PT BAS'
-            : 'Kebijakan Privasi & Keamanan'
+            ? tr('Ketentuan Penggunaan Sistem PT BAS', 'PT BAS System Terms of Use')
+            : tr('Kebijakan Privasi & Keamanan', 'Privacy & Security Policy')
         }
-        subtitle="Dokumentasi tata kelola operasional & data internal"
+        subtitle={tr('Dokumentasi tata kelola operasional & data internal', 'Operational governance & internal data documentation')}
       >
         <div
           className={`p-4 space-y-3 text-xs leading-relaxed max-h-[60vh] overflow-y-auto ${isDark ? 'text-neutral-300' : 'text-slate-700'
             }`}
         >
           <p>
-            Sistem PT BAS Control Center digunakan secara internal oleh seluruh staf, kadiv, admin
-            lapangan Gresik, dan direksi PT Berkah Alam Semesta.
+            {tr(
+              'Sistem PT BAS Control Center digunakan secara internal oleh seluruh staf, kadiv, admin lapangan Gresik, dan direksi PT Berkah Alam Semesta.',
+              'The PT BAS Control Center system is used internally by staff, division heads, Gresik field admins, and directors of PT Berkah Alam Semesta.'
+            )}
           </p>
           <p>
-            1. Setiap pengemudi dan armada wajib diverifikasi dimensi baknya sebelum surat jalan
-            dicetak.
+            {tr(
+              '1. Setiap pengemudi dan armada wajib diverifikasi dimensi baknya sebelum surat jalan dicetak.',
+              '1. Every driver and fleet vehicle must have its dump bed dimensions verified before printing a delivery order.'
+            )}
           </p>
           <p>
-            2. Pencatatan pengeluaran kas (BKK) harus disertai dengan verifikasi rekening bank vendor
-            yang terdaftar resmi di master data supplier.
+            {tr(
+              '2. Pencatatan pengeluaran kas (BKK) harus disertai dengan verifikasi rekening bank vendor yang terdaftar resmi di master data supplier.',
+              '2. Cash-out disbursements (BKK) must include verification of the vendor bank account officially registered in supplier master data.'
+            )}
           </p>
           <p>
-            3. Pembayaran invoice customer tunduk pada ketentuan perpajakan PPN 11% dan tarif
-            pemotongan PPH 2.0% atau 2.65% sesuai jenis material tambang.
+            {tr(
+              '3. Pembayaran invoice customer tunduk pada ketentuan perpajakan PPN 11% dan tarif pemotongan PPh 2.0% atau 2.65% sesuai jenis material tambang.',
+              '3. Customer invoice payments are subject to 11% VAT (PPN) and 2.0% or 2.65% Income Tax (PPh) withholding rates by mining material category.'
+            )}
           </p>
         </div>
       </Modal>
@@ -708,10 +735,10 @@ export default function SettingsPage() {
         onClose={() => setActiveModal(null)}
         title={
           activeModal === 'developer'
-            ? 'Tim Pengembang Sistem'
+            ? tr('Tim Pengembang Sistem', 'System Development Team')
             : activeModal === 'release'
-              ? 'Catatan Rilis Aplikasi'
-              : 'Atribusi & Hak Cipta'
+              ? tr('Catatan Rilis Aplikasi', 'Application Release Notes')
+              : tr('Atribusi & Hak Cipta', 'Attribution & Copyright')
         }
       >
         <div
@@ -724,14 +751,14 @@ export default function SettingsPage() {
             <div className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
               PT BAS Control Center
             </div>
-            <div className="text-amber-500 font-mono">Versi 1.1.12.rc220</div>
+            <div className="text-amber-500 font-mono">{tr('Versi 1.1.12.rc220', 'Version 1.1.12.rc220')}</div>
             <div className={`mt-1 ${isDark ? 'text-neutral-400' : 'text-slate-600'}`}>
-              Arsitektur Web Dispatch & ERP Logistik Tambang Gresik Hub
+              {tr('Arsitektur Web Dispatch & ERP Logistik Tambang Gresik Hub', 'Web Dispatch & Mining Logistics ERP Architecture – Gresik Hub')}
             </div>
           </div>
           <p className="text-neutral-400 text-[11px] pt-1 font-mono">
-            &copy; {new Date().getFullYear()} PT Berkah Alam Semesta. Hak cipta dilindungi
-            undang-undang.
+            &copy; {new Date().getFullYear()} PT Berkah Alam Semesta.{' '}
+            {tr('Hak cipta dilindungi undang-undang.', 'All rights reserved.')}
           </p>
         </div>
       </Modal>

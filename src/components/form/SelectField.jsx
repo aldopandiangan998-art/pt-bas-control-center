@@ -17,11 +17,12 @@ export default function SelectField({
   disabled = false,
   error = '',
   helper = '',
-  searchable = false,
+  searchable = true,
   placeholder = '',
   className = '',
 }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [highlightIdx, setHighlightIdx] = useState(-1);
@@ -200,7 +201,7 @@ export default function SelectField({
                 type="text"
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setHighlightIdx(0); }}
-                placeholder="Cari..."
+                placeholder={tr('Cari...', 'Search...')}
                 className={`flex-1 bg-transparent text-sm focus:outline-none ${isDark ? 'text-white placeholder-neutral-500' : 'text-slate-900 placeholder-slate-400'}`}
               />
             </div>
@@ -216,7 +217,7 @@ export default function SelectField({
             style={{ maxHeight: searchable ? 'calc(40vh - 48px)' : '40vh' }}
           >
             {filtered.length === 0 && (
-              <li className={`px-4 py-3 text-sm text-center ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>Tidak ditemukan</li>
+              <li className={`px-4 py-3 text-sm text-center ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>{tr('Tidak ditemukan', 'Not found')}</li>
             )}
             {filtered.map((opt, idx) => {
               const isSelected = opt.value === value;

@@ -10,7 +10,8 @@ import { useApp } from '../../context/AppContext';
  * On desktop (md+), all in one flex row.
  */
 export default function ItemRow({ item, index, materials = [], onChange, onDelete }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const materialOptions = materials.map((m) => ({
     value: m.id,
     label: m.name || m.nama || m.id,
@@ -24,7 +25,7 @@ export default function ItemRow({ item, index, materials = [], onChange, onDelet
       <button
         type="button"
         onClick={() => onDelete?.(index)}
-        aria-label={`Hapus item ${index + 1}`}
+        aria-label={tr(`Hapus item ${index + 1}`, `Delete item ${index + 1}`)}
         className={`shrink-0 snap-start w-10 flex items-center justify-center transition-colors self-stretch ${
           isDark
             ? 'text-neutral-600 hover:text-rose-400'
@@ -39,18 +40,18 @@ export default function ItemRow({ item, index, materials = [], onChange, onDelet
         {/* Nama Material */}
         <div className="snap-start shrink-0 w-48 md:w-auto md:flex-1">
           <SelectField
-            label="Nama Item"
+            label={tr('Nama Item', 'Item Name')}
             value={item.materialId}
             onChange={(v) => handleField('materialId', v)}
             options={materialOptions}
-            searchable={materialOptions.length > 4}
+            searchable
           />
         </div>
 
         {/* Kuantitas / Volume */}
         <div className="snap-start shrink-0 w-32 md:w-auto md:flex-none md:w-28">
           <NumberField
-            label="Kuantitas"
+            label={tr('Kuantitas', 'Quantity')}
             value={item.totalOrder}
             onChange={(v) => handleField('totalOrder', v)}
             required
@@ -61,7 +62,7 @@ export default function ItemRow({ item, index, materials = [], onChange, onDelet
         {/* Harga Jual */}
         <div className="snap-start shrink-0 w-40 md:w-auto md:flex-none md:w-36">
           <NumberField
-            label="Harga Jual"
+            label={tr('Harga Jual', 'Selling Price')}
             value={item.hargaJual}
             onChange={(v) => handleField('hargaJual', v)}
             required
@@ -72,7 +73,7 @@ export default function ItemRow({ item, index, materials = [], onChange, onDelet
         {/* Harga Beli */}
         <div className="snap-start shrink-0 w-40 md:w-auto md:flex-none md:w-36">
           <NumberField
-            label="Harga Beli"
+            label={tr('Harga Beli', 'Purchase Price')}
             value={item.hargaBeli}
             onChange={(v) => handleField('hargaBeli', v)}
             required

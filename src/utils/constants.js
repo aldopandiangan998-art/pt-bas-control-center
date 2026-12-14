@@ -92,6 +92,12 @@ export const NAV_CATEGORIES = [
         icon: 'LayoutDashboard',
         description: 'Pusat kontrol dan ringkasan operasional',
       },
+      {
+        path: '/kalender',
+        label: 'Kalender Aktivitas',
+        icon: 'Calendar',
+        description: 'Rekam jejak aktivitas dan peringatan jatuh tempo',
+      },
     ],
   },
   {
@@ -102,27 +108,11 @@ export const NAV_CATEGORIES = [
         label: 'Data Received Order',
         icon: 'ClipboardList',
         description: 'Pemesanan awal material dari customer (RO)',
-      },
-      {
-        path: '/approval-ro',
-        label: 'Approval RO',
-        icon: 'ShieldCheck',
-        description: 'Verifikasi & persetujuan kontrak pesanan customer oleh Direksi',
-        superAdminOnly: true,
-      },
-      {
-        path: '/approval-bkk',
-        label: 'Approval BKK',
-        icon: 'Banknote',
-        description: 'Otorisasi & persetujuan kas keluar supplier (BKK) oleh Super Admin',
-        superAdminOnly: true,
-      },
-      {
-        path: '/approval-invoice',
-        label: 'Approval Invoice',
-        icon: 'Receipt',
-        description: 'Otorisasi & verifikasi berkas tanda tangan fisik faktur invoice oleh Super Admin',
-        superAdminOnly: true,
+        children: [
+          { path: '/pre-orders?tab=list', tab: 'list', label: 'Daftar Received Order', icon: 'List' },
+          { path: '/pre-orders?tab=create', tab: 'create', label: 'Input Received Order', icon: 'PlusCircle' },
+          { path: '/approval-ro', label: 'Persetujuan Received Order', icon: 'ShieldCheck', superAdminOnly: true },
+        ],
       },
       {
         path: '/surat-jalan',
@@ -146,12 +136,21 @@ export const NAV_CATEGORIES = [
         label: 'BKK (Cash Out)',
         icon: 'Banknote',
         description: 'Bukti Kas Keluar ke supplier',
+        children: [
+          { path: '/bkk?tab=create', tab: 'create', label: 'Input BKK', icon: 'PlusCircle' },
+          { path: '/bkk?tab=list', tab: 'list', label: 'Daftar BKK', icon: 'List' },
+          { path: '/approval-bkk', label: 'Persetujuan BKK', icon: 'ShieldCheck', superAdminOnly: true },
+        ],
       },
       {
         path: '/invoices',
         label: 'Invoice',
         icon: 'Receipt',
         description: 'Tagihan penjualan ke customer',
+        children: [
+          { path: '/invoices', label: 'Daftar Invoice', icon: 'FileText' },
+          { path: '/approval-invoice', label: 'Persetujuan Invoice', icon: 'ShieldCheck', superAdminOnly: true },
+        ],
       },
       {
         path: '/laporan',

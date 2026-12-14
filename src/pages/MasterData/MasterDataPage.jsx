@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import {
   Mountain,
   Users,
@@ -83,13 +84,13 @@ const cardItemVariants = {
   },
 };
 
-function SortHeader({ field, label, currentField, currentOrder, onSort, className = '', align = 'left' }) {
+function SortHeader({ field, label, currentField, currentOrder, onSort, className = '', align = 'left', tr }) {
   const isSorted = currentField === field;
   return (
     <th
       className={`p-3 cursor-pointer select-none hover:text-white transition-colors group ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'} ${className}`}
       onClick={() => onSort(field)}
-      title={`Urutkan berdasarkan ${label}`}
+      title={tr ? tr(`Urutkan berdasarkan ${label}`, `Sort by ${label}`) : `Urutkan berdasarkan ${label}`}
     >
       <div className={`inline-flex items-center gap-1.5 ${align === 'right' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start'}`}>
         <span>{label}</span>
@@ -107,7 +108,8 @@ function SortHeader({ field, label, currentField, currentOrder, onSort, classNam
   );
 }
 
-function MasterEmptyState({ icon: Icon, title, description, searchQuery, statusFilter, onReset, onAdd, entityLabel }) {
+function MasterEmptyState({ icon: Icon, title, description, searchQuery, statusFilter, onReset, onAdd, entityLabel, tr }) {
+  const t = tr || ((id) => id);
   const isFiltered = Boolean(searchQuery || (statusFilter && statusFilter !== 'all'));
 
   return (
@@ -120,12 +122,15 @@ function MasterEmptyState({ icon: Icon, title, description, searchQuery, statusF
         <Icon className="w-7 h-7 stroke-[1.75]" />
       </div>
       <h3 className="text-base font-bold text-white tracking-wide">
-        {isFiltered ? 'Tidak Ada Data yang Sesuai' : `Belum Ada Data ${title}`}
+        {isFiltered ? t('Tidak Ada Data yang Sesuai', 'No Matching Data') : t(`Belum Ada Data ${title}`, `No ${title} Data Yet`)}
       </h3>
       <p className="text-xs text-neutral-400 mt-1 max-w-md leading-relaxed">
         {isFiltered
-          ? `Tidak ditemukan hasil yang cocok dengan kata kunci pencarian atau filter status yang dipilih. Silakan periksa kembali kata kunci atau setel ulang filter.`
-          : description || `Data ${title.toLowerCase()} belum ditambahkan ke dalam sistem.`}
+          ? t(
+            'Tidak ditemukan hasil yang cocok dengan kata kunci pencarian atau filter status yang dipilih. Silakan periksa kembali kata kunci atau setel ulang filter.',
+            'No results found matching your search keywords or selected status filter. Please check your keywords or reset the filter.'
+          )
+          : description || t(`Data ${title.toLowerCase()} belum ditambahkan ke dalam sistem.`, `${title} data has not been added to the system yet.`)}
       </p>
       <div className="flex items-center gap-2 mt-4.5">
         {isFiltered ? (
@@ -135,7 +140,7 @@ function MasterEmptyState({ icon: Icon, title, description, searchQuery, statusF
             className="px-3.5 py-1.5 rounded-lg text-xs bg-white/10 hover:bg-white/15 text-white transition-all cursor-pointer font-medium flex items-center gap-1.5 shadow-xs"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Reset Pencarian & Filter</span>
+            <span>{t('Reset Pencarian & Filter', 'Reset Search & Filter')}</span>
           </button>
         ) : onAdd ? (
           <Button
@@ -145,7 +150,7 @@ function MasterEmptyState({ icon: Icon, title, description, searchQuery, statusF
             onClick={onAdd}
             className="text-xs bg-[#F4511E] hover:bg-[#D84315] font-medium shadow-xs"
           >
-            Tambah {entityLabel || title} Baru
+            {t(`Tambah ${entityLabel || title} Baru`, `Add New ${entityLabel || title}`)}
           </Button>
         ) : null}
       </div>
@@ -155,6 +160,7 @@ function MasterEmptyState({ icon: Icon, title, description, searchQuery, statusF
 
 export default function MasterDataPage() {
   const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const currentTab = searchParams.get('tab') || 'supplier';
@@ -479,12 +485,12 @@ export default function MasterDataPage() {
     if (!userPasswordModal.user) return;
 
     if (!userPasswordModal.newPassword || userPasswordModal.newPassword.length < 6) {
-      addToast('Kata sandi baru minimal 6 karakter.', 'warning');
+      addToast(tr('Kata sandi baru minimal 6 karakter.', 'New password must be at least 6 characters.'), 'warning');
       return;
     }
 
     if (userPasswordModal.newPassword !== userPasswordModal.confirmPassword) {
-      addToast('Konfirmasi kata sandi tidak cocok. Pastikan kedua input sama.', 'warning');
+      addToast(tr('Konfirmasi kata sandi tidak cocok. Pastikan kedua input sama.', 'Password confirmation does not match. Ensure both inputs are identical.'), 'warning');
       return;
     }
 
@@ -492,7 +498,13 @@ export default function MasterDataPage() {
     try {
       const res = await adminResetPassword(userPasswordModal.user.id, userPasswordModal.newPassword);
       if (res.success) {
-        addToast(`Kata sandi akun ${userPasswordModal.user.name} berhasil diperbarui!`, 'success');
+        addToast(
+          tr(
+            `Kata sandi akun ${userPasswordModal.user.name} berhasil diperbarui!`,
+            `Password for account ${userPasswordModal.user.name} has been updated!`
+          ),
+          'success'
+        );
         setUserPasswordModal({
           open: false,
           user: null,
@@ -502,11 +514,11 @@ export default function MasterDataPage() {
           submitting: false,
         });
       } else {
-        addToast(res.message || 'Gagal mengubah kata sandi.', 'error');
+        addToast(res.message || tr('Gagal mengubah kata sandi.', 'Failed to change password.'), 'error');
         setUserPasswordModal((prev) => ({ ...prev, submitting: false }));
       }
     } catch (err) {
-      addToast('Terjadi kesalahan saat mengubah kata sandi.', 'error');
+      addToast(tr('Terjadi kesalahan saat mengubah kata sandi.', 'An error occurred while changing password.'), 'error');
       setUserPasswordModal((prev) => ({ ...prev, submitting: false }));
     }
   };
@@ -533,11 +545,11 @@ export default function MasterDataPage() {
     if (!selectedUserToEdit) return;
 
     if (!userEditForm.name.trim()) {
-      addToast('Nama lengkap wajib diisi.', 'warning');
+      addToast(tr('Nama lengkap wajib diisi.', 'Full name is required.'), 'warning');
       return;
     }
     if (!userEditForm.email.trim()) {
-      addToast('Email wajib diisi.', 'warning');
+      addToast(tr('Email wajib diisi.', 'Email is required.'), 'warning');
       return;
     }
 
@@ -556,14 +568,20 @@ export default function MasterDataPage() {
       });
 
       if (res?.success) {
-        addToast(`Data pengguna ${userEditForm.name} berhasil diperbarui!`, 'success');
+        addToast(
+          tr(
+            `Data pengguna ${userEditForm.name} berhasil diperbarui!`,
+            `User data for ${userEditForm.name} has been updated!`
+          ),
+          'success'
+        );
         setEditUserModal(false);
         setSelectedUserToEdit(null);
       } else {
-        addToast(res?.message || 'Gagal memperbarui data pengguna.', 'error');
+        addToast(res?.message || tr('Gagal memperbarui data pengguna.', 'Failed to update user data.'), 'error');
       }
     } catch (err) {
-      addToast('Terjadi kesalahan saat memperbarui pengguna.', 'error');
+      addToast(tr('Terjadi kesalahan saat memperbarui pengguna.', 'An error occurred while updating user.'), 'error');
     }
   };
 
@@ -571,15 +589,15 @@ export default function MasterDataPage() {
   const handleSaveAddUser = async (e) => {
     e.preventDefault();
     if (!userAddForm.name.trim()) {
-      addToast('Nama lengkap wajib diisi.', 'warning');
+      addToast(tr('Nama lengkap wajib diisi.', 'Full name is required.'), 'warning');
       return;
     }
     if (!userAddForm.email.trim()) {
-      addToast('Email wajib diisi.', 'warning');
+      addToast(tr('Email wajib diisi.', 'Email is required.'), 'warning');
       return;
     }
     if (!userAddForm.password || userAddForm.password.length < 6) {
-      addToast('Kata sandi awal minimal 6 karakter.', 'warning');
+      addToast(tr('Kata sandi awal minimal 6 karakter.', 'Initial password must be at least 6 characters.'), 'warning');
       return;
     }
 
@@ -598,7 +616,13 @@ export default function MasterDataPage() {
       });
 
       if (res?.success) {
-        addToast(`Pengguna baru ${userAddForm.name} berhasil ditambahkan!`, 'success');
+        addToast(
+          tr(
+            `Pengguna baru ${userAddForm.name} berhasil ditambahkan!`,
+            `New user ${userAddForm.name} has been added!`
+          ),
+          'success'
+        );
         setAddUserModal(false);
         setUserAddForm({
           name: '',
@@ -611,10 +635,10 @@ export default function MasterDataPage() {
           gender: 'Laki-laki',
         });
       } else {
-        addToast(res?.message || 'Gagal menambahkan pengguna.', 'error');
+        addToast(res?.message || tr('Gagal menambahkan pengguna.', 'Failed to add user.'), 'error');
       }
     } catch (err) {
-      addToast('Terjadi kesalahan saat menambahkan pengguna.', 'error');
+      addToast(tr('Terjadi kesalahan saat menambahkan pengguna.', 'An error occurred while adding user.'), 'error');
     }
   };
 
@@ -625,11 +649,23 @@ export default function MasterDataPage() {
 
   const handleOpenDeleteUser = (user) => {
     if (user.id === 'usr-1' || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
-      addToast('Akun Super Admin utama (root) diproteksi dan tidak dapat dihapus.', 'warning');
+      addToast(
+        tr(
+          'Akun Super Admin utama (root) diproteksi dan tidak dapat dihapus.',
+          'Primary Super Admin (root) account is protected and cannot be deleted.'
+        ),
+        'warning'
+      );
       return;
     }
     if (currentUser && (user.id === currentUser.id || user.email?.toLowerCase() === currentUser.email?.toLowerCase())) {
-      addToast('Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan.', 'warning');
+      addToast(
+        tr(
+          'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan.',
+          'You cannot delete your own currently active account.'
+        ),
+        'warning'
+      );
       return;
     }
     setUserToDelete(user);
@@ -648,16 +684,22 @@ export default function MasterDataPage() {
     try {
       const res = await deleteUser(userToDelete.id);
       if (res?.success) {
-        addToast(`Pengguna ${userToDelete.name} (${userToDelete.roleLabel || userToDelete.role}) berhasil dihapus.`, 'success');
+        addToast(
+          tr(
+            `Pengguna ${userToDelete.name} (${userToDelete.roleLabel || userToDelete.role}) berhasil dihapus.`,
+            `User ${userToDelete.name} (${userToDelete.roleLabel || userToDelete.role}) has been deleted.`
+          ),
+          'success'
+        );
         setSelectedIds((prev) => prev.filter((id) => id !== userToDelete.id));
         setDeleteUserModal(false);
         setUserToDelete(null);
       } else {
-        addToast(res?.message || 'Gagal menghapus pengguna.', 'error');
+        addToast(res?.message || tr('Gagal menghapus pengguna.', 'Failed to delete user.'), 'error');
       }
     } catch (err) {
       console.error('Error deleting user:', err);
-      addToast('Terjadi kesalahan saat menghapus pengguna.', 'error');
+      addToast(tr('Terjadi kesalahan saat menghapus pengguna.', 'An error occurred while deleting user.'), 'error');
     } finally {
       setIsDeletingUser(false);
     }
@@ -677,7 +719,13 @@ export default function MasterDataPage() {
     if (type === 'mata-uang') {
       const targetCurr = (currencies || []).find((c) => c.id === id);
       if (targetCurr?.isBase || targetCurr?.code === 'IDR') {
-        addToast('Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.', 'warning');
+        addToast(
+          tr(
+            'Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.',
+            'Base currency (IDR) cannot be deleted because it is the general ledger reference.'
+          ),
+          'warning'
+        );
         return;
       }
     }
@@ -698,7 +746,13 @@ export default function MasterDataPage() {
       const selectedCurrs = (currencies || []).filter((c) => selectedIds.includes(c.id));
       const onlyBase = selectedCurrs.length === 1 && (selectedCurrs[0]?.isBase || selectedCurrs[0]?.code === 'IDR');
       if (onlyBase) {
-        addToast('Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.', 'warning');
+        addToast(
+          tr(
+            'Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.',
+            'Base currency (IDR) cannot be deleted because it is the general ledger reference.'
+          ),
+          'warning'
+        );
         return;
       }
     }
@@ -708,12 +762,24 @@ export default function MasterDataPage() {
         (u) => selectedIds.includes(u.id) && (u.id === 'usr-1' || u.email?.toLowerCase() === 'superadmin@ptbas.co.id')
       );
       if (hasMainAdmin) {
-        addToast('Akun Super Admin utama diproteksi dan tidak dapat dihapus.', 'warning');
+        addToast(
+          tr(
+            'Akun Super Admin utama diproteksi dan tidak dapat dihapus.',
+            'Primary Super Admin account is protected and cannot be deleted.'
+          ),
+          'warning'
+        );
         return;
       }
       const hasSelf = currentUser && selectedIds.includes(currentUser.id);
       if (hasSelf) {
-        addToast('Akun Anda sendiri terpilih dan diproteksi dari penghapusan massal.', 'warning');
+        addToast(
+          tr(
+            'Akun Anda sendiri terpilih dan diproteksi dari penghapusan massal.',
+            'Your own account is selected and protected from bulk deletion.'
+          ),
+          'warning'
+        );
         return;
       }
     }
@@ -724,7 +790,7 @@ export default function MasterDataPage() {
       id: null,
       isBulk: true,
       ids: [...selectedIds],
-      label: `${selectedIds.length} data terpilih`,
+      label: tr(`${selectedIds.length} data terpilih`, `${selectedIds.length} selected items`),
     });
   };
 
@@ -734,22 +800,22 @@ export default function MasterDataPage() {
       const targetIds = ids || selectedIds;
       if (type === 'supplier') {
         targetIds.forEach((tId) => deleteSupplier(tId));
-        addToast(`${targetIds.length} supplier berhasil dihapus`, 'info');
+        addToast(tr(`${targetIds.length} supplier berhasil dihapus`, `${targetIds.length} suppliers deleted`), 'info');
       } else if (type === 'material') {
         targetIds.forEach((tId) => deleteMaterial(tId));
-        addToast(`${targetIds.length} material berhasil dihapus`, 'info');
+        addToast(tr(`${targetIds.length} material berhasil dihapus`, `${targetIds.length} materials deleted`), 'info');
       } else if (type === 'armada') {
         targetIds.forEach((tId) => deleteArmada(tId));
-        addToast(`${targetIds.length} armada berhasil dihapus`, 'info');
+        addToast(tr(`${targetIds.length} armada berhasil dihapus`, `${targetIds.length} fleet units deleted`), 'info');
       } else if (type === 'customer') {
         targetIds.forEach((tId) => deleteCustomer(tId));
-        addToast(`${targetIds.length} customer berhasil dihapus`, 'info');
+        addToast(tr(`${targetIds.length} customer berhasil dihapus`, `${targetIds.length} customers deleted`), 'info');
       } else if (type === 'bank') {
         targetIds.forEach((tId) => deleteBank(tId));
-        addToast(`${targetIds.length} bank berhasil dihapus`, 'info');
+        addToast(tr(`${targetIds.length} bank berhasil dihapus`, `${targetIds.length} banks deleted`), 'info');
       } else if (type === 'rekening') {
         targetIds.forEach((tId) => deleteBankAccount(tId));
-        addToast(`${targetIds.length} rekening bank berhasil dihapus`, 'info');
+        addToast(tr(`${targetIds.length} rekening bank berhasil dihapus`, `${targetIds.length} bank accounts deleted`), 'info');
       } else if (type === 'pengguna') {
         if (typeof deleteUser === 'function') {
           let count = 0;
@@ -761,7 +827,7 @@ export default function MasterDataPage() {
             }
           }
           if (count > 0) {
-            addToast(`${count} akun pengguna berhasil dihapus.`, 'info');
+            addToast(tr(`${count} akun pengguna berhasil dihapus.`, `${count} user accounts deleted.`), 'info');
           }
         }
       } else if (type === 'mata-uang') {
@@ -777,11 +843,23 @@ export default function MasterDataPage() {
           }
         });
         if (skippedBase && deletedCount === 0) {
-          addToast('Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.', 'warning');
+          addToast(
+            tr(
+              'Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.',
+              'Base currency (IDR) cannot be deleted because it is the general ledger reference.'
+            ),
+            'warning'
+          );
         } else if (skippedBase && deletedCount > 0) {
-          addToast(`${deletedCount} mata uang berhasil dihapus (Mata uang basis IDR dikecualikan).`, 'info');
+          addToast(
+            tr(
+              `${deletedCount} mata uang berhasil dihapus (Mata uang basis IDR dikecualikan).`,
+              `${deletedCount} currencies deleted (IDR base currency excluded).`
+            ),
+            'info'
+          );
         } else if (deletedCount > 0) {
-          addToast(`${deletedCount} mata uang berhasil dihapus.`, 'info');
+          addToast(tr(`${deletedCount} mata uang berhasil dihapus.`, `${deletedCount} currencies deleted.`), 'info');
         }
       }
       setSelectedIds([]);
@@ -1199,12 +1277,18 @@ export default function MasterDataPage() {
   const handleSubmitCurrency = (e) => {
     e.preventDefault();
     if (!currencyForm.code) {
-      addToast('Kode mata uang wajib diisi!', 'warning');
+      addToast(tr('Kode mata uang wajib diisi!', 'Currency code is required!'), 'warning');
       return;
     }
     const cleanCode = currencyForm.code.trim().toUpperCase();
     if (currenciesList.some((c) => c.code.toUpperCase() === cleanCode)) {
-      addToast(`Mata uang "${cleanCode}" sudah terdaftar di sistem!`, 'error');
+      addToast(
+        tr(
+          `Mata uang "${cleanCode}" sudah terdaftar di sistem!`,
+          `Currency "${cleanCode}" is already registered in the system!`
+        ),
+        'error'
+      );
       return;
     }
     addCurrency({
@@ -1279,15 +1363,15 @@ export default function MasterDataPage() {
   };
 
   // Copy helper
-  const handleCopyText = async (text, label = 'Nomor') => {
+  const handleCopyText = async (text, label = tr('Nomor', 'Number')) => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(text);
-      addToast(`${label} ${text} berhasil disalin!`, 'success');
+      addToast(tr(`${label} ${text} berhasil disalin!`, `${label} ${text} copied!`), 'success');
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      addToast(`Gagal menyalin ${label}`, 'error');
+      addToast(tr(`Gagal menyalin ${label}`, `Failed to copy ${label}`), 'error');
     }
   };
 
@@ -1310,14 +1394,38 @@ export default function MasterDataPage() {
 
   // Tab descriptions
   const tabDescriptions = {
-    supplier: 'Kelola data mitra tambang, legalitas PKP, rekening bank settlement, dan kontak operasional.',
-    material: 'Daftar jenis agregat, batu split, pasir cor, base course, standar harga beli & jual per m³.',
-    customer: 'Manajemen kontraktor mitra, prefix surat jalan, alamat pengiriman, dan status kontrak.',
-    armada: 'Monitoring unit dump truck & tronton, nomor polisi, kapasitas m³, sopir utama, dan ritase.',
-    bank: 'Direktori perbankan nasional mitra transaksi, kode kliring transfer, dan standardisasi SWIFT.',
-    rekening: 'Daftar rekening bank perusahaan untuk penerimaan pembayaran invoice dan pencairan kas BKK.',
-    pengguna: 'Kontrol hak akses sistem, peran operasional (Admin, Super Admin), dan persetujuan akun.',
-    'mata-uang': 'Konfigurasi mata uang acuan buku besar akuntansi PT BAS (IDR / Rupiah Indonesia).',
+    supplier: tr(
+      'Kelola data mitra tambang, legalitas PKP, rekening bank settlement, dan kontak operasional.',
+      'Manage mining partner data, PKP legality, settlement bank accounts, and operational contacts.'
+    ),
+    material: tr(
+      'Daftar jenis agregat, batu split, pasir cor, base course, standar harga beli & jual per m³.',
+      'List of aggregate types, split stone, concrete sand, base course, and standard buy & sell prices per m³.'
+    ),
+    customer: tr(
+      'Manajemen kontraktor mitra, prefix surat jalan, alamat pengiriman, dan status kontrak.',
+      'Manage partner contractors, delivery note prefixes, shipping addresses, and contract status.'
+    ),
+    armada: tr(
+      'Monitoring unit dump truck & tronton, nomor polisi, kapasitas m³, sopir utama, dan ritase.',
+      'Monitor dump truck & tronton units, license plates, m³ capacity, primary drivers, and trips.'
+    ),
+    bank: tr(
+      'Direktori perbankan nasional mitra transaksi, kode kliring transfer, dan standardisasi SWIFT.',
+      'Directory of partner national banks, transfer clearing codes, and SWIFT standardization.'
+    ),
+    rekening: tr(
+      'Daftar rekening bank perusahaan untuk penerimaan pembayaran invoice dan pencairan kas BKK.',
+      'Company bank accounts for invoice payment receipts and cash disbursement (BKK).'
+    ),
+    pengguna: tr(
+      'Kontrol hak akses sistem, peran operasional (Admin, Super Admin), dan persetujuan akun.',
+      'Control system access rights, operational roles (Admin, Super Admin), and account approvals.'
+    ),
+    'mata-uang': tr(
+      'Konfigurasi mata uang acuan buku besar akuntansi PT BAS (IDR / Rupiah Indonesia).',
+      'Configure PT BAS accounting general ledger reference currency (IDR / Indonesian Rupiah).'
+    ),
   };
 
   // Memoized Filtered & Sorted Datasets
@@ -1537,31 +1645,31 @@ export default function MasterDataPage() {
   const masterSubgroups = [
     {
       id: 'operasional',
-      label: 'Operasional Lapangan',
-      tag: 'Operasional',
+      label: tr('Operasional Lapangan', 'Field Operations'),
+      tag: tr('Operasional', 'Operations'),
       items: [
-        { key: 'supplier', label: 'Data Supplier', shortLabel: 'Supplier', count: suppliers.length, icon: HardHat },
-        { key: 'material', label: 'Data Material', shortLabel: 'Material', count: materials.length, icon: Mountain },
-        { key: 'customer', label: 'Data Customer', shortLabel: 'Customer', count: customers.length, icon: Building2 },
-        { key: 'armada', label: 'Data Armada', shortLabel: 'Armada Truk', count: armadaList.length, icon: Truck },
+        { key: 'supplier', label: tr('Data Supplier', 'Supplier Data'), shortLabel: tr('Supplier', 'Supplier'), count: suppliers.length, icon: HardHat },
+        { key: 'material', label: tr('Data Material', 'Material Data'), shortLabel: tr('Material', 'Material'), count: materials.length, icon: Mountain },
+        { key: 'customer', label: tr('Data Customer', 'Customer Data'), shortLabel: tr('Customer', 'Customer'), count: customers.length, icon: Building2 },
+        { key: 'armada', label: tr('Data Armada', 'Fleet Data'), shortLabel: tr('Armada Truk', 'Truck Fleet'), count: armadaList.length, icon: Truck },
       ],
     },
     {
       id: 'finansial',
-      label: 'Finansial & Bank',
-      tag: 'Finansial',
+      label: tr('Finansial & Bank', 'Finance & Banking'),
+      tag: tr('Finansial', 'Finance'),
       items: [
-        { key: 'bank', label: 'Data Bank', shortLabel: 'Bank Mitra', count: banks.length, icon: Landmark },
-        { key: 'rekening', label: 'Data Rekening Bank', shortLabel: 'Rekening Bank', count: bankAccounts.length, icon: CreditCard },
-        { key: 'mata-uang', label: 'Data Mata Uang', shortLabel: 'Mata Uang', count: currenciesList.length, icon: Coins },
+        { key: 'bank', label: tr('Data Bank', 'Bank Data'), shortLabel: tr('Bank Mitra', 'Partner Bank'), count: banks.length, icon: Landmark },
+        { key: 'rekening', label: tr('Data Rekening Bank', 'Bank Account Data'), shortLabel: tr('Rekening Bank', 'Bank Account'), count: bankAccounts.length, icon: CreditCard },
+        { key: 'mata-uang', label: tr('Data Mata Uang', 'Currency Data'), shortLabel: tr('Mata Uang', 'Currency'), count: currenciesList.length, icon: Coins },
       ],
     },
     {
       id: 'pengguna',
-      label: 'Akses & Pengguna',
-      tag: 'Akses',
+      label: tr('Akses & Pengguna', 'Access & Users'),
+      tag: tr('Akses', 'Access'),
       items: [
-        { key: 'pengguna', label: 'Data Pengguna', shortLabel: 'Pengguna Sistem', count: activeUsers.length, icon: Users },
+        { key: 'pengguna', label: tr('Data Pengguna', 'User Data'), shortLabel: tr('Pengguna Sistem', 'System User'), count: activeUsers.length, icon: Users },
       ],
     },
   ];
@@ -1602,7 +1710,15 @@ export default function MasterDataPage() {
 
     if (currentTab === 'supplier') {
       const list = customItems || filteredSuppliers;
-      headers = ['ID / Kode', 'Nama Supplier', 'Bank Mitra', 'Nomor Rekening', 'Penerima (a/n)', 'Status PKP', 'Status Operasional'];
+      headers = [
+        tr('ID / Kode', 'ID / Code'),
+        tr('Nama Supplier', 'Supplier Name'),
+        tr('Bank Mitra', 'Partner Bank'),
+        tr('Nomor Rekening', 'Account Number'),
+        tr('Penerima (a/n)', 'Recipient (a/n)'),
+        tr('Status PKP', 'PKP Status'),
+        tr('Status Operasional', 'Operational Status'),
+      ];
       rows = list.map((s) => [
         s.idProgram || s.id,
         s.name,
@@ -1610,11 +1726,21 @@ export default function MasterDataPage() {
         `'${s.noRekening}`,
         s.penerima,
         s.pkp ? 'PKP' : 'Non-PKP',
-        s.aktif ? 'Aktif' : 'Non-aktif',
+        s.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'material') {
       const list = customItems || filteredMaterials;
-      headers = ['ID', 'Nama Material', 'Kategori', 'Satuan', 'Harga Beli (Rp)', 'Harga Jual (Rp)', 'Margin (Rp)', 'PPh Rate (%)', 'Status'];
+      headers = [
+        'ID',
+        tr('Nama Material', 'Material Name'),
+        tr('Kategori', 'Category'),
+        tr('Satuan', 'Unit'),
+        tr('Harga Beli (Rp)', 'Buy Price (Rp)'),
+        tr('Harga Jual (Rp)', 'Sell Price (Rp)'),
+        tr('Margin (Rp)', 'Margin (Rp)'),
+        tr('Tarif PPh (%)', 'PPh Rate (%)'),
+        'Status',
+      ];
       rows = list.map((m) => [
         m.id,
         m.name,
@@ -1624,11 +1750,19 @@ export default function MasterDataPage() {
         m.jual || 0,
         (m.jual || 0) - (m.beli || 0),
         m.pphRate || 0,
-        m.aktif ? 'Aktif' : 'Non-aktif',
+        m.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'armada') {
       const list = customItems || filteredArmada;
-      headers = ['ID', 'Nomor Polisi', 'Merk', 'Tahun', 'Dimensi Bak (P x L x T)', 'Kapasitas (m3)', 'Status'];
+      headers = [
+        'ID',
+        tr('Nomor Polisi', 'License Plate'),
+        tr('Merk', 'Brand'),
+        tr('Tahun', 'Year'),
+        tr('Dimensi Bak (P x L x T)', 'Bed Dimensions (L x W x H)'),
+        tr('Kapasitas (m3)', 'Capacity (m3)'),
+        'Status',
+      ];
       rows = list.map((a) => [
         a.id,
         a.nopol,
@@ -1636,11 +1770,19 @@ export default function MasterDataPage() {
         a.tahun || '-',
         `${a.panjangCm || '-'} x ${a.lebarCm || '-'} x ${a.tinggiCm || '-'} cm`,
         a.kapasitas || 0,
-        a.aktif ? 'Aktif' : 'Non-aktif',
+        a.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'customer') {
       const list = customItems || filteredCustomers;
-      headers = ['ID', 'Kode Prefix', 'Nama Customer', 'Alamat Proyek/Kantor', 'Telepon', 'NPWP', 'Status'];
+      headers = [
+        'ID',
+        tr('Kode Prefix', 'Prefix Code'),
+        tr('Nama Customer', 'Customer Name'),
+        tr('Alamat Proyek/Kantor', 'Project/Office Address'),
+        tr('Telepon', 'Phone'),
+        'NPWP',
+        'Status',
+      ];
       rows = list.map((c) => [
         c.id,
         c.kodePrefix || '-',
@@ -1648,56 +1790,84 @@ export default function MasterDataPage() {
         c.alamat || '-',
         `'${c.telepon || '-'}`,
         c.npwp || '-',
-        c.aktif ? 'Aktif' : 'Non-aktif',
+        c.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'bank') {
       const list = customItems || filteredBanks;
-      headers = ['ID', 'Nama Alias', 'Nama Bank Resmi', 'Kode Bank', 'Kode SWIFT', 'Status'];
+      headers = [
+        'ID',
+        tr('Nama Alias', 'Alias Name'),
+        tr('Nama Bank Resmi', 'Official Bank Name'),
+        tr('Kode Bank', 'Bank Code'),
+        tr('Kode SWIFT', 'SWIFT Code'),
+        'Status',
+      ];
       rows = list.map((b) => [
         b.id,
         b.namaAlias || b.namaBank,
         b.namaBank,
         b.kodeBank || '-',
         b.kodeSwift || '-',
-        b.aktif ? 'Aktif' : 'Non-aktif',
+        b.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'rekening') {
       const list = customItems || filteredAccounts;
-      headers = ['ID', 'Bank', 'Nomor Rekening', 'Atas Nama', 'Jenis Rekening', 'Alias / Label', 'Status'];
+      headers = [
+        'ID',
+        'Bank',
+        tr('Nomor Rekening', 'Account Number'),
+        tr('Atas Nama', 'Account Holder'),
+        tr('Jenis Rekening', 'Account Type'),
+        'Alias / Label',
+        'Status',
+      ];
       rows = list.map((r) => [
         r.id,
         r.bank,
         `'${r.nomorRekening}`,
         r.rekeningAtasNama,
-        r.jenisRekening || 'Utama',
+        r.jenisRekening || tr('Utama', 'Primary'),
         r.namaAlias || '-',
-        r.aktif ? 'Aktif' : 'Non-aktif',
+        r.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'pengguna') {
       const list = customItems || filteredUsers;
-      headers = ['ID', 'Nama Pengguna', 'Email', 'Role / Peran', 'Status Akun'];
+      headers = [
+        'ID',
+        tr('Nama Pengguna', 'User Name'),
+        'Email',
+        tr('Role / Peran', 'Role'),
+        tr('Status Akun', 'Account Status'),
+      ];
       rows = list.map((u) => [
         u.id,
         u.name,
         u.email,
         u.roleLabel || u.role,
-        (u.aktif === 1 || u.aktif === true) ? 'Aktif' : 'Non-aktif',
+        (u.aktif === 1 || u.aktif === true) ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive'),
       ]);
     } else if (currentTab === 'mata-uang') {
       const list = customItems || filteredCurrencies;
-      headers = ['Kode ISO', 'Nama Mata Uang', 'Simbol', 'Format Desimal', 'Ketentuan Pajak', 'Status'];
+      headers = [
+        tr('Kode ISO', 'ISO Code'),
+        tr('Nama Mata Uang', 'Currency Name'),
+        tr('Simbol', 'Symbol'),
+        tr('Format Desimal', 'Decimal Format'),
+        tr('Ketentuan Pajak', 'Tax Provision'),
+        'Status',
+      ];
       rows = list.map((c) => [
         `${c.code} (${c.isoCode})`,
         c.name,
         c.symbol,
         `${c.presisi} (${c.formatPresisi})`,
         c.pajak,
-        c.aktif ? 'Mata Uang Basis Sistem (Aktif)' : 'Non-Aktif',
+        c.aktif ? tr('Mata Uang Basis Sistem (Aktif)', 'System Base Currency (Active)') : tr('Non-Aktif', 'Inactive'),
       ]);
     }
 
     if (rows.length === 0) {
-      addToast('Tidak ada data untuk diekspor', 'warning');
+      addToast(tr('Tidak ada data untuk diekspor', 'No data to export'), 'warning');
       return;
     }
 
@@ -1717,7 +1887,10 @@ export default function MasterDataPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    addToast(`Berhasil mengekspor ${rows.length} data ke CSV!`, 'success');
+    addToast(
+      tr(`Berhasil mengekspor ${rows.length} data ke CSV!`, `Successfully exported ${rows.length} records to CSV!`),
+      'success'
+    );
   };
 
   // Guard: Data Master hanya dapat diakses oleh Super Admin
@@ -1726,15 +1899,18 @@ export default function MasterDataPage() {
       <div className="p-8 text-center font-mono space-y-4">
         <div className="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 max-w-md mx-auto">
           <Shield className="w-8 h-8 text-rose-400 mx-auto mb-3" />
-          <h2 className="text-base font-bold text-white mb-2">Akses Dibatasi</h2>
+          <h2 className="text-base font-bold text-white mb-2">{tr('Akses Dibatasi', 'Access Restricted')}</h2>
           <p className="text-xs text-neutral-300">
-            Fitur Data Master hanya dapat diakses dan dikelola oleh Super Admin.
+            {tr(
+              'Fitur Data Master hanya dapat diakses dan dikelola oleh Super Admin.',
+              'Master Data features can only be accessed and managed by Super Admin.'
+            )}
           </p>
           <button
             onClick={() => navigate('/')}
             className="mt-4 px-4 py-2 rounded-lg bg-[#F4511E] text-white text-xs font-bold cursor-pointer hover:bg-[#D84315] transition-colors"
           >
-            Kembali ke Dashboard
+            {tr('Kembali ke Dashboard', 'Back to Dashboard')}
           </button>
         </div>
       </div>
@@ -1746,20 +1922,6 @@ export default function MasterDataPage() {
       {/* 1. Unified Master Page Header (Section 4.1) */}
       <div className="master-header-card bg-gradient-to-r from-[#121822]/95 via-[#161F2C]/90 to-[#121822]/95 border border-[#1E2938] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
         <div>
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 text-xs text-neutral-400 mb-2">
-            <span
-              className="hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-              onClick={() => navigate('/dashboard')}
-            >
-              Beranda
-            </span>
-            <ChevronRight className="w-3 h-3 text-neutral-500" />
-            <span className="text-neutral-300 font-medium">Master Data</span>
-            <ChevronRight className="w-3 h-3 text-neutral-500" />
-            <span className="text-[#FF7043] font-semibold">{activeItem.label}</span>
-          </div>
-
           {/* Title & Description */}
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F4511E]/25 to-[#FF8A65]/10 border border-[#F4511E]/40 text-[#F4511E] flex items-center justify-center font-bold shadow-md shadow-orange-500/10 shrink-0">
@@ -1771,11 +1933,11 @@ export default function MasterDataPage() {
                   {activeItem.label}
                 </h1>
                 <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-black/40 border border-white/10 text-neutral-200 font-medium">
-                  {currentListCount.total} entitas
+                  {currentListCount.total} {tr('entitas', 'entities')}
                 </span>
               </div>
               <p className="text-xs text-neutral-400 max-w-2xl mt-1 leading-relaxed">
-                {tabDescriptions[currentTab] || 'Kelola dan atur parameter referensi data master sistem.'}
+                {tabDescriptions[currentTab] || tr('Kelola dan atur parameter referensi data master sistem.', 'Manage and configure system master data reference parameters.')}
               </p>
             </div>
           </div>
@@ -1789,9 +1951,9 @@ export default function MasterDataPage() {
             icon={Download}
             onClick={() => handleExportCSV()}
             className="bg-[#151D28] hover:bg-[#1D2838] text-neutral-200 border-[#223044] hover:text-white text-xs font-medium cursor-pointer shadow-xs"
-            title="Unduh seluruh data hasil pencarian & filter ke CSV"
+            title={tr('Unduh seluruh data hasil pencarian & filter ke CSV', 'Download all search & filter results to CSV')}
           >
-            Ekspor CSV
+            {tr('Ekspor CSV', 'Export CSV')}
           </Button>
 
           {currentTab === 'pengguna' ? (
@@ -1802,7 +1964,7 @@ export default function MasterDataPage() {
               onClick={() => setAddUserModal(true)}
               className="whitespace-nowrap font-medium bg-[#F4511E] hover:bg-[#D84315] text-xs shadow-md shadow-orange-500/20 cursor-pointer"
             >
-              Tambah Pengguna
+              {tr('Tambah Pengguna', 'Add User')}
             </Button>
           ) : ['supplier', 'material', 'armada', 'customer', 'bank', 'rekening', 'mata-uang'].includes(currentTab) ? (
             <Button
@@ -1812,11 +1974,13 @@ export default function MasterDataPage() {
               onClick={() => setModalOpen(true)}
               className="whitespace-nowrap font-medium bg-[#F4511E] hover:bg-[#D84315] text-xs shadow-md shadow-orange-500/20 cursor-pointer"
             >
-              Tambah {activeItem.shortLabel}
+              {tr(`Tambah ${activeItem.shortLabel}`, `Add ${activeItem.shortLabel}`)}
             </Button>
           ) : null}
         </div>
       </div>
+
+      <Breadcrumbs className="mb-0" />
 
       {/* 2. Unified Data Toolbar (Search, Filter, Count & View Mode Toggle) */}
       <div className="master-toolbar bg-[#14171A]/90 backdrop-blur-md border border-[#22262A] rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
@@ -1828,31 +1992,35 @@ export default function MasterDataPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
-            placeholder={`Cari ${activeItem.shortLabel.toLowerCase()}... (tekan / untuk cari)`}
+            placeholder={tr(
+              `Cari ${activeItem.shortLabel.toLowerCase()}... (tekan / untuk cari)`,
+              `Search ${activeItem.shortLabel.toLowerCase()}... (press / to search)`
+            )}
             shortcut="/"
             size="md"
           />
 
           {/* Status Filter */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="relative flex items-center">
-              <Filter className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400 pointer-events-none" />
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="text-xs bg-[#0E1012] border border-[#22262A] rounded-xl pl-8 pr-3 py-2 text-neutral-200 focus:outline-none focus:border-[#F4511E] transition-all cursor-pointer font-medium shadow-inner"
-              >
-                <option value="all">Semua Status</option>
-                <option value="active">Hanya Aktif</option>
-                <option value="inactive">Hanya Non-Aktif</option>
-              </select>
-            </div>
+            <Select
+              icon={Filter}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              size="sm"
+              containerClassName="min-w-[145px]"
+              searchPlaceholder={tr('Cari status...', 'Search status...')}
+              className="rounded-xl font-medium"
+            >
+              <option value="all">{tr('Semua Status', 'All Status')}</option>
+              <option value="active">{tr('Hanya Aktif', 'Active Only')}</option>
+              <option value="inactive">{tr('Hanya Non-Aktif', 'Inactive Only')}</option>
+            </Select>
 
             {/* Quick Select All Toggle in Toolbar */}
             {currentListCount.filtered > 0 && currentTab !== 'customer' && (
               <label
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0E1012] border border-[#22262A] text-neutral-300 text-xs cursor-pointer hover:border-[#F4511E]/40 transition-colors select-none shrink-0"
-                title="Pilih Semua / Batal Pilih"
+                title={tr('Pilih Semua / Batal Pilih', 'Select All / Deselect All')}
               >
                 <input
                   type="checkbox"
@@ -1882,7 +2050,7 @@ export default function MasterDataPage() {
                     handleToggleSelectAll(list);
                   }}
                 />
-                <span className="text-[11px] font-mono hidden sm:inline">Pilih Semua</span>
+                <span className="text-[11px] font-mono hidden sm:inline">{tr('Pilih Semua', 'Select All')}</span>
               </label>
             )}
           </div>
@@ -1891,7 +2059,7 @@ export default function MasterDataPage() {
         {/* Right: Counter Chip & View Mode Toggle */}
         <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
           <div className="text-[11px] font-mono text-neutral-400 px-2 py-1 rounded-lg bg-black/20 border border-white/5">
-            Menampilkan <span className="text-[#FF7043] font-bold">{currentListCount.filtered}</span> dari {currentListCount.total} data
+            {tr('Menampilkan', 'Showing')} <span className="text-[#FF7043] font-bold">{currentListCount.filtered}</span> {tr('dari', 'of')} {currentListCount.total} {tr('data', 'items')}
           </div>
 
           {/* Opsi Tampilan Grid / List */}
@@ -1912,7 +2080,7 @@ export default function MasterDataPage() {
             <div className="flex items-center gap-2 text-white font-medium">
               <CheckSquare className="w-4 h-4 text-[#F4511E]" />
               <span>
-                <strong className="text-[#FF7043]">{selectedIds.length}</strong> data dipilih
+                <strong className="text-[#FF7043]">{selectedIds.length}</strong> {tr('data dipilih', 'items selected')}
               </span>
             </div>
 
@@ -1923,10 +2091,10 @@ export default function MasterDataPage() {
                 type="button"
                 onClick={handleAskBulkDelete}
                 className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white font-medium transition-all flex items-center gap-1.5 shadow-xs cursor-pointer border border-rose-500/30 active:scale-95"
-                title="Hapus data yang dipilih"
+                title={tr('Hapus data yang dipilih', 'Delete selected items')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Hapus Terpilih
+                {tr('Hapus Terpilih', 'Delete Selected')}
               </button>
 
               <button
@@ -1946,7 +2114,7 @@ export default function MasterDataPage() {
                 className="px-3 py-1.5 rounded-lg bg-[#F4511E] hover:bg-[#D84315] text-white font-medium transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Ekspor Terpilih
+                {tr('Ekspor Terpilih', 'Export Selected')}
               </button>
 
               <button
@@ -1954,7 +2122,7 @@ export default function MasterDataPage() {
                 onClick={() => setSelectedIds([])}
                 className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white transition-all cursor-pointer font-medium"
               >
-                Batalkan
+                {tr('Batalkan', 'Cancel')}
               </button>
             </div>
           </motion.div>
@@ -1982,8 +2150,11 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={HardHat}
-                    title="Supplier"
-                    description="Kelola dan catat mitra tambang batu, pasir, agregat serta data rekening settlement."
+                    title={tr('Supplier', 'Supplier')}
+                    description={tr(
+                      'Kelola dan catat mitra tambang batu, pasir, agregat serta data rekening settlement.',
+                      'Manage and record stone, sand, aggregate mining partners and settlement bank account data.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
@@ -1991,7 +2162,8 @@ export default function MasterDataPage() {
                       setStatusFilter('all');
                     }}
                     onAdd={() => setModalOpen(true)}
-                    entityLabel="Supplier"
+                    entityLabel={tr('Supplier', 'Supplier')}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -2010,16 +2182,16 @@ export default function MasterDataPage() {
                                 className="cursor-pointer"
                                 checked={filtered.length > 0 && filtered.every((it) => selectedIds.includes(it.id))}
                                 onChange={() => handleToggleSelectAll(filtered)}
-                                title="Pilih semua supplier"
+                                title={tr('Pilih semua supplier', 'Select all suppliers')}
                               />
                             </th>
-                            <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-24" />
-                            <SortHeader field="name" label="Nama Supplier" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3 font-mono text-[11px] text-neutral-400">Material yang Disuplai</th>
-                            <SortHeader field="bank" label="Bank & No. Rekening" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="penerima" label="Penerima (a/n)" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
+                            <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-24" tr={tr} />
+                            <SortHeader field="name" label={tr('Nama Supplier', 'Supplier Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3 font-mono text-[11px] text-neutral-400">{tr('Material yang Disuplai', 'Supplied Materials')}</th>
+                            <SortHeader field="bank" label={tr('Bank & No. Rekening', 'Bank & Account No.')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="penerima" label={tr('Penerima (a/n)', 'Recipient (a/n)')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
                             <th className="p-3 w-20">PKP</th>
-                            <th className="p-3 text-center w-28">Aksi</th>
+                            <th className="p-3 text-center w-28">{tr('Aksi', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -2040,7 +2212,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleSupplierStatus(sup.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${sup.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={sup.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={sup.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${sup.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -2048,7 +2220,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[11px] font-mono text-neutral-400">
-                                    {sup.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {sup.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </td>
@@ -2090,7 +2262,7 @@ export default function MasterDataPage() {
                                     onClick={() => handleOpenSupplierMaterials(sup)}
                                     className="text-[11px] text-amber-500/70 hover:text-amber-400 underline decoration-dashed cursor-pointer font-mono"
                                   >
-                                    + Atur Material
+                                    + {tr('Atur Material', 'Set Materials')}
                                   </button>
                                 )}
                               </td>
@@ -2101,9 +2273,9 @@ export default function MasterDataPage() {
                                   <span>{sup.noRekening}</span>
                                   <button
                                     type="button"
-                                    onClick={() => handleCopyText(sup.noRekening, 'Nomor Rekening')}
+                                    onClick={() => handleCopyText(sup.noRekening, tr('Nomor Rekening', 'Account Number'))}
                                     className="p-1 rounded text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ml-1"
-                                    title="Salin Nomor Rekening"
+                                    title={tr('Salin Nomor Rekening', 'Copy Account Number')}
                                   >
                                     {copiedId === sup.noRekening ? (
                                       <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -2131,7 +2303,7 @@ export default function MasterDataPage() {
                                     type="button"
                                     onClick={() => handleOpenSupplierMaterials(sup)}
                                     className="p-1.5 rounded-md bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-black transition-all cursor-pointer border border-amber-500/30"
-                                    title="Katalog Material Supplier"
+                                    title={tr('Katalog Material Supplier', 'Supplier Material Catalog')}
                                   >
                                     <Layers className="w-3.5 h-3.5" />
                                   </button>
@@ -2139,7 +2311,7 @@ export default function MasterDataPage() {
                                     type="button"
                                     onClick={() => handleOpenEditSupplier(sup)}
                                     className="p-1.5 rounded-md bg-[#F4511E]/10 hover:bg-[#F4511E] text-[#F4511E] hover:text-white transition-all cursor-pointer border border-[#F4511E]/30"
-                                    title="Perbarui Data Supplier"
+                                    title={tr('Perbarui Data Supplier', 'Update Supplier Data')}
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
@@ -2149,7 +2321,7 @@ export default function MasterDataPage() {
                                     icon={Trash2}
                                     onClick={() => handleAskDelete('supplier', sup.id, sup.name)}
                                     className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30"
-                                    title="Hapus Supplier"
+                                    title={tr('Hapus Supplier', 'Delete Supplier')}
                                   />
                                 </div>
                               </td>
@@ -2185,7 +2357,7 @@ export default function MasterDataPage() {
                                   className="cursor-pointer"
                                   checked={selectedIds.includes(sup.id)}
                                   onChange={() => handleToggleSelectItem(sup.id)}
-                                  title="Pilih supplier"
+                                  title={tr('Pilih supplier', 'Select supplier')}
                                 />
                                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F4511E]/20 to-[#FF8A65]/10 border border-[#F4511E]/30 text-[#F4511E] flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
                                   <HardHat className="w-4.5 h-4.5" />
@@ -2196,7 +2368,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleSupplierStatus(sup.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${sup.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={sup.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={sup.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${sup.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -2204,7 +2376,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[10px] font-mono text-neutral-400">
-                                    {sup.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {sup.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </div>
@@ -2213,7 +2385,7 @@ export default function MasterDataPage() {
                                 type="button"
                                 onClick={() => handleOpenEditSupplier(sup)}
                                 className="w-7 h-7 rounded-full bg-[#F4511E] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-xs"
-                                title="Perbarui Data Supplier"
+                                title={tr('Perbarui Data Supplier', 'Update Supplier Data')}
                               >
                                 <ChevronRight className="w-4 h-4" />
                               </button>
@@ -2241,9 +2413,9 @@ export default function MasterDataPage() {
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() => handleCopyText(sup.noRekening, 'Nomor Rekening')}
+                                    onClick={() => handleCopyText(sup.noRekening, tr('Nomor Rekening', 'Account Number'))}
                                     className="p-1 rounded text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-1"
-                                    title="Salin Nomor Rekening"
+                                    title={tr('Salin Nomor Rekening', 'Copy Account Number')}
                                   >
                                     {copiedId === sup.noRekening ? (
                                       <Check className="w-3 h-3 text-emerald-400" />
@@ -2264,10 +2436,10 @@ export default function MasterDataPage() {
                           <div className="mt-3 pt-2.5 border-t border-neutral-800/80">
                             <div className="text-[10px] font-mono text-neutral-400 mb-1.5 flex items-center justify-between">
                               <span className="flex items-center gap-1">
-                                <Layers className="w-3 h-3 text-amber-400" /> Material Disuplai:
+                                <Layers className="w-3 h-3 text-amber-400" /> {tr('Material Disuplai:', 'Supplied Materials:')}
                               </span>
                               <span className="text-amber-400 font-bold font-mono">
-                                {sup.materials?.length || 0} jenis
+                                {sup.materials?.length || 0} {tr('jenis', 'types')}
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-1">
@@ -2294,7 +2466,7 @@ export default function MasterDataPage() {
                                   onClick={() => handleOpenSupplierMaterials(sup)}
                                   className="text-[10px] text-amber-500/70 hover:text-amber-400 underline decoration-dashed cursor-pointer font-mono"
                                 >
-                                  + Atur katalog material
+                                  + {tr('Atur katalog material', 'Set material catalog')}
                                 </button>
                               )}
                             </div>
@@ -2306,10 +2478,10 @@ export default function MasterDataPage() {
                                 type="button"
                                 onClick={() => handleOpenSupplierMaterials(sup)}
                                 className="inline-flex items-center gap-1.5 text-[11px] text-amber-400 hover:text-white transition-colors cursor-pointer font-medium"
-                                title="Katalog Material"
+                                title={tr('Katalog Material', 'Material Catalog')}
                               >
                                 <Layers className="w-3 h-3" />
-                                <span>Katalog</span>
+                                <span>{tr('Katalog', 'Catalog')}</span>
                               </button>
                               <button
                                 type="button"
@@ -2317,7 +2489,7 @@ export default function MasterDataPage() {
                                 className="inline-flex items-center gap-1.5 text-[11px] text-[#FF7043] hover:text-white transition-colors cursor-pointer font-medium"
                               >
                                 <Edit2 className="w-3 h-3" />
-                                <span>Ubah Data</span>
+                                <span>{tr('Ubah Data', 'Edit Data')}</span>
                               </button>
                             </div>
                             <Button
@@ -2326,7 +2498,7 @@ export default function MasterDataPage() {
                               icon={Trash2}
                               onClick={() => handleAskDelete('supplier', sup.id, sup.name)}
                               className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/20"
-                              title="Hapus Supplier"
+                              title={tr('Hapus Supplier', 'Delete Supplier')}
                             />
                           </div>
                         </Card>
@@ -2350,9 +2522,9 @@ export default function MasterDataPage() {
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <div className="master-stat-card p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Jenis Material</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Jenis Material', 'Material Types')}</div>
                       <div className="text-xl font-bold font-mono text-white mt-0.5">{materials.length}</div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Batu, Pasir & Abu Tambang</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Batu, Pasir & Abu Tambang', 'Stone, Sand & Mining Dust')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-[#F4511E]">
                       <Mountain className="w-5 h-5" />
@@ -2360,12 +2532,12 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-emerald p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Material Aktif</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Material Aktif', 'Active Materials')}</div>
                       <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">
                         {materials.filter((m) => m.aktif).length}
                       </div>
                       <div className="text-[10px] text-emerald-400/80 mt-0.5">
-                        {Math.round((materials.filter((m) => m.aktif).length / (materials.length || 1)) * 100)}% Siap Dijual
+                        {Math.round((materials.filter((m) => m.aktif).length / (materials.length || 1)) * 100)}% {tr('Siap Dijual', 'Ready for Sale')}
                       </div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -2374,14 +2546,14 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-amber p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Rata-rata Margin</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Rata-rata Margin', 'Average Margin')}</div>
                       <div className="text-xl font-bold font-mono text-amber-400 mt-0.5">
                         +{(
                           materials.reduce((sum, m) => sum + ((m.jual || 0) - (m.beli || 0)), 0) /
                           (materials.length || 1)
                         ).toFixed(1)}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Selisih Jual vs Beli</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Selisih Jual vs Beli', 'Sell vs Buy Difference')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                       <TrendingUp className="w-5 h-5" />
@@ -2389,11 +2561,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-sky p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Kategori & PPh</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Kategori & PPh', 'Category & PPh')}</div>
                       <div className="text-xl font-bold font-mono text-sky-400 mt-0.5">
-                        {new Set(materials.map((m) => m.category)).size} Golongan
+                        {new Set(materials.map((m) => m.category)).size} {tr('Golongan', 'Categories')}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">PPh 22 & Satuan Tambang</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('PPh 22 & Satuan Tambang', 'PPh 22 & Mining Units')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
                       <Layers className="w-5 h-5" />
@@ -2404,8 +2576,11 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={Mountain}
-                    title="Material"
-                    description="Daftar agregat, batu pecah, pasir cor, dan standar harga jual/beli tambang."
+                    title={tr('Material', 'Material')}
+                    description={tr(
+                      'Daftar agregat, batu pecah, pasir cor, dan standar harga jual/beli tambang.',
+                      'List of aggregates, crushed stone, concrete sand, and standard mining buy/sell prices.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
@@ -2413,7 +2588,8 @@ export default function MasterDataPage() {
                       setStatusFilter('all');
                     }}
                     onAdd={() => setModalOpen(true)}
-                    entityLabel="Material"
+                    entityLabel={tr('Material', 'Material')}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -2432,17 +2608,17 @@ export default function MasterDataPage() {
                                 className="cursor-pointer"
                                 checked={filtered.length > 0 && filtered.every((it) => selectedIds.includes(it.id))}
                                 onChange={() => handleToggleSelectAll(filtered)}
-                                title="Pilih semua material"
+                                title={tr('Pilih semua material', 'Select all materials')}
                               />
                             </th>
-                            <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-24" />
-                            <SortHeader field="name" label="Nama Material" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="category" label="Kategori & Satuan" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3 font-mono text-[11px] text-neutral-400">Supplier Penyedia</th>
-                            <SortHeader field="beli" label="Harga Beli" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" />
-                            <SortHeader field="jual" label="Harga Jual" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" />
-                            <th className="p-3 text-center">PPH Rate</th>
-                            <th className="p-3 text-center w-28">Aksi</th>
+                            <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-24" tr={tr} />
+                            <SortHeader field="name" label={tr('Nama Material', 'Material Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="category" label={tr('Kategori & Satuan', 'Category & Unit')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3 font-mono text-[11px] text-neutral-400">{tr('Supplier Penyedia', 'Providing Suppliers')}</th>
+                            <SortHeader field="beli" label={tr('Harga Beli', 'Buy Price')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" tr={tr} />
+                            <SortHeader field="jual" label={tr('Harga Jual', 'Sell Price')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" tr={tr} />
+                            <th className="p-3 text-center">{tr('Tarif PPH', 'PPH Rate')}</th>
+                            <th className="p-3 text-center w-28">{tr('Aksi', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -2463,7 +2639,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleMaterialStatus(mat.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${mat.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={mat.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={mat.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${mat.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -2471,7 +2647,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[11px] font-mono text-neutral-400">
-                                    {mat.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {mat.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </td>
@@ -2511,12 +2687,12 @@ export default function MasterDataPage() {
                                         className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700"
                                         title={mat.suppliers.slice(2).map((s) => s.name).join(', ')}
                                       >
-                                        +{mat.suppliers.length - 2} vendor
+                                        +{mat.suppliers.length - 2} {tr('vendor', 'vendors')}
                                       </span>
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-neutral-500 italic">Belum terhubung</span>
+                                  <span className="text-[11px] text-neutral-500 italic">{tr('Belum terhubung', 'Not linked')}</span>
                                 )}
                               </td>
                               <td className="p-3 text-right font-mono text-neutral-300">
@@ -2534,7 +2710,7 @@ export default function MasterDataPage() {
                                     type="button"
                                     onClick={() => handleOpenEditMaterial(mat)}
                                     className="p-1.5 rounded-md bg-[#F4511E]/10 hover:bg-[#F4511E] text-[#F4511E] hover:text-white transition-all cursor-pointer border border-[#F4511E]/30"
-                                    title="Perbarui Data Material"
+                                    title={tr('Perbarui Data Material', 'Update Material Data')}
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
@@ -2544,7 +2720,7 @@ export default function MasterDataPage() {
                                     icon={Trash2}
                                     onClick={() => handleAskDelete('material', mat.id, mat.name)}
                                     className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30"
-                                    title="Hapus Material"
+                                    title={tr('Hapus Material', 'Delete Material')}
                                   />
                                 </div>
                               </td>
@@ -2580,7 +2756,7 @@ export default function MasterDataPage() {
                                   className="cursor-pointer"
                                   checked={selectedIds.includes(mat.id)}
                                   onChange={() => handleToggleSelectItem(mat.id)}
-                                  title="Pilih material"
+                                  title={tr('Pilih material', 'Select material')}
                                 />
                                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
                                   <Mountain className="w-4.5 h-4.5" />
@@ -2591,7 +2767,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleMaterialStatus(mat.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${mat.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={mat.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={mat.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${mat.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -2599,7 +2775,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[10px] font-mono text-neutral-400">
-                                    {mat.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {mat.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </div>
@@ -2608,7 +2784,7 @@ export default function MasterDataPage() {
                                 type="button"
                                 onClick={() => handleOpenEditMaterial(mat)}
                                 className="w-7 h-7 rounded-full bg-[#F4511E] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-xs"
-                                title="Perbarui Data Material"
+                                title={tr('Perbarui Data Material', 'Update Material Data')}
                               >
                                 <ChevronRight className="w-4 h-4" />
                               </button>
@@ -2621,11 +2797,11 @@ export default function MasterDataPage() {
                             {/* Pricing grid */}
                             <div className="mt-2.5 grid grid-cols-2 gap-2 p-2 rounded-lg bg-black/25 border border-white/5 text-xs font-mono">
                               <div>
-                                <span className="text-[10px] text-neutral-400 block uppercase">Harga Beli</span>
+                                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Harga Beli', 'Buy Price')}</span>
                                 <span className="text-white font-medium">{Number(mat.beli || 0).toFixed(1)}</span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-neutral-400 block uppercase">Harga Jual</span>
+                                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Harga Jual', 'Sell Price')}</span>
                                 <span className="text-amber-400 font-bold">{Number(mat.jual || 0).toFixed(1)}</span>
                               </div>
                             </div>
@@ -2643,7 +2819,7 @@ export default function MasterDataPage() {
                             <div className="mt-2.5 pt-2 border-t border-white/5">
                               <div className="text-[10px] text-neutral-400 mb-1 flex items-center gap-1 font-mono">
                                 <Truck className="w-3 h-3 text-sky-400" />
-                                <span>Supplier Penyedia ({mat.suppliers?.length || 0}):</span>
+                                <span>{tr('Supplier Penyedia', 'Providing Suppliers')} ({mat.suppliers?.length || 0}):</span>
                               </div>
                               <div className="flex items-center gap-1 flex-wrap">
                                 {mat.suppliers && mat.suppliers.length > 0 ? (
@@ -2664,7 +2840,7 @@ export default function MasterDataPage() {
                                     )}
                                   </>
                                 ) : (
-                                  <span className="text-[10px] text-neutral-500 italic">Belum terhubung ke supplier</span>
+                                  <span className="text-[10px] text-neutral-500 italic">{tr('Belum terhubung ke supplier', 'Not linked to any supplier')}</span>
                                 )}
                               </div>
                             </div>
@@ -2677,7 +2853,7 @@ export default function MasterDataPage() {
                               className="inline-flex items-center gap-1.5 text-[11px] text-[#FF7043] hover:text-white transition-colors cursor-pointer font-medium"
                             >
                               <Edit2 className="w-3 h-3" />
-                              <span>Ubah Tarif</span>
+                              <span>{tr('Ubah Tarif', 'Edit Rate')}</span>
                             </button>
                             <Button
                               size="xs"
@@ -2685,7 +2861,7 @@ export default function MasterDataPage() {
                               icon={Trash2}
                               onClick={() => handleAskDelete('material', mat.id, mat.name)}
                               className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/20"
-                              title="Hapus Material"
+                              title={tr('Hapus Material', 'Delete Material')}
                             />
                           </div>
                         </Card>
@@ -2709,9 +2885,9 @@ export default function MasterDataPage() {
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <div className="master-stat-card p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Total Armada</div>
-                      <div className="text-xl font-bold font-mono text-white mt-0.5">{armadaList.length} Unit</div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Dump Truck Operasional</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Total Armada', 'Total Fleet')}</div>
+                      <div className="text-xl font-bold font-mono text-white mt-0.5">{armadaList.length} {tr('Unit', 'Units')}</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Dump Truck Operasional', 'Operational Dump Trucks')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-[#F4511E]">
                       <Truck className="w-5 h-5" />
@@ -2719,12 +2895,12 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-emerald p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Siap Operasi</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Siap Operasi', 'Ready to Operate')}</div>
                       <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">
-                        {armadaList.filter((a) => a.aktif).length} Unit
+                        {armadaList.filter((a) => a.aktif).length} {tr('Unit', 'Units')}
                       </div>
                       <div className="text-[10px] text-emerald-400/80 mt-0.5">
-                        {Math.round((armadaList.filter((a) => a.aktif).length / (armadaList.length || 1)) * 100)}% Siap Angkut
+                        {Math.round((armadaList.filter((a) => a.aktif).length / (armadaList.length || 1)) * 100)}% {tr('Siap Angkut', 'Ready for Hauling')}
                       </div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -2733,11 +2909,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-amber p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Total Ritase Kumulatif</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Total Ritase Kumulatif', 'Total Cumulative Capacity')}</div>
                       <div className="text-xl font-bold font-mono text-amber-400 mt-0.5">
                         {armadaList.reduce((sum, a) => sum + (parseFloat(a.kapasitas) || 0), 0).toFixed(1)} m³
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Kapasitas 1 Putaran</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Kapasitas 1 Putaran', 'Single-Trip Capacity')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                       <Box className="w-5 h-5" />
@@ -2745,14 +2921,14 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-sky p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Rata-rata Bak</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Rata-rata Bak', 'Average Bed Volume')}</div>
                       <div className="text-xl font-bold font-mono text-sky-400 mt-0.5">
                         {(
                           armadaList.reduce((sum, a) => sum + (parseFloat(a.kapasitas) || 0), 0) /
                           (armadaList.length || 1)
                         ).toFixed(2)} m³
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Ukuran Bak Efektif</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Ukuran Bak Efektif', 'Effective Bed Size')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
                       <Activity className="w-5 h-5" />
@@ -2763,8 +2939,11 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={Truck}
-                    title="Armada Truk"
-                    description="Pencatatan nomor polisi dump truck, kapasitas bak m³, dan sopir utama."
+                    title={tr('Armada Truk', 'Truck Fleet')}
+                    description={tr(
+                      'Pencatatan nomor polisi dump truck, kapasitas bak m³, dan sopir utama.',
+                      'Recording dump truck license plates, bed capacity m³, and primary drivers.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
@@ -2772,7 +2951,8 @@ export default function MasterDataPage() {
                       setStatusFilter('all');
                     }}
                     onAdd={() => setModalOpen(true)}
-                    entityLabel="Armada"
+                    entityLabel={tr('Armada', 'Fleet')}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -2791,15 +2971,15 @@ export default function MasterDataPage() {
                                 className="cursor-pointer"
                                 checked={filtered.length > 0 && filtered.every((it) => selectedIds.includes(it.id))}
                                 onChange={() => handleToggleSelectAll(filtered)}
-                                title="Pilih semua armada"
+                                title={tr('Pilih semua armada', 'Select all fleet units')}
                               />
                             </th>
-                            <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" />
-                            <SortHeader field="nopol" label="No. Polisi" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="merk" label="Merk & Tahun" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3">Dimensi Bak (P x L x T)</th>
-                            <SortHeader field="kapasitas" label="Kapasitas Bak" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" />
-                            <th className="p-3 text-center w-28">Aksi</th>
+                            <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" tr={tr} />
+                            <SortHeader field="nopol" label={tr('No. Polisi', 'License Plate')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="merk" label={tr('Merk & Tahun', 'Brand & Year')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3">{tr('Dimensi Bak (P x L x T)', 'Bed Dimensions (L x W x H)')}</th>
+                            <SortHeader field="kapasitas" label={tr('Kapasitas Bak', 'Bed Capacity')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" tr={tr} />
+                            <th className="p-3 text-center w-28">{tr('Aksi', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -2820,7 +3000,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleArmadaStatus(arm.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${arm.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={arm.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={arm.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${arm.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -2828,7 +3008,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[11px] font-mono text-neutral-400">
-                                    {arm.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {arm.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </td>
@@ -2847,7 +3027,7 @@ export default function MasterDataPage() {
                                   <span className="px-1.5 py-0.5 rounded bg-black/40 border border-[#2E3339] text-neutral-300 text-[11px]">
                                     {arm.merk}
                                   </span>
-                                  <span className="text-neutral-400 text-xs">Thn {arm.tahun}</span>
+                                  <span className="text-neutral-400 text-xs">{tr('Thn', 'Yr')} {arm.tahun}</span>
                                 </div>
                               </td>
                               <td className="p-3 font-mono text-neutral-300">
@@ -2862,7 +3042,7 @@ export default function MasterDataPage() {
                                     type="button"
                                     onClick={() => handleOpenEditArmada(arm)}
                                     className="p-1.5 rounded-md bg-[#F4511E]/10 hover:bg-[#F4511E] text-[#F4511E] hover:text-white transition-all cursor-pointer border border-[#F4511E]/30"
-                                    title="Perbarui Data Armada"
+                                    title={tr('Perbarui Data Armada', 'Update Fleet Data')}
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
@@ -2872,7 +3052,7 @@ export default function MasterDataPage() {
                                     icon={Trash2}
                                     onClick={() => handleAskDelete('armada', arm.id, arm.nopol)}
                                     className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30"
-                                    title="Hapus Armada"
+                                    title={tr('Hapus Armada', 'Delete Fleet')}
                                   />
                                 </div>
                               </td>
@@ -2908,7 +3088,7 @@ export default function MasterDataPage() {
                                   className="cursor-pointer"
                                   checked={selectedIds.includes(arm.id)}
                                   onChange={() => handleToggleSelectItem(arm.id)}
-                                  title="Pilih armada"
+                                  title={tr('Pilih armada', 'Select fleet unit')}
                                 />
                                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500/20 to-blue-500/10 border border-sky-500/30 text-sky-400 flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
                                   <Truck className="w-4.5 h-4.5" />
@@ -2919,7 +3099,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleArmadaStatus(arm.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${arm.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={arm.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={arm.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${arm.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -2927,7 +3107,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[10px] font-mono text-neutral-400">
-                                    {arm.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {arm.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </div>
@@ -2936,7 +3116,7 @@ export default function MasterDataPage() {
                                 type="button"
                                 onClick={() => handleOpenEditArmada(arm)}
                                 className="w-7 h-7 rounded-full bg-[#F4511E] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-xs"
-                                title="Perbarui Data Armada"
+                                title={tr('Perbarui Data Armada', 'Update Fleet Data')}
                               >
                                 <ChevronRight className="w-4 h-4" />
                               </button>
@@ -2948,20 +3128,20 @@ export default function MasterDataPage() {
                                 {arm.nopol}
                               </span>
                               <span className="text-xs text-neutral-400 font-mono">
-                                Thn {arm.tahun}
+                                {tr('Thn', 'Yr')} {arm.tahun}
                               </span>
                             </div>
 
                             {/* Dimensions & Capacity box */}
                             <div className="mt-3 p-2.5 rounded-lg bg-black/25 border border-white/5 space-y-1.5 text-xs font-mono">
                               <div className="flex items-center justify-between">
-                                <span className="text-neutral-400 text-[11px]">Dimensi Bak</span>
+                                <span className="text-neutral-400 text-[11px]">{tr('Dimensi Bak', 'Bed Dimensions')}</span>
                                 <span className="text-neutral-200">
                                   {arm.panjangCm} × {arm.lebarCm} × {arm.tinggiCm} cm
                                 </span>
                               </div>
                               <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                                <span className="text-neutral-400 text-[11px]">Kapasitas Kubikasi</span>
+                                <span className="text-neutral-400 text-[11px]">{tr('Kapasitas Kubikasi', 'Cubic Capacity')}</span>
                                 <span className="text-amber-400 font-bold text-sm">
                                   {arm.kapasitas} m³
                                 </span>
@@ -2982,7 +3162,7 @@ export default function MasterDataPage() {
                               className="inline-flex items-center gap-1.5 text-[11px] text-[#FF7043] hover:text-white transition-colors cursor-pointer font-medium"
                             >
                               <Edit2 className="w-3 h-3" />
-                              <span>Ubah Dimensi</span>
+                              <span>{tr('Ubah Dimensi', 'Edit Dimensions')}</span>
                             </button>
                             <Button
                               size="xs"
@@ -2990,7 +3170,7 @@ export default function MasterDataPage() {
                               icon={Trash2}
                               onClick={() => handleAskDelete('armada', arm.id, arm.nopol)}
                               className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/20"
-                              title="Hapus Armada"
+                              title={tr('Hapus Armada', 'Delete Fleet')}
                             />
                           </div>
                         </Card>
@@ -3014,9 +3194,9 @@ export default function MasterDataPage() {
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <div className="master-stat-card p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Total Customer</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Total Customer', 'Total Customers')}</div>
                       <div className="text-xl font-bold font-mono text-white mt-0.5">{customers.length}</div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Klien Perusahaan & Proyek</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Klien Perusahaan & Proyek', 'Corporate & Project Clients')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-[#F4511E]">
                       <Building2 className="w-5 h-5" />
@@ -3024,12 +3204,12 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-emerald p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Customer Aktif</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Customer Aktif', 'Active Customers')}</div>
                       <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">
                         {customers.filter((c) => c.aktif).length}
                       </div>
                       <div className="text-[10px] text-emerald-400/80 mt-0.5">
-                        {Math.round((customers.filter((c) => c.aktif).length / (customers.length || 1)) * 100)}% Kontrak Berjalan
+                        {Math.round((customers.filter((c) => c.aktif).length / (customers.length || 1)) * 100)}% {tr('Kontrak Berjalan', 'Active Contracts')}
                       </div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -3038,11 +3218,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-sky p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">NPWP Terdaftar</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('NPWP Terdaftar', 'Registered NPWP')}</div>
                       <div className="text-xl font-bold font-mono text-sky-400 mt-0.5">
                         {customers.filter((c) => c.npwp && c.npwp !== '-').length}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Faktur Pajak Elektronik</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Faktur Pajak Elektronik', 'Electronic Tax Invoice')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
                       <ShieldCheck className="w-5 h-5" />
@@ -3050,11 +3230,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-amber p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Prefix Kode</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Prefix Kode', 'Code Prefixes')}</div>
                       <div className="text-xl font-bold font-mono text-amber-400 mt-0.5">
-                        {new Set(customers.map((c) => c.kodePrefix)).size} Prefix
+                        {new Set(customers.map((c) => c.kodePrefix)).size} {tr('Prefix', 'Prefixes')}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Identitas Unik Surat Jalan</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Identitas Unik Surat Jalan', 'Unique Delivery Note ID')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                       <Hash className="w-5 h-5" />
@@ -3065,8 +3245,11 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={Building2}
-                    title="Customer"
-                    description="Data kontraktor dan proyek penerima material tambang."
+                    title={tr('Customer', 'Customer')}
+                    description={tr(
+                      'Data kontraktor dan proyek penerima material tambang.',
+                      'Data on contractors and projects receiving mining materials.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
@@ -3074,7 +3257,8 @@ export default function MasterDataPage() {
                       setStatusFilter('all');
                     }}
                     onAdd={() => setModalOpen(true)}
-                    entityLabel="Customer"
+                    entityLabel={tr('Customer', 'Customer')}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -3088,13 +3272,13 @@ export default function MasterDataPage() {
                         <thead className="bg-[#181B1E] text-neutral-400 font-semibold border-b border-[#24282C] font-mono text-[11px]">
                           <tr>
                             <th className="p-3 w-10 text-center"></th>
-                            <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" />
-                            <SortHeader field="kodePrefix" label="Kode Prefix" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="name" label="Nama Customer" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="alamat" label="Alamat" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3">Telepon</th>
+                            <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" tr={tr} />
+                            <SortHeader field="kodePrefix" label={tr('Kode Prefix', 'Prefix Code')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="name" label={tr('Nama Customer', 'Customer Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="alamat" label={tr('Alamat', 'Address')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3">{tr('Telepon', 'Phone')}</th>
                             <th className="p-3">NPWP</th>
-                            <th className="p-3 text-center w-24">Aksi</th>
+                            <th className="p-3 text-center w-24">{tr('Aksi', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -3115,7 +3299,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleCustomerStatus(cust.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${cust.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={cust.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={cust.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${cust.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -3123,7 +3307,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[11px] font-mono text-neutral-400">
-                                    {cust.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {cust.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </td>
@@ -3159,7 +3343,7 @@ export default function MasterDataPage() {
                                     icon={Edit2}
                                     onClick={() => handleOpenEditCustomer(cust)}
                                     className="text-neutral-300 hover:text-white hover:bg-neutral-800"
-                                    title="Edit Customer"
+                                    title={tr('Edit Customer', 'Edit Customer')}
                                   />
                                   <Button
                                     size="xs"
@@ -3167,7 +3351,7 @@ export default function MasterDataPage() {
                                     icon={Trash2}
                                     onClick={() => handleAskDelete('customer', cust.id, cust.name)}
                                     className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30"
-                                    title="Hapus Customer"
+                                    title={tr('Hapus Customer', 'Delete Customer')}
                                   />
                                 </div>
                               </td>
@@ -3203,7 +3387,7 @@ export default function MasterDataPage() {
                                   className="cursor-pointer"
                                   checked={selectedIds.includes(cust.id)}
                                   onChange={() => handleToggleSelectItem(cust.id)}
-                                  title="Pilih customer"
+                                  title={tr('Pilih customer', 'Select customer')}
                                 />
                                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
                                   <Building2 className="w-4.5 h-4.5" />
@@ -3214,7 +3398,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleCustomerStatus(cust.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${cust.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={cust.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={cust.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${cust.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -3222,7 +3406,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[10px] font-mono text-neutral-400">
-                                    {cust.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {cust.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </div>
@@ -3244,7 +3428,7 @@ export default function MasterDataPage() {
                               </div>
                               <div className="flex items-center justify-between pt-1 border-t border-white/5 text-[11px] font-mono text-neutral-400">
                                 <span>NPWP: {cust.npwp || '-'}</span>
-                                <span>Telp: {cust.telepon || '-'}</span>
+                                <span>{tr('Telp:', 'Phone:')} {cust.telepon || '-'}</span>
                               </div>
                             </div>
                           </div>
@@ -3260,7 +3444,7 @@ export default function MasterDataPage() {
                                 icon={Edit2}
                                 onClick={() => handleOpenEditCustomer(cust)}
                                 className="text-neutral-300 hover:text-white hover:bg-neutral-800"
-                                title="Edit Customer"
+                                title={tr('Edit Customer', 'Edit Customer')}
                               />
                               <Button
                                 size="xs"
@@ -3268,7 +3452,7 @@ export default function MasterDataPage() {
                                 icon={Trash2}
                                 onClick={() => handleAskDelete('customer', cust.id, cust.name)}
                                 className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/20"
-                                title="Hapus Customer"
+                                title={tr('Hapus Customer', 'Delete Customer')}
                               />
                             </div>
                           </div>
@@ -3293,9 +3477,9 @@ export default function MasterDataPage() {
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <div className="master-stat-card p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Mitra Bank</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Mitra Bank', 'Partner Banks')}</div>
                       <div className="text-xl font-bold font-mono text-white mt-0.5">{banks.length}</div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Jaringan Kliring BI</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Jaringan Kliring BI', 'BI Clearing Network')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-[#F4511E]">
                       <Landmark className="w-5 h-5" />
@@ -3303,11 +3487,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-emerald p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Bank Aktif</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Bank Aktif', 'Active Banks')}</div>
                       <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">
                         {banks.filter((b) => b.aktif).length}
                       </div>
-                      <div className="text-[10px] text-emerald-400/80 mt-0.5">Siap Transfer Dana</div>
+                      <div className="text-[10px] text-emerald-400/80 mt-0.5">{tr('Siap Transfer Dana', 'Ready for Fund Transfer')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                       <CheckCircle2 className="w-5 h-5" />
@@ -3315,11 +3499,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-sky p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Kode SWIFT</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Kode SWIFT', 'SWIFT Codes')}</div>
                       <div className="text-xl font-bold font-mono text-sky-400 mt-0.5">
                         {banks.filter((b) => b.kodeSwift && b.kodeSwift !== '-').length}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Standar Valuta Asing</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Standar Valuta Asing', 'Foreign Currency Standard')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
                       <Shield className="w-5 h-5" />
@@ -3327,9 +3511,9 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-amber p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Kode Kliring</div>
-                      <div className="text-xl font-bold font-mono text-amber-400 mt-0.5">100% Valid</div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Terverifikasi Sistem</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Kode Kliring', 'Clearing Codes')}</div>
+                      <div className="text-xl font-bold font-mono text-amber-400 mt-0.5">{tr('100% Valid', '100% Valid')}</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Terverifikasi Sistem', 'System Verified')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                       <Layers className="w-5 h-5" />
@@ -3340,8 +3524,11 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={Landmark}
-                    title="Bank Mitra"
-                    description="Daftar bank mitra transaksi, kode kliring BI, dan format SWIFT internasional."
+                    title={tr('Bank Mitra', 'Partner Bank')}
+                    description={tr(
+                      'Daftar bank mitra transaksi, kode kliring BI, dan format SWIFT internasional.',
+                      'List of transaction partner banks, BI clearing codes, and international SWIFT format.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
@@ -3349,7 +3536,8 @@ export default function MasterDataPage() {
                       setStatusFilter('all');
                     }}
                     onAdd={() => setModalOpen(true)}
-                    entityLabel="Bank"
+                    entityLabel={tr('Bank', 'Bank')}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -3368,15 +3556,15 @@ export default function MasterDataPage() {
                                 className="cursor-pointer"
                                 checked={filtered.length > 0 && filtered.every((it) => selectedIds.includes(it.id))}
                                 onChange={() => handleToggleSelectAll(filtered)}
-                                title="Pilih semua bank"
+                                title={tr('Pilih semua bank', 'Select all banks')}
                               />
                             </th>
-                            <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" />
-                            <SortHeader field="namaAlias" label="Nama Alias" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="namaBank" label="Nama Bank Resmi" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="kodeBank" label="Kode Bank" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="kodeSwift" label="Kode SWIFT" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3 text-center w-28">Aksi</th>
+                            <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" tr={tr} />
+                            <SortHeader field="namaAlias" label={tr('Nama Alias', 'Alias Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="namaBank" label={tr('Nama Bank Resmi', 'Official Bank Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="kodeBank" label={tr('Kode Bank', 'Bank Code')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="kodeSwift" label={tr('Kode SWIFT', 'SWIFT Code')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3 text-center w-28">{tr('Aksi', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -3397,7 +3585,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleBankStatus(bank.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${bank.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={bank.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={bank.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${bank.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -3405,7 +3593,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[11px] font-mono text-neutral-400">
-                                    {bank.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {bank.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </td>
@@ -3436,7 +3624,7 @@ export default function MasterDataPage() {
                                     type="button"
                                     onClick={() => handleOpenEditBank(bank)}
                                     className="p-1.5 rounded-md bg-[#F4511E]/10 hover:bg-[#F4511E] text-[#F4511E] hover:text-white transition-all cursor-pointer border border-[#F4511E]/30"
-                                    title="Perbarui Data Bank"
+                                    title={tr('Perbarui Data Bank', 'Update Bank Data')}
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
@@ -3446,7 +3634,7 @@ export default function MasterDataPage() {
                                     icon={Trash2}
                                     onClick={() => handleAskDelete('bank', bank.id, bank.namaAlias || bank.namaBank)}
                                     className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30"
-                                    title="Hapus Bank"
+                                    title={tr('Hapus Bank', 'Delete Bank')}
                                   />
                                 </div>
                               </td>
@@ -3482,7 +3670,7 @@ export default function MasterDataPage() {
                                   className="cursor-pointer"
                                   checked={selectedIds.includes(bank.id)}
                                   onChange={() => handleToggleSelectItem(bank.id)}
-                                  title="Pilih bank"
+                                  title={tr('Pilih bank', 'Select bank')}
                                 />
                                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
                                   <Landmark className="w-4.5 h-4.5" />
@@ -3493,7 +3681,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleBankStatus(bank.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${bank.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={bank.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={bank.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${bank.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -3501,7 +3689,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[10px] font-mono text-neutral-400">
-                                    {bank.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {bank.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </div>
@@ -3510,7 +3698,7 @@ export default function MasterDataPage() {
                                 type="button"
                                 onClick={() => handleOpenEditBank(bank)}
                                 className="w-7 h-7 rounded-full bg-[#F4511E] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-xs"
-                                title="Perbarui Data Bank"
+                                title={tr('Perbarui Data Bank', 'Update Bank Data')}
                               >
                                 <ChevronRight className="w-4 h-4" />
                               </button>
@@ -3521,14 +3709,14 @@ export default function MasterDataPage() {
                                 {bank.namaAlias}
                               </h3>
                               <span className="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-xs font-mono text-amber-400 font-bold">
-                                Kode: {bank.kodeBank}
+                                {tr('Kode:', 'Code:')} {bank.kodeBank}
                               </span>
                             </div>
 
                             <p className="text-xs text-neutral-300 mt-1 line-clamp-1">{bank.namaBank}</p>
 
                             <div className="mt-3 p-2 rounded-lg bg-black/25 border border-white/5 flex items-center justify-between text-xs font-mono text-neutral-400">
-                              <span>Kode SWIFT</span>
+                              <span>{tr('Kode SWIFT', 'SWIFT Code')}</span>
                               <span className="text-white font-semibold">{bank.kodeSwift || '-'}</span>
                             </div>
                           </div>
@@ -3540,7 +3728,7 @@ export default function MasterDataPage() {
                               className="inline-flex items-center gap-1.5 text-[11px] text-[#FF7043] hover:text-white transition-colors cursor-pointer font-medium"
                             >
                               <Edit2 className="w-3 h-3" />
-                              <span>Ubah Info Bank</span>
+                              <span>{tr('Ubah Info Bank', 'Edit Bank Info')}</span>
                             </button>
                             <Button
                               size="xs"
@@ -3548,7 +3736,7 @@ export default function MasterDataPage() {
                               icon={Trash2}
                               onClick={() => handleAskDelete('bank', bank.id, bank.namaAlias || bank.namaBank)}
                               className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/20"
-                              title="Hapus Bank"
+                              title={tr('Hapus Bank', 'Delete Bank')}
                             />
                           </div>
                         </Card>
@@ -3572,9 +3760,9 @@ export default function MasterDataPage() {
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <div className="master-stat-card p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Rekening PT BAS</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Rekening PT BAS', 'PT BAS Accounts')}</div>
                       <div className="text-xl font-bold font-mono text-white mt-0.5">{bankAccounts.length}</div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Kas & Bank Utama</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Kas & Bank Utama', 'Primary Cash & Bank')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-[#F4511E]">
                       <CreditCard className="w-5 h-5" />
@@ -3582,11 +3770,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-emerald p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Rekening Aktif</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Rekening Aktif', 'Active Accounts')}</div>
                       <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">
                         {bankAccounts.filter((a) => a.aktif).length}
                       </div>
-                      <div className="text-[10px] text-emerald-400/80 mt-0.5">Transaksi Masuk & Keluar</div>
+                      <div className="text-[10px] text-emerald-400/80 mt-0.5">{tr('Transaksi Masuk & Keluar', 'Inbound & Outbound Transactions')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                       <CheckCircle2 className="w-5 h-5" />
@@ -3594,11 +3782,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-sky p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Giro Operasional</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Giro Operasional', 'Operational Checking')}</div>
                       <div className="text-xl font-bold font-mono text-sky-400 mt-0.5">
                         {bankAccounts.filter((a) => a.jenisRekening?.toLowerCase().includes('giro')).length}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Arus Kas Perusahaan</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Arus Kas Perusahaan', 'Company Cash Flow')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
                       <Landmark className="w-5 h-5" />
@@ -3606,11 +3794,11 @@ export default function MasterDataPage() {
                   </div>
                   <div className="master-stat-card stat-amber p-3 rounded-xl bg-[#121822]/90 border border-[#1E2938] flex items-center justify-between shadow-xs">
                     <div>
-                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Tabungan & Kas</div>
+                      <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{tr('Tabungan & Kas', 'Savings & Cash')}</div>
                       <div className="text-xl font-bold font-mono text-amber-400 mt-0.5">
                         {bankAccounts.filter((a) => !a.jenisRekening?.toLowerCase().includes('giro')).length}
                       </div>
-                      <div className="text-[10px] text-neutral-400 mt-0.5">Cadangan Likuiditas</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{tr('Cadangan Likuiditas', 'Liquidity Reserve')}</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                       <Coins className="w-5 h-5" />
@@ -3621,8 +3809,11 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={CreditCard}
-                    title="Rekening Bank"
-                    description="Daftar rekening bank perusahaan untuk pencairan BKK dan penagihan invoice."
+                    title={tr('Rekening Bank', 'Bank Account')}
+                    description={tr(
+                      'Daftar rekening bank perusahaan untuk pencairan BKK dan penagihan invoice.',
+                      'Company bank accounts for cash disbursement (BKK) and invoice billing.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
@@ -3630,7 +3821,8 @@ export default function MasterDataPage() {
                       setStatusFilter('all');
                     }}
                     onAdd={() => setModalOpen(true)}
-                    entityLabel="Rekening Bank"
+                    entityLabel={tr('Rekening Bank', 'Bank Account')}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -3649,15 +3841,15 @@ export default function MasterDataPage() {
                                 className="cursor-pointer"
                                 checked={filtered.length > 0 && filtered.every((it) => selectedIds.includes(it.id))}
                                 onChange={() => handleToggleSelectAll(filtered)}
-                                title="Pilih semua rekening"
+                                title={tr('Pilih semua rekening', 'Select all accounts')}
                               />
                             </th>
-                            <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" />
-                            <SortHeader field="nomorRekening" label="Nomor Rekening" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="bank" label="Bank & Jenis Rekening" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="rekeningAtasNama" label="Atas Nama" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
+                            <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" tr={tr} />
+                            <SortHeader field="nomorRekening" label={tr('Nomor Rekening', 'Account Number')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="bank" label={tr('Bank & Jenis Rekening', 'Bank & Account Type')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="rekeningAtasNama" label={tr('Atas Nama', 'Account Holder')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
                             <th className="p-3">Alias / Label</th>
-                            <th className="p-3 text-center w-24">Aksi</th>
+                            <th className="p-3 text-center w-24">{tr('Aksi', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -3678,7 +3870,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleBankAccountStatus(acc.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${acc.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={acc.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={acc.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${acc.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -3686,7 +3878,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[11px] font-mono text-neutral-400">
-                                    {acc.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {acc.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </td>
@@ -3697,9 +3889,9 @@ export default function MasterDataPage() {
                                   </span>
                                   <button
                                     type="button"
-                                    onClick={() => handleCopyText(acc.nomorRekening, 'Nomor Rekening')}
+                                    onClick={() => handleCopyText(acc.nomorRekening, tr('Nomor Rekening', 'Account Number'))}
                                     className="p-1 rounded text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                                    title="Salin Nomor Rekening"
+                                    title={tr('Salin Nomor Rekening', 'Copy Account Number')}
                                   >
                                     {copiedId === acc.nomorRekening ? (
                                       <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -3726,7 +3918,7 @@ export default function MasterDataPage() {
                                     icon={Edit2}
                                     onClick={() => handleOpenEditRekening(acc)}
                                     className="text-neutral-300 hover:text-white hover:bg-neutral-800"
-                                    title="Edit Rekening"
+                                    title={tr('Edit Rekening', 'Edit Account')}
                                   />
                                   <Button
                                     size="xs"
@@ -3734,7 +3926,7 @@ export default function MasterDataPage() {
                                     icon={Trash2}
                                     onClick={() => handleAskDelete('rekening', acc.id, acc.nomorRekening)}
                                     className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30"
-                                    title="Hapus Rekening"
+                                    title={tr('Hapus Rekening', 'Delete Account')}
                                   />
                                 </div>
                               </td>
@@ -3770,7 +3962,7 @@ export default function MasterDataPage() {
                                   className="cursor-pointer"
                                   checked={selectedIds.includes(acc.id)}
                                   onChange={() => handleToggleSelectItem(acc.id)}
-                                  title="Pilih rekening"
+                                  title={tr('Pilih rekening', 'Select account')}
                                 />
                                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
                                   <CreditCard className="w-4.5 h-4.5" />
@@ -3781,7 +3973,7 @@ export default function MasterDataPage() {
                                     onClick={() => toggleBankAccountStatus(acc.id)}
                                     className={`w-8 h-4.5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${acc.aktif ? 'bg-[#F4511E]' : 'bg-[#2A2E33]'
                                       }`}
-                                    title={acc.aktif ? 'Klik untuk non-aktifkan' : 'Klik untuk aktifkan'}
+                                    title={acc.aktif ? tr('Klik untuk non-aktifkan', 'Click to deactivate') : tr('Klik untuk aktifkan', 'Click to activate')}
                                   >
                                     <div
                                       className={`bg-white w-3.5 h-3.5 rounded-full shadow-md transform transition-transform ${acc.aktif ? 'translate-x-3.5' : 'translate-x-0'
@@ -3789,7 +3981,7 @@ export default function MasterDataPage() {
                                     />
                                   </button>
                                   <span className="text-[10px] font-mono text-neutral-400">
-                                    {acc.aktif ? 'Aktif' : 'Non-aktif'}
+                                    {acc.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </span>
                                 </div>
                               </div>
@@ -3809,9 +4001,9 @@ export default function MasterDataPage() {
                               </h3>
                               <button
                                 type="button"
-                                onClick={() => handleCopyText(acc.nomorRekening, 'Nomor Rekening')}
+                                onClick={() => handleCopyText(acc.nomorRekening, tr('Nomor Rekening', 'Account Number'))}
                                 className="p-1 rounded text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                                title="Salin Nomor Rekening"
+                                title={tr('Salin Nomor Rekening', 'Copy Account Number')}
                               >
                                 {copiedId === acc.nomorRekening ? (
                                   <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -3822,7 +4014,7 @@ export default function MasterDataPage() {
                             </div>
 
                             <div className="mt-2.5 p-2 rounded-lg bg-black/25 border border-white/5 text-xs text-neutral-300">
-                              <span className="text-[10px] text-neutral-400 block uppercase font-mono">Atas Nama Rekening</span>
+                              <span className="text-[10px] text-neutral-400 block uppercase font-mono">{tr('Atas Nama Rekening', 'Account Holder Name')}</span>
                               <span className="font-medium text-white">{acc.rekeningAtasNama}</span>
                             </div>
                           </div>
@@ -3838,7 +4030,7 @@ export default function MasterDataPage() {
                                 icon={Edit2}
                                 onClick={() => handleOpenEditRekening(acc)}
                                 className="text-neutral-300 hover:text-white hover:bg-neutral-800"
-                                title="Edit Rekening"
+                                title={tr('Edit Rekening', 'Edit Account')}
                               />
                               <Button
                                 size="xs"
@@ -3846,7 +4038,7 @@ export default function MasterDataPage() {
                                 icon={Trash2}
                                 onClick={() => handleAskDelete('rekening', acc.id, acc.nomorRekening)}
                                 className="text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/20"
-                                title="Hapus Rekening"
+                                title={tr('Hapus Rekening', 'Delete Account')}
                               />
                             </div>
                           </div>
@@ -3870,14 +4062,18 @@ export default function MasterDataPage() {
                 {filtered.length === 0 ? (
                   <MasterEmptyState
                     icon={Users}
-                    title="Pengguna Sistem"
-                    description="Manajemen akun karyawan, role operasional, dan persetujuan akses."
+                    title={tr('Pengguna Sistem', 'System Users')}
+                    description={tr(
+                      'Manajemen akun karyawan, role operasional, dan persetujuan akses.',
+                      'Manage employee accounts, operational roles, and access approvals.'
+                    )}
                     searchQuery={searchQuery}
                     statusFilter={statusFilter}
                     onReset={() => {
                       setSearchQuery('');
                       setStatusFilter('all');
                     }}
+                    tr={tr}
                   />
                 ) : viewMode === 'list' ? (
                   <motion.div
@@ -3896,15 +4092,15 @@ export default function MasterDataPage() {
                                 className="cursor-pointer"
                                 checked={filtered.length > 0 && filtered.every((it) => selectedIds.includes(it.id))}
                                 onChange={() => handleToggleSelectAll(filtered)}
-                                title="Pilih semua pengguna"
+                                title={tr('Pilih semua pengguna', 'Select all users')}
                               />
                             </th>
-                            <SortHeader field="name" label="Pengguna" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <SortHeader field="role" label="Role" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3">Kontak & Unit</th>
-                            <SortHeader field="status" label="Status Akun" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                            <th className="p-3">Terdaftar</th>
-                            {isSuperAdmin && <th className="p-3 text-center w-36">Otoritas Admin</th>}
+                            <SortHeader field="name" label={tr('Pengguna', 'User')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <SortHeader field="role" label={tr('Peran', 'Role')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3">{tr('Kontak & Unit', 'Contact & Unit')}</th>
+                            <SortHeader field="status" label={tr('Status Akun', 'Account Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                            <th className="p-3">{tr('Terdaftar', 'Registered')}</th>
+                            {isSuperAdmin && <th className="p-3 text-center w-36">{tr('Otoritas Admin', 'Admin Authority')}</th>}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
@@ -3943,7 +4139,10 @@ export default function MasterDataPage() {
                                   <div>{user.phone || '-'}</div>
                                   {(user.gender || user.birth_date) && (
                                     <div className="text-[10px] text-neutral-400">
-                                      {[user.gender, user.birth_date ? `Lahir: ${user.birth_date}` : null].filter(Boolean).join(' • ')}
+                                      {[
+                                        user.gender === 'Laki-laki' ? tr('Laki-laki', 'Male') : user.gender === 'Perempuan' ? tr('Perempuan', 'Female') : user.gender,
+                                        user.birth_date ? tr(`Lahir: ${user.birth_date}`, `DOB: ${user.birth_date}`) : null,
+                                      ].filter(Boolean).join(' • ')}
                                     </div>
                                   )}
                                   {user.branch && <div className="text-[10px] text-neutral-500">{user.branch}</div>}
@@ -3951,7 +4150,7 @@ export default function MasterDataPage() {
                                 <td className="p-3">
                                   {isPending ? (
                                     <Badge size="xs" variant="warning" dot className="animate-pulse">
-                                      {language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan'}
+                                      {tr('Menunggu Persetujuan', 'Pending Approval')}
                                     </Badge>
                                   ) : (
                                     <div className="flex items-center gap-2">
@@ -3960,13 +4159,22 @@ export default function MasterDataPage() {
                                         disabled={isSuper}
                                         onClick={async () => {
                                           if (isSuper) {
-                                            addToast('Akun Super Admin utama tidak dapat dinonaktifkan.', 'warning');
+                                            addToast(
+                                              tr(
+                                                'Akun Super Admin utama tidak dapat dinonaktifkan.',
+                                                'Primary Super Admin account cannot be deactivated.'
+                                              ),
+                                              'warning'
+                                            );
                                             return;
                                           }
                                           const res = await toggleUserStatus(user.id);
                                           if (res?.success) {
                                             addToast(
-                                              `Status akun ${user.name} diubah menjadi ${res.aktif ? 'Aktif' : 'Nonaktif'}.`,
+                                              tr(
+                                                `Status akun ${user.name} diubah menjadi ${res.aktif ? 'Aktif' : 'Nonaktif'}.`,
+                                                `Account status for ${user.name} changed to ${res.aktif ? 'Active' : 'Inactive'}.`
+                                              ),
                                               'info'
                                             );
                                           }
@@ -3979,10 +4187,10 @@ export default function MasterDataPage() {
                                           }`}
                                         title={
                                           isSuper
-                                            ? 'Akun Super Admin tidak dapat dinonaktifkan'
+                                            ? tr('Akun Super Admin tidak dapat dinonaktifkan', 'Super Admin account cannot be deactivated')
                                             : isUserActive
-                                              ? 'Klik untuk non-aktifkan'
-                                              : 'Klik untuk aktifkan'
+                                              ? tr('Klik untuk non-aktifkan', 'Click to deactivate')
+                                              : tr('Klik untuk aktifkan', 'Click to activate')
                                         }
                                       >
                                         <div
@@ -3991,13 +4199,13 @@ export default function MasterDataPage() {
                                         />
                                       </button>
                                       <span className="text-[11px] font-mono text-neutral-400">
-                                        {isUserActive ? 'Aktif' : 'Non-aktif'}
+                                        {isUserActive ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                       </span>
                                     </div>
                                   )}
                                 </td>
                                 <td className="p-3 font-mono text-[11px] text-neutral-400">
-                                  {user.created_at ? new Date(user.created_at).toLocaleDateString('id-ID') : 'Gresik Hub'}
+                                  {user.created_at ? new Date(user.created_at).toLocaleDateString(language === 'en' ? 'en-US' : 'id-ID') : 'Gresik Hub'}
                                 </td>
                                 {isSuperAdmin && (
                                   <td className="p-3 text-center">
@@ -4010,14 +4218,20 @@ export default function MasterDataPage() {
                                           onClick={async () => {
                                             const res = await approveUser(user.id);
                                             if (res?.success) {
-                                              addToast(`Akun Admin ${user.name} berhasil disetujui!`, 'success');
+                                              addToast(
+                                                tr(
+                                                  `Akun Admin ${user.name} berhasil disetujui!`,
+                                                  `Admin account ${user.name} has been approved!`
+                                                ),
+                                                'success'
+                                              );
                                             } else {
-                                              addToast(res?.message || 'Gagal menyetujui akun.', 'error');
+                                              addToast(res?.message || tr('Gagal menyetujui akun.', 'Failed to approve account.'), 'error');
                                             }
                                           }}
                                           className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] px-2 py-1"
                                         >
-                                          Setujui
+                                          {tr('Setujui', 'Approve')}
                                         </Button>
                                       )}
 
@@ -4026,7 +4240,7 @@ export default function MasterDataPage() {
                                         type="button"
                                         onClick={() => handleOpenPasswordModal(user)}
                                         className="p-1.5 rounded-lg bg-[#1E242C] hover:bg-amber-500/20 text-neutral-400 hover:text-amber-400 border border-[#2B3542] hover:border-amber-500/40 transition-all cursor-pointer shadow-2xs"
-                                        title="Ubah Kata Sandi Akun"
+                                        title={tr('Ubah Kata Sandi Akun', 'Change Account Password')}
                                       >
                                         <Key className="w-3.5 h-3.5" />
                                       </button>
@@ -4036,7 +4250,7 @@ export default function MasterDataPage() {
                                         type="button"
                                         onClick={() => handleOpenEditUserModal(user)}
                                         className="p-1.5 rounded-lg bg-[#1E242C] hover:bg-[#F4511E]/20 text-neutral-400 hover:text-[#F4511E] border border-[#2B3542] hover:border-[#F4511E]/40 transition-all cursor-pointer shadow-2xs"
-                                        title="Edit Profil & Peran"
+                                        title={tr('Edit Profil & Peran', 'Edit Profile & Role')}
                                       >
                                         <Edit2 className="w-3.5 h-3.5" />
                                       </button>
@@ -4047,7 +4261,7 @@ export default function MasterDataPage() {
                                           type="button"
                                           onClick={() => handleOpenDeleteUser(user)}
                                           className="p-1.5 rounded-lg bg-[#1E242C] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 border border-[#2B3542] hover:border-rose-500/40 transition-all cursor-pointer shadow-2xs"
-                                          title="Hapus Akun"
+                                          title={tr('Hapus Akun', 'Delete Account')}
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -4094,7 +4308,7 @@ export default function MasterDataPage() {
                                     className="cursor-pointer"
                                     checked={selectedIds.includes(user.id)}
                                     onChange={() => handleToggleSelectItem(user.id)}
-                                    title="Pilih pengguna"
+                                    title={tr('Pilih pengguna', 'Select user')}
                                   />
                                   <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F4511E]/20 to-[#FF8A65]/10 border border-[#F4511E]/30 text-[#F4511E] font-bold text-xs flex items-center justify-center font-mono shadow-2xs">
                                     {user.name.split(' ').map((n) => n[0]).join('')}
@@ -4111,13 +4325,22 @@ export default function MasterDataPage() {
                                         disabled={isSuper}
                                         onClick={async () => {
                                           if (isSuper) {
-                                            addToast('Akun Super Admin tidak dapat dinonaktifkan.', 'warning');
+                                            addToast(
+                                              tr(
+                                                'Akun Super Admin tidak dapat dinonaktifkan.',
+                                                'Super Admin account cannot be deactivated.'
+                                              ),
+                                              'warning'
+                                            );
                                             return;
                                           }
                                           const res = await toggleUserStatus(user.id);
                                           if (res?.success) {
                                             addToast(
-                                              `Status akun ${user.name} diubah menjadi ${res.aktif ? 'Aktif' : 'Nonaktif'}.`,
+                                              tr(
+                                                `Status akun ${user.name} diubah menjadi ${res.aktif ? 'Aktif' : 'Nonaktif'}.`,
+                                                `Account status for ${user.name} changed to ${res.aktif ? 'Active' : 'Inactive'}.`
+                                              ),
                                               'info'
                                             );
                                           }
@@ -4130,10 +4353,10 @@ export default function MasterDataPage() {
                                           }`}
                                         title={
                                           isSuper
-                                            ? 'Akun Super Admin tidak dapat dinonaktifkan'
+                                            ? tr('Akun Super Admin tidak dapat dinonaktifkan', 'Super Admin account cannot be deactivated')
                                             : isUserActive
-                                              ? 'Klik untuk non-aktifkan'
-                                              : 'Klik untuk aktifkan'
+                                              ? tr('Klik untuk non-aktifkan', 'Click to deactivate')
+                                              : tr('Klik untuk aktifkan', 'Click to activate')
                                         }
                                       >
                                         <div
@@ -4151,7 +4374,10 @@ export default function MasterDataPage() {
                               <p className="text-xs text-neutral-400 font-mono mt-0.5">{user.phone || '-'}</p>
                               {(user.gender || user.birth_date) && (
                                 <p className="text-[10px] text-neutral-400 font-mono mt-1">
-                                  {[user.gender, user.birth_date ? `Lahir: ${user.birth_date}` : null].filter(Boolean).join(' • ')}
+                                  {[
+                                    user.gender === 'Laki-laki' ? tr('Laki-laki', 'Male') : user.gender === 'Perempuan' ? tr('Perempuan', 'Female') : user.gender,
+                                    user.birth_date ? tr(`Lahir: ${user.birth_date}`, `DOB: ${user.birth_date}`) : null,
+                                  ].filter(Boolean).join(' • ')}
                                 </p>
                               )}
                               {user.branch && (
@@ -4166,15 +4392,15 @@ export default function MasterDataPage() {
                               <div className="flex items-center justify-between text-[11px]">
                                 {isPending ? (
                                   <Badge size="xs" variant="warning" dot className="animate-pulse">
-                                    {language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan'}
+                                    {tr('Menunggu Persetujuan', 'Pending Approval')}
                                   </Badge>
                                 ) : (
                                   <Badge size="xs" variant={isUserActive ? 'success' : 'neutral'} dot>
-                                    {isUserActive ? 'Aktif' : 'Non-aktif'}
+                                    {isUserActive ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                   </Badge>
                                 )}
                                 <span className="font-mono text-[10px] text-neutral-500">
-                                  {user.created_at ? new Date(user.created_at).toLocaleDateString('id-ID') : 'Gresik Hub'}
+                                  {user.created_at ? new Date(user.created_at).toLocaleDateString(language === 'en' ? 'en-US' : 'id-ID') : 'Gresik Hub'}
                                 </span>
                               </div>
 
@@ -4189,14 +4415,20 @@ export default function MasterDataPage() {
                                       onClick={async () => {
                                         const res = await approveUser(user.id);
                                         if (res?.success) {
-                                          addToast(`Akun Admin ${user.name} berhasil disetujui!`, 'success');
+                                          addToast(
+                                            tr(
+                                              `Akun Admin ${user.name} berhasil disetujui!`,
+                                              `Admin account ${user.name} has been approved!`
+                                            ),
+                                            'success'
+                                          );
                                         } else {
-                                          addToast(res?.message || 'Gagal menyetujui akun.', 'error');
+                                          addToast(res?.message || tr('Gagal menyetujui akun.', 'Failed to approve account.'), 'error');
                                         }
                                       }}
                                       className="justify-center bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] px-2 py-1"
                                     >
-                                      Setujui
+                                      {tr('Setujui', 'Approve')}
                                     </Button>
                                   ) : (
                                     <span className="text-[10px] font-mono text-neutral-500">
@@ -4209,17 +4441,17 @@ export default function MasterDataPage() {
                                       type="button"
                                       onClick={() => handleOpenPasswordModal(user)}
                                       className="px-2 py-1 rounded-lg bg-[#1E242C] hover:bg-amber-500/20 text-neutral-300 hover:text-amber-400 border border-[#2B3542] hover:border-amber-500/40 transition-all cursor-pointer text-[10px] font-mono flex items-center gap-1 shadow-2xs"
-                                      title="Ubah Kata Sandi Akun"
+                                      title={tr('Ubah Kata Sandi Akun', 'Change Account Password')}
                                     >
                                       <Key className="w-3 h-3 text-amber-400" />
-                                      <span>Password</span>
+                                      <span>{tr('Kata Sandi', 'Password')}</span>
                                     </button>
 
                                     <button
                                       type="button"
                                       onClick={() => handleOpenEditUserModal(user)}
                                       className="p-1.5 rounded-lg bg-[#1E242C] hover:bg-[#F4511E]/20 text-neutral-400 hover:text-[#F4511E] border border-[#2B3542] hover:border-[#F4511E]/40 transition-all cursor-pointer shadow-2xs"
-                                      title="Edit Profil & Peran"
+                                      title={tr('Edit Profil & Peran', 'Edit Profile & Role')}
                                     >
                                       <Edit2 className="w-3.5 h-3.5" />
                                     </button>
@@ -4229,7 +4461,7 @@ export default function MasterDataPage() {
                                         type="button"
                                         onClick={() => handleOpenDeleteUser(user)}
                                         className="p-1.5 rounded-lg bg-[#1E242C] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 border border-[#2B3542] hover:border-rose-500/40 transition-all cursor-pointer shadow-2xs"
-                                        title="Hapus Akun"
+                                        title={tr('Hapus Akun', 'Delete Account')}
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -4262,8 +4494,11 @@ export default function MasterDataPage() {
               {filteredCurrencies.length === 0 ? (
                 <MasterEmptyState
                   icon={Coins}
-                  title="Mata Uang"
-                  description="Konfigurasi mata uang acuan buku besar akuntansi PT BAS."
+                  title={tr('Mata Uang', 'Currency')}
+                  description={tr(
+                    'Konfigurasi mata uang acuan buku besar akuntansi PT BAS.',
+                    'Configure PT BAS accounting general ledger reference currency.'
+                  )}
                   searchQuery={searchQuery}
                   statusFilter={statusFilter}
                   onReset={() => {
@@ -4271,7 +4506,8 @@ export default function MasterDataPage() {
                     setStatusFilter('all');
                   }}
                   onAdd={() => setModalOpen(true)}
-                  entityLabel="Mata Uang"
+                  entityLabel={tr('Mata Uang', 'Currency')}
+                  tr={tr}
                 />
               ) : viewMode === 'list' ? (
                 /* ======================================================== */
@@ -4293,19 +4529,19 @@ export default function MasterDataPage() {
                               className="cursor-pointer"
                               checked={filteredCurrencies.length > 0 && filteredCurrencies.every((it) => selectedIds.includes(it.id))}
                               onChange={() => handleToggleSelectAll(filteredCurrencies)}
-                              title="Pilih semua mata uang"
+                              title={tr('Pilih semua mata uang', 'Select all currencies')}
                             />
                           </th>
-                          <SortHeader field="status" label="Status" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" />
-                          <SortHeader field="code" label="Mata Uang & Simbol" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                          <SortHeader field="name" label="Nama Mata Uang" currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} />
-                          <th className="p-3">Kode ISO 4217</th>
-                          <th className="p-3">Pemisah Ribuan</th>
-                          <th className="p-3">Presisi Kubikasi</th>
-                          <th className="p-3">Perhitungan Pajak</th>
-                          <th className="p-3">Lingkup Modul Terintegrasi</th>
-                          <th className="p-3 text-center w-32">Basis Akuntansi</th>
-                          <th className="p-3 text-center w-20">Aksi</th>
+                          <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-28" tr={tr} />
+                          <SortHeader field="code" label={tr('Mata Uang & Simbol', 'Currency & Symbol')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                          <SortHeader field="name" label={tr('Nama Mata Uang', 'Currency Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
+                          <th className="p-3">{tr('Kode ISO 4217', 'ISO 4217 Code')}</th>
+                          <th className="p-3">{tr('Pemisah Ribuan', 'Thousands Separator')}</th>
+                          <th className="p-3">{tr('Presisi Kubikasi', 'Cubic Precision')}</th>
+                          <th className="p-3">{tr('Perhitungan Pajak', 'Tax Calculation')}</th>
+                          <th className="p-3">{tr('Lingkup Modul Terintegrasi', 'Integrated Module Scope')}</th>
+                          <th className="p-3 text-center w-32">{tr('Basis Akuntansi', 'Accounting Basis')}</th>
+                          <th className="p-3 text-center w-20">{tr('Aksi', 'Actions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#202326]">
@@ -4326,7 +4562,13 @@ export default function MasterDataPage() {
                                   disabled={curr.isBase}
                                   onClick={() => {
                                     if (curr.isBase) {
-                                      addToast('Mata uang basis (IDR) merupakan acuan pembukuan dan tidak dapat dinonaktifkan.', 'warning');
+                                      addToast(
+                                        tr(
+                                          'Mata uang basis (IDR) merupakan acuan pembukuan dan tidak dapat dinonaktifkan.',
+                                          'Base currency (IDR) is the accounting reference and cannot be deactivated.'
+                                        ),
+                                        'warning'
+                                      );
                                       return;
                                     }
                                     toggleCurrencyStatus(curr.id);
@@ -4339,10 +4581,10 @@ export default function MasterDataPage() {
                                     }`}
                                   title={
                                     curr.isBase
-                                      ? 'Mata uang basis (IDR) tidak dapat dinonaktifkan'
+                                      ? tr('Mata uang basis (IDR) tidak dapat dinonaktifkan', 'Base currency (IDR) cannot be deactivated')
                                       : curr.aktif
-                                        ? 'Klik untuk non-aktifkan'
-                                        : 'Klik untuk aktifkan'
+                                        ? tr('Klik untuk non-aktifkan', 'Click to deactivate')
+                                        : tr('Klik untuk aktifkan', 'Click to activate')
                                   }
                                 >
                                   <div
@@ -4351,7 +4593,7 @@ export default function MasterDataPage() {
                                   />
                                 </button>
                                 <span className="text-[11px] font-mono text-neutral-400">
-                                  {curr.aktif ? 'Aktif' : 'Non-aktif'}
+                                  {curr.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                                 </span>
                               </div>
                             </td>
@@ -4382,11 +4624,11 @@ export default function MasterDataPage() {
                             </td>
                             <td className="p-3 font-mono">
                               <span className="text-amber-400 font-medium">{curr.pemisahRibuan}</span>
-                              <div className="text-[10px] text-neutral-400">Format: {curr.formatSample}</div>
+                              <div className="text-[10px] text-neutral-400">{tr('Format:', 'Format:')} {curr.formatSample}</div>
                             </td>
                             <td className="p-3 font-mono">
                               <span className="text-emerald-400 font-medium">{curr.presisi}</span>
-                              <div className="text-[10px] text-neutral-400">Format: {curr.formatPresisi}</div>
+                              <div className="text-[10px] text-neutral-400">{tr('Format:', 'Format:')} {curr.formatPresisi}</div>
                             </td>
                             <td className="p-3 font-mono text-xs">
                               <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px]">
@@ -4411,11 +4653,11 @@ export default function MasterDataPage() {
                               {curr.isBase ? (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-emerald-950/40 text-emerald-400 border border-emerald-800/40">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                  Basis Utama
+                                  {tr('Basis Utama', 'Primary Base')}
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono text-neutral-400 bg-neutral-800/50 border border-neutral-700">
-                                  Valas Pendukung
+                                  {tr('Valas Pendukung', 'Supporting FX')}
                                 </span>
                               )}
                             </td>
@@ -4427,7 +4669,13 @@ export default function MasterDataPage() {
                                 disabled={curr.isBase}
                                 onClick={() => {
                                   if (curr.isBase) {
-                                    addToast('Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.', 'warning');
+                                    addToast(
+                                      tr(
+                                        'Mata uang basis (IDR) tidak dapat dihapus karena merupakan acuan buku besar.',
+                                        'Base currency (IDR) cannot be deleted because it is the general ledger reference.'
+                                      ),
+                                      'warning'
+                                    );
                                     return;
                                   }
                                   handleAskDelete('mata-uang', curr.id, `${curr.code} - ${curr.name}`);
@@ -4435,7 +4683,7 @@ export default function MasterDataPage() {
                                 className={curr.isBase
                                   ? 'opacity-30 cursor-not-allowed text-neutral-500'
                                   : 'text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30 cursor-pointer'}
-                                title={curr.isBase ? 'Mata uang basis IDR tidak dapat dihapus' : `Hapus mata uang ${curr.code}`}
+                                title={curr.isBase ? tr('Mata uang basis IDR tidak dapat dihapus', 'IDR base currency cannot be deleted') : tr(`Hapus mata uang ${curr.code}`, `Delete currency ${curr.code}`)}
                               />
                             </td>
                           </tr>
@@ -4471,7 +4719,7 @@ export default function MasterDataPage() {
                                 className="checkbox checkbox-xs rounded border-neutral-600 checked:border-[#F4511E] checked:bg-[#F4511E] cursor-pointer shrink-0"
                                 checked={selectedIds.includes(curr.id)}
                                 onChange={() => handleToggleSelectItem(curr.id)}
-                                title={`Pilih mata uang ${curr.code}`}
+                                title={tr(`Pilih mata uang ${curr.code}`, `Select currency ${curr.code}`)}
                               />
                               <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-mono font-bold text-lg shadow-inner ${curr.isBase
                                 ? 'bg-gradient-to-br from-[#F4511E]/25 to-amber-500/10 border border-[#F4511E]/40 text-[#F4511E]'
@@ -4503,7 +4751,13 @@ export default function MasterDataPage() {
                                 disabled={curr.isBase}
                                 onClick={() => {
                                   if (curr.isBase) {
-                                    addToast('Mata uang basis (IDR) merupakan acuan pembukuan dan tidak dapat dinonaktifkan.', 'warning');
+                                    addToast(
+                                      tr(
+                                        'Mata uang basis (IDR) merupakan acuan pembukuan dan tidak dapat dinonaktifkan.',
+                                        'Base currency (IDR) is the accounting reference and cannot be deactivated.'
+                                      ),
+                                      'warning'
+                                    );
                                     return;
                                   }
                                   toggleCurrencyStatus(curr.id);
@@ -4516,10 +4770,10 @@ export default function MasterDataPage() {
                                   }`}
                                 title={
                                   curr.isBase
-                                    ? 'Mata uang basis (IDR) tidak dapat dinonaktifkan'
+                                    ? tr('Mata uang basis (IDR) tidak dapat dinonaktifkan', 'Base currency (IDR) cannot be deactivated')
                                     : curr.aktif
-                                      ? 'Klik untuk non-aktifkan'
-                                      : 'Klik untuk aktifkan'
+                                      ? tr('Klik untuk non-aktifkan', 'Click to deactivate')
+                                      : tr('Klik untuk aktifkan', 'Click to activate')
                                 }
                               >
                                 <div
@@ -4528,7 +4782,7 @@ export default function MasterDataPage() {
                                 />
                               </button>
                               <span className={`text-[10px] font-mono ${curr.aktif ? 'text-emerald-400' : 'text-neutral-500'}`}>
-                                {curr.aktif ? 'Aktif' : 'Non-aktif'}
+                                {curr.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                               </span>
                             </div>
                           </div>
@@ -4538,12 +4792,12 @@ export default function MasterDataPage() {
                             {curr.isBase ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-[#F4511E]/15 text-[#FF7043] border border-[#F4511E]/30">
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#F4511E] animate-pulse" />
-                                MATA UANG BASIS BUKU BESAR
+                                {tr('MATA UANG BASIS BUKU BESAR', 'GENERAL LEDGER BASE CURRENCY')}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono text-neutral-400 bg-[#171E28] border border-[#232F3E]">
                                 <Globe className="w-3 h-3 text-neutral-400" />
-                                VALUTA ASING PENDUKUNG (VALAS)
+                                {tr('VALUTA ASING PENDUKUNG (VALAS)', 'SUPPORTING FOREIGN CURRENCY (FX)')}
                               </span>
                             )}
                           </div>
@@ -4556,19 +4810,19 @@ export default function MasterDataPage() {
                           {/* Detail Format Box */}
                           <div className="p-3 bg-black/35 rounded-xl border border-white/5 space-y-2 text-xs font-mono mb-4">
                             <div className="flex items-center justify-between text-neutral-400">
-                              <span>Pemisah Ribuan:</span>
+                              <span>{tr('Pemisah Ribuan:', 'Thousands Separator:')}</span>
                               <span className="text-amber-400 font-semibold">{curr.pemisahRibuan}</span>
                             </div>
                             <div className="flex items-center justify-between text-neutral-400 pt-1.5 border-t border-white/5">
-                              <span>Pemisah Desimal:</span>
+                              <span>{tr('Pemisah Desimal:', 'Decimal Separator:')}</span>
                               <span className="text-neutral-200 font-semibold">{curr.pemisahDesimal}</span>
                             </div>
                             <div className="flex items-center justify-between text-neutral-400 pt-1.5 border-t border-white/5">
-                              <span>Contoh Tampilan:</span>
+                              <span>{tr('Contoh Tampilan:', 'Display Sample:')}</span>
                               <span className="text-white font-bold">{curr.formatSample}</span>
                             </div>
                             <div className="flex items-center justify-between text-neutral-400 pt-1.5 border-t border-white/5">
-                              <span>Ketentuan Pajak:</span>
+                              <span>{tr('Ketentuan Pajak:', 'Tax Provision:')}</span>
                               <span className="text-sky-300 font-medium">{curr.pajak}</span>
                             </div>
                           </div>
@@ -4578,7 +4832,7 @@ export default function MasterDataPage() {
                         <div className="pt-3 border-t border-white/5 flex items-end justify-between gap-3">
                           <div className="flex-1 min-w-0">
                             <div className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider mb-1.5">
-                              Modul Terintegrasi:
+                              {tr('Modul Terintegrasi:', 'Integrated Modules:')}
                             </div>
                             <div className="flex flex-wrap gap-1">
                               {curr.lingkupModul?.map((mod, mi) => (
@@ -4598,7 +4852,13 @@ export default function MasterDataPage() {
                               disabled={curr.isBase}
                               onClick={() => {
                                 if (curr.isBase) {
-                                  addToast('Mata uang basis (IDR) tidak dapat dihapus karena acuan buku besar!', 'warning');
+                                  addToast(
+                                    tr(
+                                      'Mata uang basis (IDR) tidak dapat dihapus karena acuan buku besar!',
+                                      'Base currency (IDR) cannot be deleted because it is the general ledger reference!'
+                                    ),
+                                    'warning'
+                                  );
                                   return;
                                 }
                                 handleAskDelete('mata-uang', curr.id, `${curr.code} - ${curr.name}`);
@@ -4606,7 +4866,7 @@ export default function MasterDataPage() {
                               className={curr.isBase
                                 ? 'opacity-30 cursor-not-allowed text-neutral-500'
                                 : 'text-[#F4511E] hover:bg-[#F4511E]/10 border border-[#F4511E]/30 cursor-pointer'}
-                              title={curr.isBase ? 'Mata uang basis IDR tidak dapat dihapus' : `Hapus mata uang ${curr.code}`}
+                              title={curr.isBase ? tr('Mata uang basis IDR tidak dapat dihapus', 'IDR base currency cannot be deleted') : tr(`Hapus mata uang ${curr.code}`, `Delete currency ${curr.code}`)}
                             />
                           </div>
                         </div>
@@ -4626,47 +4886,47 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'supplier'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Supplier Baru"
-        subtitle="Daftarkan vendor tambang material & rekening bank penerima"
+        title={tr('Tambah Supplier Baru', 'Add New Supplier')}
+        subtitle={tr('Daftarkan vendor tambang material & rekening bank penerima', 'Register mining material vendor & beneficiary bank account')}
       >
         <form onSubmit={handleSubmitSupplier} className="p-4 space-y-3.5">
           <div className="space-y-3">
             <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-              Detail Supplier
+              {tr('Detail Supplier', 'Supplier Details')}
             </div>
 
             <Input
-              label="Nama Supplier"
+              label={tr('Nama Supplier', 'Supplier Name')}
               icon={User}
               required
               value={supplierForm.name}
               onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value.toUpperCase() })}
-              placeholder="Contoh: PT SOYO APIK, PAK TEGUH"
+              placeholder={tr('Contoh: PT SOYO APIK, PAK TEGUH', 'e.g.: PT SOYO APIK, PAK TEGUH')}
               className="uppercase"
             />
 
             <Input
-              label="ID Supplier Program Keuangan"
+              label={tr('ID Supplier Program Keuangan', 'Accounting System Supplier ID')}
               icon={Hash}
               required
               value={supplierForm.idProgram}
               onChange={(e) => setSupplierForm({ ...supplierForm, idProgram: e.target.value })}
-              placeholder="Contoh: SUP-009"
+              placeholder={tr('Contoh: SUP-009', 'e.g.: SUP-009')}
               className="font-mono"
             />
 
             <Input
-              label="Nama Penerima"
+              label={tr('Nama Penerima', 'Beneficiary Name')}
               icon={User}
               required
               value={supplierForm.penerima}
               onChange={(e) => setSupplierForm({ ...supplierForm, penerima: e.target.value.toUpperCase() })}
-              placeholder="Nama kontak / pemilik rekening"
+              placeholder={tr('Nama kontak / pemilik rekening', 'Contact name / account holder')}
               className="uppercase"
             />
 
             <Input
-              label="Nomor Telepon Supplier"
+              label={tr('Nomor Telepon Supplier', 'Supplier Phone Number')}
               icon={Phone}
               inputMode="numeric"
               pattern="[0-9]*"
@@ -4718,11 +4978,11 @@ export default function MasterDataPage() {
 
           <div className="space-y-3 pt-3 border-t border-[#24282C]">
             <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-              Detail Rekening Pembayaran
+              {tr('Detail Rekening Pembayaran', 'Payment Account Details')}
             </div>
 
             <Select
-              label="Pilih Bank"
+              label={tr('Pilih Bank', 'Select Bank')}
               icon={Landmark}
               value={supplierForm.bank}
               onChange={(e) => setSupplierForm({ ...supplierForm, bank: e.target.value })}
@@ -4749,7 +5009,7 @@ export default function MasterDataPage() {
             </Select>
 
             <Input
-              label="Nomor Rekening"
+              label={tr('Nomor Rekening', 'Account Number')}
               icon={Hash}
               required
               inputMode="numeric"
@@ -4783,12 +5043,12 @@ export default function MasterDataPage() {
                 const numericOnly = e.target.value.replace(/\D/g, '');
                 setSupplierForm({ ...supplierForm, noRekening: numericOnly });
               }}
-              placeholder="Contoh: 8295019281 (Hanya angka)"
+              placeholder={tr('Contoh: 8295019281 (Hanya angka)', 'e.g.: 8295019281 (Numbers only)')}
               className="font-mono"
             />
 
             <Input
-              label="Rekening Atas Nama"
+              label={tr('Rekening Atas Nama', 'Account Holder Name')}
               icon={User}
               required
               value={supplierForm.rekeningAtasNama}
@@ -4802,14 +5062,14 @@ export default function MasterDataPage() {
           <div className="space-y-2 pt-3 border-t border-[#24282C]">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-                Material yang Disuplai (Opsional)
+                {tr('Material yang Disuplai (Opsional)', 'Supplied Materials (Optional)')}
               </div>
               <span className="text-[10px] text-neutral-500 font-mono">
-                {supplierForm.materialIds?.length || 0} dipilih
+                {supplierForm.materialIds?.length || 0} {tr('dipilih', 'selected')}
               </span>
             </div>
             <p className="text-[11px] text-neutral-400">
-              Pilih material tambang yang disuplai oleh vendor ini. Harga beli khusus dapat diatur lebih lanjut via Katalog Material.
+              {tr('Pilih material tambang yang disuplai oleh vendor ini. Harga beli khusus dapat diatur lebih lanjut via Katalog Material.', 'Select mining materials supplied by this vendor. Custom purchase prices can be configured via Material Catalog.')}
             </p>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-[#12161A] border border-[#24282C] rounded-lg">
               {catalogEligibleMaterials.map((m) => {
@@ -4817,11 +5077,10 @@ export default function MasterDataPage() {
                 return (
                   <label
                     key={m.id}
-                    className={`flex items-center gap-2 p-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'bg-[#F4511E]/15 border-[#F4511E]/40 text-white'
-                        : 'bg-[#181B1E] border-white/5 text-neutral-300 hover:border-white/20'
-                    }`}
+                    className={`flex items-center gap-2 p-1.5 rounded-md border text-xs cursor-pointer transition-colors ${isChecked
+                      ? 'bg-[#F4511E]/15 border-[#F4511E]/40 text-white'
+                      : 'bg-[#181B1E] border-white/5 text-neutral-300 hover:border-white/20'
+                      }`}
                   >
                     <input
                       type="checkbox"
@@ -4844,10 +5103,10 @@ export default function MasterDataPage() {
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Supplier
+              {tr('Simpan Supplier', 'Save Supplier')}
             </Button>
           </div>
         </form>
@@ -4862,17 +5121,17 @@ export default function MasterDataPage() {
           setEditSupplierModal(false);
           setSelectedSupplier(null);
         }}
-        title="Perbarui Data Supplier"
-        subtitle="Edit parameter data vendor & rekening bank penerima"
+        title={tr('Perbarui Data Supplier', 'Update Supplier Data')}
+        subtitle={tr('Edit parameter data vendor & rekening bank penerima', 'Edit vendor details & beneficiary bank account')}
       >
         <form onSubmit={handleUpdateSupplier} className="p-4 space-y-3.5">
           <div className="space-y-3">
             <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-              Detail Supplier
+              {tr('Detail Supplier', 'Supplier Details')}
             </div>
 
             <Input
-              label="Nama Supplier"
+              label={tr('Nama Supplier', 'Supplier Name')}
               icon={User}
               required
               value={editSupplierForm.name}
@@ -4880,35 +5139,35 @@ export default function MasterDataPage() {
                 setEditSupplierForm({ ...editSupplierForm, name: e.target.value.toUpperCase() })
               }
               className="font-mono font-bold uppercase"
-              placeholder="Contoh: UKHY DIAN"
+              placeholder={tr('Contoh: UKHY DIAN', 'e.g.: UKHY DIAN')}
             />
 
             <Input
-              label="ID Supplier Program Keuangan"
+              label={tr('ID Supplier Program Keuangan', 'Accounting System Supplier ID')}
               icon={Hash}
               required
               value={editSupplierForm.idProgram}
               onChange={(e) =>
                 setEditSupplierForm({ ...editSupplierForm, idProgram: e.target.value })
               }
-              placeholder="Contoh: 00"
+              placeholder={tr('Contoh: 00', 'e.g.: 00')}
               className="font-mono"
             />
 
             <Input
-              label="Nama Penerima"
+              label={tr('Nama Penerima', 'Beneficiary Name')}
               icon={User}
               required
               value={editSupplierForm.penerima}
               onChange={(e) =>
                 setEditSupplierForm({ ...editSupplierForm, penerima: e.target.value.toUpperCase() })
               }
-              placeholder="Contoh: PAK UKHY"
+              placeholder={tr('Contoh: PAK UKHY', 'e.g.: PAK UKHY')}
               className="uppercase"
             />
 
             <Input
-              label="Nomor Telepon Supplier"
+              label={tr('Nomor Telepon Supplier', 'Supplier Phone Number')}
               icon={Phone}
               inputMode="numeric"
               pattern="[0-9]*"
@@ -4943,7 +5202,7 @@ export default function MasterDataPage() {
                   telepon: e.target.value.replace(/\D/g, ''),
                 })
               }
-              placeholder="Nomor Telepon Supplier"
+              placeholder={tr('Nomor Telepon Supplier', 'Supplier Phone Number')}
               className="font-mono"
             />
 
@@ -4967,11 +5226,11 @@ export default function MasterDataPage() {
 
           <div className="space-y-3 pt-3 border-t border-[#24282C]">
             <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-              Detail Rekening Pembayaran
+              {tr('Detail Rekening Pembayaran', 'Payment Account Details')}
             </div>
 
             <Select
-              label="Pilih Bank"
+              label={tr('Pilih Bank', 'Select Bank')}
               icon={Landmark}
               required
               value={editSupplierForm.bank}
@@ -5001,7 +5260,7 @@ export default function MasterDataPage() {
             </Select>
 
             <Input
-              label="Nomor Rekening"
+              label={tr('Nomor Rekening', 'Account Number')}
               icon={Hash}
               required
               inputMode="numeric"
@@ -5035,12 +5294,12 @@ export default function MasterDataPage() {
                 const numericOnly = e.target.value.replace(/\D/g, '');
                 setEditSupplierForm({ ...editSupplierForm, noRekening: numericOnly });
               }}
-              placeholder="Contoh: 6150832452"
+              placeholder={tr('Contoh: 6150832452', 'e.g.: 6150832452')}
               className="font-mono font-bold"
             />
 
             <Input
-              label="Rekening Atas Nama"
+              label={tr('Rekening Atas Nama', 'Account Holder Name')}
               icon={User}
               required
               value={editSupplierForm.rekeningAtasNama}
@@ -5050,7 +5309,7 @@ export default function MasterDataPage() {
                   rekeningAtasNama: e.target.value.toUpperCase(),
                 })
               }
-              placeholder="Contoh: UKHY DIAN"
+              placeholder={tr('Contoh: UKHY DIAN', 'e.g.: UKHY DIAN')}
               className="uppercase"
             />
           </div>
@@ -5059,7 +5318,7 @@ export default function MasterDataPage() {
           <div className="space-y-2 pt-3 border-t border-[#24282C]">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-                Katalog Material Vendor
+                {tr('Katalog Material Vendor', 'Vendor Material Catalog')}
               </div>
               <Button
                 type="button"
@@ -5074,7 +5333,7 @@ export default function MasterDataPage() {
                 }}
                 className="text-amber-400 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer text-xs"
               >
-                Kelola Katalog Material
+                {tr('Kelola Katalog Material', 'Manage Material Catalog')}
               </Button>
             </div>
             <div className="p-2.5 bg-[#12161A] border border-[#24282C] rounded-lg">
@@ -5092,7 +5351,7 @@ export default function MasterDataPage() {
                 </div>
               ) : (
                 <p className="text-xs text-neutral-400 italic">
-                  Belum ada material yang dikaitkan ke vendor ini. Klik "Kelola Katalog Material" di atas untuk menghubungkan material.
+                  {tr('Belum ada material yang dikaitkan ke vendor ini. Klik "Kelola Katalog Material" di atas untuk menghubungkan material.', 'No materials linked to this vendor yet. Click "Manage Material Catalog" above to link materials.')}
                 </p>
               )}
             </div>
@@ -5106,10 +5365,10 @@ export default function MasterDataPage() {
                 setSelectedSupplier(null);
               }}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Perbarui Supplier
+              {tr('Perbarui Supplier', 'Update Supplier')}
             </Button>
           </div>
         </form>
@@ -5124,24 +5383,32 @@ export default function MasterDataPage() {
           setSupplierMaterialModalOpen(false);
           setSelectedSupplierForMaterials(null);
         }}
-        title={`Katalog Material - ${selectedSupplierForMaterials?.name || 'Supplier'}`}
-        subtitle="Pilih material tambang yang disuplai oleh vendor ini & tetapkan harga beli default"
+        title={`${tr('Katalog Material', 'Material Catalog')} - ${selectedSupplierForMaterials?.name || 'Supplier'}`}
+        subtitle={tr('Pilih material tambang yang disuplai oleh vendor ini & tetapkan harga beli default', 'Select mining materials supplied by this vendor & set default purchase price')}
       >
         <div className="p-4 space-y-4">
           {loadingSupplierMaterials ? (
             <div className="py-12 text-center text-neutral-400 font-mono text-xs">
-              Memuat data katalog material...
+              {tr('Memuat data katalog material...', 'Loading material catalog data...')}
             </div>
           ) : (
             <div className="space-y-3">
               <div className="text-xs text-neutral-400 bg-neutral-900/60 p-2.5 rounded-lg border border-neutral-800">
-                Pilih material yang disuplai oleh <strong className="text-white">{selectedSupplierForMaterials?.name}</strong>. Saat membuat RO baru, hanya material yang dicentang di sini yang dapat dipilih untuk supplier ini.
+                {language === 'en' ? (
+                  <>
+                    Select materials supplied by <strong className="text-white">{selectedSupplierForMaterials?.name}</strong>. When creating a new RO, only checked materials here can be selected for this supplier.
+                  </>
+                ) : (
+                  <>
+                    Pilih material yang disuplai oleh <strong className="text-white">{selectedSupplierForMaterials?.name}</strong>. Saat membuat RO baru, hanya material yang dicentang di sini yang dapat dipilih untuk supplier ini.
+                  </>
+                )}
               </div>
 
               <div className="max-h-[50vh] overflow-y-auto space-y-2 pr-1">
                 {catalogEligibleMaterials.length === 0 ? (
                   <div className="py-8 text-center text-neutral-400 font-mono text-xs border border-dashed border-neutral-800 rounded-lg">
-                    Belum ada material tambang aktif di Data Material.
+                    {tr('Belum ada material tambang aktif di Data Material.', 'No active mining materials in Material Data yet.')}
                   </div>
                 ) : (
                   catalogEligibleMaterials.map((m) => {
@@ -5149,11 +5416,10 @@ export default function MasterDataPage() {
                     return (
                       <div
                         key={m.id}
-                        className={`p-3 rounded-lg border transition-all flex items-center justify-between gap-3 ${
-                          state.selected
-                            ? 'bg-amber-500/5 border-amber-500/30'
-                            : 'bg-neutral-900/30 border-neutral-800 opacity-60'
-                        }`}
+                        className={`p-3 rounded-lg border transition-all flex items-center justify-between gap-3 ${state.selected
+                          ? 'bg-amber-500/5 border-amber-500/30'
+                          : 'bg-neutral-900/30 border-neutral-800 opacity-60'
+                          }`}
                       >
                         <label className="flex items-center gap-3 cursor-pointer flex-1">
                           <input
@@ -5165,7 +5431,7 @@ export default function MasterDataPage() {
                           <div>
                             <div className="text-xs font-bold text-white uppercase">{m.name}</div>
                             <div className="text-[10px] text-neutral-400 font-mono">
-                              Kategori: {m.category || 'Curah'} | Satuan: {m.satuan || m.defaultUnit || 'm3'}
+                              {tr('Kategori', 'Category')}: {m.category || 'Curah'} | {tr('Satuan', 'Unit')}: {m.satuan || m.defaultUnit || 'm3'}
                             </div>
                           </div>
                         </label>
@@ -5173,7 +5439,7 @@ export default function MasterDataPage() {
                         {state.selected && (
                           <div className="w-40 shrink-0">
                             <label className="text-[10px] text-neutral-400 font-mono block mb-1">
-                              Harga Beli Default (Rp)
+                              {tr('Harga Beli Default (Rp)', 'Default Purchase Price (IDR)')}
                             </label>
                             <input
                               type="number"
@@ -5181,7 +5447,7 @@ export default function MasterDataPage() {
                               value={state.hargaBeliDefault}
                               onChange={(e) => handleChangeSupplierMaterialPrice(m.id, e.target.value)}
                               className="w-full bg-[#181B1E] border border-neutral-700 rounded px-2.5 py-1 text-xs text-white font-mono focus:border-amber-500 focus:outline-none"
-                              placeholder="Harga Beli"
+                              placeholder={tr('Harga Beli', 'Purchase Price')}
                             />
                           </div>
                         )}
@@ -5193,7 +5459,7 @@ export default function MasterDataPage() {
 
               <div className="pt-3 border-t border-[#24282C] flex items-center justify-between">
                 <div className="text-[11px] font-mono text-neutral-400">
-                  {Object.values(supplierMaterialsMap).filter((v) => v.selected).length} material terpilih
+                  {Object.values(supplierMaterialsMap).filter((v) => v.selected).length} {tr('material terpilih', 'materials selected')}
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -5204,7 +5470,7 @@ export default function MasterDataPage() {
                       setSelectedSupplierForMaterials(null);
                     }}
                   >
-                    Batal
+                    {tr('Batal', 'Cancel')}
                   </Button>
                   <Button
                     variant="primary"
@@ -5214,7 +5480,7 @@ export default function MasterDataPage() {
                     onClick={handleSaveSupplierMaterials}
                     className="bg-amber-600 hover:bg-amber-700 text-white"
                   >
-                    Simpan Katalog
+                    {tr('Simpan Katalog', 'Save Catalog')}
                   </Button>
                 </div>
               </div>
@@ -5229,21 +5495,21 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'material'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Material Baru"
-        subtitle="Konfigurasi material tambang, tarif beli/jual, dan akun COA"
+        title={tr('Tambah Material Baru', 'Add New Material')}
+        subtitle={tr('Konfigurasi material tambang, tarif beli/jual, dan akun COA', 'Configure mining material, purchase/selling rates, and COA accounts')}
       >
         <form onSubmit={handleSubmitMaterial} className="p-4 space-y-3">
           <Input
-            label="Nama Material"
+            label={tr('Nama Material', 'Material Name')}
             required
             value={materialForm.name}
             onChange={(e) => setMaterialForm({ ...materialForm, name: e.target.value.toUpperCase() })}
-            placeholder="Contoh: SIRTU AYAK, LIMESTONE"
+            placeholder={tr('Contoh: SIRTU AYAK, LIMESTONE', 'e.g.: SIRTU AYAK, LIMESTONE')}
           />
 
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Harga Beli (Supplier)"
+              label={tr('Harga Beli (Supplier)', 'Purchase Price (Supplier)')}
               type="number"
               required
               value={materialForm.beli}
@@ -5251,7 +5517,7 @@ export default function MasterDataPage() {
               className="font-mono"
             />
             <Input
-              label="Harga Jual (Customer)"
+              label={tr('Harga Jual (Customer)', 'Selling Price (Customer)')}
               type="number"
               required
               value={materialForm.jual}
@@ -5262,21 +5528,21 @@ export default function MasterDataPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <Select
-              label="Kategori Material"
+              label={tr('Kategori Material', 'Material Category')}
               value={materialForm.category}
               onChange={(e) => setMaterialForm({ ...materialForm, category: e.target.value })}
             >
-              <option value="Curah">Curah (Tarif PPH 2.0%)</option>
-              <option value="Padat">Padat (Tarif PPH 2.65%)</option>
-              <option value="Jasa">Jasa Angkut</option>
+              <option value="Curah">{tr('Curah (Tarif PPH 2.0%)', 'Bulk / Curah (PPh 2.0% Rate)')}</option>
+              <option value="Padat">{tr('Padat (Tarif PPH 2.65%)', 'Solid / Padat (PPh 2.65% Rate)')}</option>
+              <option value="Jasa">{tr('Jasa Angkut', 'Freight Service')}</option>
             </Select>
 
             <Select
-              label="Satuan"
+              label={tr('Satuan', 'Unit')}
               value={materialForm.satuan}
               onChange={(e) => setMaterialForm({ ...materialForm, satuan: e.target.value })}
             >
-              <option value="m3">m³ (Kubik)</option>
+              <option value="m3">{tr('m³ (Kubik)', 'm³ (Cubic Meter)')}</option>
               <option value="ton">Ton</option>
               <option value="rit">Rit</option>
               <option value="m2">m²</option>
@@ -5291,14 +5557,14 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="COA Piutang Dagang"
+            label={tr('COA Piutang Dagang', 'COA Accounts Receivable')}
             value={materialForm.coaPiutang}
             onChange={(e) => setMaterialForm({ ...materialForm, coaPiutang: e.target.value })}
             className="font-mono"
           />
 
           <Input
-            label="COA Pendapatan"
+            label={tr('COA Pendapatan', 'COA Revenue')}
             value={materialForm.coaPendapatan}
             onChange={(e) => setMaterialForm({ ...materialForm, coaPendapatan: e.target.value })}
             className="font-mono"
@@ -5306,10 +5572,10 @@ export default function MasterDataPage() {
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Material
+              {tr('Simpan Material', 'Save Material')}
             </Button>
           </div>
         </form>
@@ -5324,12 +5590,12 @@ export default function MasterDataPage() {
           setEditMaterialModal(false);
           setSelectedMaterial(null);
         }}
-        title="Perbarui Data Material"
-        subtitle="Edit parameter harga, COA, dan status material"
+        title={tr('Perbarui Data Material', 'Update Material Data')}
+        subtitle={tr('Edit parameter harga, COA, dan status material', 'Edit pricing, COA, and material status')}
       >
         <form onSubmit={handleUpdateMaterial} className="p-4 space-y-3.5">
           <Input
-            label="Nama Material"
+            label={tr('Nama Material', 'Material Name')}
             disabled
             value={editMaterialForm.name}
             onChange={(e) =>
@@ -5339,7 +5605,7 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="Harga Beli"
+            label={tr('Harga Beli', 'Purchase Price')}
             type="number"
             step="0.1"
             required
@@ -5352,7 +5618,7 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="Harga Jual"
+            label={tr('Harga Jual', 'Selling Price')}
             type="number"
             step="0.1"
             required
@@ -5365,38 +5631,38 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="COA Material"
+            label={tr('COA Material', 'Material COA')}
             value={editMaterialForm.coa}
             onChange={(e) =>
               setEditMaterialForm({ ...editMaterialForm, coa: e.target.value })
             }
-            placeholder="COA Material"
+            placeholder={tr('COA Material', 'Material COA')}
             className="font-mono"
           />
 
           <Input
-            label="COA Piutang Dagang"
+            label={tr('COA Piutang Dagang', 'COA Accounts Receivable')}
             value={editMaterialForm.coaPiutang}
             onChange={(e) =>
               setEditMaterialForm({ ...editMaterialForm, coaPiutang: e.target.value })
             }
-            placeholder="COA Piutang Dagang"
+            placeholder={tr('COA Piutang Dagang', 'COA Accounts Receivable')}
             className="font-mono"
           />
 
           <Input
-            label="COA Pendapatan"
+            label={tr('COA Pendapatan', 'COA Revenue')}
             value={editMaterialForm.coaPendapatan}
             onChange={(e) =>
               setEditMaterialForm({ ...editMaterialForm, coaPendapatan: e.target.value })
             }
-            placeholder="COA Pendapatan"
+            placeholder={tr('COA Pendapatan', 'COA Revenue')}
             className="font-mono"
           />
 
           <div>
             <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-              Status Material <span className="text-[#F4511E] font-bold">*</span>
+              {tr('Status Material', 'Material Status')} <span className="text-[#F4511E] font-bold">*</span>
             </label>
             <div className="border border-[#1E2B3C] bg-[#0E1520] rounded-md px-4 py-2.5 flex items-center gap-6">
               <label className="flex items-center gap-2 cursor-pointer text-xs">
@@ -5414,7 +5680,7 @@ export default function MasterDataPage() {
                     editMaterialForm.aktif ? 'text-white font-medium' : 'text-neutral-400'
                   }
                 >
-                  Aktif
+                  {tr('Aktif', 'Active')}
                 </span>
               </label>
 
@@ -5433,7 +5699,7 @@ export default function MasterDataPage() {
                     !editMaterialForm.aktif ? 'text-white font-medium' : 'text-neutral-400'
                   }
                 >
-                  Tidak Aktif
+                  {tr('Tidak Aktif', 'Inactive')}
                 </span>
               </label>
             </div>
@@ -5447,10 +5713,10 @@ export default function MasterDataPage() {
                 setSelectedMaterial(null);
               }}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Perbarui Material
+              {tr('Perbarui Material', 'Update Material')}
             </Button>
           </div>
         </form>
@@ -5462,29 +5728,29 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'armada'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Armada"
-        subtitle="Pencatatan nomor polisi dan dimensi bak dump truck"
+        title={tr('Tambah Armada', 'Add Fleet')}
+        subtitle={tr('Pencatatan nomor polisi dan dimensi bak dump truck', 'Record license plate and dump truck bed dimensions')}
       >
         <form onSubmit={handleSubmitArmada} className="p-4 space-y-3">
           <Input
-            label="Nomor Polisi (TNKB)"
+            label={tr('Nomor Polisi (TNKB)', 'License Plate Number')}
             icon={Hash}
             required
             value={armadaForm.nopol}
             onChange={(e) =>
               setArmadaForm({ ...armadaForm, nopol: e.target.value.toUpperCase() })
             }
-            placeholder="Contoh: W 9821 UB"
+            placeholder={tr('Contoh: W 9821 UB', 'e.g.: W 9821 UB')}
             className="font-mono font-bold uppercase"
           />
 
           <div>
             <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-              Dimensi Kendaraan <span className="text-[#F4511E] font-bold">*</span>
+              {tr('Dimensi Kendaraan', 'Vehicle Dimensions')} <span className="text-[#F4511E] font-bold">*</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               <Input
-                label="Panjang (P)"
+                label={tr('Panjang (P)', 'Length (L)')}
                 type="number"
                 required
                 rightElement="cm"
@@ -5501,7 +5767,7 @@ export default function MasterDataPage() {
                 className="font-mono font-bold"
               />
               <Input
-                label="Lebar (L)"
+                label={tr('Lebar (L)', 'Width (W)')}
                 type="number"
                 required
                 rightElement="cm"
@@ -5518,7 +5784,7 @@ export default function MasterDataPage() {
                 className="font-mono font-bold"
               />
               <Input
-                label="Tinggi (T)"
+                label={tr('Tinggi (T)', 'Height (H)')}
                 type="number"
                 required
                 rightElement="cm"
@@ -5537,7 +5803,7 @@ export default function MasterDataPage() {
             </div>
 
             <div className="mt-1.5 text-xs text-amber-400 font-mono">
-              Kapasitas Kubikasi Otomatis:{' '}
+              {tr('Kapasitas Kubikasi Otomatis:', 'Auto Cubic Capacity:')}{' '}
               {(((Number(armadaForm.panjangCm) || 0) * (Number(armadaForm.lebarCm) || 0) * (Number(armadaForm.tinggiCm) || 0)) / 1000000).toFixed(
                 2
               )}{' '}
@@ -5547,7 +5813,7 @@ export default function MasterDataPage() {
 
           <div>
             <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-              Status Kendaraan <span className="text-[#F4511E] font-bold">*</span>
+              {tr('Status Kendaraan', 'Vehicle Status')} <span className="text-[#F4511E] font-bold">*</span>
             </label>
             <div className="border border-[#1E2B3C] bg-[#0E1520] rounded-md px-4 py-2.5 flex items-center gap-6">
               <label className="flex items-center gap-2 cursor-pointer text-xs">
@@ -5559,7 +5825,7 @@ export default function MasterDataPage() {
                   className="accent-[#F4511E] w-4 h-4 cursor-pointer"
                 />
                 <span className={armadaForm.aktif ? 'text-white font-medium' : 'text-neutral-400'}>
-                  Aktif
+                  {tr('Aktif', 'Active')}
                 </span>
               </label>
 
@@ -5572,16 +5838,16 @@ export default function MasterDataPage() {
                   className="accent-[#F4511E] w-4 h-4 cursor-pointer"
                 />
                 <span className={!armadaForm.aktif ? 'text-white font-medium' : 'text-neutral-400'}>
-                  Tidak Aktif
+                  {tr('Tidak Aktif', 'Inactive')}
                 </span>
               </label>
             </div>
           </div>
 
           <div className="pt-2 border-t border-[#1E2B3C]/50 space-y-3">
-            <p className="text-[11px] font-medium text-neutral-400">Detail Lainnya (opsional)</p>
+            <p className="text-[11px] font-medium text-neutral-400">{tr('Detail Lainnya (opsional)', 'Additional Details (optional)')}</p>
             <Select
-              label="Merk Kendaraan"
+              label={tr('Merk Kendaraan', 'Vehicle Brand')}
               icon={Info}
               value={armadaForm.merk}
               onChange={(e) => setArmadaForm({ ...armadaForm, merk: e.target.value })}
@@ -5599,14 +5865,14 @@ export default function MasterDataPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <Input
-                label="Nomor Rangka / VIN"
+                label={tr('Nomor Rangka / VIN', 'Chassis / VIN Number')}
                 icon={Hash}
                 value={armadaForm.vin}
                 onChange={(e) => setArmadaForm({ ...armadaForm, vin: e.target.value })}
                 className="font-mono"
               />
               <Input
-                label="Nomor Mesin"
+                label={tr('Nomor Mesin', 'Engine Number')}
                 icon={Hash}
                 value={armadaForm.mesin}
                 onChange={(e) => setArmadaForm({ ...armadaForm, mesin: e.target.value })}
@@ -5615,10 +5881,10 @@ export default function MasterDataPage() {
             </div>
 
             <Input
-              label="Tahun Pembuatan"
+              label={tr('Tahun Pembuatan', 'Year of Manufacture')}
               icon={Calendar}
               type="number"
-              placeholder="Contoh: 2024"
+              placeholder={tr('Contoh: 2024', 'e.g.: 2024')}
               value={armadaForm.tahun}
               onFocus={(e) => {
                 if (e.target.value === '0') e.target.select();
@@ -5634,10 +5900,10 @@ export default function MasterDataPage() {
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Armada
+              {tr('Simpan Armada', 'Save Fleet')}
             </Button>
           </div>
         </form>
@@ -5652,29 +5918,29 @@ export default function MasterDataPage() {
           setEditArmadaModal(false);
           setSelectedArmada(null);
         }}
-        title="Perbarui Data Armada"
-        subtitle="Edit parameter dimensi bak, status operasional, dan data kendaraan"
+        title={tr('Perbarui Data Armada', 'Update Fleet Data')}
+        subtitle={tr('Edit parameter dimensi bak, status operasional, dan data kendaraan', 'Edit bed dimensions, operational status, and vehicle data')}
       >
         <form onSubmit={handleUpdateArmada} className="p-4 space-y-3">
           <Input
-            label="Nomor Polisi (TNKB)"
+            label={tr('Nomor Polisi (TNKB)', 'License Plate Number')}
             icon={Hash}
             required
             value={editArmadaForm.nopol}
             onChange={(e) =>
               setEditArmadaForm({ ...editArmadaForm, nopol: e.target.value.toUpperCase() })
             }
-            placeholder="Contoh: 21606"
+            placeholder={tr('Contoh: 21606', 'e.g.: 21606')}
             className="font-mono font-bold uppercase"
           />
 
           <div>
             <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-              Dimensi Kendaraan <span className="text-[#F4511E] font-bold">*</span>
+              {tr('Dimensi Kendaraan', 'Vehicle Dimensions')} <span className="text-[#F4511E] font-bold">*</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               <Input
-                label="Panjang (P)"
+                label={tr('Panjang (P)', 'Length (L)')}
                 type="number"
                 required
                 rightElement="cm"
@@ -5691,7 +5957,7 @@ export default function MasterDataPage() {
                 className="font-mono font-bold"
               />
               <Input
-                label="Lebar (L)"
+                label={tr('Lebar (L)', 'Width (W)')}
                 type="number"
                 required
                 rightElement="cm"
@@ -5708,7 +5974,7 @@ export default function MasterDataPage() {
                 className="font-mono font-bold"
               />
               <Input
-                label="Tinggi (T)"
+                label={tr('Tinggi (T)', 'Height (H)')}
                 type="number"
                 required
                 rightElement="cm"
@@ -5727,7 +5993,7 @@ export default function MasterDataPage() {
             </div>
 
             <div className="mt-1.5 text-xs text-amber-400 font-mono">
-              Kapasitas Kubikasi Otomatis:{' '}
+              {tr('Kapasitas Kubikasi Otomatis:', 'Auto Cubic Capacity:')}{' '}
               {(((Number(editArmadaForm.panjangCm) || 0) * (Number(editArmadaForm.lebarCm) || 0) * (Number(editArmadaForm.tinggiCm) || 0)) / 1000000).toFixed(
                 2
               )}{' '}
@@ -5737,7 +6003,7 @@ export default function MasterDataPage() {
 
           <div>
             <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-              Status Kendaraan <span className="text-[#F4511E] font-bold">*</span>
+              {tr('Status Kendaraan', 'Vehicle Status')} <span className="text-[#F4511E] font-bold">*</span>
             </label>
             <div className="border border-[#1E2B3C] bg-[#0E1520] rounded-md px-4 py-2.5 flex items-center gap-6">
               <label className="flex items-center gap-2 cursor-pointer text-xs">
@@ -5749,7 +6015,7 @@ export default function MasterDataPage() {
                   className="accent-[#F4511E] w-4 h-4 cursor-pointer"
                 />
                 <span className={editArmadaForm.aktif ? 'text-white font-medium' : 'text-neutral-400'}>
-                  Aktif
+                  {tr('Aktif', 'Active')}
                 </span>
               </label>
 
@@ -5762,16 +6028,16 @@ export default function MasterDataPage() {
                   className="accent-[#F4511E] w-4 h-4 cursor-pointer"
                 />
                 <span className={!editArmadaForm.aktif ? 'text-white font-medium' : 'text-neutral-400'}>
-                  Tidak Aktif
+                  {tr('Tidak Aktif', 'Inactive')}
                 </span>
               </label>
             </div>
           </div>
 
           <div className="pt-2 border-t border-[#1E2B3C]/50 space-y-3">
-            <p className="text-[11px] font-medium text-neutral-400">Detail Lainnya (opsional)</p>
+            <p className="text-[11px] font-medium text-neutral-400">{tr('Detail Lainnya (opsional)', 'Additional Details (optional)')}</p>
             <Select
-              label="Merk Kendaraan"
+              label={tr('Merk Kendaraan', 'Vehicle Brand')}
               icon={Info}
               value={editArmadaForm.merk}
               onChange={(e) => setEditArmadaForm({ ...editArmadaForm, merk: e.target.value })}
@@ -5788,29 +6054,29 @@ export default function MasterDataPage() {
             </Select>
 
             <Input
-              label="Nomor Rangka/NIK/VIN"
+              label={tr('Nomor Rangka/NIK/VIN', 'Chassis / NIK / VIN Number')}
               icon={Hash}
               value={editArmadaForm.vin}
               onChange={(e) => setEditArmadaForm({ ...editArmadaForm, vin: e.target.value })}
-              placeholder="Nomor Rangka/NIK/VIN"
+              placeholder={tr('Nomor Rangka/NIK/VIN', 'Chassis / NIK / VIN Number')}
               className="font-mono"
             />
 
             <Input
-              label="Nomor Mesin"
+              label={tr('Nomor Mesin', 'Engine Number')}
               icon={Hash}
               value={editArmadaForm.mesin}
               onChange={(e) => setEditArmadaForm({ ...editArmadaForm, mesin: e.target.value })}
-              placeholder="Nomor Mesin"
+              placeholder={tr('Nomor Mesin', 'Engine Number')}
               className="font-mono"
             />
 
             <Input
-              label="Tahun Pembuatan"
+              label={tr('Tahun Pembuatan', 'Year of Manufacture')}
               icon={Calendar}
               type="number"
               value={editArmadaForm.tahun}
-              placeholder="Contoh: 2024"
+              placeholder={tr('Contoh: 2024', 'e.g.: 2024')}
               onFocus={(e) => {
                 if (e.target.value === '0') e.target.select();
               }}
@@ -5831,10 +6097,10 @@ export default function MasterDataPage() {
                 setSelectedArmada(null);
               }}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Perbarui Armada
+              {tr('Perbarui Armada', 'Update Fleet')}
             </Button>
           </div>
         </form>
@@ -5846,12 +6112,12 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'customer'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Customer"
-        subtitle="Pendaftaran customer proyek penerima material tambang"
+        title={tr('Tambah Customer', 'Add Customer')}
+        subtitle={tr('Pendaftaran customer proyek penerima material tambang', 'Register project customer receiving mining materials')}
       >
         <form onSubmit={handleSubmitCustomer} className="p-4 space-y-3">
           <Select
-            label="Pilih Jenis Badan Usaha"
+            label={tr('Pilih Jenis Badan Usaha', 'Select Business Entity Type')}
             icon={User}
             value={customerForm.jenisBadanUsaha}
             onChange={(e) => {
@@ -5864,14 +6130,14 @@ export default function MasterDataPage() {
               });
             }}
           >
-            <option value="CV-Persekutuan Komanditer">CV-Persekutuan Komanditer</option>
-            <option value="PE-Personal">PE-Personal</option>
-            <option value="PT-Perusahaan Terbatas">PT-Perusahaan Terbatas</option>
-            <option value="UD-Usaha Dagang">UD-Usaha Dagang</option>
+            <option value="CV-Persekutuan Komanditer">{tr('CV-Persekutuan Komanditer', 'CV - Limited Partnership')}</option>
+            <option value="PE-Personal">{tr('PE-Personal', 'PE - Individual / Personal')}</option>
+            <option value="PT-Perusahaan Terbatas">{tr('PT-Perusahaan Terbatas', 'PT - Limited Liability Company')}</option>
+            <option value="UD-Usaha Dagang">{tr('UD-Usaha Dagang', 'UD - Trading Enterprise')}</option>
           </Select>
 
           <Input
-            label="Nama Customer"
+            label={tr('Nama Customer', 'Customer Name')}
             required
             value={customerForm.name}
             onChange={(e) => {
@@ -5882,26 +6148,26 @@ export default function MasterDataPage() {
                 alias: `${pfx} ${e.target.value}`,
               });
             }}
-            placeholder="Contoh: LION WINGS, SEMEN INDONESIA"
+            placeholder={tr('Contoh: LION WINGS, SEMEN INDONESIA', 'e.g.: LION WINGS, SEMEN INDONESIA')}
           />
 
           <Input
-            label="Nama Alias Customer (auto)"
+            label={tr('Nama Alias Customer (auto)', 'Customer Alias Name (auto)')}
             value={customerForm.alias}
             onChange={(e) => setCustomerForm({ ...customerForm, alias: e.target.value })}
             className="font-mono"
           />
 
           <Input
-            label="Alamat Lengkap / Proyek"
+            label={tr('Alamat Lengkap / Proyek', 'Full / Project Address')}
             value={customerForm.alamat}
             onChange={(e) => setCustomerForm({ ...customerForm, alamat: e.target.value })}
-            placeholder="Lokasi bongkar / gudang proyek"
+            placeholder={tr('Lokasi bongkar / gudang proyek', 'Unloading site / project warehouse')}
           />
 
           <div className="grid grid-cols-2 gap-2">
             <Input
-              label="Nomor NPWP"
+              label={tr('Nomor NPWP', 'Tax ID (NPWP)')}
               inputMode="numeric"
               pattern="[0-9]*"
               value={customerForm.npwp}
@@ -5936,10 +6202,10 @@ export default function MasterDataPage() {
                 })
               }
               className="font-mono"
-              placeholder="Hanya angka"
+              placeholder={tr('Hanya angka', 'Numbers only')}
             />
             <Input
-              label="Nomor Telepon Customer"
+              label={tr('Nomor Telepon Customer', 'Customer Phone Number')}
               icon={Phone}
               inputMode="numeric"
               pattern="[0-9]*"
@@ -5975,16 +6241,16 @@ export default function MasterDataPage() {
                 })
               }
               className="font-mono"
-              placeholder="Contoh: 081234567890 (Hanya angka)"
+              placeholder={tr('Contoh: 081234567890 (Hanya angka)', 'e.g.: 081234567890 (Numbers only)')}
             />
           </div>
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Customer
+              {tr('Simpan Customer', 'Save Customer')}
             </Button>
           </div>
         </form>
@@ -5999,12 +6265,12 @@ export default function MasterDataPage() {
           setEditCustomerModal(false);
           setSelectedCustomer(null);
         }}
-        title="Ubah Data Customer"
-        subtitle={`Perbarui informasi ${editCustomerForm.name || 'customer'}`}
+        title={tr('Ubah Data Customer', 'Edit Customer Data')}
+        subtitle={`${tr('Perbarui informasi', 'Update information for')} ${editCustomerForm.name || tr('customer', 'customer')}`}
       >
         <form onSubmit={handleUpdateCustomer} className="p-4 space-y-3">
           <Select
-            label="Pilih Jenis Badan Usaha"
+            label={tr('Pilih Jenis Badan Usaha', 'Select Business Entity Type')}
             icon={User}
             value={editCustomerForm.jenisBadanUsaha}
             onChange={(e) => {
@@ -6017,14 +6283,14 @@ export default function MasterDataPage() {
               });
             }}
           >
-            <option value="CV-Persekutuan Komanditer">CV-Persekutuan Komanditer</option>
-            <option value="PE-Personal">PE-Personal</option>
-            <option value="PT-Perusahaan Terbatas">PT-Perusahaan Terbatas</option>
-            <option value="UD-Usaha Dagang">UD-Usaha Dagang</option>
+            <option value="CV-Persekutuan Komanditer">{tr('CV-Persekutuan Komanditer', 'CV - Limited Partnership')}</option>
+            <option value="PE-Personal">{tr('PE-Personal', 'PE - Individual / Personal')}</option>
+            <option value="PT-Perusahaan Terbatas">{tr('PT-Perusahaan Terbatas', 'PT - Limited Liability Company')}</option>
+            <option value="UD-Usaha Dagang">{tr('UD-Usaha Dagang', 'UD - Trading Enterprise')}</option>
           </Select>
 
           <Input
-            label="Nama Customer"
+            label={tr('Nama Customer', 'Customer Name')}
             required
             value={editCustomerForm.name}
             onChange={(e) => {
@@ -6035,26 +6301,26 @@ export default function MasterDataPage() {
                 alias: `${pfx} ${e.target.value}`,
               });
             }}
-            placeholder="Contoh: LION WINGS, SEMEN INDONESIA"
+            placeholder={tr('Contoh: LION WINGS, SEMEN INDONESIA', 'e.g.: LION WINGS, SEMEN INDONESIA')}
           />
 
           <Input
-            label="Nama Alias Customer (auto)"
+            label={tr('Nama Alias Customer (auto)', 'Customer Alias Name (auto)')}
             value={editCustomerForm.alias}
             onChange={(e) => setEditCustomerForm({ ...editCustomerForm, alias: e.target.value })}
             className="font-mono"
           />
 
           <Input
-            label="Alamat Lengkap / Proyek"
+            label={tr('Alamat Lengkap / Proyek', 'Full / Project Address')}
             value={editCustomerForm.alamat}
             onChange={(e) => setEditCustomerForm({ ...editCustomerForm, alamat: e.target.value })}
-            placeholder="Lokasi bongkar / gudang proyek"
+            placeholder={tr('Lokasi bongkar / gudang proyek', 'Unloading site / project warehouse')}
           />
 
           <div className="grid grid-cols-2 gap-2">
             <Input
-              label="Nomor NPWP"
+              label={tr('Nomor NPWP', 'Tax ID (NPWP)')}
               inputMode="numeric"
               pattern="[0-9]*"
               value={editCustomerForm.npwp}
@@ -6089,10 +6355,10 @@ export default function MasterDataPage() {
                 })
               }
               className="font-mono"
-              placeholder="Hanya angka"
+              placeholder={tr('Hanya angka', 'Numbers only')}
             />
             <Input
-              label="Nomor Telepon Customer"
+              label={tr('Nomor Telepon Customer', 'Customer Phone Number')}
               icon={Phone}
               inputMode="numeric"
               pattern="[0-9]*"
@@ -6128,7 +6394,7 @@ export default function MasterDataPage() {
                 })
               }
               className="font-mono"
-              placeholder="Contoh: 081234567890 (Hanya angka)"
+              placeholder={tr('Contoh: 081234567890 (Hanya angka)', 'e.g.: 081234567890 (Numbers only)')}
             />
           </div>
 
@@ -6140,10 +6406,10 @@ export default function MasterDataPage() {
                 setSelectedCustomer(null);
               }}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Perbarui Customer
+              {tr('Perbarui Customer', 'Update Customer')}
             </Button>
           </div>
         </form>
@@ -6155,22 +6421,22 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'bank'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Bank Mitra"
-        subtitle="Pendaftaran kode kliring & SWIFT bank transaksi"
+        title={tr('Tambah Bank Mitra', 'Add Partner Bank')}
+        subtitle={tr('Pendaftaran kode kliring & SWIFT bank transaksi', 'Register transaction bank clearing & SWIFT codes')}
       >
         <form onSubmit={handleSubmitBank} className="p-4 space-y-3">
           <Input
-            label="Nama Bank"
+            label={tr('Nama Bank', 'Bank Name')}
             icon={Landmark}
             required
             value={bankForm.namaBank}
             onChange={(e) => setBankForm({ ...bankForm, namaBank: e.target.value.toUpperCase(), namaAlias: e.target.value.toUpperCase() })}
-            placeholder="Contoh: Bank Central Asia"
+            placeholder={tr('Contoh: Bank Central Asia', 'e.g.: Bank Central Asia')}
             className="uppercase font-mono font-bold"
           />
 
           <Input
-            label="Nama Alias Bank"
+            label={tr('Nama Alias Bank', 'Bank Alias Name')}
             icon={Landmark}
             disabled
             value={bankForm.namaAlias}
@@ -6179,15 +6445,15 @@ export default function MasterDataPage() {
 
           <div className="grid grid-cols-2 gap-2">
             <Input
-              label="Kode SWIFT"
+              label={tr('Kode SWIFT', 'SWIFT Code')}
               icon={Hash}
               value={bankForm.kodeSwift}
               onChange={(e) => setBankForm({ ...bankForm, kodeSwift: e.target.value.toUpperCase() })}
-              placeholder="Contoh: CENAIDJA"
+              placeholder={tr('Contoh: CENAIDJA', 'e.g.: CENAIDJA')}
               className="font-mono uppercase"
             />
             <Input
-              label="Kode Bank"
+              label={tr('Kode Bank', 'Bank Code')}
               icon={Hash}
               required
               inputMode="numeric"
@@ -6223,17 +6489,17 @@ export default function MasterDataPage() {
                   kodeBank: e.target.value.replace(/\D/g, ''),
                 })
               }
-              placeholder="Contoh: 014 (Hanya angka)"
+              placeholder={tr('Contoh: 014 (Hanya angka)', 'e.g.: 014 (Numbers only)')}
               className="font-mono font-bold"
             />
           </div>
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Bank
+              {tr('Simpan Bank', 'Save Bank')}
             </Button>
           </div>
         </form>
@@ -6248,22 +6514,22 @@ export default function MasterDataPage() {
           setEditBankModal(false);
           setSelectedBank(null);
         }}
-        title="Perbarui Data Bank"
-        subtitle="Edit nama bank, nama alias, kode SWIFT, dan kode kliring bank"
+        title={tr('Perbarui Data Bank', 'Update Bank Data')}
+        subtitle={tr('Edit nama bank, nama alias, kode SWIFT, dan kode kliring bank', 'Edit bank name, alias, SWIFT code, and clearing code')}
       >
         <form onSubmit={handleUpdateBank} className="p-4 space-y-3">
           <Input
-            label="Nama Bank"
+            label={tr('Nama Bank', 'Bank Name')}
             icon={Landmark}
             required
             value={editBankForm.namaBank}
             onChange={(e) => setEditBankForm({ ...editBankForm, namaBank: e.target.value.toUpperCase(), namaAlias: e.target.value.toUpperCase() })}
-            placeholder="Contoh: BANK CENTRAL ASIA"
+            placeholder={tr('Contoh: BANK CENTRAL ASIA', 'e.g.: BANK CENTRAL ASIA')}
             className="uppercase font-mono font-bold"
           />
 
           <Input
-            label="Nama Alias Bank"
+            label={tr('Nama Alias Bank', 'Bank Alias Name')}
             icon={Landmark}
             disabled
             value={editBankForm.namaAlias}
@@ -6271,16 +6537,16 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="Kode Swift"
+            label={tr('Kode Swift', 'SWIFT Code')}
             icon={Hash}
             value={editBankForm.kodeSwift}
             onChange={(e) => setEditBankForm({ ...editBankForm, kodeSwift: e.target.value.toUpperCase() })}
-            placeholder="Contoh: CENAIDJA"
+            placeholder={tr('Contoh: CENAIDJA', 'e.g.: CENAIDJA')}
             className="font-mono uppercase"
           />
 
           <Input
-            label="Kode Bank"
+            label={tr('Kode Bank', 'Bank Code')}
             icon={Hash}
             required
             inputMode="numeric"
@@ -6316,7 +6582,7 @@ export default function MasterDataPage() {
                 kodeBank: e.target.value.replace(/\D/g, ''),
               })
             }
-            placeholder="Contoh: 014 (Hanya angka)"
+            placeholder={tr('Contoh: 014 (Hanya angka)', 'e.g.: 014 (Numbers only)')}
             className="font-mono font-bold"
           />
 
@@ -6328,10 +6594,10 @@ export default function MasterDataPage() {
                 setSelectedBank(null);
               }}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Perbarui Bank
+              {tr('Perbarui Bank', 'Update Bank')}
             </Button>
           </div>
         </form>
@@ -6343,17 +6609,17 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'rekening'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Rekening Bank"
-        subtitle="Pendaftaran rekening kas penampung & operasional proyek"
+        title={tr('Tambah Rekening Bank', 'Add Bank Account')}
+        subtitle={tr('Pendaftaran rekening kas penampung & operasional proyek', 'Register holding & project operational cash bank accounts')}
       >
         <form onSubmit={handleSubmitRekening} className="p-4 space-y-3">
           <Select
-            label="Pilih Bank"
+            label={tr('Pilih Bank', 'Select Bank')}
             required
             value={rekeningForm.bank}
             onChange={(e) => setRekeningForm({ ...rekeningForm, bank: e.target.value })}
           >
-            <option value="" disabled>Pilih Bank</option>
+            <option value="" disabled>{tr('Pilih Bank', 'Select Bank')}</option>
             {banks.map((b) => {
               const label = b.namaAlias ? `${b.namaAlias} - ${b.namaBank}` : b.namaBank;
               return (
@@ -6365,7 +6631,7 @@ export default function MasterDataPage() {
           </Select>
 
           <Select
-            label="Jenis Rekening"
+            label={tr('Jenis Rekening', 'Account Type')}
             required
             value={rekeningForm.jenisRekening}
             onChange={(e) => {
@@ -6379,16 +6645,16 @@ export default function MasterDataPage() {
               setRekeningForm(updates);
             }}
           >
-            <option value="" disabled>Pilih Jenis Rekening</option>
-            <option value="Giro Bisnis (Operasional Perusahaan)">Giro Bisnis (Operasional Perusahaan)</option>
-            <option value="Giro Utama (Penerimaan Proyek)">Giro Utama (Penerimaan Proyek)</option>
-            <option value="Tabungan Escrow (Cadangan Kas)">Tabungan Escrow (Cadangan Kas)</option>
-            <option value="Rekening Mitra Supplier">Rekening Mitra Supplier</option>
+            <option value="" disabled>{tr('Pilih Jenis Rekening', 'Select Account Type')}</option>
+            <option value="Giro Bisnis (Operasional Perusahaan)">{tr('Giro Bisnis (Operasional Perusahaan)', 'Business Checking (Company Operations)')}</option>
+            <option value="Giro Utama (Penerimaan Proyek)">{tr('Giro Utama (Penerimaan Proyek)', 'Primary Checking (Project Receipts)')}</option>
+            <option value="Tabungan Escrow (Cadangan Kas)">{tr('Tabungan Escrow (Cadangan Kas)', 'Escrow Savings (Cash Reserve)')}</option>
+            <option value="Rekening Mitra Supplier">{tr('Rekening Mitra Supplier', 'Supplier Partner Account')}</option>
           </Select>
 
           {rekeningForm.jenisRekening === 'Rekening Mitra Supplier' && (
             <Select
-              label="Tautkan ke Supplier"
+              label={tr('Tautkan ke Supplier', 'Link to Supplier')}
               value={rekeningForm.supplierId || ''}
               onChange={(e) => {
                 const sId = e.target.value;
@@ -6398,11 +6664,11 @@ export default function MasterDataPage() {
                   supplierId: sId,
                   rekeningAtasNama: sup?.penerima || sup?.name || rekeningForm.rekeningAtasNama,
                   nomorRekening: sup?.noRekening || rekeningForm.nomorRekening,
-                  namaAlias: sup ? `Rekening Mitra - ${sup.name}` : rekeningForm.namaAlias,
+                  namaAlias: sup ? `${tr('Rekening Mitra', 'Partner Account')} - ${sup.name}` : rekeningForm.namaAlias,
                 });
               }}
             >
-              <option value="">-- Pilih Mitra Supplier (Opsional) --</option>
+              <option value="">{tr('-- Pilih Mitra Supplier (Opsional) --', '-- Select Supplier Partner (Optional) --')}</option>
               {suppliers.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.idProgram} - {s.name} ({s.penerima})
@@ -6412,7 +6678,7 @@ export default function MasterDataPage() {
           )}
 
           <Input
-            label="Nomor Rekening"
+            label={tr('Nomor Rekening', 'Account Number')}
             required
             inputMode="numeric"
             pattern="[0-9]*"
@@ -6445,12 +6711,12 @@ export default function MasterDataPage() {
               const numericOnly = e.target.value.replace(/\D/g, '');
               setRekeningForm({ ...rekeningForm, nomorRekening: numericOnly });
             }}
-            placeholder="Contoh: 140001928192 (Hanya angka)"
+            placeholder={tr('Contoh: 140001928192 (Hanya angka)', 'e.g.: 140001928192 (Numbers only)')}
             className="font-mono font-bold"
           />
 
           <Input
-            label="Rekening Atas Nama"
+            label={tr('Rekening Atas Nama', 'Account Holder Name')}
             required
             value={rekeningForm.rekeningAtasNama}
             onChange={(e) =>
@@ -6459,18 +6725,18 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="Nama Alias Rekening"
+            label={tr('Nama Alias Rekening', 'Account Alias Name')}
             value={rekeningForm.namaAlias}
             onChange={(e) => setRekeningForm({ ...rekeningForm, namaAlias: e.target.value })}
-            placeholder="Contoh: BCA Operasional Gresik"
+            placeholder={tr('Contoh: BCA Operasional Gresik', 'e.g.: BCA Operational Gresik')}
           />
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Rekening
+              {tr('Simpan Rekening', 'Save Account')}
             </Button>
           </div>
         </form>
@@ -6485,17 +6751,17 @@ export default function MasterDataPage() {
           setEditRekeningModal(false);
           setSelectedRekening(null);
         }}
-        title="Ubah Rekening Bank"
-        subtitle={`Perbarui informasi rekening ${editRekeningForm.nomorRekening || ''}`}
+        title={tr('Ubah Rekening Bank', 'Edit Bank Account')}
+        subtitle={`${tr('Perbarui informasi rekening', 'Update account information for')} ${editRekeningForm.nomorRekening || ''}`}
       >
         <form onSubmit={handleUpdateRekening} className="p-4 space-y-3">
           <Select
-            label="Pilih Bank"
+            label={tr('Pilih Bank', 'Select Bank')}
             required
             value={editRekeningForm.bank}
             onChange={(e) => setEditRekeningForm({ ...editRekeningForm, bank: e.target.value })}
           >
-            <option value="" disabled>Pilih Bank</option>
+            <option value="" disabled>{tr('Pilih Bank', 'Select Bank')}</option>
             {banks.map((b) => {
               const label = b.namaAlias ? `${b.namaAlias} - ${b.namaBank}` : b.namaBank;
               return (
@@ -6507,23 +6773,23 @@ export default function MasterDataPage() {
           </Select>
 
           <Select
-            label="Jenis Rekening"
+            label={tr('Jenis Rekening', 'Account Type')}
             required
             value={editRekeningForm.jenisRekening}
             onChange={(e) =>
               setEditRekeningForm({ ...editRekeningForm, jenisRekening: e.target.value })
             }
           >
-            <option value="" disabled>Pilih Jenis Rekening</option>
-            <option value="Giro Bisnis (Operasional Perusahaan)">Giro Bisnis (Operasional Perusahaan)</option>
-            <option value="Giro Utama (Penerimaan Proyek)">Giro Utama (Penerimaan Proyek)</option>
-            <option value="Tabungan Escrow (Cadangan Kas)">Tabungan Escrow (Cadangan Kas)</option>
-            <option value="Rekening Mitra Supplier">Rekening Mitra Supplier</option>
+            <option value="" disabled>{tr('Pilih Jenis Rekening', 'Select Account Type')}</option>
+            <option value="Giro Bisnis (Operasional Perusahaan)">{tr('Giro Bisnis (Operasional Perusahaan)', 'Business Checking (Company Operations)')}</option>
+            <option value="Giro Utama (Penerimaan Proyek)">{tr('Giro Utama (Penerimaan Proyek)', 'Primary Checking (Project Receipts)')}</option>
+            <option value="Tabungan Escrow (Cadangan Kas)">{tr('Tabungan Escrow (Cadangan Kas)', 'Escrow Savings (Cash Reserve)')}</option>
+            <option value="Rekening Mitra Supplier">{tr('Rekening Mitra Supplier', 'Supplier Partner Account')}</option>
           </Select>
 
           {editRekeningForm.jenisRekening === 'Rekening Mitra Supplier' && (
             <Select
-              label="Tautkan ke Supplier"
+              label={tr('Tautkan ke Supplier', 'Link to Supplier')}
               value={editRekeningForm.supplierId || ''}
               onChange={(e) => {
                 const sId = e.target.value;
@@ -6533,11 +6799,11 @@ export default function MasterDataPage() {
                   supplierId: sId,
                   rekeningAtasNama: sup?.penerima || sup?.name || editRekeningForm.rekeningAtasNama,
                   nomorRekening: sup?.noRekening || editRekeningForm.nomorRekening,
-                  namaAlias: sup ? `Rekening Mitra - ${sup.name}` : editRekeningForm.namaAlias,
+                  namaAlias: sup ? `${tr('Rekening Mitra', 'Partner Account')} - ${sup.name}` : editRekeningForm.namaAlias,
                 });
               }}
             >
-              <option value="">-- Pilih Mitra Supplier (Opsional) --</option>
+              <option value="">{tr('-- Pilih Mitra Supplier (Opsional) --', '-- Select Supplier Partner (Optional) --')}</option>
               {suppliers.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.idProgram} - {s.name} ({s.penerima})
@@ -6547,7 +6813,7 @@ export default function MasterDataPage() {
           )}
 
           <Input
-            label="Nomor Rekening"
+            label={tr('Nomor Rekening', 'Account Number')}
             required
             inputMode="numeric"
             pattern="[0-9]*"
@@ -6580,12 +6846,12 @@ export default function MasterDataPage() {
               const numericOnly = e.target.value.replace(/\D/g, '');
               setEditRekeningForm({ ...editRekeningForm, nomorRekening: numericOnly });
             }}
-            placeholder="Contoh: 140001928192 (Hanya angka)"
+            placeholder={tr('Contoh: 140001928192 (Hanya angka)', 'e.g.: 140001928192 (Numbers only)')}
             className="font-mono font-bold"
           />
 
           <Input
-            label="Rekening Atas Nama"
+            label={tr('Rekening Atas Nama', 'Account Holder Name')}
             required
             value={editRekeningForm.rekeningAtasNama}
             onChange={(e) =>
@@ -6594,10 +6860,10 @@ export default function MasterDataPage() {
           />
 
           <Input
-            label="Nama Alias Rekening"
+            label={tr('Nama Alias Rekening', 'Account Alias Name')}
             value={editRekeningForm.namaAlias}
             onChange={(e) => setEditRekeningForm({ ...editRekeningForm, namaAlias: e.target.value })}
-            placeholder="Contoh: BCA Operasional Gresik"
+            placeholder={tr('Contoh: BCA Operasional Gresik', 'e.g.: BCA Operational Gresik')}
           />
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
@@ -6608,10 +6874,10 @@ export default function MasterDataPage() {
                 setSelectedRekening(null);
               }}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Perbarui Rekening
+              {tr('Perbarui Rekening', 'Update Account')}
             </Button>
           </div>
         </form>
@@ -6623,13 +6889,13 @@ export default function MasterDataPage() {
       <Modal
         isOpen={modalOpen && currentTab === 'mata-uang'}
         onClose={() => setModalOpen(false)}
-        title="Tambah Mata Uang Baru"
-        subtitle="Konfigurasi valuta asing atau mata uang transaksi pendukung PT BAS"
+        title={tr('Tambah Mata Uang Baru', 'Add New Currency')}
+        subtitle={tr('Konfigurasi valuta asing atau mata uang transaksi pendukung PT BAS', 'Configure foreign exchange or supporting transaction currencies for PT BAS')}
       >
         <form onSubmit={handleSubmitCurrency} className="p-4 space-y-3.5 max-h-[80vh] overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Kode Mata Uang (3 Huruf ISO)"
+              label={tr('Kode Mata Uang (3 Huruf ISO)', 'Currency Code (3-Letter ISO)')}
               required
               maxLength={4}
               value={currencyForm.code}
@@ -6642,26 +6908,26 @@ export default function MasterDataPage() {
                   formatSample: `${currencyForm.symbol || code} 1,250.00`,
                 });
               }}
-              placeholder="Contoh: SGD, JPY, CNY"
+              placeholder={tr('Contoh: SGD, JPY, CNY', 'e.g.: SGD, JPY, CNY')}
               className="font-mono uppercase font-bold"
             />
 
             <Input
-              label="Kode ISO 4217 (Numerik)"
+              label={tr('Kode ISO 4217 (Numerik)', 'ISO 4217 Code (Numeric)')}
               maxLength={4}
               inputMode="numeric"
               value={currencyForm.isoCode}
               onChange={(e) =>
                 setCurrencyForm({ ...currencyForm, isoCode: e.target.value.replace(/\D/g, '') })
               }
-              placeholder="Contoh: 702 (SGD), 392 (JPY)"
+              placeholder={tr('Contoh: 702 (SGD), 392 (JPY)', 'e.g.: 702 (SGD), 392 (JPY)')}
               className="font-mono"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Simbol Mata Uang"
+              label={tr('Simbol Mata Uang', 'Currency Symbol')}
               value={currencyForm.symbol}
               onChange={(e) => {
                 const sym = e.target.value;
@@ -6671,88 +6937,88 @@ export default function MasterDataPage() {
                   formatSample: `${sym || currencyForm.code || 'VAL'} 1,250.00`,
                 });
               }}
-              placeholder="Contoh: S$, ¥, RM, $"
+              placeholder={tr('Contoh: S$, ¥, RM, $', 'e.g.: S$, ¥, RM, $')}
               className="font-mono font-bold"
             />
 
             <Input
-              label="Negara / Bank Penerbit"
+              label={tr('Negara / Bank Penerbit', 'Country / Issuing Bank')}
               value={currencyForm.country}
               onChange={(e) => setCurrencyForm({ ...currencyForm, country: e.target.value })}
-              placeholder="Contoh: Singapura (MAS)"
+              placeholder={tr('Contoh: Singapura (MAS)', 'e.g.: Singapore (MAS)')}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Format Pemisah Ribuan"
+              label={tr('Format Pemisah Ribuan', 'Thousands Separator Format')}
               value={currencyForm.pemisahRibuan}
               onChange={(e) => setCurrencyForm({ ...currencyForm, pemisahRibuan: e.target.value })}
             >
-              <option value="Titik (.)">Titik (.) — Standar Indonesia/Eropa</option>
-              <option value="Koma (,)">Koma (,) — Standar Internasional/AS</option>
-              <option value="Spasi ( )">Spasi ( ) — Format ISO Internasional</option>
+              <option value="Titik (.)">{tr('Titik (.) — Standar Indonesia/Eropa', 'Dot (.) — Indonesian/European Standard')}</option>
+              <option value="Koma (,)">{tr('Koma (,) — Standar Internasional/AS', 'Comma (,) — International/US Standard')}</option>
+              <option value="Spasi ( )">{tr('Spasi ( ) — Format ISO Internasional', 'Space ( ) — International ISO Format')}</option>
             </Select>
 
             <Select
-              label="Format Pemisah Desimal"
+              label={tr('Format Pemisah Desimal', 'Decimal Separator Format')}
               value={currencyForm.pemisahDesimal}
               onChange={(e) => setCurrencyForm({ ...currencyForm, pemisahDesimal: e.target.value })}
             >
-              <option value="Koma (,)">Koma (,) — Standar Indonesia</option>
-              <option value="Titik (.)">Titik (.) — Standar Internasional/AS</option>
+              <option value="Koma (,)">{tr('Koma (,) — Standar Indonesia', 'Comma (,) — Indonesian Standard')}</option>
+              <option value="Titik (.)">{tr('Titik (.) — Standar Internasional/AS', 'Dot (.) — International/US Standard')}</option>
             </Select>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Format Presisi Satuan"
+              label={tr('Format Presisi Satuan', 'Unit Precision Format')}
               value={currencyForm.presisi}
               onChange={(e) => setCurrencyForm({ ...currencyForm, presisi: e.target.value })}
             >
-              <option value="2 Digit Desimal">2 Digit Desimal (0.00)</option>
-              <option value="2 Digit Koma">2 Digit Koma (0,00)</option>
-              <option value="0 Digit (Bulat)">0 Digit (Bulat Tanpa Desimal)</option>
+              <option value="2 Digit Desimal">{tr('2 Digit Desimal (0.00)', '2 Decimal Digits (0.00)')}</option>
+              <option value="2 Digit Koma">{tr('2 Digit Koma (0,00)', '2 Comma Digits (0,00)')}</option>
+              <option value="0 Digit (Bulat)">{tr('0 Digit (Bulat Tanpa Desimal)', '0 Digits (Integer Without Decimals)')}</option>
             </Select>
 
             <Select
-              label="Ketentuan Pajak Default"
+              label={tr('Ketentuan Pajak Default', 'Default Tax Provision')}
               value={currencyForm.pajak}
               onChange={(e) => setCurrencyForm({ ...currencyForm, pajak: e.target.value })}
             >
-              <option value="Non-PPN / Transaksi Valas">Non-PPN / Transaksi Valas</option>
-              <option value="PPN 11% & PPh 22 (0.25% - 1.5%)">PPN 11% & PPh 22</option>
-              <option value="Bebas Pajak (Kawasan Berikat)">Bebas Pajak (Kawasan Berikat)</option>
+              <option value="Non-PPN / Transaksi Valas">{tr('Non-PPN / Transaksi Valas', 'Non-VAT / FX Transaction')}</option>
+              <option value="PPN 11% & PPh 22 (0.25% - 1.5%)">{tr('PPN 11% & PPh 22', 'VAT 11% & Income Tax Art. 22')}</option>
+              <option value="Bebas Pajak (Kawasan Berikat)">{tr('Bebas Pajak (Kawasan Berikat)', 'Tax Exempt (Bonded Zone)')}</option>
             </Select>
           </div>
 
           <Input
-            label="Contoh Format Penulisan"
+            label={tr('Contoh Format Penulisan', 'Formatting Sample')}
             value={currencyForm.formatSample}
             onChange={(e) => setCurrencyForm({ ...currencyForm, formatSample: e.target.value })}
-            placeholder="Contoh: S$ 1,250.00"
+            placeholder={tr('Contoh: S$ 1,250.00', 'e.g.: S$ 1,250.00')}
             className="font-mono text-emerald-400"
           />
 
           <div>
             <label className="block text-xs font-semibold text-neutral-300 mb-1">
-              Deskripsi & Peruntukan
+              {tr('Deskripsi & Peruntukan', 'Description & Purpose')}
             </label>
             <textarea
               rows={2}
               value={currencyForm.deskripsi}
               onChange={(e) => setCurrencyForm({ ...currencyForm, deskripsi: e.target.value })}
-              placeholder="Keterangan kontrak atau keperluan mata uang ini..."
+              placeholder={tr('Keterangan kontrak atau keperluan mata uang ini...', 'Contract notes or purpose for this currency...')}
               className="w-full px-3 py-2 bg-[#101214] border border-[#24282C] rounded-lg text-xs text-white focus:outline-none focus:border-[#F4511E] transition-colors"
             />
           </div>
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
-              Simpan Mata Uang
+              {tr('Simpan Mata Uang', 'Save Currency')}
             </Button>
           </div>
         </form>
@@ -6773,8 +7039,8 @@ export default function MasterDataPage() {
             submitting: false,
           })
         }
-        title="Ubah Kata Sandi Pengguna"
-        subtitle="Otoritas Super Admin: Perbarui kata sandi akun secara langsung tanpa kata sandi lama"
+        title={tr('Ubah Kata Sandi Pengguna', 'Change User Password')}
+        subtitle={tr('Otoritas Super Admin: Perbarui kata sandi akun secara langsung tanpa kata sandi lama', 'Super Admin Authority: Directly update account password without old password')}
       >
         {userPasswordModal.user && (
           <form onSubmit={handleSaveUserPassword} className="p-4 space-y-4">
@@ -6797,15 +7063,19 @@ export default function MasterDataPage() {
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-300">
               <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <strong className="text-white">Otoritas Direksi:</strong> Anda dapat langsung menetapkan kata sandi baru untuk akun ini. Pengguna dapat langsung login dengan kata sandi baru ini.
+                <strong className="text-white">{tr('Otoritas Direksi:', 'Executive Authority:')}</strong>{' '}
+                {tr(
+                  'Anda dapat langsung menetapkan kata sandi baru untuk akun ini. Pengguna dapat langsung login dengan kata sandi baru ini.',
+                  'You can directly set a new password for this account. The user can immediately log in with this new password.'
+                )}
               </div>
             </div>
 
             {/* Input New Password */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-neutral-300 flex items-center justify-between">
-                <span>Kata Sandi Baru *</span>
-                <span className="text-[11px] font-mono text-neutral-500">Min. 6 Karakter</span>
+                <span>{tr('Kata Sandi Baru *', 'New Password *')}</span>
+                <span className="text-[11px] font-mono text-neutral-500">{tr('Min. 6 Karakter', 'Min. 6 Characters')}</span>
               </label>
               <div className="relative">
                 <input
@@ -6816,7 +7086,7 @@ export default function MasterDataPage() {
                   onChange={(e) =>
                     setUserPasswordModal((prev) => ({ ...prev, newPassword: e.target.value }))
                   }
-                  placeholder="Masukkan kata sandi baru..."
+                  placeholder={tr('Masukkan kata sandi baru...', 'Enter new password...')}
                   className="w-full text-xs font-mono px-3.5 py-2.5 pr-10 rounded-xl bg-[#14171A] border border-[#2B3542] text-white placeholder-neutral-500 focus:border-[#F4511E] focus:outline-none focus:ring-1 focus:ring-[#F4511E] transition-all"
                 />
                 <button
@@ -6825,7 +7095,7 @@ export default function MasterDataPage() {
                     setUserPasswordModal((prev) => ({ ...prev, showPassword: !prev.showPassword }))
                   }
                   className="absolute right-3 top-2.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
-                  title={userPasswordModal.showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  title={userPasswordModal.showPassword ? tr('Sembunyikan sandi', 'Hide password') : tr('Tampilkan sandi', 'Show password')}
                 >
                   {userPasswordModal.showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -6835,7 +7105,7 @@ export default function MasterDataPage() {
             {/* Input Confirm Password */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-neutral-300">
-                Ulangi Kata Sandi Baru *
+                {tr('Ulangi Kata Sandi Baru *', 'Confirm New Password *')}
               </label>
               <input
                 type={userPasswordModal.showPassword ? 'text' : 'password'}
@@ -6845,17 +7115,17 @@ export default function MasterDataPage() {
                 onChange={(e) =>
                   setUserPasswordModal((prev) => ({ ...prev, confirmPassword: e.target.value }))
                 }
-                placeholder="Ketik ulang kata sandi baru..."
+                placeholder={tr('Ketik ulang kata sandi baru...', 'Retype new password...')}
                 className="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl bg-[#14171A] border border-[#2B3542] text-white placeholder-neutral-500 focus:border-[#F4511E] focus:outline-none focus:ring-1 focus:ring-[#F4511E] transition-all"
               />
               {userPasswordModal.newPassword && userPasswordModal.confirmPassword && (
                 <div className="text-[11px] font-mono pt-1">
                   {userPasswordModal.newPassword === userPasswordModal.confirmPassword ? (
                     <span className="text-emerald-400 flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" /> Kata sandi cocok
+                      <Check className="w-3.5 h-3.5" /> {tr('Kata sandi cocok', 'Passwords match')}
                     </span>
                   ) : (
-                    <span className="text-rose-400">Kata sandi belum cocok</span>
+                    <span className="text-rose-400">{tr('Kata sandi belum cocok', 'Passwords do not match')}</span>
                   )}
                 </div>
               )}
@@ -6876,7 +7146,7 @@ export default function MasterDataPage() {
                   })
                 }
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button
                 type="submit"
@@ -6885,7 +7155,7 @@ export default function MasterDataPage() {
                 disabled={userPasswordModal.submitting}
                 className="bg-[#F4511E] hover:bg-[#D84315] text-white font-bold"
               >
-                {userPasswordModal.submitting ? 'Menyimpan...' : 'Simpan Kata Sandi'}
+                {userPasswordModal.submitting ? tr('Menyimpan...', 'Saving...') : tr('Simpan Kata Sandi', 'Save Password')}
               </Button>
             </div>
           </form>
@@ -6901,15 +7171,15 @@ export default function MasterDataPage() {
           setEditUserModal(false);
           setSelectedUserToEdit(null);
         }}
-        title="Edit Data Pengguna"
-        subtitle="Perbarui profil karyawan, peran otorisasi, dan status aktif akun"
+        title={tr('Edit Data Pengguna', 'Edit User Data')}
+        subtitle={tr('Perbarui profil karyawan, peran otorisasi, dan status aktif akun', 'Update employee profile, authorization role, and active account status')}
       >
         {selectedUserToEdit && (
           <form onSubmit={handleSaveEditUser} className="p-4 space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Nama Lengkap */}
               <div className="space-y-1 sm:col-span-2">
-                <label className="text-xs font-semibold text-neutral-300">Nama Lengkap *</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Nama Lengkap *', 'Full Name *')}</label>
                 <input
                   type="text"
                   required
@@ -6921,7 +7191,7 @@ export default function MasterDataPage() {
 
               {/* Email */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">Email Akun *</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Email Akun *', 'Account Email *')}</label>
                 <input
                   type="email"
                   required
@@ -6933,21 +7203,21 @@ export default function MasterDataPage() {
 
               {/* Role */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">Peran / Otoritas *</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Peran / Otoritas *', 'Role / Authority *')}</label>
                 <select
                   value={userEditForm.role}
                   disabled={selectedUserToEdit.id === 'usr-1' || selectedUserToEdit.email === 'superadmin@ptbas.co.id'}
                   onChange={(e) => setUserEditForm((prev) => ({ ...prev, role: e.target.value }))}
                   className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none disabled:opacity-50 cursor-pointer"
                 >
-                  <option value="admin">Admin (Operasional & Surat Jalan)</option>
-                  <option value="superadmin">Super Admin (Direksi / Otoritas Penuh)</option>
+                  <option value="admin">{tr('Admin (Operasional & Surat Jalan)', 'Admin (Operations & Delivery Orders)')}</option>
+                  <option value="superadmin">{tr('Super Admin (Direksi / Otoritas Penuh)', 'Super Admin (Directors / Full Authority)')}</option>
                 </select>
               </div>
 
               {/* Cabang / Unit */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">Cabang / Unit</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Cabang / Unit', 'Branch / Unit')}</label>
                 <input
                   type="text"
                   value={userEditForm.branch}
@@ -6959,7 +7229,7 @@ export default function MasterDataPage() {
 
               {/* Nomor Telepon */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">No. Telepon / WhatsApp</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('No. Telepon / WhatsApp', 'Phone / WhatsApp No.')}</label>
                 <input
                   type="text"
                   value={userEditForm.phone}
@@ -6971,20 +7241,20 @@ export default function MasterDataPage() {
 
               {/* Jenis Kelamin */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">Jenis Kelamin</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Jenis Kelamin', 'Gender')}</label>
                 <select
                   value={userEditForm.gender}
                   onChange={(e) => setUserEditForm((prev) => ({ ...prev, gender: e.target.value }))}
                   className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none cursor-pointer"
                 >
-                  <option value="Laki-laki">Laki-laki</option>
-                  <option value="Perempuan">Perempuan</option>
+                  <option value="Laki-laki">{tr('Laki-laki', 'Male')}</option>
+                  <option value="Perempuan">{tr('Perempuan', 'Female')}</option>
                 </select>
               </div>
 
               {/* Tanggal Lahir */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">Tanggal Lahir</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Tanggal Lahir', 'Date of Birth')}</label>
                 <input
                   type="date"
                   value={userEditForm.birth_date}
@@ -6995,7 +7265,7 @@ export default function MasterDataPage() {
 
               {/* Status Akun */}
               <div className="space-y-1 sm:col-span-2 pt-1">
-                <label className="text-xs font-semibold text-neutral-300">Status Akun</label>
+                <label className="text-xs font-semibold text-neutral-300">{tr('Status Akun', 'Account Status')}</label>
                 <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#181B1E] border border-[#24282C]">
                   <button
                     type="button"
@@ -7014,7 +7284,9 @@ export default function MasterDataPage() {
                     />
                   </button>
                   <span className="text-xs font-mono text-neutral-200">
-                    {userEditForm.aktif ? 'Akun Aktif (Dapat Login & Bertransaksi)' : 'Akun Nonaktif (Akses Dibekukan)'}
+                    {userEditForm.aktif
+                      ? tr('Akun Aktif (Dapat Login & Bertransaksi)', 'Active Account (Can Log In & Transact)')
+                      : tr('Akun Nonaktif (Akses Dibekukan)', 'Inactive Account (Access Frozen)')}
                   </span>
                 </div>
               </div>
@@ -7029,10 +7301,10 @@ export default function MasterDataPage() {
                   setSelectedUserToEdit(null);
                 }}
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button type="submit" variant="primary" icon={Save} className="bg-[#F4511E] hover:bg-[#D84315] text-white font-bold">
-                Simpan Perubahan
+                {tr('Simpan Perubahan', 'Save Changes')}
               </Button>
             </div>
           </form>
@@ -7045,18 +7317,18 @@ export default function MasterDataPage() {
       <Modal
         isOpen={addUserModal}
         onClose={() => setAddUserModal(false)}
-        title="Tambah Pengguna Baru"
-        subtitle="Daftarkan akun karyawan / admin baru dengan otoritas operasional sistem"
+        title={tr('Tambah Pengguna Baru', 'Add New User')}
+        subtitle={tr('Daftarkan akun karyawan / admin baru dengan otoritas operasional sistem', 'Register a new employee / admin account with system operational authority')}
       >
         <form onSubmit={handleSaveAddUser} className="p-4 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Nama Lengkap */}
             <div className="space-y-1 sm:col-span-2">
-              <label className="text-xs font-semibold text-neutral-300">Nama Lengkap *</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('Nama Lengkap *', 'Full Name *')}</label>
               <input
                 type="text"
                 required
-                placeholder="Contoh: Budi Santoso"
+                placeholder={tr('Contoh: Budi Santoso', 'e.g.: Budi Santoso')}
                 value={userAddForm.name}
                 onChange={(e) => setUserAddForm((prev) => ({ ...prev, name: e.target.value }))}
                 className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none"
@@ -7065,7 +7337,7 @@ export default function MasterDataPage() {
 
             {/* Email */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-300">Email Akun *</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('Email Akun *', 'Account Email *')}</label>
               <input
                 type="email"
                 required
@@ -7078,12 +7350,12 @@ export default function MasterDataPage() {
 
             {/* Kata Sandi */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-300">Kata Sandi Awal * (Min 6 Karakter)</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('Kata Sandi Awal * (Min 6 Karakter)', 'Initial Password * (Min 6 Chars)')}</label>
               <input
                 type="password"
                 required
                 minLength={6}
-                placeholder="Minimal 6 karakter..."
+                placeholder={tr('Minimal 6 karakter...', 'Minimum 6 characters...')}
                 value={userAddForm.password}
                 onChange={(e) => setUserAddForm((prev) => ({ ...prev, password: e.target.value }))}
                 className="w-full text-xs font-mono px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none"
@@ -7092,20 +7364,20 @@ export default function MasterDataPage() {
 
             {/* Role */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-300">Peran / Otoritas *</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('Peran / Otoritas *', 'Role / Authority *')}</label>
               <select
                 value={userAddForm.role}
                 onChange={(e) => setUserAddForm((prev) => ({ ...prev, role: e.target.value }))}
                 className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none cursor-pointer"
               >
-                <option value="admin">Admin (Operasional & Surat Jalan)</option>
-                <option value="superadmin">Super Admin (Direksi / Otoritas Penuh)</option>
+                <option value="admin">{tr('Admin (Operasional & Surat Jalan)', 'Admin (Operations & Delivery Orders)')}</option>
+                <option value="superadmin">{tr('Super Admin (Direksi / Otoritas Penuh)', 'Super Admin (Directors / Full Authority)')}</option>
               </select>
             </div>
 
             {/* Cabang / Unit */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-300">Cabang / Unit Operasional</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('Cabang / Unit Operasional', 'Branch / Operational Unit')}</label>
               <input
                 type="text"
                 value={userAddForm.branch}
@@ -7117,7 +7389,7 @@ export default function MasterDataPage() {
 
             {/* Nomor Telepon */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-300">No. Telepon / WhatsApp</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('No. Telepon / WhatsApp', 'Phone / WhatsApp No.')}</label>
               <input
                 type="text"
                 value={userAddForm.phone}
@@ -7129,14 +7401,14 @@ export default function MasterDataPage() {
 
             {/* Jenis Kelamin */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-300">Jenis Kelamin</label>
+              <label className="text-xs font-semibold text-neutral-300">{tr('Jenis Kelamin', 'Gender')}</label>
               <select
                 value={userAddForm.gender}
                 onChange={(e) => setUserAddForm((prev) => ({ ...prev, gender: e.target.value }))}
                 className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none cursor-pointer"
               >
-                <option value="Laki-laki">Laki-laki</option>
-                <option value="Perempuan">Perempuan</option>
+                <option value="Laki-laki">{tr('Laki-laki', 'Male')}</option>
+                <option value="Perempuan">{tr('Perempuan', 'Female')}</option>
               </select>
             </div>
           </div>
@@ -7144,10 +7416,10 @@ export default function MasterDataPage() {
           {/* Modal Actions */}
           <div className="pt-3 border-t border-[#24282C] flex items-center justify-end gap-2">
             <Button variant="ghost" onClick={() => setAddUserModal(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button type="submit" variant="primary" icon={UserPlus} className="bg-[#F4511E] hover:bg-[#D84315] text-white font-bold">
-              Buat Pengguna
+              {tr('Buat Pengguna', 'Create User')}
             </Button>
           </div>
         </form>
@@ -7159,7 +7431,7 @@ export default function MasterDataPage() {
       <Modal
         isOpen={deleteUserModal}
         onClose={handleCloseDeleteUser}
-        title="Konfirmasi Hapus Pengguna"
+        title={tr('Konfirmasi Hapus Pengguna', 'Confirm User Deletion')}
         subtitle={userToDelete ? `ID: ${userToDelete.id} • ${userToDelete.name}` : ''}
         maxWidth="max-w-md"
       >
@@ -7169,9 +7441,17 @@ export default function MasterDataPage() {
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-white text-xs">Peringatan: Penghapusan Akun Pengguna</p>
+                <p className="font-bold text-white text-xs">{tr('Peringatan: Penghapusan Akun Pengguna', 'Warning: User Account Deletion')}</p>
                 <p className="mt-1 text-[11px] text-neutral-300 leading-relaxed font-sans">
-                  Akun <strong className="text-white font-mono">{userToDelete.name}</strong> akan dihapus secara permanen dari basis data sistem PT BAS. Karyawan/pengguna yang bersangkutan tidak akan dapat login kembali.
+                  {language === 'en' ? (
+                    <>
+                      Account <strong className="text-white font-mono">{userToDelete.name}</strong> will be permanently deleted from the PT BAS system database. This employee/user will no longer be able to log in.
+                    </>
+                  ) : (
+                    <>
+                      Akun <strong className="text-white font-mono">{userToDelete.name}</strong> akan dihapus secara permanen dari basis data sistem PT BAS. Karyawan/pengguna yang bersangkutan tidak akan dapat login kembali.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -7179,31 +7459,31 @@ export default function MasterDataPage() {
             {/* User details card */}
             <div className="bg-[#0E1012] rounded-xl p-3.5 border border-[#22262A] space-y-2.5">
               <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                <span className="text-neutral-400 font-sans">Nama Lengkap:</span>
+                <span className="text-neutral-400 font-sans">{tr('Nama Lengkap:', 'Full Name:')}</span>
                 <span className="text-white font-bold">{userToDelete.name}</span>
               </div>
               <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                <span className="text-neutral-400 font-sans">Email Akun:</span>
+                <span className="text-neutral-400 font-sans">{tr('Email Akun:', 'Account Email:')}</span>
                 <span className="text-neutral-200">{userToDelete.email}</span>
               </div>
               <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                <span className="text-neutral-400 font-sans">Peran / Otoritas:</span>
+                <span className="text-neutral-400 font-sans">{tr('Peran / Otoritas:', 'Role / Authority:')}</span>
                 <Badge size="xs" variant={userToDelete.role === 'superadmin' || userToDelete.roleLabel === 'Super Admin' ? 'primary' : 'neutral'}>
                   {userToDelete.roleLabel || userToDelete.role}
                 </Badge>
               </div>
               <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                <span className="text-neutral-400 font-sans">Unit / Cabang:</span>
+                <span className="text-neutral-400 font-sans">{tr('Unit / Cabang:', 'Unit / Branch:')}</span>
                 <span className="text-neutral-300">{userToDelete.branch || 'Hub Gresik'}</span>
               </div>
               <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                <span className="text-neutral-400 font-sans">Status Saat Ini:</span>
+                <span className="text-neutral-400 font-sans">{tr('Status Saat Ini:', 'Current Status:')}</span>
                 <Badge size="xs" variant={userToDelete.aktif ? 'success' : 'neutral'}>
-                  {userToDelete.aktif ? 'Aktif' : 'Non-aktif'}
+                  {userToDelete.aktif ? tr('Aktif', 'Active') : tr('Non-aktif', 'Inactive')}
                 </Badge>
               </div>
               <div className="flex justify-between items-center pt-0.5">
-                <span className="text-neutral-400 font-sans">Dihapus Oleh:</span>
+                <span className="text-neutral-400 font-sans">{tr('Dihapus Oleh:', 'Deleted By:')}</span>
                 <span className="text-rose-400 font-bold">
                   {currentUser?.name || 'Super Admin'} (Super Admin)
                 </span>
@@ -7211,7 +7491,7 @@ export default function MasterDataPage() {
             </div>
 
             <p className="text-[11px] text-neutral-400 font-sans">
-              Tindakan ini tidak dapat dibatalkan. Pastikan akun ini sudah tidak memiliki tugas berjalan di sistem.
+              {tr('Tindakan ini tidak dapat dibatalkan. Pastikan akun ini sudah tidak memiliki tugas berjalan di sistem.', 'This action cannot be undone. Make sure this account has no ongoing tasks in the system.')}
             </p>
 
             {/* Actions */}
@@ -7222,7 +7502,7 @@ export default function MasterDataPage() {
                 onClick={handleCloseDeleteUser}
                 disabled={isDeletingUser}
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button
                 variant="danger"
@@ -7232,7 +7512,7 @@ export default function MasterDataPage() {
                 disabled={isDeletingUser}
                 className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
               >
-                {isDeletingUser ? 'Menghapus...' : 'Ya, Hapus Pengguna'}
+                {isDeletingUser ? tr('Menghapus...', 'Deleting...') : tr('Ya, Hapus Pengguna', 'Yes, Delete User')}
               </Button>
             </div>
           </div>
@@ -7245,31 +7525,40 @@ export default function MasterDataPage() {
       <Modal
         isOpen={deleteConfirm.open}
         onClose={handleCancelDelete}
-        title="Konfirmasi Hapus"
-        subtitle="Tindakan ini tidak dapat dibatalkan"
+        title={tr('Konfirmasi Hapus', 'Confirm Deletion')}
+        subtitle={tr('Tindakan ini tidak dapat dibatalkan', 'This action cannot be undone')}
       >
         <div className="p-4 space-y-4">
           <div className="flex items-start gap-3 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
             <Trash2 className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm text-neutral-200">
-                Apakah Anda yakin ingin menghapus data{' '}
-                <span className="font-bold text-white font-mono">{deleteConfirm.label}</span>?
+                {language === 'en' ? (
+                  <>
+                    Are you sure you want to delete{' '}
+                    <span className="font-bold text-white font-mono">{deleteConfirm.label}</span>?
+                  </>
+                ) : (
+                  <>
+                    Apakah Anda yakin ingin menghapus data{' '}
+                    <span className="font-bold text-white font-mono">{deleteConfirm.label}</span>?
+                  </>
+                )}
               </p>
               {deleteConfirm.isBulk && deleteConfirm.type === 'mata-uang' && (
                 <p className="text-[11px] text-amber-400 mt-1">
-                  Catatan: Mata uang basis (IDR) otomatis diproteksi sebagai acuan buku besar dan tidak akan dihapus.
+                  {tr('Catatan: Mata uang basis (IDR) otomatis diproteksi sebagai acuan buku besar dan tidak akan dihapus.', 'Note: Base currency (IDR) is automatically protected as the ledger reference and will not be deleted.')}
                 </p>
               )}
               <p className="text-xs text-rose-400 mt-1">
-                Data yang dihapus tidak dapat dikembalikan.
+                {tr('Data yang dihapus tidak dapat dikembalikan.', 'Deleted data cannot be restored.')}
               </p>
             </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" onClick={handleCancelDelete}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               variant="danger"
@@ -7277,7 +7566,7 @@ export default function MasterDataPage() {
               onClick={handleConfirmDelete}
               className="bg-rose-600 hover:bg-rose-700 text-white border-0"
             >
-              Ya, Hapus
+              {tr('Ya, Hapus', 'Yes, Delete')}
             </Button>
           </div>
         </div>

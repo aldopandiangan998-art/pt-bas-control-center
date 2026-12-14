@@ -21,7 +21,8 @@ export default function DateRangeFilter({
   className = '',
   onOpenCalendar,
 }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   const ensureDateRangePopulated = () => {
     const now = new Date();
@@ -60,10 +61,10 @@ export default function DateRangeFilter({
     <div className={`space-y-2 ${className}`}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <DateField
-          label="Tanggal Mulai"
+          label={tr('Tanggal Mulai', 'Start Date')}
           name="startDate"
           data-testid="start-date"
-          aria-label="Tanggal Mulai"
+          aria-label={tr('Tanggal Mulai', 'Start Date')}
           value={startDate}
           onChange={handleStartChange}
           onFocus={ensureDateRangePopulated}
@@ -71,16 +72,16 @@ export default function DateRangeFilter({
           max={endDate || undefined}
         />
         <DateField
-          label="Tanggal Akhir"
+          label={tr('Tanggal Akhir', 'End Date')}
           name="endDate"
           data-testid="end-date"
-          aria-label="Tanggal Akhir"
+          aria-label={tr('Tanggal Akhir', 'End Date')}
           value={endDate}
           onChange={handleEndChange}
           onFocus={ensureDateRangePopulated}
           disabled={disabled}
           min={startDate || undefined}
-          error={isInvalidRange ? 'Tanggal akhir tidak boleh sebelum tanggal mulai' : ''}
+          error={isInvalidRange ? tr('Tanggal akhir tidak boleh sebelum tanggal mulai', 'End date cannot be earlier than start date') : ''}
         />
       </div>
 
@@ -91,7 +92,7 @@ export default function DateRangeFilter({
             : 'bg-rose-50 border-rose-200 text-rose-600'
         }`}>
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{error || 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.'}</span>
+          <span>{error || tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.')}</span>
         </div>
       )}
     </div>

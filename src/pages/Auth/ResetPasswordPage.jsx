@@ -26,7 +26,8 @@ export default function ResetPasswordPage() {
   const token = searchParams.get('token') || '';
   const { verifyResetToken, resetPasswordWithToken } = useAuth();
   const { addToast } = useToast();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // Verification state
   const [verifying, setVerifying] = useState(true);
@@ -48,7 +49,7 @@ export default function ResetPasswordPage() {
     if (!token) {
       setVerifying(false);
       setTokenValid(false);
-      setTokenError('Tautan tidak memuat token reset yang valid. Silakan ajukan permohonan reset ulang.');
+      setTokenError(tr('Tautan tidak memuat token reset yang valid. Silakan ajukan permohonan reset ulang.', 'The link does not contain a valid reset token. Please submit a new reset request.'));
       return;
     }
 
@@ -61,7 +62,7 @@ export default function ResetPasswordPage() {
         setTargetUser({ email: res.email, name: res.name });
       } else {
         setTokenValid(false);
-        setTokenError(res?.message || 'Tautan reset telah kedaluwarsa atau tidak valid.');
+        setTokenError(res?.message || tr('Tautan reset telah kedaluwarsa atau tidak valid.', 'Reset link has expired or is invalid.'));
       }
     });
 
@@ -85,17 +86,17 @@ export default function ResetPasswordPage() {
     setFormError('');
 
     if (!newPassword || !confirmPassword) {
-      setFormError('Harap lengkapi semua kolom kata sandi.');
+      setFormError(tr('Harap lengkapi semua kolom kata sandi.', 'Please fill in all password fields.'));
       return;
     }
 
     if (newPassword.length < 6) {
-      setFormError('Kata sandi baru minimal 6 karakter.');
+      setFormError(tr('Kata sandi baru minimal 6 karakter.', 'New password must be at least 6 characters.'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setFormError('Kata sandi baru dan konfirmasi kata sandi tidak cocok.');
+      setFormError(tr('Kata sandi baru dan konfirmasi kata sandi tidak cocok.', 'New password and confirmation do not match.'));
       return;
     }
 
@@ -106,13 +107,13 @@ export default function ResetPasswordPage() {
 
       if (res && res.success) {
         setResetSuccess(true);
-        addToast('Kata sandi akun Anda berhasil diperbarui!', 'success');
+        addToast(tr('Kata sandi akun Anda berhasil diperbarui!', 'Your account password has been updated!'), 'success');
       } else {
-        setFormError(res?.message || 'Gagal mengatur ulang kata sandi.');
+        setFormError(res?.message || tr('Gagal mengatur ulang kata sandi.', 'Failed to reset password.'));
       }
     } catch (err) {
       setSubmitting(false);
-      setFormError('Terjadi kesalahan jaringan. Silakan coba kembali.');
+      setFormError(tr('Terjadi kesalahan jaringan. Silakan coba kembali.', 'A network error occurred. Please try again.'));
     }
   };
 
@@ -138,7 +139,7 @@ export default function ResetPasswordPage() {
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             >
-              Reset Kata Sandi Akun
+              {tr('Reset Kata Sandi Akun', 'Account Password Reset')}
             </h1>
             <p
               className={`text-xs mt-1 font-sans ${
@@ -158,7 +159,7 @@ export default function ResetPasswordPage() {
                   isDark ? 'text-neutral-300' : 'text-slate-600'
                 }`}
               >
-                Memverifikasi tautan token reset Gmail...
+                {tr('Memverifikasi tautan token reset Gmail...', 'Verifying Gmail reset token link...')}
               </p>
             </div>
           )}
@@ -175,7 +176,7 @@ export default function ResetPasswordPage() {
               >
                 <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
-                  <div className="font-bold">Tautan Reset Tidak Valid atau Kedaluwarsa</div>
+                  <div className="font-bold">{tr('Tautan Reset Tidak Valid atau Kedaluwarsa', 'Invalid or Expired Reset Link')}</div>
                   <p className="leading-relaxed opacity-90">{tokenError}</p>
                 </div>
               </div>
@@ -185,8 +186,17 @@ export default function ResetPasswordPage() {
                   isDark ? 'text-neutral-400' : 'text-slate-600'
                 }`}
               >
-                Sesuai protokol K3 & Keamanan Siber PT BAS, setiap tautan pemulihan sandi hanya berlaku
-                selama <strong>15 menit</strong> dan langsung hangus setelah digunakan.
+                {language === 'en' ? (
+                  <>
+                    Per PT BAS K3 &amp; Cybersecurity protocol, each password recovery link is only valid
+                    for <strong>15 minutes</strong> and expires immediately after use.
+                  </>
+                ) : (
+                  <>
+                    Sesuai protokol K3 &amp; Keamanan Siber PT BAS, setiap tautan pemulihan sandi hanya berlaku
+                    selama <strong>15 menit</strong> dan langsung hangus setelah digunakan.
+                  </>
+                )}
               </p>
 
               <div className="pt-2 flex flex-col gap-2">
@@ -196,7 +206,7 @@ export default function ResetPasswordPage() {
                   className="w-full py-2.5 px-4 rounded-xl bg-[#F4511E] hover:bg-[#d84315] text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Kembali ke Halaman Login</span>
+                  <span>{tr('Kembali ke Halaman Login', 'Back to Login Page')}</span>
                 </button>
               </div>
             </div>
@@ -214,15 +224,17 @@ export default function ResetPasswordPage() {
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  Kata Sandi Berhasil Diperbarui!
+                  {tr('Kata Sandi Berhasil Diperbarui!', 'Password Updated Successfully!')}
                 </h3>
                 <p
                   className={`text-xs ${
                     isDark ? 'text-neutral-300' : 'text-slate-600'
                   }`}
                 >
-                  Kata sandi baru Anda telah aktif. Silakan masuk kembali ke sistem PT BAS Control
-                  Center menggunakan kredensial baru Anda.
+                  {tr(
+                    'Kata sandi baru Anda telah aktif. Silakan masuk kembali ke sistem PT BAS Control Center menggunakan kredensial baru Anda.',
+                    'Your new password is now active. Please sign back into PT BAS Control Center using your new credentials.'
+                  )}
                 </p>
               </div>
 
@@ -232,7 +244,7 @@ export default function ResetPasswordPage() {
                   onClick={() => navigate('/login')}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#F4511E] hover:bg-[#d84315] text-white text-xs font-bold shadow-lg shadow-[#F4511E]/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>Masuk ke Akun Sekarang</span>
+                  <span>{tr('Masuk ke Akun Sekarang', 'Sign In Now')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -251,13 +263,13 @@ export default function ResetPasswordPage() {
                 }`}
               >
                 <div>
-                  <div className="text-[10px] text-neutral-500 uppercase">Akun Pengguna</div>
-                  <div className="font-bold text-[#F4511E]">{targetUser.name || 'Pengguna'}</div>
+                  <div className="text-[10px] text-neutral-500 uppercase">{tr('Akun Pengguna', 'User Account')}</div>
+                  <div className="font-bold text-[#F4511E]">{targetUser.name || tr('Pengguna', 'User')}</div>
                   <div className="text-[11px] opacity-80">{targetUser.email}</div>
                 </div>
                 <div className="flex items-center gap-1 text-[11px] text-emerald-500 font-semibold font-sans">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Terverifikasi</span>
+                  <span>{tr('Terverifikasi', 'Verified')}</span>
                 </div>
               </div>
 
@@ -281,7 +293,7 @@ export default function ResetPasswordPage() {
                     isDark ? 'text-neutral-300' : 'text-slate-700'
                   }`}
                 >
-                  Kata Sandi Baru <span className="text-[#F4511E]">*</span>
+                  {tr('Kata Sandi Baru', 'New Password')} <span className="text-[#F4511E]">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-3 text-neutral-400 pointer-events-none" />
@@ -290,7 +302,7 @@ export default function ResetPasswordPage() {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
+                    placeholder={tr('Minimal 6 karakter', 'Minimum 6 characters')}
                     className={`w-full text-xs pl-9 pr-9 py-2.5 rounded-xl border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
                       isDark
                         ? 'bg-[#131A26] border-[#24334A] text-white placeholder-neutral-500 focus:border-[#F4511E]'
@@ -314,7 +326,7 @@ export default function ResetPasswordPage() {
                     isDark ? 'text-neutral-300' : 'text-slate-700'
                   }`}
                 >
-                  Ulangi Kata Sandi Baru <span className="text-[#F4511E]">*</span>
+                  {tr('Ulangi Kata Sandi Baru', 'Repeat New Password')} <span className="text-[#F4511E]">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-3 text-neutral-400 pointer-events-none" />
@@ -323,7 +335,7 @@ export default function ResetPasswordPage() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ketik ulang kata sandi baru"
+                    placeholder={tr('Ketik ulang kata sandi baru', 'Retype new password')}
                     className={`w-full text-xs pl-9 pr-9 py-2.5 rounded-xl border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
                       isDark
                         ? 'bg-[#131A26] border-[#24334A] text-white placeholder-neutral-500 focus:border-[#F4511E]'
@@ -364,7 +376,7 @@ export default function ResetPasswordPage() {
                   ) : (
                     <div className="w-3.5 h-3.5 rounded-full border border-current flex items-center justify-center text-[9px]">•</div>
                   )}
-                  <span>Minimal 6 karakter</span>
+                  <span>{tr('Minimal 6 karakter', 'Minimum 6 characters')}</span>
                 </div>
 
                 <div
@@ -381,7 +393,7 @@ export default function ResetPasswordPage() {
                   ) : (
                     <div className="w-3.5 h-3.5 rounded-full border border-current flex items-center justify-center text-[9px]">•</div>
                   )}
-                  <span>Kata sandi cocok satu sama lain</span>
+                  <span>{tr('Kata sandi cocok satu sama lain', 'Passwords match each other')}</span>
                 </div>
               </div>
 
@@ -394,12 +406,12 @@ export default function ResetPasswordPage() {
                 {submitting ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Menyimpan Kata Sandi...</span>
+                    <span>{tr('Menyimpan Kata Sandi...', 'Saving Password...')}</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Simpan Kata Sandi Baru</span>
+                    <span>{tr('Simpan Kata Sandi Baru', 'Save New Password')}</span>
                   </>
                 )}
               </button>
@@ -412,7 +424,7 @@ export default function ResetPasswordPage() {
                     isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  Batal dan kembali ke halaman Login
+                  {tr('Batal dan kembali ke halaman Login', 'Cancel and return to Login page')}
                 </button>
               </div>
             </form>

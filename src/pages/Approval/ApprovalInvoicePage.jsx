@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -36,13 +37,14 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatVolume, formatDate } from '../../utils/formatters';
-import { Button, Badge, Card, Modal } from '../../components/ui';
+import { Button, Badge, Card, Modal, Select } from '../../components/ui';
 import InvoicePrintModal from '../../components/invoice/InvoicePrintModal';
 import InvoiceDetailWorkflowModal from '../../components/invoice/InvoiceDetailWorkflowModal';
 
 export default function ApprovalInvoicePage() {
   const navigate = useNavigate();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { currentUser, isSuperAdmin, roleLabel } = useAuth();
   const {
     invoiceList,
@@ -276,7 +278,7 @@ export default function ApprovalInvoicePage() {
   const handleConfirmReject = async () => {
     if (!rejectModalData) return;
     if (!rejectionReason.trim()) {
-      addToast('Alasan penolakan invoice wajib diisi.', 'error');
+      addToast(tr('Alasan penolakan invoice wajib diisi.', 'Invoice rejection reason is required.'), 'error');
       return;
     }
     setIsSubmitting(true);
@@ -309,7 +311,7 @@ export default function ApprovalInvoicePage() {
   const handleConfirmVerifyReject = async () => {
     if (!verifyRejectModalData) return;
     if (!verifyRejectReason.trim()) {
-      addToast('Alasan penolakan dokumen wajib diisi.', 'error');
+      addToast(tr('Alasan penolakan dokumen wajib diisi.', 'Document rejection reason is required.'), 'error');
       return;
     }
     setIsSubmitting(true);
@@ -346,7 +348,7 @@ export default function ApprovalInvoicePage() {
           if (res?.success) successCount++;
         }
       }
-      addToast(`${successCount} Faktur Invoice berhasil disetujui sekaligus!`, 'success');
+      addToast(tr(`${successCount} Faktur Invoice berhasil disetujui sekaligus!`, `${successCount} Invoices approved at once!`), 'success');
       setSelectedIds(new Set());
       setBatchApproveModalOpen(false);
     } finally {
@@ -361,23 +363,26 @@ export default function ApprovalInvoicePage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/invoices')}
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
             className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#14171A] border border-[#24282E] text-neutral-300 hover:text-white hover:border-[#F4511E]/40 transition-colors cursor-pointer"
-            title="Kembali ke Daftar Invoice"
+            title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                Persetujuan Faktur Invoice &amp; Verifikasi Fisik
+                {tr('Persetujuan Faktur Invoice & Verifikasi Fisik', 'Invoice Approval & Physical Verification')}
               </h1>
               <Badge variant="primary" size="xs" className="font-mono">
                 Super Admin
               </Badge>
             </div>
             <p className="text-[11px] text-neutral-400 mt-0.5">
-              Portal otorisasi invoice dua tahap: Approval Cetak &amp; Verifikasi Tanda Tangan Fisik Pelunasan
+              {tr(
+                'Portal otorisasi invoice dua tahap: Approval Cetak & Verifikasi Tanda Tangan Fisik Pelunasan',
+                'Two-stage invoice authorization portal: Print Approval & Physical Signature Settlement Verification'
+              )}
             </p>
           </div>
         </div>
@@ -391,7 +396,7 @@ export default function ApprovalInvoicePage() {
               onClick={() => setBatchApproveModalOpen(true)}
               className="bg-emerald-600 hover:bg-emerald-500"
             >
-              Setujui Terpilih ({selectedIds.size})
+              {tr(`Setujui Terpilih (${selectedIds.size})`, `Approve Selected (${selectedIds.size})`)}
             </Button>
           )}
           <Button
@@ -400,26 +405,28 @@ export default function ApprovalInvoicePage() {
             icon={RotateCcw}
             onClick={() => {
               fetchInvoices();
-              addToast('Data persetujuan invoice berhasil diperbarui', 'info');
+              addToast(tr('Data persetujuan invoice berhasil diperbarui', 'Invoice approval data refreshed'), 'info');
             }}
           >
-            Segarkan
+            {tr('Segarkan', 'Refresh')}
           </Button>
         </div>
       </div>
+
+      <Breadcrumbs className="mb-0" />
 
       {/* ── EXECUTIVE KPI METRICS ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-[#121417] border border-[#24282E] rounded-2xl p-4 flex items-center justify-between">
           <div>
             <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block">
-              Total Tagihan Menunggu
+              {tr('Total Tagihan Menunggu', 'Total Pending Billing')}
             </span>
             <div className="text-lg font-bold font-mono text-white mt-1">
               {formatCurrency(metrics.totalActionValue)}
             </div>
             <span className="text-[10px] text-neutral-500 font-mono mt-0.5 block">
-              Persetujuan &amp; Verifikasi
+              {tr('Persetujuan & Verifikasi', 'Approval & Verification')}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-[#F4511E]/10 border border-[#F4511E]/30 text-[#F4511E] flex items-center justify-center shrink-0">
@@ -430,13 +437,13 @@ export default function ApprovalInvoicePage() {
         <div className="bg-[#121417] border border-[#24282E] rounded-2xl p-4 flex items-center justify-between">
           <div>
             <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block">
-              Volume Material Tagihan
+              {tr('Volume Material Tagihan', 'Billed Material Volume')}
             </span>
             <div className="text-lg font-bold font-mono text-white mt-1">
               {metrics.totalVolume.toFixed(2)} m³
             </div>
             <span className="text-[10px] text-neutral-500 font-mono mt-0.5 block">
-              Realisasi Pengiriman Terpenuhi
+              {tr('Realisasi Pengiriman Terpenuhi', 'Fulfilled Delivery Realization')}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
@@ -447,13 +454,13 @@ export default function ApprovalInvoicePage() {
         <div className="bg-[#121417] border border-[#24282E] rounded-2xl p-4 flex items-center justify-between">
           <div>
             <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block">
-              Menunggu Approval Cetak
+              {tr('Menunggu Approval Cetak', 'Pending Print Approval')}
             </span>
             <div className="text-lg font-bold font-mono text-amber-300 mt-1">
               {metrics.pendingCount} Invoice
             </div>
             <span className="text-[10px] text-neutral-500 font-mono mt-0.5 block">
-              Tahap 2: Otorisasi Direksi
+              {tr('Tahap 2: Otorisasi Direksi', 'Stage 2: Director Authorization')}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
@@ -464,13 +471,13 @@ export default function ApprovalInvoicePage() {
         <div className="bg-[#121417] border border-[#24282E] rounded-2xl p-4 flex items-center justify-between">
           <div>
             <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block">
-              Menunggu Verifikasi Fisik
+              {tr('Menunggu Verifikasi Fisik', 'Pending Physical Verification')}
             </span>
             <div className="text-lg font-bold font-mono text-[#F4511E] mt-1">
-              {metrics.verificationCount} Dokumen
+              {metrics.verificationCount} {tr('Dokumen', 'Documents')}
             </div>
             <span className="text-[10px] text-neutral-500 font-mono mt-0.5 block">
-              Tahap 5: Menuju LUNAS
+              {tr('Tahap 5: Menuju LUNAS', 'Stage 5: Towards PAID')}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-[#F4511E]/10 border border-[#F4511E]/30 text-[#F4511E] flex items-center justify-center shrink-0">
@@ -491,7 +498,7 @@ export default function ApprovalInvoicePage() {
           }`}
         >
           <Lock className="w-3.5 h-3.5" />
-          <span>Menunggu Approval ({counts.pending})</span>
+          <span>{tr('Menunggu Approval', 'Pending Approval')} ({counts.pending})</span>
         </button>
 
         <button
@@ -504,7 +511,7 @@ export default function ApprovalInvoicePage() {
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Verifikasi Dokumen Fisik ({counts.verification})</span>
+          <span>{tr('Verifikasi Dokumen Fisik', 'Physical Doc Verification')} ({counts.verification})</span>
         </button>
 
         <button
@@ -517,7 +524,7 @@ export default function ApprovalInvoicePage() {
           }`}
         >
           <RotateCw className="w-3.5 h-3.5" />
-          <span>Perlu Revisi TTD ({counts.revision})</span>
+          <span>{tr('Perlu Revisi TTD', 'Signature Revision Needed')} ({counts.revision})</span>
         </button>
 
         <button
@@ -530,7 +537,7 @@ export default function ApprovalInvoicePage() {
           }`}
         >
           <Printer className="w-3.5 h-3.5" />
-          <span>Siap Cetak ({counts.approved})</span>
+          <span>{tr('Siap Cetak', 'Ready to Print')} ({counts.approved})</span>
         </button>
 
         <button
@@ -543,7 +550,7 @@ export default function ApprovalInvoicePage() {
           }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Lunas ({counts.paid})</span>
+          <span>{tr('Lunas', 'Paid')} ({counts.paid})</span>
         </button>
 
         <button
@@ -556,7 +563,7 @@ export default function ApprovalInvoicePage() {
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>Semua ({counts.all})</span>
+          <span>{tr('Semua', 'All')} ({counts.all})</span>
         </button>
       </div>
 
@@ -569,7 +576,7 @@ export default function ApprovalInvoicePage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari Invoice, Nomor RO, PO, Pelanggan, atau Material..."
+              placeholder={tr('Cari Invoice, Nomor RO, PO, Pelanggan, atau Material...', 'Search Invoice, RO No., PO, Customer, or Material...')}
               className="w-full bg-[#181B1E] border border-[#282C32] rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-hidden focus:border-[#F4511E] font-mono"
             />
             {searchQuery && (
@@ -583,29 +590,36 @@ export default function ApprovalInvoicePage() {
             )}
           </div>
 
-          <div className="shrink-0 flex items-center gap-2">
-            <select
+          <div className="shrink-0 flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <Select
               value={customerFilter}
               onChange={(e) => setCustomerFilter(e.target.value)}
-              className="bg-[#181B1E] border border-[#282C32] text-xs text-neutral-300 rounded-xl px-3 py-1.5 focus:outline-hidden focus:border-[#F4511E] font-mono cursor-pointer"
+              size="sm"
+              containerClassName="min-w-[165px]"
+              searchPlaceholder={tr('Cari pelanggan...', 'Search customer...')}
+              className="rounded-xl font-mono"
             >
-              <option value="ALL">Semua Pelanggan</option>
+              <option value="ALL">{tr('Semua Pelanggan', 'All Customers')}</option>
               {customerOptions.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-[#181B1E] border border-[#282C32] text-xs text-neutral-300 rounded-xl px-3 py-1.5 focus:outline-hidden focus:border-[#F4511E] font-mono cursor-pointer"
+              size="sm"
+              align="right"
+              containerClassName="min-w-[155px]"
+              searchPlaceholder={tr('Cari urutan...', 'Search sort...')}
+              className="rounded-xl font-mono"
             >
-              <option value="NEWEST">Terbaru</option>
-              <option value="VALUE_DESC">Nilai Tertinggi</option>
-              <option value="VOLUME_DESC">Volume Terbesar</option>
-            </select>
+              <option value="NEWEST">{tr('Terbaru', 'Newest')}</option>
+              <option value="VALUE_DESC">{tr('Nilai Tertinggi', 'Highest Value')}</option>
+              <option value="VOLUME_DESC">{tr('Volume Terbesar', 'Largest Volume')}</option>
+            </Select>
           </div>
         </div>
 
@@ -621,7 +635,7 @@ export default function ApprovalInvoicePage() {
               ) : (
                 <Square className="w-3.5 h-3.5 text-neutral-500" />
               )}
-              <span>Pilih Semua ({filteredInvoices.length})</span>
+              <span>{tr(`Pilih Semua (${filteredInvoices.length})`, `Select All (${filteredInvoices.length})`)}</span>
             </button>
           </div>
         )}
@@ -632,10 +646,10 @@ export default function ApprovalInvoicePage() {
         <div className="py-24 text-center border border-dashed border-[#262A30] rounded-2xl bg-[#101214] space-y-2">
           <Receipt className="w-10 h-10 text-neutral-600 mx-auto" />
           <div className="text-sm font-bold text-neutral-300 font-mono">
-            Tidak ada faktur invoice yang memerlukan tindakan pada tab ini.
+            {tr('Tidak ada faktur invoice yang memerlukan tindakan pada tab ini.', 'No invoices require action in this tab.')}
           </div>
           <p className="text-xs text-neutral-500 font-sans max-w-md mx-auto">
-            Semua tagihan sudah diproses atau gunakan filter lain untuk melihat riwayat data.
+            {tr('Semua tagihan sudah diproses atau gunakan filter lain untuk melihat riwayat data.', 'All invoices have been processed or use another filter to view historical data.')}
           </p>
         </div>
       ) : (
@@ -683,36 +697,36 @@ export default function ApprovalInvoicePage() {
                       {isPaid && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-mono font-bold">
                           <CheckCircle2 className="w-2.5 h-2.5" />
-                          LUNAS
+                          {tr('LUNAS', 'PAID')}
                         </span>
                       )}
                       {isVerification && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F4511E]/20 text-orange-300 border border-[#F4511E]/40 text-[9px] font-mono font-bold">
                           <ShieldCheck className="w-2.5 h-2.5" />
-                          VERIFIKASI FISIK
+                          {tr('VERIFIKASI FISIK', 'PHYSICAL VERIFICATION')}
                         </span>
                       )}
                       {isRevision && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-mono font-bold">
                           <RotateCw className="w-2.5 h-2.5" />
-                          REVISI TTD
+                          {tr('REVISI TTD', 'SIGNATURE REVISION')}
                         </span>
                       )}
                       {isApproved && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[9px] font-mono font-bold">
                           <Printer className="w-2.5 h-2.5" />
-                          SIAP CETAK
+                          {tr('SIAP CETAK', 'READY TO PRINT')}
                         </span>
                       )}
                       {isRejected && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-mono font-bold">
-                          DITOLAK
+                          {tr('DITOLAK', 'REJECTED')}
                         </span>
                       )}
                       {isPending && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-mono font-bold">
                           <Lock className="w-2.5 h-2.5" />
-                          MENUNGGU APPROVAL
+                          {tr('MENUNGGU APPROVAL', 'PENDING APPROVAL')}
                         </span>
                       )}
                     </div>
@@ -732,7 +746,7 @@ export default function ApprovalInvoicePage() {
                         {item.material || 'SIRTU'}
                       </div>
                       <div className="text-[10px] text-neutral-400 font-mono uppercase mt-0.5 leading-tight">
-                        {item.materialType || 'CURAH'} | JASA
+                        {item.materialType || tr('CURAH', 'BULK')} | {tr('JASA', 'SERVICE')}
                       </div>
                     </div>
 
@@ -776,10 +790,10 @@ export default function ApprovalInvoicePage() {
                         setWorkflowModalTab('summary');
                       }}
                       className="px-2.5 py-1.5 rounded-xl bg-[#16191D] hover:bg-[#20242A] border border-[#262A2F] text-neutral-300 hover:text-white text-xs font-mono flex items-center gap-1 cursor-pointer transition-colors"
-                      title="Lihat Detail & Berkas"
+                      title={tr('Lihat Detail & Berkas', 'View Details & Files')}
                     >
                       <Info className="w-3.5 h-3.5" />
-                      <span>Detail</span>
+                      <span>{tr('Detail', 'Details')}</span>
                     </button>
 
                     <button
@@ -787,10 +801,10 @@ export default function ApprovalInvoicePage() {
                       onClick={() => setPrintModalItem(item)}
                       disabled={isPending}
                       className="px-2.5 py-1.5 rounded-xl bg-[#16191D] hover:bg-[#20242A] border border-[#262A2F] text-neutral-300 hover:text-white text-xs font-mono flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40"
-                      title={isPending ? 'Harus disetujui dahulu sebelum cetak' : 'Buka dialog cetak'}
+                      title={isPending ? tr('Harus disetujui dahulu sebelum cetak', 'Must be approved first before printing') : tr('Buka dialog cetak', 'Open print dialog')}
                     >
                       <Printer className="w-3.5 h-3.5" />
-                      <span>Cetak</span>
+                      <span>{tr('Cetak', 'Print')}</span>
                     </button>
                   </div>
 
@@ -803,14 +817,14 @@ export default function ApprovalInvoicePage() {
                           onClick={() => setRejectModalData(item)}
                           className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold font-mono transition-colors cursor-pointer"
                         >
-                          Tolak
+                          {tr('Tolak', 'Reject')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setApproveConfirmData(item)}
                           className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold font-mono transition-colors cursor-pointer shadow-sm"
                         >
-                          Setujui
+                          {tr('Setujui', 'Approve')}
                         </button>
                       </>
                     )}
@@ -822,14 +836,14 @@ export default function ApprovalInvoicePage() {
                           onClick={() => setVerifyRejectModalData(item)}
                           className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold font-mono transition-colors cursor-pointer"
                         >
-                          Minta Revisi
+                          {tr('Minta Revisi', 'Request Revision')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setVerifyApproveModalData(item)}
                           className="px-3.5 py-1.5 rounded-xl bg-[#F4511E] hover:bg-[#E04418] text-white text-xs font-bold font-mono transition-colors cursor-pointer shadow-sm"
                         >
-                          Sahkan Lunas
+                          {tr('Sahkan Lunas', 'Verify & Mark Paid')}
                         </button>
                       </>
                     )}
@@ -843,7 +857,7 @@ export default function ApprovalInvoicePage() {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#16191D] hover:bg-[#20242A] text-neutral-300 border border-[#262A2F] text-xs font-mono transition-colors cursor-pointer"
                       >
-                        Lihat Revisi
+                        {tr('Lihat Revisi', 'View Revision')}
                       </button>
                     )}
 
@@ -856,7 +870,7 @@ export default function ApprovalInvoicePage() {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#16191D] hover:bg-[#20242A] text-blue-300 border border-blue-500/30 text-xs font-mono transition-colors cursor-pointer"
                       >
-                        Unggah TTD
+                        {tr('Unggah TTD', 'Upload Signed Doc')}
                       </button>
                     )}
                   </div>
@@ -875,13 +889,13 @@ export default function ApprovalInvoicePage() {
       <Modal
         isOpen={Boolean(approveConfirmData)}
         onClose={() => setApproveConfirmData(null)}
-        title="Otorisasi & Persetujuan Faktur Invoice"
+        title={tr('Otorisasi & Persetujuan Faktur Invoice', 'Invoice Authorization & Approval')}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
           <div className="p-3 bg-[#121417] rounded-xl border border-[#22262B] space-y-1.5 text-xs font-mono">
             <div className="flex justify-between text-neutral-400">
-              <span>Nomor Invoice:</span>
+              <span>{tr('Nomor Invoice:', 'Invoice Number:')}</span>
               <span className="font-bold text-white">{approveConfirmData?.kodeTransaksi || approveConfirmData?.nomorInvoice}</span>
             </div>
             <div className="flex justify-between text-neutral-400">
@@ -889,18 +903,21 @@ export default function ApprovalInvoicePage() {
               <span className="font-bold text-white">{approveConfirmData?.customer || approveConfirmData?.perusahaan}</span>
             </div>
             <div className="flex justify-between text-neutral-400">
-              <span>Total Tagihan:</span>
+              <span>{tr('Total Tagihan:', 'Total Billed:')}</span>
               <span className="font-bold text-[#F4511E] text-sm">{formatCurrency(approveConfirmData?.amount)}</span>
             </div>
           </div>
 
           <p className="text-xs text-neutral-300 font-sans">
-            Dengan menyetujui faktur ini, status invoice akan resmi disahkan (APPROVED) dan Admin diperbolehkan untuk mencetak dokumen fisik untuk penandatanganan basah.
+            {tr(
+              'Dengan menyetujui faktur ini, status invoice akan resmi disahkan (APPROVED) dan Admin diperbolehkan untuk mencetak dokumen fisik untuk penandatanganan basah.',
+              'By approving this invoice, the invoice status will be officially authorized (APPROVED) and Admin will be permitted to print the physical document for wet signature.'
+            )}
           </p>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
             <Button size="sm" variant="ghost" onClick={() => setApproveConfirmData(null)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               size="sm"
@@ -910,7 +927,7 @@ export default function ApprovalInvoicePage() {
               disabled={isSubmitting}
               className="bg-emerald-600 hover:bg-emerald-500"
             >
-              Setujui Invoice
+              {tr('Setujui Invoice', 'Approve Invoice')}
             </Button>
           </div>
         </div>
@@ -920,7 +937,7 @@ export default function ApprovalInvoicePage() {
       <Modal
         isOpen={Boolean(rejectModalData)}
         onClose={() => { setRejectModalData(null); setRejectionReason(''); }}
-        title="Tolak Pengajuan Faktur Invoice"
+        title={tr('Tolak Pengajuan Faktur Invoice', 'Reject Invoice Submission')}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
@@ -931,12 +948,12 @@ export default function ApprovalInvoicePage() {
 
           <div>
             <label className="text-xs font-bold text-white block mb-1.5 font-mono">
-              Alasan Penolakan:
+              {tr('Alasan Penolakan:', 'Rejection Reason:')}
             </label>
             <textarea
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="Jelaskan alasan penolakan invoice ini kepada Admin..."
+              placeholder={tr('Jelaskan alasan penolakan invoice ini kepada Admin...', 'Explain the reason for rejecting this invoice to Admin...')}
               rows={3}
               className="w-full bg-[#121417] border border-[#282C32] rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-rose-500 font-sans"
             />
@@ -944,7 +961,7 @@ export default function ApprovalInvoicePage() {
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
             <Button size="sm" variant="ghost" onClick={() => { setRejectModalData(null); setRejectionReason(''); }}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               size="sm"
@@ -952,7 +969,7 @@ export default function ApprovalInvoicePage() {
               onClick={handleConfirmReject}
               disabled={isSubmitting || !rejectionReason.trim()}
             >
-              Tolak Invoice
+              {tr('Tolak Invoice', 'Reject Invoice')}
             </Button>
           </div>
         </div>
@@ -962,7 +979,7 @@ export default function ApprovalInvoicePage() {
       <Modal
         isOpen={Boolean(verifyApproveModalData)}
         onClose={() => setVerifyApproveModalData(null)}
-        title="Verifikasi Dokumen Fisik & Pengesahan LUNAS"
+        title={tr('Verifikasi Dokumen Fisik & Pengesahan LUNAS', 'Physical Document Verification & PAID Settlement')}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
@@ -976,7 +993,7 @@ export default function ApprovalInvoicePage() {
               <span className="font-bold text-white">{verifyApproveModalData?.customer || verifyApproveModalData?.perusahaan}</span>
             </div>
             <div className="flex justify-between text-neutral-400">
-              <span>Nominal Pelunasan:</span>
+              <span>{tr('Nominal Pelunasan:', 'Settlement Amount:')}</span>
               <span className="font-bold text-emerald-400 text-sm">{formatCurrency(verifyApproveModalData?.amount)}</span>
             </div>
           </div>
@@ -984,16 +1001,17 @@ export default function ApprovalInvoicePage() {
           <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-sans space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Verifikasi Keabsahan Fisik Selesai</span>
+              <span>{tr('Verifikasi Keabsahan Fisik Selesai', 'Physical Validity Verification Complete')}</span>
             </div>
             <p className="text-[11px] text-neutral-300">
-              Dokumen fisik bertanda tangan dinyatakan valid. Status faktur akan secara permanen berubah menjadi <strong className="text-white">LUNAS (PAID)</strong>.
+              {tr('Dokumen fisik bertanda tangan dinyatakan valid. Status faktur akan secara permanen berubah menjadi ', 'The signed physical document is declared valid. Invoice status will permanently change to ')}
+              <strong className="text-white">LUNAS (PAID)</strong>.
             </p>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
             <Button size="sm" variant="ghost" onClick={() => setVerifyApproveModalData(null)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               size="sm"
@@ -1003,7 +1021,7 @@ export default function ApprovalInvoicePage() {
               disabled={isSubmitting}
               className="bg-emerald-600 hover:bg-emerald-500"
             >
-              Sahkan Menjadi LUNAS
+              {tr('Sahkan Menjadi LUNAS', 'Confirm & Mark PAID')}
             </Button>
           </div>
         </div>
@@ -1013,7 +1031,7 @@ export default function ApprovalInvoicePage() {
       <Modal
         isOpen={Boolean(verifyRejectModalData)}
         onClose={() => { setVerifyRejectModalData(null); setVerifyRejectReason(''); }}
-        title="Minta Revisi Dokumen Bertanda Tangan"
+        title={tr('Minta Revisi Dokumen Bertanda Tangan', 'Request Signed Document Revision')}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
@@ -1024,12 +1042,12 @@ export default function ApprovalInvoicePage() {
 
           <div>
             <label className="text-xs font-bold text-white block mb-1.5 font-mono">
-              Alasan Penolakan / Permintaan Revisi:
+              {tr('Alasan Penolakan / Permintaan Revisi:', 'Rejection / Revision Request Reason:')}
             </label>
             <textarea
               value={verifyRejectReason}
               onChange={(e) => setVerifyRejectReason(e.target.value)}
-              placeholder="Contoh: Tanda tangan stempel customer buram / kurang paraf..."
+              placeholder={tr('Contoh: Tanda tangan stempel customer buram / kurang paraf...', 'Example: Customer stamp/signature is blurry / missing initials...')}
               rows={3}
               className="w-full bg-[#121417] border border-[#282C32] rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-rose-500 font-sans"
             />
@@ -1037,7 +1055,7 @@ export default function ApprovalInvoicePage() {
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
             <Button size="sm" variant="ghost" onClick={() => { setVerifyRejectModalData(null); setVerifyRejectReason(''); }}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               size="sm"
@@ -1045,7 +1063,7 @@ export default function ApprovalInvoicePage() {
               onClick={handleConfirmVerifyReject}
               disabled={isSubmitting || !verifyRejectReason.trim()}
             >
-              Minta Revisi ke Admin
+              {tr('Minta Revisi ke Admin', 'Request Revision from Admin')}
             </Button>
           </div>
         </div>
@@ -1055,18 +1073,22 @@ export default function ApprovalInvoicePage() {
       <Modal
         isOpen={batchApproveModalOpen}
         onClose={() => setBatchApproveModalOpen(false)}
-        title="Persetujuan Massal (Batch Approval)"
+        title={tr('Persetujuan Massal (Batch Approval)', 'Bulk Approval (Batch Approval)')}
         maxWidth="max-w-md"
       >
         <div className="space-y-4 text-xs font-sans">
           <p className="text-neutral-300">
-            Anda akan menyetujui sekaligus <strong className="text-white font-mono">{selectedIds.size}</strong> invoice yang dipilih.
-            Sistem akan secara otomatis menjalankan otorisasi sesuai status masing-masing transaksi (Approval administratif atau Verifikasi berkas fisik).
+            {tr('Anda akan menyetujui sekaligus ', 'You are about to approve ')}
+            <strong className="text-white font-mono">{selectedIds.size}</strong>
+            {tr(
+              ' invoice yang dipilih. Sistem akan secara otomatis menjalankan otorisasi sesuai status masing-masing transaksi (Approval administratif atau Verifikasi berkas fisik).',
+              ' selected invoices. The system will automatically execute authorization according to each transaction status (Administrative approval or Physical document verification).'
+            )}
           </p>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
             <Button size="sm" variant="ghost" onClick={() => setBatchApproveModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               size="sm"
@@ -1076,7 +1098,7 @@ export default function ApprovalInvoicePage() {
               disabled={isSubmitting}
               className="bg-emerald-600 hover:bg-emerald-500"
             >
-              Eksekusi Setujui Semua
+              {tr('Eksekusi Setujui Semua', 'Approve All Selected')}
             </Button>
           </div>
         </div>

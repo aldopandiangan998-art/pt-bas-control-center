@@ -17,10 +17,12 @@ import { useData } from '../../context/DataContext';
 import { useApp } from '../../context/AppContext';
 import ReportEmptyState from '../../components/laporan/ReportEmptyState';
 import ReportStatCard from '../../components/laporan/ReportStatCard';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 
 export default function LaporanAllInOnePage() {
   const { addToast } = useToast();
   const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { preOrders, suratJalanList, invoiceList, bkkList } = useData();
 
   // Active tab state: 'surat_jalan' | 'invoices' | 'ro' | 'bkk'
@@ -64,23 +66,25 @@ export default function LaporanAllInOnePage() {
       return;
     }
 
-    const headers = ['Kategori Dokumen', 'No/Kode Dokumen', 'Tanggal', 'Customer / Rekanan', 'Material', 'Volume (m3)', 'Nominal (Rp)', 'Status'];
+    const headers = language === 'en'
+      ? ['Document Category', 'Doc No/Code', 'Date', 'Customer / Partner', 'Material', 'Volume (m3)', 'Amount (Rp)', 'Status']
+      : ['Kategori Dokumen', 'No/Kode Dokumen', 'Tanggal', 'Customer / Rekanan', 'Material', 'Volume (m3)', 'Nominal (Rp)', 'Status'];
     const rows = [];
 
     (reportData.suratJalan || []).forEach((sj) => {
-      rows.push(['Surat Jalan', sj.nomorSj, sj.tanggal, `"${sj.customer || ''}"`, `"${sj.material || ''}"`, sj.volumeAkhir || 0, '-', sj.status || 'Terkirim']);
+      rows.push([tr('Surat Jalan', 'Delivery Order'), sj.nomorSj, sj.tanggal, `"${sj.customer || ''}"`, `"${sj.material || ''}"`, sj.volumeAkhir || 0, '-', sj.status === 'Terkirim' || !sj.status ? tr('Terkirim', 'Delivered') : sj.status]);
     });
 
     (reportData.invoices || []).forEach((inv) => {
-      rows.push(['Invoice', inv.kodeTransaksi, inv.timestamp?.slice(0, 10) || inv.tanggal || '-', `"${inv.perusahaan || inv.customer || ''}"`, `"${inv.material || ''}"`, inv.volume || 0, inv.amount || 0, inv.statusBayar || 'Belum Lunas']);
+      rows.push(['Invoice', inv.kodeTransaksi, inv.timestamp?.slice(0, 10) || inv.tanggal || '-', `"${inv.perusahaan || inv.customer || ''}"`, `"${inv.material || ''}"`, inv.volume || 0, inv.amount || 0, inv.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (inv.statusBayar || tr('Belum Lunas', 'Unpaid'))]);
     });
 
     (reportData.preOrders || []).forEach((po) => {
-      rows.push(['Kontrak RO', po.nomorRO || po.id, po.tanggal || '-', `"${po.customer || ''}"`, `"${po.materialName || 'Material'}"`, po.totalOrder || 0, (po.totalOrder || 0) * (po.hargaJual || 0), po.status || 'APPROVED']);
+      rows.push([tr('Kontrak RO', 'RO Contract'), po.nomorRO || po.id, po.tanggal || '-', `"${po.customer || ''}"`, `"${po.materialName || 'Material'}"`, po.totalOrder || 0, (po.totalOrder || 0) * (po.hargaJual || 0), po.status === 'APPROVED' ? tr('DISETUJUI', 'APPROVED') : (po.status || tr('DISETUJUI', 'APPROVED'))]);
     });
 
     (reportData.bkk || []).forEach((b) => {
-      rows.push(['BKK (Kas Keluar)', b.kodeTransaksi || b.id, b.tanggal || '-', `"${b.perusahaan || b.penerima || ''}"`, `"${b.material || ''}"`, b.kubikasi || b.volume || 0, b.amount || 0, b.statusBayar || 'Belum Dibayar']);
+      rows.push([tr('BKK (Kas Keluar)', 'BKK (Cash Out)'), b.kodeTransaksi || b.id, b.tanggal || '-', `"${b.perusahaan || b.penerima || ''}"`, `"${b.material || ''}"`, b.kubikasi || b.volume || 0, b.amount || 0, b.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (b.statusBayar || tr('Belum Dibayar', 'Unpaid'))]);
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -190,6 +194,8 @@ export default function LaporanAllInOnePage() {
         </div>
       </div>
 
+      <Breadcrumbs className="mb-0" />
+
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <ReportStatCard
@@ -219,22 +225,19 @@ export default function LaporanAllInOnePage() {
       </div>
 
       {/* Main Tabbed Report Content */}
-      <div className={`rounded-2xl border overflow-hidden ${
-        isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
-      }`}>
-        {/* Tab Navigation Header */}
-        <div className={`px-4 pt-3 border-b flex flex-wrap items-center justify-between gap-3 ${
-          isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+      <div className={`rounded-2xl border overflow-hidden ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
         }`}>
+        {/* Tab Navigation Header */}
+        <div className={`px-4 pt-3 border-b flex flex-wrap items-center justify-between gap-3 ${isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+          }`}>
           <div className="flex items-center gap-1 overflow-x-auto pb-2 sm:pb-0">
             <button
               type="button"
               onClick={() => setActiveTab('surat_jalan')}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'surat_jalan'
-                  ? 'bg-[#F4511E] text-white shadow-xs'
-                  : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-              }`}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'surat_jalan'
+                ? 'bg-[#F4511E] text-white shadow-xs'
+                : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                }`}
             >
               <Truck className="w-3.5 h-3.5" />
               <span>{language === 'en' ? 'Delivery Order' : 'Surat Jalan'} ({reportData.suratJalan.length})</span>
@@ -243,11 +246,10 @@ export default function LaporanAllInOnePage() {
             <button
               type="button"
               onClick={() => setActiveTab('invoices')}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'invoices'
-                  ? 'bg-[#F4511E] text-white shadow-xs'
-                  : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-              }`}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'invoices'
+                ? 'bg-[#F4511E] text-white shadow-xs'
+                : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                }`}
             >
               <Receipt className="w-3.5 h-3.5" />
               <span>Invoice ({reportData.invoices.length})</span>
@@ -256,11 +258,10 @@ export default function LaporanAllInOnePage() {
             <button
               type="button"
               onClick={() => setActiveTab('ro')}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'ro'
-                  ? 'bg-[#F4511E] text-white shadow-xs'
-                  : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-              }`}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'ro'
+                ? 'bg-[#F4511E] text-white shadow-xs'
+                : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                }`}
             >
               <FileText className="w-3.5 h-3.5" />
               <span>{language === 'en' ? 'RO Contract' : 'Kontrak RO'} ({reportData.preOrders.length})</span>
@@ -269,11 +270,10 @@ export default function LaporanAllInOnePage() {
             <button
               type="button"
               onClick={() => setActiveTab('bkk')}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'bkk'
-                  ? 'bg-[#F4511E] text-white shadow-xs'
-                  : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-              }`}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'bkk'
+                ? 'bg-[#F4511E] text-white shadow-xs'
+                : isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                }`}
             >
               <Banknote className="w-3.5 h-3.5" />
               <span>{language === 'en' ? 'Cash Out / BKK' : 'Kas Keluar / BKK'} ({reportData.bkk.length})</span>
@@ -304,9 +304,8 @@ export default function LaporanAllInOnePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${
-                      isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
-                    }`}>
+                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}>
                       <th className="py-3 px-3 w-10 text-center">No</th>
                       <th className="py-3 px-3">{language === 'en' ? 'Date' : 'Tanggal'}</th>
                       <th className="py-3 px-3">{language === 'en' ? 'DO Number' : 'No. Surat Jalan'}</th>
@@ -319,9 +318,8 @@ export default function LaporanAllInOnePage() {
                       <th className="py-3 px-3 text-center">Status</th>
                     </tr>
                   </thead>
-                  <tbody className={`divide-y font-mono ${
-                    isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
-                  }`}>
+                  <tbody className={`divide-y font-mono ${isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
+                    }`}>
                     {filteredSuratJalan.map((sj, idx) => (
                       <tr key={sj.id || idx} className={isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'}>
                         <td className="py-3 px-3 text-center text-neutral-400">{idx + 1}</td>
@@ -335,7 +333,7 @@ export default function LaporanAllInOnePage() {
                         <td className="py-3 px-3 font-sans text-neutral-300">{sj.driver || sj.nopol || '-'}</td>
                         <td className="py-3 px-3 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                            {sj.status || (language === 'en' ? 'Delivered' : 'Terkirim')}
+                            {sj.status === 'Terkirim' || !sj.status ? tr('Terkirim', 'Delivered') : sj.status}
                           </span>
                         </td>
                       </tr>
@@ -361,9 +359,8 @@ export default function LaporanAllInOnePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${
-                      isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
-                    }`}>
+                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}>
                       <th className="py-3 px-3 w-10 text-center">No</th>
                       <th className="py-3 px-3">{language === 'en' ? 'Date / Period' : 'Tanggal / Periode'}</th>
                       <th className="py-3 px-3">{language === 'en' ? 'Invoice Code' : 'Kode Invoice'}</th>
@@ -374,9 +371,8 @@ export default function LaporanAllInOnePage() {
                       <th className="py-3 px-3 text-center">{language === 'en' ? 'Payment Status' : 'Status Bayar'}</th>
                     </tr>
                   </thead>
-                  <tbody className={`divide-y font-mono ${
-                    isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
-                  }`}>
+                  <tbody className={`divide-y font-mono ${isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
+                    }`}>
                     {filteredInvoices.map((inv, idx) => (
                       <tr key={inv.id || idx} className={isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'}>
                         <td className="py-3 px-3 text-center text-neutral-400">{idx + 1}</td>
@@ -389,11 +385,10 @@ export default function LaporanAllInOnePage() {
                         <td className="py-3 px-3 text-right font-medium">{formatVolume(inv.volume || 0)}</td>
                         <td className="py-3 px-3 text-right font-bold text-[#FF7043] whitespace-nowrap">{formatCurrency(inv.amount || 0)}</td>
                         <td className="py-3 px-3 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            inv.statusBayar === 'Lunas'
-                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                              : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${inv.statusBayar === 'Lunas'
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                            }`}>
                             {inv.statusBayar === 'Lunas'
                               ? (language === 'en' ? 'Paid' : 'Lunas')
                               : (language === 'en' ? 'Unpaid' : (inv.statusBayar || 'Belum Lunas'))}
@@ -422,9 +417,8 @@ export default function LaporanAllInOnePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${
-                      isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
-                    }`}>
+                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}>
                       <th className="py-3 px-3 w-10 text-center">No</th>
                       <th className="py-3 px-3">{language === 'en' ? 'RO Date' : 'Tanggal RO'}</th>
                       <th className="py-3 px-3">{language === 'en' ? 'RO No.' : 'No. RO'}</th>
@@ -436,9 +430,8 @@ export default function LaporanAllInOnePage() {
                       <th className="py-3 px-3 text-center">{language === 'en' ? 'Approval Status' : 'Status Persetujuan'}</th>
                     </tr>
                   </thead>
-                  <tbody className={`divide-y font-mono ${
-                    isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
-                  }`}>
+                  <tbody className={`divide-y font-mono ${isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
+                    }`}>
                     {filteredPreOrders.map((po, idx) => (
                       <tr key={po.id || idx} className={isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'}>
                         <td className="py-3 px-3 text-center text-neutral-400">{idx + 1}</td>
@@ -450,18 +443,17 @@ export default function LaporanAllInOnePage() {
                         <td className="py-3 px-3 text-right font-bold whitespace-nowrap">{formatVolume(po.totalOrder || 0)}</td>
                         <td className="py-3 px-3 text-right text-neutral-300 whitespace-nowrap">{formatCurrency(po.hargaJual || 0)}</td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            po.status === 'APPROVED'
-                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                              : po.status === 'MENUNGGU_APPROVAL' || po.status === 'PENDING'
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${po.status === 'APPROVED'
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : po.status === 'MENUNGGU_APPROVAL' || po.status === 'PENDING'
                               ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
                               : 'bg-neutral-500/15 text-neutral-400 border-neutral-500/30'
-                          }`}>
+                            }`}>
                             {po.status === 'APPROVED'
                               ? (language === 'en' ? 'APPROVED' : 'DISETUJUI')
                               : (po.status === 'MENUNGGU_APPROVAL' || po.status === 'PENDING')
-                              ? (language === 'en' ? 'PENDING APPROVAL' : 'MENUNGGU PERSETUJUAN')
-                              : (po.status || 'APPROVED')}
+                                ? (language === 'en' ? 'PENDING APPROVAL' : 'MENUNGGU PERSETUJUAN')
+                                : (po.status || 'APPROVED')}
                           </span>
                         </td>
                       </tr>
@@ -487,9 +479,8 @@ export default function LaporanAllInOnePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${
-                      isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
-                    }`}>
+                    <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}>
                       <th className="py-3 px-3 w-10 text-center">No</th>
                       <th className="py-3 px-3">{language === 'en' ? 'Date' : 'Tanggal'}</th>
                       <th className="py-3 px-3">{language === 'en' ? 'BKK No.' : 'No. BKK'}</th>
@@ -500,9 +491,8 @@ export default function LaporanAllInOnePage() {
                       <th className="py-3 px-3 text-center">{language === 'en' ? 'Payment Status' : 'Status Bayar'}</th>
                     </tr>
                   </thead>
-                  <tbody className={`divide-y font-mono ${
-                    isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
-                  }`}>
+                  <tbody className={`divide-y font-mono ${isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
+                    }`}>
                     {filteredBkk.map((b, idx) => (
                       <tr key={b.id || idx} className={isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'}>
                         <td className="py-3 px-3 text-center text-neutral-400">{idx + 1}</td>
@@ -513,11 +503,10 @@ export default function LaporanAllInOnePage() {
                         <td className="py-3 px-3 text-right font-medium">{formatVolume(b.kubikasi || b.volume || 0)}</td>
                         <td className="py-3 px-3 text-right font-bold text-[#FF7043] whitespace-nowrap">{formatCurrency(b.amount || 0)}</td>
                         <td className="py-3 px-3 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            b.statusBayar === 'Lunas'
-                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                              : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${b.statusBayar === 'Lunas'
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                            }`}>
                             {b.statusBayar === 'Lunas'
                               ? (language === 'en' ? 'Paid' : 'Lunas')
                               : (language === 'en' ? 'Unpaid' : (b.statusBayar || 'Belum Dibayar'))}

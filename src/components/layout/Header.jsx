@@ -2,10 +2,12 @@ import { useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../utils/constants';
+import NotificationCenter from './NotificationCenter';
 
 export default function Header() {
   const navigate = useNavigate();
-  const { toggleMobileSidebar, isDark } = useApp();
+  const { toggleMobileSidebar, isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   return (
     <header className={`border-b shadow-xs relative z-20 select-none shrink-0 transition-colors lg:hidden ${
@@ -24,7 +26,7 @@ export default function Header() {
               className={`p-1.5 rounded transition-colors focus-visible:ring-2 focus-visible:ring-[#F4511E] cursor-pointer ${
                 isDark ? 'bg-black/25 hover:bg-black/40 text-neutral-200' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
-              aria-label="Buka Menu Navigasi"
+              aria-label={tr('Buka Menu Navigasi', 'Open Navigation Menu')}
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -44,6 +46,7 @@ export default function Header() {
             </div>
           </div>
 
+          <NotificationCenter compact />
         </div>
       </div>
     </header>

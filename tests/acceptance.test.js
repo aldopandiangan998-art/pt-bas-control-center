@@ -21,6 +21,12 @@ import { calcKubikasiX100, calcLineAmount, calcTaxAmount, getWibDate } from '../
 import { nextSequenceNumber } from '../server/services/numberingService.js';
 import { autoLockOpenJurnals } from '../server/services/jurnalService.js';
 import { getMsUntilNext2359Wib, startAutoLockScheduler } from '../server/services/scheduler.js';
+import {
+  classifyExpiryTier,
+  resolveRoDueDate,
+  getUserNotifications,
+  getCalendarData,
+} from '../server/services/activityCalendarService.js';
 
 function invokeApp(app, { method = 'GET', url = '/', token = null, body = null, headers = {} } = {}) {
   return new Promise((resolve) => {
@@ -96,6 +102,7 @@ function createTempHarness() {
   });
 
   return {
+    app,
     tmpDir,
     dbPath,
     db,
@@ -1605,6 +1612,379 @@ test('Allow GIs after RO target volume is fulfilled (SELESAI RO) and calculate B
     assert.equal(bkkRes.data.bkk.subDetail, 'Pembayaran material tambahan 65 m3');
     assert.equal(bkkRes.data.invoice.totalDpp, 4550000); // 65 * 70,000
   } finally {
+    await h.close();
+  }
+});
+
+test('Expiry tier classification (H-7, H-3, H-1, H-0, EXPIRED) & RO TOP due date resolver', () => {
+  assert.equal(classifyExpiryTier('2026-12-09', '2026-12-10').tier, 'EXPIRED');
+  assert.equal(classifyExpiryTier('2026-12-10', '2026-12-10').tier, 'H-0');
+  assert.equal(classifyExpiryTier('2026-12-11', '2026-12-10').tier, 'H-1');
+  assert.equal(classifyExpiryTier('2026-12-13', '2026-12-10').tier, 'H-3');
+  assert.equal(classifyExpiryTier('2026-12-17', '2026-12-10').tier, 'H-7');
+  assert.equal(classifyExpiryTier('2026-12-25', '2026-12-10').tier, 'SCHEDULED');
+
+  // Explicit YYYY-MM-DD TOP & relative "30 Hari" fallback
+  assert.equal(resolveRoDueDate('2026-12-20', '2026-12-01'), '2026-12-20');
+  assert.equal(resolveRoDueDate('30 Hari', '2026-11-01'), '2026-12-01');
+});
+
+test('Per-user Notifications (Admin & Multi-SuperAdmin) + Activity & Expiry Calendar scoping without DB notifications table', async () => {
+  const h = createTempHarness();
+  try {
+    const tables = h.db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name = 'notifications'")
+      .all();
+    assert.equal(tables.length, 0, 'notifications DB table must NOT exist');
+
+    const sa1 = await h.login('superadmin@ptbas.co.id', 'superadmin123');
+    const adm1 = await h.login('admin@ptbas.co.id', 'admin123');
+
+    // Create a second SuperAdmin + a second Admin directly in users table to verify multi-user targeting
+    const sa2Id = 'usr-sa-2';
+    const adm2Id = 'usr-adm-2';
+    h.db
+      .prepare("INSERT INTO users (id, name, email, password, role, aktif, status) VALUES (?, ?, ?, ?, ?, 1, 'APPROVED')")
+      .run(sa2Id, 'Super Admin Dua', 'sa2@ptbas.co.id', 'hash', 'SUPERADMIN');
+    h.db
+      .prepare("INSERT INTO users (id, name, email, password, role, aktif, status) VALUES (?, ?, ?, ?, ?, 1, 'APPROVED')")
+      .run(adm2Id, 'Admin Dua', 'adm2@ptbas.co.id', 'hash', 'ADMIN');
+
+    await h.req('/api/master/suppliers/1/materials', {
+      method: 'POST',
+      token: sa1.token,
+      body: { items: [{ materialId: 'mat-8', hargaBeliDefault: 50000 }], replaceFull: false },
+    });
+
+    const todayWib = getWibDate();
+    const addDays = (ymd, delta) => {
+      const [y, m, d] = ymd.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + delta));
+      return dt.toISOString().slice(0, 10);
+    };
+
+    // 1. Admin 1 creates RO expiring in H-3 (pending approval first, then approved), and RO2 left pending approval
+    const ro1Res = await h.req('/api/pre-orders', {
+      method: 'POST',
+      token: adm1.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: todayWib,
+        tanggalMulaiKontrak: todayWib,
+        top: addDays(todayWib, 3),
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 20, hargaBeli: 50000, hargaJual: 70000 }],
+      },
+    });
+    assert.equal(ro1Res.status, 201);
+    const ro1Id = ro1Res.data.data.id;
+
+    // Approve RO1 so Admin 1 gets approval update + H-3 deadline
+    await h.req(`/api/pre-orders/${ro1Id}/approve`, { method: 'PATCH', token: sa1.token });
+
+    // Admin 2 has a separate pending RO seeded directly (owned by adm2Id)
+    const ro2Res = await h.req('/api/pre-orders', {
+      method: 'POST',
+      token: adm1.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: todayWib,
+        tanggalMulaiKontrak: todayWib,
+        top: addDays(todayWib, 1),
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 15, hargaBeli: 50000, hargaJual: 70000 }],
+      },
+    });
+    const ro2Id = ro2Res.data.data.id;
+    h.db.prepare('UPDATE ro SET createdById = ?, createdBy = ? WHERE id = ?').run(adm2Id, 'Admin Dua', ro2Id);
+
+    // 2. Rejected RO (terminal state) must NOT produce expiry warning
+    const ro3Res = await h.req('/api/pre-orders', {
+      method: 'POST',
+      token: adm1.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: addDays(todayWib, -10),
+        tanggalMulaiKontrak: addDays(todayWib, -10),
+        top: addDays(todayWib, -2),
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 10, hargaBeli: 50000, hargaJual: 70000 }],
+      },
+    });
+    const ro3Id = ro3Res.data.data.id;
+    await h.req(`/api/pre-orders/${ro3Id}/reject`, {
+      method: 'PATCH',
+      token: sa1.token,
+      body: { reason: 'Dokumen dibatalkan' },
+    });
+
+    // Check API endpoints directly
+    const saNotifsRes = await h.req('/api/notifications', { token: sa1.token });
+    assert.equal(saNotifsRes.status, 200);
+    assert.equal(saNotifsRes.data.success, true);
+
+    const admNotifsRes = await h.req('/api/notifications', { token: adm1.token });
+    assert.equal(admNotifsRes.status, 200);
+    assert.equal(admNotifsRes.data.success, true);
+
+    // Second SuperAdmin must independently receive the pending approval queue + H-1 expiry alert for RO2, NOT rejected RO3
+    const sa2Notifs = getUserNotifications(h.db, { id: sa2Id, name: 'Super Admin Dua', role: 'SUPERADMIN' }, { todayWib });
+    assert.ok(sa2Notifs.some((n) => n.module === 'RO' && String(n.entityId) === String(ro2Id)), 'Second SuperAdmin should receive pending RO notification');
+    assert.ok(sa2Notifs.some((n) => n.category === 'EXPIRY' && String(n.entityId) === String(ro2Id) && n.tier === 'H-1'), 'Urgent H-1 deadline appears in Bell');
+    assert.ok(!sa2Notifs.some((n) => n.category === 'EXPIRY' && String(n.entityId) === String(ro3Id)), 'Rejected RO must NOT produce expiry warning');
+
+    // Tiered separation: H-3 stays out of Bell Notifications (handled in Calendar + calendarBadge), NOT Admin 2 queue
+    const adm1Notifs = admNotifsRes.data.data;
+    assert.ok(!adm1Notifs.some((n) => n.category === 'EXPIRY' && String(n.entityId) === String(ro1Id) && n.tier === 'H-3'), 'H-3 should NOT clutter Bell notifications');
+    assert.ok(admNotifsRes.data.calendarBadge.totalActiveDeadlines >= 1, 'Calendar badge counts active user deadlines including H-3');
+    assert.ok(!adm1Notifs.some((n) => n.category === 'APPROVAL_QUEUE' && String(n.entityId) === String(ro2Id)));
+
+    // Calendar endpoint strictly scoped to the signed-in user (no team toggle)
+    const admCalRes = await h.req('/api/calendar?scope=team', { token: adm1.token });
+    assert.equal(admCalRes.status, 200);
+    assert.equal(admCalRes.data.data.scope, 'mine', 'Calendar must stay scoped strictly to user');
+    assert.ok(admCalRes.data.data.deadlines.some((d) => String(d.entityId) === String(ro1Id) && d.tier === 'H-3'));
+    assert.ok(!admCalRes.data.data.deadlines.some((d) => String(d.entityId) === String(ro2Id)), 'Admin 1 must NOT see Admin 2 RO deadlines');
+    assert.ok(!admCalRes.data.data.deadlines.some((d) => String(d.entityId) === String(ro3Id)), 'Rejected RO excluded from deadlines');
+
+    const saUserCal = getCalendarData(h.db, { id: sa2Id, name: 'Super Admin Dua', role: 'SUPERADMIN' }, { scope: 'team', todayWib });
+    assert.equal(saUserCal.scope, 'mine');
+    assert.ok(saUserCal.activities.some((a) => String(a.entityId) === String(ro2Id)), 'SuperAdmin sees pending approvals awaiting action');
+    assert.ok(!saUserCal.activities.some((a) => a.id === `ACT:RO_CREATE:${ro1Id}`), 'SuperAdmin does NOT see unrelated Admin 1 historical RO creation');
+  } finally {
+    await h.close();
+  }
+});
+
+test('Calendar GI creation, Jurnal LOCK detail entry, and Jurnal UNLOCK detail removal', async () => {
+  const h = createTempHarness();
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'superadmin123');
+    const adm = await h.login('admin@ptbas.co.id', 'admin123');
+
+    await h.req('/api/master/suppliers/1/materials', {
+      method: 'POST',
+      token: sa.token,
+      body: { items: [{ materialId: 'mat-8', hargaBeliDefault: 50000 }], replaceFull: false },
+    });
+
+    const todayWib = getWibDate();
+    const roRes = await h.req('/api/pre-orders', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: todayWib,
+        tanggalMulaiKontrak: todayWib,
+        top: todayWib,
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 50, hargaBeli: 50000, hargaJual: 70000 }],
+      },
+    });
+    assert.equal(roRes.status, 201);
+    const roId = roRes.data.data.id;
+    await h.req(`/api/pre-orders/${roId}/approve`, { method: 'PATCH', token: sa.token });
+
+    // 1. Create Surat Jalan (GI) -> GI creation immediately appears in calendar, locked journal summary does NOT yet exist
+    const giRes = await h.req('/api/surat-jalan', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        preOrderId: roId,
+        materialId: 'mat-8',
+        tanggalJadwal: todayWib,
+        waktu: '08:00',
+        nopol: 'L 7711 BAS',
+        panjangCm: 650,
+        lebarCm: 250,
+        tinggiCm: 200,
+      },
+    });
+    assert.equal(giRes.status, 201);
+    const giId = giRes.data.data.id;
+    const jurnalId = giRes.data.data.jurnalId;
+
+    const calAfterGi = await h.req('/api/calendar', { token: adm.token });
+    assert.equal(calAfterGi.status, 200);
+    const giEntryOpen = calAfterGi.data.data.activities.find((a) => a.id === `ACT:GI_CREATE:${giId}`);
+    assert.ok(giEntryOpen, 'GI creation must appear on calendar right after creation');
+    assert.equal(giEntryOpen.date, todayWib);
+    assert.match(giEntryOpen.titleId, /Pembuatan Surat Jalan/);
+    assert.ok(
+      !calAfterGi.data.data.activities.some((a) => a.id === `ACT:JURNAL_LOCKED:${jurnalId}`),
+      'Locked Jurnal details must NOT appear while Jurnal is OPEN'
+    );
+
+    // 2. Lock Jurnal -> Locked Jurnal/GI summary details enter calendar
+    const lockRes = await h.req(`/api/jurnal-gi/${jurnalId}/lock`, { method: 'PUT', token: adm.token });
+    assert.equal(lockRes.status, 200);
+
+    const calAfterLock = await h.req('/api/calendar', { token: adm.token });
+    const jurnalLockedEntry = calAfterLock.data.data.activities.find((a) => a.id === `ACT:JURNAL_LOCKED:${jurnalId}`);
+    const giEntryLocked = calAfterLock.data.data.activities.find((a) => a.id === `ACT:GI_CREATE:${giId}`);
+    assert.ok(jurnalLockedEntry, 'Locked Jurnal/Surat Jalan details must enter calendar after lock');
+    assert.match(jurnalLockedEntry.descId, /32\.5 m³/);
+    assert.match(giEntryLocked.titleId, /Surat Jalan Terkunci/);
+
+    // 3. Unlock Jurnal -> Locked Jurnal/GI summary details are REMOVED from calendar, GI reverts to open creation status
+    const unlockRes = await h.req(`/api/jurnal-gi/${jurnalId}/unlock`, {
+      method: 'PUT',
+      token: sa.token,
+      body: { reason: 'Revisi volume muatan lapangan' },
+    });
+    assert.equal(unlockRes.status, 200);
+
+    const calAfterUnlock = await h.req('/api/calendar', { token: adm.token });
+    assert.ok(
+      !calAfterUnlock.data.data.activities.some((a) => a.id === `ACT:JURNAL_LOCKED:${jurnalId}`),
+      'Locked Jurnal details must be removed from calendar when unlocked'
+    );
+    const giEntryAfterUnlock = calAfterUnlock.data.data.activities.find((a) => a.id === `ACT:GI_CREATE:${giId}`);
+    assert.ok(giEntryAfterUnlock, 'GI creation entry still remains on calendar');
+    assert.match(giEntryAfterUnlock.titleId, /Pembuatan Surat Jalan/);
+
+    // 4. Verify Admin & SuperAdmin Bell Notifications cover all user-related workflow & audit events (GI, Jurnal lock/unlock, Account)
+    const admNotifs = await h.req('/api/notifications', { token: adm.token });
+    assert.equal(admNotifs.status, 200);
+    assert.ok(
+      admNotifs.data.data.some((n) => n.module === 'GI' && String(n.entityId) === String(giId)),
+      'Admin should receive GI creation notification for their GI'
+    );
+    assert.ok(
+      admNotifs.data.data.some((n) => n.module === 'JURNAL' && String(n.entityId) === String(jurnalId) && /Dibuka Kuncinya/.test(n.titleId)),
+      'Admin should receive Journal unlock notification on their RO/GI'
+    );
+    assert.ok(
+      admNotifs.data.data.some((n) => n.module === 'USER' && n.category === 'ACCOUNT'),
+      'User should receive their own account verified notification'
+    );
+
+    const saNotifs = await h.req('/api/notifications', { token: sa.token });
+    assert.equal(saNotifs.status, 200);
+    assert.ok(
+      saNotifs.data.data.some((n) => n.module === 'GI' && String(n.entityId) === String(giId)),
+      'SuperAdmin should receive GI activity oversight notification'
+    );
+
+    // 5. Verify newest notification is strictly sorted FIRST at index 0 even when EXPIRED alerts exist
+    const topNotif = saNotifs.data.data[0];
+    assert.ok(topNotif, 'Expected top notification');
+    assert.notEqual(topNotif.category, 'EXPIRY', 'Newest timed notification must appear above midnight EXPIRED alerts');
+  } finally {
+    await h.close();
+  }
+});
+
+test('Realtime SSE /api/notifications/stream pushes newest notification first immediately on mutation', async () => {
+  const h = createTempHarness();
+  let reqSocket = null;
+  let resSocket = null;
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'superadmin123');
+    const adm = await h.login('admin@ptbas.co.id', 'admin123');
+
+    await h.req('/api/master/suppliers/1/materials', {
+      method: 'POST',
+      token: sa.token,
+      body: { items: [{ materialId: 'mat-8', hargaBeliDefault: 50000 }], replaceFull: false },
+    });
+
+    reqSocket = new PassThrough();
+    reqSocket.remoteAddress = '127.0.0.1';
+    const req = new http.IncomingMessage(reqSocket);
+    req.method = 'GET';
+    req.url = '/api/notifications/stream';
+    req.headers = { host: 'localhost', authorization: `Bearer ${sa.token}` };
+    req.push(null);
+
+    resSocket = new PassThrough();
+    resSocket.on('error', () => {});
+    const res = new http.ServerResponse(req);
+    res.assignSocket(resSocket);
+
+    let sseBuffer = '';
+    const events = [];
+    let nextWaiter = null;
+
+    const origWrite = res.write.bind(res);
+    res.write = (chunk, encoding, cb) => {
+      if (chunk) {
+        sseBuffer += (Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk)).replace(/\r\n/g, '\n');
+        let idx;
+        while ((idx = sseBuffer.indexOf('\n\n')) !== -1) {
+          const frame = sseBuffer.slice(0, idx);
+          sseBuffer = sseBuffer.slice(idx + 2);
+          const dataLine = frame.split('\n').find((l) => l.startsWith('data:'));
+          if (dataLine) {
+            events.push(JSON.parse(dataLine.slice(5).trim()));
+            if (nextWaiter) {
+              const resolve = nextWaiter;
+              nextWaiter = null;
+              resolve(events.shift());
+            }
+          }
+        }
+      }
+      return origWrite('', encoding, cb);
+    };
+
+    const waitNextEvent = () => {
+      if (events.length > 0) return Promise.resolve(events.shift());
+      return new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('Timed out waiting for SSE notification push')), 3000);
+        nextWaiter = (val) => {
+          clearTimeout(t);
+          resolve(val);
+        };
+      });
+    };
+
+    h.app(req, res);
+
+    // 1. Initial SSE snapshot
+    const initEvt = await waitNextEvent();
+    assert.equal(initEvt.success, true);
+
+    // 2. Mutation by Admin immediately triggers pushed SSE update to SuperAdmin with newest item on top
+    const todayWib = getWibDate();
+    const createRo = await h.req('/api/pre-orders', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: todayWib,
+        tanggalMulaiKontrak: todayWib,
+        top: todayWib,
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 25, hargaBeli: 50000, hargaJual: 70000 }],
+      },
+    });
+    assert.equal(createRo.status, 201);
+    const newRoId = String(createRo.data.data.id);
+
+    const pushEvt = await waitNextEvent();
+    assert.equal(pushEvt.success, true);
+    assert.ok(pushEvt.data.length > 0);
+    assert.equal(String(pushEvt.data[0].entityId), newRoId, 'Brand-new RO notification must be at top (index 0)');
+    assert.equal(pushEvt.data[0].module, 'RO');
+  } finally {
+    if (resSocket) resSocket.destroy();
+    if (reqSocket) reqSocket.destroy();
     await h.close();
   }
 });

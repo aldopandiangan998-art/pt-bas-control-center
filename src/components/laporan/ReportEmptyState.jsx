@@ -2,11 +2,14 @@ import { FileSearch, RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function ReportEmptyState({
-  title = 'Tidak ada data untuk filter yang dipilih',
-  message = 'Silakan sesuaikan kembali rentang tanggal atau kriteria filter yang Anda gunakan.',
+  title,
+  message,
   onReset,
 }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
+  const resolvedTitle = title ?? tr('Tidak ada data untuk filter yang dipilih', 'No data found for the selected filter');
+  const resolvedMessage = message ?? tr('Silakan sesuaikan kembali rentang tanggal atau kriteria filter yang Anda gunakan.', 'Please adjust the date range or filter criteria you are using.');
 
   return (
     <div className={`p-10 text-center rounded-2xl border flex flex-col items-center justify-center space-y-3 ${
@@ -19,10 +22,10 @@ export default function ReportEmptyState({
       </div>
       <div>
         <h4 className={`text-sm font-bold ${isDark ? 'text-neutral-200' : 'text-slate-800'}`}>
-          {title}
+          {resolvedTitle}
         </h4>
         <p className="text-xs mt-1 max-w-sm mx-auto">
-          {message}
+          {resolvedMessage}
         </p>
       </div>
       {onReset && (
@@ -36,7 +39,7 @@ export default function ReportEmptyState({
           }`}
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reset Filter</span>
+          <span>{tr('Reset Filter', 'Reset Filter')}</span>
         </button>
       )}
     </div>

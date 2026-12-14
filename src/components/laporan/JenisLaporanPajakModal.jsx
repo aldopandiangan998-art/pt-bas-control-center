@@ -4,7 +4,8 @@ import { X, Receipt, Banknote, ChevronRight, FileText } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // Handle ESC key to close
   useEffect(() => {
@@ -65,7 +66,7 @@ export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
                   isDark ? 'text-white' : 'text-slate-900'
                 }`}
               >
-                Jenis Laporan Pajak
+                {tr('Jenis Laporan Pajak', 'Tax Report Type')}
               </h3>
 
               <button
@@ -76,7 +77,7 @@ export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
                     ? 'text-neutral-400 hover:text-white hover:bg-white/10'
                     : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
                 }`}
-                title="Tutup dialog"
+                title={tr('Tutup dialog', 'Close dialog')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -104,10 +105,10 @@ export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
                         isDark ? 'text-white group-hover:text-[#FF7043]' : 'text-slate-900 group-hover:text-[#F4511E]'
                       }`}
                     >
-                      Pajak Pertambahan Nilai (PPN)
+                      {tr('Pajak Pertambahan Nilai (PPN)', 'Value Added Tax (VAT / PPN)')}
                     </div>
                     <div className={`text-[11px] mt-0.5 truncate ${isDark ? 'text-neutral-300' : 'text-slate-500'}`}>
-                      Faktur pajak keluaran PPN 11% penjualan material customer
+                      {tr('Faktur pajak keluaran PPN 11% penjualan material customer', 'Output tax invoice 11% VAT on customer material sales')}
                     </div>
                   </div>
                 </div>
@@ -150,10 +151,10 @@ export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
                         isDark ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-amber-700'
                       }`}
                     >
-                      Pajak Penghasilan Pasal 21 (PPh 21)
+                      {tr('Pajak Penghasilan Pasal 21 (PPh 21)', 'Income Tax Article 21 (PPh 21)')}
                     </div>
                     <div className={`text-[11px] mt-0.5 truncate ${isDark ? 'text-neutral-300' : 'text-slate-500'}`}>
-                      Potongan PPh 21 (2.5% - 5.0%) upah driver & tenaga kerja lepas BKK
+                      {tr('Potongan PPh 21 (2.5% - 5.0%) upah driver & tenaga kerja lepas BKK', 'PPh 21 withholding (2.5% - 5.0%) on driver & casual labor BKK wages')}
                     </div>
                   </div>
                 </div>
@@ -196,10 +197,10 @@ export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
                         isDark ? 'text-white group-hover:text-emerald-400' : 'text-slate-900 group-hover:text-emerald-700'
                       }`}
                     >
-                      Pajak Penghasilan Pasal 23 (PPh 23)
+                      {tr('Pajak Penghasilan Pasal 23 (PPh 23)', 'Income Tax Article 23 (PPh 23)')}
                     </div>
                     <div className={`text-[11px] mt-0.5 truncate ${isDark ? 'text-neutral-300' : 'text-slate-500'}`}>
-                      Potongan PPh 23 (2.0% - 2.65%) kas keluar BKK vendor
+                      {tr('Potongan PPh 23 (2.0% - 2.65%) kas keluar BKK vendor', 'PPh 23 withholding (2.0% - 2.65%) on vendor BKK cash out')}
                     </div>
                   </div>
                 </div>
@@ -242,10 +243,10 @@ export default function JenisLaporanPajakModal({ isOpen, onClose, onSelect }) {
                         isDark ? 'text-white group-hover:text-[#FF7043]' : 'text-slate-900 group-hover:text-[#F4511E]'
                       }`}
                     >
-                      Laporan All-In-One
+                      {tr('Laporan All-In-One', 'All-In-One Report')}
                     </div>
                     <div className={`text-[11px] mt-0.5 truncate ${isDark ? 'text-neutral-300' : 'text-slate-500'}`}>
-                      Kompilasi lengkap transaksi Surat Jalan, Rekapan, dan Tagihan per Pelanggan
+                      {tr('Kompilasi lengkap transaksi Surat Jalan, Rekapan, dan Tagihan per Pelanggan', 'Complete compilation of Delivery Orders, Recaps, and Invoices per Customer')}
                     </div>
                   </div>
                 </div>

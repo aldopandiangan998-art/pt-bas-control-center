@@ -12,6 +12,7 @@ import ResetPasswordPage from './pages/Auth/ResetPasswordPage';
 
 // Module Pages
 import DashboardPage from './pages/Dashboard/DashboardPage';
+import CalendarPage from './pages/Calendar/CalendarPage';
 import PreOrderPage from './pages/PreOrder/PreOrderPage';
 import ApprovalRoPage from './pages/Approval/ApprovalRoPage';
 import ApprovalBkkPage from './pages/Approval/ApprovalBkkPage';
@@ -113,6 +114,7 @@ export default function App() {
                   }
                 >
                   <Route index element={<DashboardPage />} />
+                  <Route path="kalender" element={<CalendarPage />} />
                   <Route path="pre-orders" element={<PreOrderPage />} />
                   <Route
                     path="approval-ro"
@@ -249,14 +251,7 @@ export default function App() {
                       </SuperAdminOnlyRoute>
                     }
                   />
-                  <Route
-                    path="pengaturan"
-                    element={
-                      <SuperAdminOnlyRoute>
-                        <SettingsPage />
-                      </SuperAdminOnlyRoute>
-                    }
-                  />
+                  <Route path="pengaturan" element={<SettingsPage />} />
                   <Route path="profile" element={<ProfilePage />} />
                   <Route path="profil" element={<ProfilePage />} />
                   <Route path="*" element={<NotFoundPage />} />

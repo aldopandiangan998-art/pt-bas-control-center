@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
+import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { Modal, Button, Badge } from '../../components/ui';
 
@@ -46,6 +47,8 @@ export default function BkkDetailWorkflowModal({
     deleteBkk,
   } = useData();
   const { addToast } = useToast();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // Navigation tab state - defaults to financial details overview
   const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'document' | 'history' | 'audit'
@@ -64,6 +67,7 @@ export default function BkkDetailWorkflowModal({
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [verificationRejectReason, setVerificationRejectReason] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
+  const [confirmVerifyModalOpen, setConfirmVerifyModalOpen] = useState(false);
 
   // Track the BKK ID to initialize modal state strictly ONCE per item opening
   const lastOpenedIdRef = useRef(null);
@@ -80,9 +84,11 @@ export default function BkkDetailWorkflowModal({
         setUploadNotes('');
         setShowRejectBox(false);
         setVerificationRejectReason('');
+        setConfirmVerifyModalOpen(false);
       }
     } else if (!isOpen) {
       lastOpenedIdRef.current = null;
+      setConfirmVerifyModalOpen(false);
     }
   }, [isOpen, bkkItem?.id, initialTab]);
 
@@ -160,7 +166,7 @@ export default function BkkDetailWorkflowModal({
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {
-      addToast('Ukuran berkas melebihi batas 25MB.', 'error');
+      addToast(tr('Ukuran berkas melebihi batas 25MB.', 'File size exceeds 25MB limit.'), 'error');
       return;
     }
 
@@ -170,7 +176,7 @@ export default function BkkDetailWorkflowModal({
       /\.(png|jpe?g)$/i.test(file.name);
 
     if (!isPdf && !isImage) {
-      addToast('Format berkas harus PDF, PNG, atau JPG.', 'error');
+      addToast(tr('Format berkas harus PDF, PNG, atau JPG.', 'File format must be PDF, PNG, or JPG.'), 'error');
       return;
     }
 
@@ -185,7 +191,7 @@ export default function BkkDetailWorkflowModal({
   // Upload Document & optionally submit directly
   const handleUploadAndSubmit = async (autoSubmit = true) => {
     if (!selectedFile) {
-      addToast('Pilih berkas fisik bertanda tangan terlebih dahulu.', 'error');
+      addToast(tr('Pilih berkas fisik bertanda tangan terlebih dahulu.', 'Please select a signed physical document first.'), 'error');
       return;
     }
 
@@ -199,7 +205,7 @@ export default function BkkDetailWorkflowModal({
       }
 
       if (!base64) {
-        throw new Error('Gagal membaca isi berkas dokumen.');
+        throw new Error(tr('Gagal membaca isi berkas dokumen.', 'Failed to read document file contents.'));
       }
 
       const fileType =
@@ -217,7 +223,7 @@ export default function BkkDetailWorkflowModal({
       });
 
       if (!uploadRes?.success) {
-        throw new Error(uploadRes?.message || 'Gagal mengunggah dokumen.');
+        throw new Error(uploadRes?.message || tr('Gagal mengunggah dokumen.', 'Failed to upload document.'));
       }
 
       if (autoSubmit) {
@@ -226,10 +232,10 @@ export default function BkkDetailWorkflowModal({
           uploadRes.data?.id || uploadRes.document?.id
         );
         if (submitRes?.success) {
-          addToast('Dokumen fisik berhasil diunggah & diajukan ke Superadmin!', 'success');
+          addToast(tr('Dokumen fisik berhasil diunggah & diajukan ke Superadmin!', 'Physical document uploaded & submitted to Superadmin!'), 'success');
         }
       } else {
-        addToast('Dokumen berhasil disimpan sebagai draf.', 'success');
+        addToast(tr('Dokumen berhasil disimpan sebagai draf.', 'Document saved as draft.'), 'success');
       }
 
       setSelectedFile(null);
@@ -238,7 +244,7 @@ export default function BkkDetailWorkflowModal({
       await loadData();
       if (onBkkUpdated) onBkkUpdated();
     } catch (err) {
-      addToast(err.message || 'Terjadi kesalahan saat mengunggah dokumen.', 'error');
+      addToast(err.message || tr('Terjadi kesalahan saat mengunggah dokumen.', 'An error occurred while uploading the document.'), 'error');
     } finally {
       setIsUploading(false);
     }
@@ -251,7 +257,8 @@ export default function BkkDetailWorkflowModal({
       const verifier = `${currentUser?.name || 'David Rusiah'} (Super Admin / Direktur)`;
       const res = await approveBkkVerification(bkkItem.id, { verifier });
       if (res?.success) {
-        addToast('Verifikasi fisik disetujui! Status BKK resmi menjadi LUNAS.', 'success');
+        setConfirmVerifyModalOpen(false);
+        addToast(tr('Verifikasi fisik disetujui! Status Bukti Kas Keluar resmi menjadi LUNAS.', 'Physical verification approved! Cash Out status is now officially PAID.'), 'success');
         await loadData();
         if (onBkkUpdated) onBkkUpdated();
       }
@@ -263,7 +270,7 @@ export default function BkkDetailWorkflowModal({
   // Superadmin: Reject Document Verification (Stage 5-B -> Stage 4 Revision)
   const handleRejectVerification = async () => {
     if (!verificationRejectReason.trim()) {
-      addToast('Alasan penolakan / revisi dokumen wajib diisi.', 'error');
+      addToast(tr('Alasan penolakan / revisi dokumen wajib diisi.', 'Rejection / document revision reason is required.'), 'error');
       return;
     }
 
@@ -275,7 +282,7 @@ export default function BkkDetailWorkflowModal({
         { reason: verificationRejectReason.trim(), verifier }
       );
       if (res?.success) {
-        addToast('Dokumen fisik ditolak. Status BKK menjadi Perlu Revisi.', 'info');
+        addToast(tr('Dokumen fisik ditolak. Status Bukti Kas Keluar menjadi Perlu Revisi.', 'Physical document rejected. Cash Out status changed to Revision Required.'), 'info');
         setShowRejectBox(false);
         setVerificationRejectReason('');
         await loadData();
@@ -287,10 +294,11 @@ export default function BkkDetailWorkflowModal({
   };
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Alur Lengkap & Berkas Bukti Kas Keluar (BKK)"
+      title={tr('Alur Lengkap & Berkas Bukti Kas Keluar', 'Complete Workflow & Cash Out Files')}
       subtitle={`${bkkItem.kodeTransaksi || bkkItem.id} • ${bkkItem.nomorRO || '-'}`}
       maxWidth="max-w-4xl"
     >
@@ -301,22 +309,22 @@ export default function BkkDetailWorkflowModal({
         <div className="bg-[#14171A] border border-[#24282E] rounded-2xl p-4">
           <div className="text-[11px] font-mono text-neutral-400 mb-3 flex items-center justify-between">
             <span className="font-bold uppercase tracking-wider text-neutral-300">
-              Alur Bisnis Kas Keluar (BKK) PT BAS
+              {tr('Alur Bisnis Bukti Kas Keluar PT BAS', 'PT BAS Cash Out Business Workflow')}
             </span>
             <span className="text-[#F4511E] font-bold">
               {isPaid
-                ? 'Tahap 6/6: LUNAS'
+                ? tr('Tahap 6/6: LUNAS', 'Stage 6/6: PAID')
                 : isPendingVerification
-                ? 'Tahap 5/6: Menunggu Verifikasi'
+                ? tr('Tahap 5/6: Menunggu Verifikasi', 'Stage 5/6: Awaiting Verification')
                 : isRevisionRequired
-                ? 'Tahap 4/6: Perlu Revisi TTD'
+                ? tr('Tahap 4/6: Perlu Revisi TTD', 'Stage 4/6: Signature Revision Required')
                 : isApproved
                 ? documents.length > 0
-                  ? 'Tahap 4/6: Siap Diajukan'
-                  : 'Tahap 3/6: Cetak & TTD Fisik'
+                  ? tr('Tahap 4/6: Siap Diajukan', 'Stage 4/6: Ready to Submit')
+                  : tr('Tahap 3/6: Cetak & TTD Fisik', 'Stage 3/6: Print & Physical Sign')
                 : isRejected
-                ? 'Pengajuan Ditolak'
-                : 'Tahap 1/6: Menunggu Approval'}
+                ? tr('Pengajuan Ditolak', 'Submission Rejected')
+                : tr('Tahap 1/6: Menunggu Approval', 'Stage 1/6: Awaiting Approval')}
             </span>
           </div>
 
@@ -333,10 +341,10 @@ export default function BkkDetailWorkflowModal({
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
                 <CheckCircle2 className={`w-3.5 h-3.5 ${currentStep > 1 ? 'text-emerald-400' : 'text-[#F4511E]'} shrink-0`} />
-                <span>1. Pembuatan</span>
+                <span>{tr('1. Pembuatan', '1. Creation')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Order selesai 100% dari Rekapan Jurnal
+                {tr('Order selesai 100% dari Rekapan Jurnal', '100% completed order from Journal Recap')}
               </p>
             </div>
 
@@ -362,10 +370,10 @@ export default function BkkDetailWorkflowModal({
                 ) : (
                   <Lock className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>2. Approval</span>
+                <span>{tr('2. Approval', '2. Approval')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Otorisasi administratif oleh Direksi
+                {tr('Otorisasi administratif oleh Direksi', 'Administrative authorization by Directors')}
               </p>
             </div>
 
@@ -385,10 +393,10 @@ export default function BkkDetailWorkflowModal({
                 ) : (
                   <Printer className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>3. Cetak & TTD</span>
+                <span>{tr('3. Cetak & TTD', '3. Print & Sign')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Cetak fisik & kumpulkan 5 tanda tangan
+                {tr('Cetak fisik & kumpulkan 5 tanda tangan', 'Print physical copy & collect 5 signatures')}
               </p>
             </div>
 
@@ -412,10 +420,12 @@ export default function BkkDetailWorkflowModal({
                 ) : (
                   <Upload className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>4. Unggah</span>
+                <span>{tr('4. Unggah', '4. Upload')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                {isRevisionRequired ? 'Revisi scan bertanda tangan' : 'Unggah berkas bertanda tangan'}
+                {isRevisionRequired
+                  ? tr('Revisi scan bertanda tangan', 'Revise signed scan')
+                  : tr('Unggah berkas bertanda tangan', 'Upload signed document')}
               </p>
             </div>
 
@@ -435,10 +445,10 @@ export default function BkkDetailWorkflowModal({
                 ) : (
                   <ShieldCheck className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>5. Verifikasi</span>
+                <span>{tr('5. Verifikasi', '5. Verification')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Super Admin audit keabsahan berkas
+                {tr('Super Admin audit keabsahan berkas', 'Super Admin audits document validity')}
               </p>
             </div>
 
@@ -456,10 +466,10 @@ export default function BkkDetailWorkflowModal({
                 ) : (
                   <Clock className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
                 )}
-                <span>6. Lunas</span>
+                <span>{tr('6. Lunas', '6. Paid')}</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Kas keluar resmi selesai & terkunci
+                {tr('Kas keluar resmi selesai & terkunci', 'Cash-out officially completed & locked')}
               </p>
             </div>
           </div>
@@ -479,7 +489,7 @@ export default function BkkDetailWorkflowModal({
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Rincian Finansial (Financial Details)</span>
+            <span>{tr('Rincian Finansial', 'Financial Details')}</span>
           </button>
 
           <button
@@ -492,7 +502,7 @@ export default function BkkDetailWorkflowModal({
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Dokumen Fisik Bertanda Tangan</span>
+            <span>{tr('Dokumen Fisik Bertanda Tangan', 'Signed Physical Document')}</span>
             {documents.length > 0 && (
               <span className={`w-1.5 h-1.5 rounded-full inline-block ml-1 ${activeTab === 'document' ? 'bg-white' : 'bg-[#F4511E]'}`} />
             )}
@@ -508,7 +518,7 @@ export default function BkkDetailWorkflowModal({
             }`}
           >
             <FileCheck className="w-3.5 h-3.5" />
-            <span>Riwayat Versi Dokumen ({documents.length})</span>
+            <span>{tr('Riwayat Versi Dokumen', 'Document Version History')} ({documents.length})</span>
           </button>
 
           <button
@@ -521,7 +531,7 @@ export default function BkkDetailWorkflowModal({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>Jejak Audit ({auditLogs.length})</span>
+            <span>{tr('Jejak Audit', 'Audit Trail')} ({auditLogs.length})</span>
           </button>
         </div>
 
@@ -534,7 +544,7 @@ export default function BkkDetailWorkflowModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F]">
               <div>
                 <span className="text-neutral-500 block text-[10px] uppercase font-bold">
-                  Volume Kirim
+                  {tr('Volume Kirim', 'Delivery Volume')}
                 </span>
                 <span className="text-white font-black text-base">
                   {(Number(bkkItem.volume ?? bkkItem.kubikasi) || 0).toFixed(2)}{' '}
@@ -543,7 +553,7 @@ export default function BkkDetailWorkflowModal({
               </div>
               <div>
                 <span className="text-neutral-500 block text-[10px] uppercase font-bold">
-                  Harga Satuan Beli
+                  {tr('Harga Satuan Beli', 'Purchase Unit Price')}
                 </span>
                 <span className="text-neutral-200 font-bold text-sm">
                   Rp {(Number(bkkItem.hargaSatuan) || 0).toLocaleString('id-ID')}
@@ -551,7 +561,7 @@ export default function BkkDetailWorkflowModal({
               </div>
               <div className="col-span-2">
                 <span className="text-neutral-500 block text-[10px] uppercase font-bold">
-                  Total Nilai Kas Keluar
+                  {tr('Total Nilai Kas Keluar', 'Total Cash-Out Value')}
                 </span>
                 <span className="text-[#F4511E] font-black text-lg sm:text-xl">
                   {formatCurrency(bkkItem.amount)}
@@ -564,11 +574,11 @@ export default function BkkDetailWorkflowModal({
               <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
                 <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between">
                   <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">
-                    Rincian Kalkulasi Jurnal ({bkkItem.lines.length} Baris)
+                    {tr(`Rincian Kalkulasi Jurnal (${bkkItem.lines.length} Baris)`, `Journal Calculation Details (${bkkItem.lines.length} Rows)`)}
                   </span>
                   {Number(bkkItem.totalPotonganPph) > 0 && (
                     <span className="text-[10px] text-amber-400 font-semibold">
-                      Potongan PPh: -{formatCurrency(bkkItem.totalPotonganPph)}
+                      {tr('Potongan PPh:', 'PPh Deduction:')} -{formatCurrency(bkkItem.totalPotonganPph)}
                     </span>
                   )}
                 </div>
@@ -576,11 +586,11 @@ export default function BkkDetailWorkflowModal({
                   <table className="w-full text-left border-collapse text-[11px] font-mono">
                     <thead>
                       <tr className="bg-[#14171A] text-[10px] text-neutral-500 uppercase border-b border-[#262A2F]">
-                        <th className="py-2 px-3">Tgl Jurnal</th>
-                        <th className="py-2 px-3">Item / Layanan</th>
-                        <th className="py-2 px-3 text-right">Volume</th>
-                        <th className="py-2 px-3 text-right">Harga Beli</th>
-                        <th className="py-2 px-3 text-right">Subtotal</th>
+                        <th className="py-2 px-3">{tr('Tgl Jurnal', 'Journal Date')}</th>
+                        <th className="py-2 px-3">{tr('Item / Layanan', 'Item / Service')}</th>
+                        <th className="py-2 px-3 text-right">{tr('Volume', 'Volume')}</th>
+                        <th className="py-2 px-3 text-right">{tr('Harga Beli', 'Purchase Price')}</th>
+                        <th className="py-2 px-3 text-right">{tr('Subtotal', 'Subtotal')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#22262A]">
@@ -616,29 +626,29 @@ export default function BkkDetailWorkflowModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Data Vendor Supplier & Pembayaran
+                  {tr('Data Pemasok & Pembayaran', 'Supplier & Payment Details')}
                 </span>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Nama Supplier (Perusahaan):</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Nama Pemasok (Perusahaan):', 'Supplier Name (Company):')}</span>
                   <span className="text-white font-bold text-sm">
                     {bkkItem.perusahaan || '-'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Penerima / Atas Nama:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Penerima / Atas Nama:', 'Recipient / Account Holder:')}</span>
                   <span className="text-neutral-200">
                     {bkkItem.penerima || bkkItem.rekeningAtasNama || '-'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Rekening Bank Tujuan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Rekening Bank Tujuan:', 'Destination Bank Account:')}</span>
                   <span className="text-white font-mono font-medium">
                     {bkkItem.rekeningTujuan || '-'}
                   </span>
                 </div>
                 {bkkItem.rekeningSumber && (
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Rekening Sumber PT BAS:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Rekening Sumber PT BAS:', 'PT BAS Source Account:')}</span>
                     <span className="text-emerald-400 font-mono text-[11px]">
                       {bkkItem.rekeningSumber}
                     </span>
@@ -648,23 +658,23 @@ export default function BkkDetailWorkflowModal({
 
               <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Data Pesanan & Customer
+                  {tr('Data Pesanan & Pelanggan', 'Order & Customer Details')}
                 </span>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Customer (Perusahaan):</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Pelanggan (Perusahaan):', 'Customer (Company):')}</span>
                   <span className="text-white font-bold">
                     {bkkItem.customer || '-'}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Kode Transaksi:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Kode Transaksi:', 'Transaction Code:')}</span>
                     <span className="text-neutral-200 font-bold font-mono">
                       {bkkItem.kodeTransaksi || bkkItem.id || '-'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Nomor RO:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Nomor Pesanan:', 'Order Number:')}</span>
                     <span className="text-neutral-200 font-bold font-mono">
                       {bkkItem.nomorRO || '-'}
                     </span>
@@ -672,24 +682,24 @@ export default function BkkDetailWorkflowModal({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Nomor PO:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Nomor PO:', 'PO Number:')}</span>
                     <span className="text-neutral-200 font-mono">{bkkItem.poNumber || '-'}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-neutral-400 block">Periode:</span>
+                    <span className="text-[10px] text-neutral-400 block">{tr('Periode:', 'Period:')}</span>
                     <span className="text-neutral-200 font-mono">
                       {bkkItem.periode || (bkkItem.tanggal ? bkkItem.tanggal.slice(0, 7) : '-')}
                     </span>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Material:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Material:', 'Material:')}</span>
                   <span className="text-neutral-300 font-bold uppercase">
                     {bkkItem.material || 'SIRTU'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-400 block">Jenis Layanan / Keterangan:</span>
+                  <span className="text-[10px] text-neutral-400 block">{tr('Jenis Layanan / Keterangan:', 'Service Type / Notes:')}</span>
                   <span className="text-neutral-300 text-[11px] block">
                     {bkkItem.jenis || 'CURAH | JASA ANGKUT + MATERIAL'}
                     {bkkItem.subDetail && bkkItem.subDetail !== '-' && ` • ${bkkItem.subDetail}`}
@@ -702,7 +712,7 @@ export default function BkkDetailWorkflowModal({
             <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
               <div className="flex items-center justify-between border-b border-[#262A2F] pb-2">
                 <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                  Status & Otorisasi
+                  {tr('Status & Otorisasi', 'Status & Authorization')}
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -718,20 +728,20 @@ export default function BkkDetailWorkflowModal({
                   }`}
                 >
                   {isPaid
-                    ? 'LUNAS (TERVERIFIKASI SAH)'
+                    ? tr('LUNAS (TERVERIFIKASI SAH)', 'PAID (OFFICIALLY VERIFIED)')
                     : isPendingVerification
-                    ? 'MENUNGGU VERIFIKASI SUPERADMIN'
+                    ? tr('MENUNGGU VERIFIKASI SUPERADMIN', 'AWAITING SUPERADMIN VERIFICATION')
                     : isRevisionRequired
-                    ? 'PERLU REVISI DOKUMEN TTD'
+                    ? tr('PERLU REVISI DOKUMEN TTD', 'SIGNATURE REVISION REQUIRED')
                     : isApproved
-                    ? 'DISETUJUI (SIAP CETAK & TTD)'
-                    : 'MENUNGGU APPROVAL'}
+                    ? tr('DISETUJUI (SIAP CETAK & TTD)', 'APPROVED (READY TO PRINT & SIGN)')
+                    : tr('MENUNGGU APPROVAL', 'AWAITING APPROVAL')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div>
-                  <span className="text-[10px] text-neutral-500 block">Dibuat Oleh:</span>
+                  <span className="text-[10px] text-neutral-500 block">{tr('Dibuat Oleh:', 'Created By:')}</span>
                   <span className="text-neutral-300 font-medium">
                     {bkkItem.createdBy || 'Admin'}
                   </span>
@@ -741,7 +751,7 @@ export default function BkkDetailWorkflowModal({
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-neutral-500 block">Disetujui Oleh:</span>
+                  <span className="text-[10px] text-neutral-500 block">{tr('Disetujui Oleh:', 'Approved By:')}</span>
                   <span className="text-neutral-300 font-medium">
                     {bkkItem.approvedBy || '-'}
                   </span>
@@ -753,7 +763,7 @@ export default function BkkDetailWorkflowModal({
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-neutral-500 block">Diverifikasi Oleh:</span>
+                  <span className="text-[10px] text-neutral-500 block">{tr('Diverifikasi Oleh:', 'Verified By:')}</span>
                   <span className="text-emerald-400 font-medium">
                     {latestDocument?.verifiedBy || (isPaid ? 'Super Admin' : '-')}
                   </span>
@@ -778,10 +788,12 @@ export default function BkkDetailWorkflowModal({
               <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/40 text-amber-300 text-xs flex items-start gap-3">
                 <Lock className="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
                 <div className="space-y-1">
-                  <div className="font-bold">BKK Belum Disetujui Super Admin</div>
+                  <div className="font-bold">{tr('Bukti Kas Keluar Belum Disetujui Super Admin', 'Cash Out Not Yet Approved by Super Admin')}</div>
                   <p className="text-neutral-300">
-                    Sesuai alur resmi PT BAS, dokumen kas keluar fisik baru dapat dicetak dan
-                    ditandatangani setelah BKK disetujui secara administratif oleh Super Admin.
+                    {tr(
+                      'Sesuai alur resmi PT BAS, dokumen kas keluar fisik baru dapat dicetak dan ditandatangani setelah Bukti Kas Keluar disetujui secara administratif oleh Super Admin.',
+                      'Per official PT BAS workflow, the physical cash-out document can only be printed and signed after Cash Out is administratively approved by Super Admin.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -791,18 +803,20 @@ export default function BkkDetailWorkflowModal({
               <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/50 text-rose-300 text-xs flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
                 <div className="space-y-1 flex-1">
-                  <div className="font-bold text-sm">Dokumen Memerlukan Revisi Tanda Tangan</div>
+                  <div className="font-bold text-sm">{tr('Dokumen Memerlukan Revisi Tanda Tangan', 'Document Requires Signature Revision')}</div>
                   <div className="bg-[#14171A] p-2.5 rounded-lg border border-rose-500/30 mt-1">
                     <span className="text-[10px] uppercase font-mono text-rose-400 block font-bold">
-                      Catatan Penolakan Super Admin:
+                      {tr('Catatan Penolakan Super Admin:', 'Super Admin Rejection Notes:')}
                     </span>
                     <p className="text-white font-medium mt-0.5">
-                      {latestDocument?.rejectionReason || 'Tanda tangan belum lengkap atau tidak jelas.'}
+                      {latestDocument?.rejectionReason || tr('Tanda tangan belum lengkap atau tidak jelas.', 'Signatures are incomplete or unclear.')}
                     </p>
                   </div>
                   <p className="text-neutral-300 text-[11px] pt-1">
-                    Silakan pastikan 5 tanda tangan fisik lengkap (PEMBUKUAN, MENGETAHUI,
-                    MENYETUJUI, KASIR, PENERIMA), lalu unggah berkas fisik perbaikan di bawah ini.
+                    {tr(
+                      'Silakan pastikan 5 tanda tangan fisik lengkap (PEMBUKUAN, MENGETAHUI, MENYETUJUI, KASIR, PENERIMA), lalu unggah berkas fisik perbaikan di bawah ini.',
+                      'Please ensure all 5 physical signatures are complete (ACCOUNTING, ACKNOWLEDGED, APPROVED, CASHIER, RECIPIENT), then upload the revised physical file below.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -812,10 +826,12 @@ export default function BkkDetailWorkflowModal({
               <div className="p-3.5 rounded-xl bg-neutral-900 border border-[#2D3339] text-neutral-300 text-xs flex items-start gap-3">
                 <Clock className="w-5 h-5 shrink-0 text-[#F4511E] mt-0.5" />
                 <div className="space-y-1">
-                  <div className="font-bold text-white">Dokumen Sedang Ditinjau Super Admin</div>
+                  <div className="font-bold text-white">{tr('Dokumen Sedang Ditinjau Super Admin', 'Document Under Super Admin Review')}</div>
                   <p className="text-neutral-400">
-                    Berkas telah diajukan dan terkunci. Menunggu verifikasi keabsahan 5 tanda
-                    tangan fisik oleh Super Admin untuk finalisasi pelunasan kas keluar.
+                    {tr(
+                      'Berkas telah diajukan dan terkunci. Menunggu verifikasi keabsahan 5 tanda tangan fisik oleh Super Admin untuk finalisasi pelunasan kas keluar.',
+                      'File has been submitted and locked. Awaiting validity verification of the 5 physical signatures by Super Admin to finalize cash-out settlement.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -825,11 +841,20 @@ export default function BkkDetailWorkflowModal({
               <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/40 text-emerald-300 text-xs flex items-start gap-3">
                 <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400 mt-0.5" />
                 <div className="space-y-1">
-                  <div className="font-bold">Dokumen Fisik Telah Diverifikasi Sah & Selesai</div>
+                  <div className="font-bold">{tr('Dokumen Fisik Telah Diverifikasi Sah & Selesai', 'Physical Document Verified & Completed')}</div>
                   <p className="text-neutral-300">
-                    Super Admin telah memverifikasi seluruh tanda tangan fisik. Status BKK resmi{' '}
-                    <strong className="text-emerald-400 font-bold">LUNAS</strong> dan seluruh rincian
-                    transaksi terkunci permanen.
+                    {language === 'en' ? (
+                      <>
+                        Super Admin has verified all physical signatures. Cash Out status is officially{' '}
+                        <strong className="text-emerald-400 font-bold">PAID</strong> and all transaction details are permanently locked.
+                      </>
+                    ) : (
+                      <>
+                        Super Admin telah memverifikasi seluruh tanda tangan fisik. Status Bukti Kas Keluar resmi{' '}
+                        <strong className="text-emerald-400 font-bold">LUNAS</strong> dan seluruh rincian
+                        transaksi terkunci permanen.
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -841,11 +866,11 @@ export default function BkkDetailWorkflowModal({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white uppercase tracking-wider font-mono">
                     {isRevisionRequired
-                      ? 'Unggah Berkas Revisi (Versi Baru)'
-                      : 'Unggah Berkas Fisik Bertanda Tangan'}
+                      ? tr('Unggah Berkas Revisi (Versi Baru)', 'Upload Revised File (New Version)')
+                      : tr('Unggah Berkas Fisik Bertanda Tangan', 'Upload Signed Physical Document')}
                   </span>
                   <span className="text-[10px] text-neutral-400 font-mono">
-                    Format: PDF, PNG, JPG (Maks 25MB)
+                    {tr('Format: PDF, PNG, JPG (Maks 25MB)', 'Format: PDF, PNG, JPG (Max 25MB)')}
                   </span>
                 </div>
 
@@ -871,16 +896,16 @@ export default function BkkDetailWorkflowModal({
                           {selectedFile.name}
                         </div>
                         <div className="text-[10px] text-neutral-400">
-                          {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Klik untuk ganti berkas
+                          {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {tr('Klik untuk ganti berkas', 'Click to change file')}
                         </div>
                       </div>
                     ) : (
                       <div>
                         <span className="text-xs font-semibold text-white">
-                          Pilih berkas scan / foto dokumen fisik
+                          {tr('Pilih berkas scan / foto dokumen fisik', 'Select scanned / photographed physical document')}
                         </span>
                         <p className="text-[10px] text-neutral-500 mt-0.5">
-                          Klik untuk menelusuri dari komputer Anda
+                          {tr('Klik untuk menelusuri dari komputer Anda', 'Click to browse from your computer')}
                         </p>
                       </div>
                     )}
@@ -890,13 +915,16 @@ export default function BkkDetailWorkflowModal({
                 {/* Notes Input */}
                 <div>
                   <label className="text-[11px] font-mono text-neutral-400 block mb-1">
-                    Catatan Unggahan (Opsional):
+                    {tr('Catatan Unggahan (Opsional):', 'Upload Notes (Optional):')}
                   </label>
                   <input
                     type="text"
                     value={uploadNotes}
                     onChange={(e) => setUploadNotes(e.target.value)}
-                    placeholder="Contoh: Dokumen lengkap telah ditandatangani 5 pihak di kantor Gresik..."
+                    placeholder={tr(
+                      'Contoh: Dokumen lengkap telah ditandatangani 5 pihak di kantor Gresik...',
+                      'Example: Complete document signed by all 5 parties at Gresik office...'
+                    )}
                     className="w-full bg-[#14171A] border border-[#282D34] rounded-lg px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#F4511E]"
                   />
                 </div>
@@ -911,7 +939,9 @@ export default function BkkDetailWorkflowModal({
                     onClick={() => handleUploadAndSubmit(true)}
                     className="bg-[#F4511E] hover:bg-[#E04418] text-white font-bold"
                   >
-                    {isUploading ? 'Mengunggah & Mengajukan...' : 'Unggah & Ajukan Verifikasi ke Super Admin'}
+                    {isUploading
+                      ? tr('Mengunggah & Mengajukan...', 'Uploading & Submitting...')
+                      : tr('Unggah & Ajukan Verifikasi ke Super Admin', 'Upload & Submit Verification to Super Admin')}
                   </Button>
                 </div>
               </div>
@@ -924,7 +954,7 @@ export default function BkkDetailWorkflowModal({
                   <div className="flex items-center gap-2">
                     <FileText className="w-4 h-4 text-[#F4511E]" />
                     <span className="text-xs font-mono font-bold text-white">
-                      Berkas Aktif: Versi {latestDocument.version} ({latestDocument.originalName})
+                      {tr(`Berkas Aktif: Versi ${latestDocument.version} (${latestDocument.originalName})`, `Active File: Version ${latestDocument.version} (${latestDocument.originalName})`)}
                     </span>
                   </div>
 
@@ -939,17 +969,17 @@ export default function BkkDetailWorkflowModal({
                       }`}
                     >
                       {latestDocument.status === 'VERIFIED'
-                        ? 'TERVERIFIKASI SAH'
+                        ? tr('TERVERIFIKASI SAH', 'VERIFIED')
                         : latestDocument.status === 'REJECTED'
-                        ? 'DITOLAK / REVISI'
-                        : 'MENUNGGU VERIFIKASI'}
+                        ? tr('DITOLAK / REVISI', 'REJECTED / REVISION')
+                        : tr('MENUNGGU VERIFIKASI', 'AWAITING VERIFICATION')}
                     </span>
                     <a
                       href={`/api/bkk/documents/file/${latestDocument.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-1.5 rounded-lg bg-[#202428] hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors"
-                      title="Buka di tab baru"
+                      title={tr('Buka di tab baru', 'Open in new tab')}
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
@@ -958,28 +988,28 @@ export default function BkkDetailWorkflowModal({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono text-neutral-400">
                   <div>
-                    <span className="block text-[9px] uppercase text-neutral-500">Ukuran:</span>
+                    <span className="block text-[9px] uppercase text-neutral-500">{tr('Ukuran:', 'Size:')}</span>
                     <span className="text-neutral-200">
                       {(latestDocument.fileSize / (1024 * 1024)).toFixed(2)} MB
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[9px] uppercase text-neutral-500">Tipe Berkas:</span>
+                    <span className="block text-[9px] uppercase text-neutral-500">{tr('Tipe Berkas:', 'File Type:')}</span>
                     <span className="text-neutral-200">{latestDocument.fileType || 'PDF/Image'}</span>
                   </div>
                   <div>
-                    <span className="block text-[9px] uppercase text-neutral-500">Diunggah Oleh:</span>
+                    <span className="block text-[9px] uppercase text-neutral-500">{tr('Diunggah Oleh:', 'Uploaded By:')}</span>
                     <span className="text-neutral-200">{latestDocument.uploadedBy}</span>
                   </div>
                   <div>
-                    <span className="block text-[9px] uppercase text-neutral-500">Waktu Unggah:</span>
+                    <span className="block text-[9px] uppercase text-neutral-500">{tr('Waktu Unggah:', 'Uploaded At:')}</span>
                     <span className="text-neutral-200">{formatDate(latestDocument.uploadedAt)}</span>
                   </div>
                 </div>
 
                 {latestDocument.notes && (
                   <div className="p-2 rounded bg-[#14171A] border border-[#24282E] text-xs text-neutral-300">
-                    <span className="text-[10px] text-neutral-500 uppercase font-mono block">Catatan Pengunggah:</span>
+                    <span className="text-[10px] text-neutral-500 uppercase font-mono block">{tr('Catatan Pengunggah:', 'Uploader Notes:')}</span>
                     {latestDocument.notes}
                   </div>
                 )}
@@ -989,14 +1019,14 @@ export default function BkkDetailWorkflowModal({
                   {latestDocument.fileType?.includes('pdf') || latestDocument.originalName?.toLowerCase().endsWith('.pdf') ? (
                     <iframe
                       src={`/api/bkk/documents/file/${latestDocument.id}#toolbar=0`}
-                      title="Preview Dokumen Bertanda Tangan"
+                      title={tr('Preview Dokumen Bertanda Tangan', 'Signed Document Preview')}
                       className="w-full h-[450px] border-0"
                     />
                   ) : (
                     <div className="p-3 text-center">
                       <img
                         src={`/api/bkk/documents/file/${latestDocument.id}`}
-                        alt="Preview Dokumen Bertanda Tangan"
+                        alt={tr('Preview Dokumen Bertanda Tangan', 'Signed Document Preview')}
                         className="max-h-[420px] max-w-full mx-auto object-contain rounded-lg"
                       />
                     </div>
@@ -1011,10 +1041,10 @@ export default function BkkDetailWorkflowModal({
                         <ShieldCheck className="w-5 h-5 text-[#F4511E]" />
                         <div>
                           <h4 className="text-xs font-bold text-white font-mono uppercase">
-                            Panel Otorisasi Direksi (Super Admin)
+                            {tr('Panel Otorisasi Direksi (Super Admin)', 'Directors Authorization Panel (Super Admin)')}
                           </h4>
                           <p className="text-[11px] text-neutral-400">
-                            Periksa kelengkapan 5 tanda tangan fisik pada dokumen di atas.
+                            {tr('Periksa kelengkapan 5 tanda tangan fisik pada dokumen di atas.', 'Verify completeness of the 5 physical signatures on the document above.')}
                           </p>
                         </div>
                       </div>
@@ -1023,18 +1053,21 @@ export default function BkkDetailWorkflowModal({
                     {showRejectBox ? (
                       <div className="p-3 bg-[#181B1E] border border-rose-500/40 rounded-xl space-y-2.5">
                         <label className="text-xs font-bold text-rose-300 block">
-                          Alasan Penolakan / Permintaan Revisi Dokumen:
+                          {tr('Alasan Penolakan / Permintaan Revisi Dokumen:', 'Rejection / Document Revision Reason:')}
                         </label>
                         <textarea
                           rows={2}
                           value={verificationRejectReason}
                           onChange={(e) => setVerificationRejectReason(e.target.value)}
-                          placeholder="Contoh: Tanda tangan Kasir dan Penerima belum ada, stempel basah belum terbaca jelas..."
+                          placeholder={tr(
+                            'Contoh: Tanda tangan Kasir dan Penerima belum ada, stempel basah belum terbaca jelas...',
+                            'Example: Cashier and Recipient signatures are missing, wet stamp is not legible...'
+                          )}
                           className="w-full bg-[#14171A] border border-[#282D34] rounded-lg p-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500"
                         />
                         <div className="flex justify-end gap-2">
                           <Button size="xs" variant="ghost" onClick={() => setShowRejectBox(false)}>
-                            Batal
+                            {tr('Batal', 'Cancel')}
                           </Button>
                           <Button
                             size="xs"
@@ -1043,7 +1076,9 @@ export default function BkkDetailWorkflowModal({
                             disabled={isVerifying || !verificationRejectReason.trim()}
                             onClick={handleRejectVerification}
                           >
-                            {isVerifying ? 'Memproses...' : 'Kirim Penolakan & Minta Revisi'}
+                            {isVerifying
+                              ? tr('Memproses...', 'Processing...')
+                              : tr('Kirim Penolakan & Minta Revisi', 'Send Rejection & Request Revision')}
                           </Button>
                         </div>
                       </div>
@@ -1056,17 +1091,19 @@ export default function BkkDetailWorkflowModal({
                           disabled={isVerifying}
                           onClick={() => setShowRejectBox(true)}
                         >
-                          Tolak / Minta Revisi
+                          {tr('Tolak / Minta Revisi', 'Reject / Request Revision')}
                         </Button>
                         <Button
                           size="sm"
                           variant="primary"
                           icon={CheckCircle2}
                           disabled={isVerifying}
-                          onClick={handleApproveVerification}
+                          onClick={() => setConfirmVerifyModalOpen(true)}
                           className="bg-[#F4511E] hover:bg-[#E04418] text-white font-bold"
                         >
-                          {isVerifying ? 'Memproses...' : 'Setujui Verifikasi & Tandai LUNAS'}
+                          {isVerifying
+                            ? tr('Memproses...', 'Processing...')
+                            : tr('Setujui Verifikasi & Tandai LUNAS', 'Approve Verification & Mark PAID')}
                         </Button>
                       </div>
                     )}
@@ -1083,11 +1120,11 @@ export default function BkkDetailWorkflowModal({
         {activeTab === 'history' && (
           <div className="space-y-3 font-mono text-xs">
             {loadingDocs ? (
-              <div className="p-8 text-center text-neutral-500">Memuat riwayat berkas...</div>
+              <div className="p-8 text-center text-neutral-500">{tr('Memuat riwayat berkas...', 'Loading file history...')}</div>
             ) : documents.length === 0 ? (
               <div className="p-8 text-center bg-[#14171A] border border-[#24282E] rounded-xl text-neutral-400 space-y-2">
                 <FileText className="w-8 h-8 mx-auto text-neutral-500" />
-                <p>Belum ada berkas fisik yang diunggah untuk BKK ini.</p>
+                <p>{tr('Belum ada berkas fisik yang diunggah untuk Bukti Kas Keluar ini.', 'No physical files uploaded for this Cash Out yet.')}</p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -1099,7 +1136,7 @@ export default function BkkDetailWorkflowModal({
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="px-2 py-0.5 rounded bg-neutral-800 text-white font-bold text-[10px]">
-                          Versi {doc.version}
+                          {tr('Versi', 'Version')} {doc.version}
                         </span>
                         <span className="font-bold text-white text-xs">{doc.originalName}</span>
                         <span
@@ -1115,7 +1152,7 @@ export default function BkkDetailWorkflowModal({
                         </span>
                       </div>
                       <div className="text-[11px] text-neutral-400 flex items-center gap-3">
-                        <span>Oleh: <strong className="text-neutral-200">{doc.uploadedBy}</strong></span>
+                        <span>{tr('Oleh:', 'By:')} <strong className="text-neutral-200">{doc.uploadedBy}</strong></span>
                         <span>&bull;</span>
                         <span>{formatDate(doc.uploadedAt)}</span>
                         <span>&bull;</span>
@@ -1123,7 +1160,7 @@ export default function BkkDetailWorkflowModal({
                       </div>
                       {doc.rejectionReason && (
                         <div className="mt-1 p-2 rounded bg-rose-500/10 border border-rose-500/20 text-rose-300 text-[11px]">
-                          <strong>Alasan Ditolak:</strong> {doc.rejectionReason}
+                          <strong>{tr('Alasan Ditolak:', 'Rejection Reason:')}</strong> {doc.rejectionReason}
                         </div>
                       )}
                     </div>
@@ -1136,7 +1173,7 @@ export default function BkkDetailWorkflowModal({
                         className="px-3 py-1.5 rounded-lg bg-[#202428] hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors text-xs flex items-center gap-1.5"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>Lihat Berkas</span>
+                        <span>{tr('Lihat Berkas', 'View File')}</span>
                       </a>
                     </div>
                   </div>
@@ -1152,11 +1189,11 @@ export default function BkkDetailWorkflowModal({
         {activeTab === 'audit' && (
           <div className="space-y-3 font-mono text-xs">
             {loadingAudit ? (
-              <div className="p-8 text-center text-neutral-500">Memuat jejak audit...</div>
+              <div className="p-8 text-center text-neutral-500">{tr('Memuat jejak audit...', 'Loading audit trail...')}</div>
             ) : (!Array.isArray(auditLogs) || auditLogs.length === 0) ? (
               <div className="p-8 text-center bg-[#14171A] border border-[#24282E] rounded-xl text-neutral-400 space-y-2">
                 <History className="w-8 h-8 mx-auto text-neutral-500" />
-                <p>Belum ada rekaman audit trail untuk BKK ini.</p>
+                <p>{tr('Belum ada rekaman jejak audit untuk Bukti Kas Keluar ini.', 'No audit trail records for this Cash Out yet.')}</p>
               </div>
             ) : (
               <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#282D35]">
@@ -1205,7 +1242,7 @@ export default function BkkDetailWorkflowModal({
                         </div>
 
                         <div className="text-xs text-white">
-                          Oleh: <strong className="text-neutral-200">{log.actorName || 'Sistem'}</strong>{' '}
+                          {tr('Oleh:', 'By:')} <strong className="text-neutral-200">{log.actorName || tr('Sistem', 'System')}</strong>{' '}
                           <span className="text-[10px] text-neutral-400">({log.actorRole || 'System'})</span>
                         </div>
 
@@ -1247,20 +1284,57 @@ export default function BkkDetailWorkflowModal({
               type="button"
               onClick={() => onOpenPrintModal && onOpenPrintModal(bkkItem)}
               className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#181B1E] hover:bg-neutral-800 border border-[#2B3037] text-neutral-300 hover:text-white transition-colors cursor-pointer flex items-center gap-2 group text-xs font-mono"
-              title="Cetak Dokumen Fisik A4"
+              title={tr('Cetak Dokumen Fisik A4', 'Print Physical A4 Document')}
             >
               <Printer className="w-4 h-4 text-[#F4511E]" />
-              <span className="hidden sm:inline">Cetak Dokumen Fisik</span>
+              <span className="hidden sm:inline">{tr('Cetak Dokumen Fisik', 'Print Physical Document')}</span>
             </button>
           </div>
 
           <div className="flex items-center gap-2">
             <Button variant="primary" size="sm" onClick={onClose}>
-              Tutup
+              {tr('Tutup', 'Close')}
             </Button>
           </div>
         </div>
       </div>
     </Modal>
+
+    {/* Verification Finalization Confirmation Modal */}
+    <Modal
+      isOpen={confirmVerifyModalOpen}
+      onClose={() => !isVerifying && setConfirmVerifyModalOpen(false)}
+      title={tr('Konfirmasi Verifikasi Sah & Pelunasan', 'Confirm Verification & Payment Settlement')}
+      subtitle={`${bkkItem.kodeTransaksi || bkkItem.id} • ${bkkItem.perusahaan || '-'}`}
+      maxWidth="max-w-md"
+    >
+      <div className="p-4 space-y-4 font-sans text-xs">
+        <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/30 text-emerald-200 flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+          <p className="text-neutral-200 leading-relaxed">
+            {tr(
+              'Apakah seluruh 5 tanda tangan fisik sudah lengkap dan sah? Setelah disetujui, status Bukti Kas Keluar resmi menjadi LUNAS dan terkunci permanen.',
+              'Are all 5 physical signatures complete and valid? Once approved, Cash Out status will permanently change to PAID and lock all transaction details.'
+            )}
+          </p>
+        </div>
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
+          <Button size="sm" variant="ghost" disabled={isVerifying} onClick={() => setConfirmVerifyModalOpen(false)}>
+            {tr('Batal', 'Cancel')}
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            icon={CheckCircle2}
+            isLoading={isVerifying}
+            onClick={handleApproveVerification}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+          >
+            {tr('Ya, Tandai LUNAS', 'Yes, Mark PAID')}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+    </>
   );
 }

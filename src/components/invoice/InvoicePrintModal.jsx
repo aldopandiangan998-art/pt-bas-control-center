@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
+import { useApp } from '../../context/AppContext';
 import { terbilangRupiah } from '../../utils/formatters';
 
 function buildInitialPrintData(invoiceItem) {
@@ -80,6 +81,8 @@ export default function InvoicePrintModal({
   const invoiceItem = propInvoiceItem || propInvoice;
   const { currentUser } = useAuth();
   const { fetchInvoicePrintData, recordInvoicePrint } = useData();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const [printData, setPrintData] = useState(() => buildInitialPrintData(invoiceItem));
   const [loading, setLoading] = useState(false);
   const printAreaRef = useRef(null);
@@ -193,7 +196,7 @@ export default function InvoicePrintModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-white leading-tight">
-                  Template Cetak Faktur Invoice Penjualan
+                  {tr('Template Cetak Faktur Invoice Penjualan', 'Sales Invoice Print Template')}
                 </h2>
                 <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-[#202428] text-neutral-300 border border-[#2E3339]">
                   A4 &bull; 210 &times; 297 mm
@@ -211,16 +214,16 @@ export default function InvoicePrintModal({
               onClick={handlePrint}
               disabled={loading}
               className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#F4511E] hover:bg-[#E04418] text-white text-xs font-bold transition-all shadow-md shadow-[#F4511E]/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              title="Cetak Dokumen"
+              title={tr('Cetak Dokumen', 'Print Document')}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Cetak Invoice</span>
+              <span>{tr('Cetak Invoice', 'Print Invoice')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="w-8 h-8 rounded-xl bg-[#202428] hover:bg-[#2A2E34] text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-              title="Tutup"
+              title={tr('Tutup', 'Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -232,7 +235,7 @@ export default function InvoicePrintModal({
           {loading && !printData ? (
             <div className="py-24 text-center font-mono text-xs text-neutral-400 space-y-2">
               <div className="w-6 h-6 border-2 border-[#F4511E] border-t-transparent rounded-full animate-spin mx-auto" />
-              <div>Memuat data rincian Faktur Invoice...</div>
+              <div>{tr('Memuat data rincian Faktur Invoice...', 'Loading Sales Invoice details...')}</div>
             </div>
           ) : (
             /* ══════════════════════════════════════════════════════════════════
@@ -267,7 +270,7 @@ export default function InvoicePrintModal({
                   </div>
                   <div className="text-right">
                     <span className="inline-block px-3 py-1 bg-black text-white font-mono font-bold text-xs uppercase tracking-widest rounded-sm">
-                      FAKTUR INVOICE
+                      {tr('FAKTUR INVOICE', 'SALES INVOICE')}
                     </span>
                     <div className="text-xs font-mono font-bold mt-2 text-neutral-900">
                       NO: {invNumber}
@@ -281,41 +284,41 @@ export default function InvoicePrintModal({
                 {/* Left: Pelanggan (Bill To) */}
                 <div className="border border-neutral-300 rounded p-3">
                   <div className="font-bold uppercase tracking-wider text-neutral-500 text-[10px] mb-1.5 border-b pb-1">
-                    TAGIHAN KEPADA (CUSTOMER)
+                    {tr('TAGIHAN KEPADA (CUSTOMER)', 'BILL TO (CUSTOMER)')}
                   </div>
                   <div className="font-bold text-sm text-black mb-1">{customerName}</div>
                   <div className="text-neutral-700 text-[11px] space-y-0.5">
-                    <div><span className="font-semibold">Alamat:</span> {printData?.customer?.address || '-'}</div>
+                    <div><span className="font-semibold">{tr('Alamat:', 'Address:')}</span> {printData?.customer?.address || '-'}</div>
                     <div><span className="font-semibold">NPWP:</span> {printData?.customer?.npwp || '-'}</div>
-                    <div><span className="font-semibold">Telepon:</span> {printData?.customer?.phone || '-'}</div>
+                    <div><span className="font-semibold">{tr('Telepon:', 'Phone:')}</span> {printData?.customer?.phone || '-'}</div>
                   </div>
                 </div>
 
                 {/* Right: Order & Invoice Reference */}
                 <div className="border border-neutral-300 rounded p-3">
                   <div className="font-bold uppercase tracking-wider text-neutral-500 text-[10px] mb-1.5 border-b pb-1">
-                    DETAIL PESANAN & TRANSAKSI
+                    {tr('DETAIL PESANAN & TRANSAKSI', 'ORDER & TRANSACTION DETAILS')}
                   </div>
                   <table className="w-full text-[11px]">
                     <tbody>
                       <tr>
-                        <td className="text-neutral-600 py-0.5 w-32 font-medium">Tanggal Invoice</td>
+                        <td className="text-neutral-600 py-0.5 w-32 font-medium">{tr('Tanggal Invoice', 'Invoice Date')}</td>
                         <td className="font-bold font-mono text-black">: {printData?.tanggal || '-'}</td>
                       </tr>
                       <tr>
-                        <td className="text-neutral-600 py-0.5 font-medium">Nomor Purchase Order</td>
+                        <td className="text-neutral-600 py-0.5 font-medium">{tr('Nomor Purchase Order', 'Purchase Order No.')}</td>
                         <td className="font-bold font-mono text-black">: {poNumber}</td>
                       </tr>
                       <tr>
-                        <td className="text-neutral-600 py-0.5 font-medium">Nomor Received Order</td>
+                        <td className="text-neutral-600 py-0.5 font-medium">{tr('Nomor Received Order', 'Received Order No.')}</td>
                         <td className="font-bold font-mono text-black">: {roNumber}</td>
                       </tr>
                       <tr>
-                        <td className="text-neutral-600 py-0.5 font-medium">Faktur Pajak DJP</td>
+                        <td className="text-neutral-600 py-0.5 font-medium">{tr('Faktur Pajak DJP', 'Tax Invoice No.')}</td>
                         <td className="font-bold font-mono text-black">: {printData?.nomorFakturPajak || '-'}</td>
                       </tr>
                       <tr>
-                        <td className="text-neutral-600 py-0.5 font-medium">Periode Pengiriman</td>
+                        <td className="text-neutral-600 py-0.5 font-medium">{tr('Periode Pengiriman', 'Delivery Period')}</td>
                         <td className="font-medium text-black">: {printData?.periode || '-'}</td>
                       </tr>
                     </tbody>
@@ -326,16 +329,16 @@ export default function InvoicePrintModal({
               {/* 3. TABLE OF DELIVERIES & LINE ITEMS */}
               <div className="mb-6">
                 <div className="text-xs font-bold text-black uppercase mb-2">
-                  Rincian Penjualan Material & Jasa Angkut
+                  {tr('Rincian Penjualan Material & Jasa Angkut', 'Material Sales & Freight Service Breakdown')}
                 </div>
                 <table className="w-full border-collapse border border-black text-xs font-mono">
                   <thead>
                     <tr className="bg-neutral-100 border-b border-black text-black">
                       <th className="border-r border-black p-2 text-center w-10">NO</th>
-                      <th className="border-r border-black p-2 text-left">DESKRIPSI MATERIAL / LAYANAN</th>
+                      <th className="border-r border-black p-2 text-left">{tr('DESKRIPSI MATERIAL / LAYANAN', 'MATERIAL / SERVICE DESCRIPTION')}</th>
                       <th className="border-r border-black p-2 text-center w-24">VOLUME</th>
-                      <th className="border-r border-black p-2 text-center w-16">SATUAN</th>
-                      <th className="border-r border-black p-2 text-right w-32">HARGA SATUAN</th>
+                      <th className="border-r border-black p-2 text-center w-16">{tr('SATUAN', 'UNIT')}</th>
+                      <th className="border-r border-black p-2 text-right w-32">{tr('HARGA SATUAN', 'UNIT PRICE')}</th>
                       <th className="p-2 text-right w-36">SUBTOTAL (DPP)</th>
                     </tr>
                   </thead>
@@ -370,7 +373,7 @@ export default function InvoicePrintModal({
                 <div className="border border-neutral-300 rounded p-3 text-xs flex flex-col justify-between">
                   <div>
                     <div className="font-bold text-neutral-500 uppercase text-[10px] mb-1">
-                      TERBILANG NILAI TOTAL:
+                      {tr('TERBILANG NILAI TOTAL:', 'TOTAL AMOUNT IN WORDS:')}
                     </div>
                     <div className="italic font-serif font-bold text-neutral-800 text-xs bg-neutral-50 p-2 rounded border border-neutral-200">
                       "{amountInWords} Rupiah"
@@ -379,12 +382,12 @@ export default function InvoicePrintModal({
 
                   <div className="mt-4 pt-3 border-t border-neutral-200">
                     <div className="font-bold uppercase text-[10px] text-neutral-500 mb-1">
-                      INSTRUKSI PEMBAYARAN TRANSFER:
+                      {tr('INSTRUKSI PEMBAYARAN TRANSFER:', 'BANK TRANSFER PAYMENT INSTRUCTIONS:')}
                     </div>
                     <div className="text-[11px] text-neutral-800 space-y-0.5 font-mono">
-                      <div><span className="font-semibold font-sans">Bank Tujuan:</span> BCA (Bank Central Asia)</div>
-                      <div><span className="font-semibold font-sans">No. Rekening:</span> 0188920199</div>
-                      <div><span className="font-semibold font-sans">Atas Nama:</span> PT Berkah Alam Semesta</div>
+                      <div><span className="font-semibold font-sans">{tr('Bank Tujuan:', 'Beneficiary Bank:')}</span> BCA (Bank Central Asia)</div>
+                      <div><span className="font-semibold font-sans">{tr('No. Rekening:', 'Account No.:')}</span> 0188920199</div>
+                      <div><span className="font-semibold font-sans">{tr('Atas Nama:', 'Account Name:')}</span> PT Berkah Alam Semesta</div>
                     </div>
                   </div>
                 </div>
@@ -392,19 +395,19 @@ export default function InvoicePrintModal({
                 {/* Right: Financial Summary Box */}
                 <div className="border border-black rounded p-3 text-xs font-mono space-y-1.5">
                   <div className="flex justify-between text-neutral-700">
-                    <span>Subtotal Jasa (DPP):</span>
+                    <span>{tr('Subtotal Jasa (DPP):', 'Service Subtotal (Tax Base):')}</span>
                     <span className="font-bold text-black">{formatIdr(subtotalDpp)}</span>
                   </div>
                   <div className="flex justify-between text-neutral-700">
-                    <span>PPN (11%):</span>
+                    <span>{tr('PPN (11%):', 'VAT (11%):')}</span>
                     <span className="font-medium text-black">{ppnVal > 0 ? `+ ${formatIdr(ppnVal)}` : 'IDR 0.00'}</span>
                   </div>
                   <div className="flex justify-between text-neutral-700">
-                    <span>PPh 23 ({printData?.tarifPph || (printData?.materialType === 'Curah' ? '2.0' : '2.65')}%):</span>
+                    <span>{tr('PPh 23', 'Withholding Tax Art. 23')} ({printData?.tarifPph || (printData?.materialType === 'Curah' ? '2.0' : '2.65')}%):</span>
                     <span className="font-medium text-neutral-600">{pphVal > 0 ? `- ${formatIdr(pphVal)}` : 'IDR 0.00'}</span>
                   </div>
                   <div className="border-t-2 border-black pt-2 mt-2 flex justify-between text-sm font-black text-black">
-                    <span className="uppercase">TOTAL TAGIHAN:</span>
+                    <span className="uppercase">{tr('TOTAL TAGIHAN:', 'TOTAL INVOICE:')}</span>
                     <span className="text-base">{formatIdr(grandTotalAmount)}</span>
                   </div>
                 </div>
@@ -415,10 +418,10 @@ export default function InvoicePrintModal({
                 <div className="grid grid-cols-3 gap-6 text-center text-xs">
                   {/* Kolom 1: Disiapkan Admin */}
                   <div>
-                    <div className="text-[11px] text-neutral-600 mb-1">Disiapkan Oleh,</div>
-                    <div className="font-semibold text-black uppercase">Admin Penjualan</div>
+                    <div className="text-[11px] text-neutral-600 mb-1">{tr('Disiapkan Oleh,', 'Prepared By,')}</div>
+                    <div className="font-semibold text-black uppercase">{tr('Admin Penjualan', 'Sales Admin')}</div>
                     <div className="h-20 border-b border-black mx-4 mt-2 flex items-center justify-center">
-                      <span className="text-[10px] text-neutral-400 italic font-mono">[Tanda Tangan Fisik]</span>
+                      <span className="text-[10px] text-neutral-400 italic font-mono">{tr('[Tanda Tangan Fisik]', '[Physical Signature]')}</span>
                     </div>
                     <div className="font-bold text-black mt-2 font-mono text-[11px] truncate">
                       {creatorName}
@@ -428,10 +431,10 @@ export default function InvoicePrintModal({
 
                   {/* Kolom 2: Disetujui Direktur */}
                   <div>
-                    <div className="text-[11px] text-neutral-600 mb-1">Disetujui Oleh,</div>
-                    <div className="font-semibold text-black uppercase">Direktur Operasional</div>
+                    <div className="text-[11px] text-neutral-600 mb-1">{tr('Disetujui Oleh,', 'Approved By,')}</div>
+                    <div className="font-semibold text-black uppercase">{tr('Direktur Operasional', 'Operations Director')}</div>
                     <div className="h-20 border-b border-black mx-4 mt-2 flex items-center justify-center">
-                      <span className="text-[10px] text-neutral-400 italic font-mono">[Tanda Tangan & Cap]</span>
+                      <span className="text-[10px] text-neutral-400 italic font-mono">{tr('[Tanda Tangan & Cap]', '[Signature & Stamp]')}</span>
                     </div>
                     <div className="font-bold text-black mt-2 font-mono text-[11px] truncate">
                       {approverName}
@@ -441,15 +444,15 @@ export default function InvoicePrintModal({
 
                   {/* Kolom 3: Diterima Customer */}
                   <div>
-                    <div className="text-[11px] text-neutral-600 mb-1">Diterima & Disetujui,</div>
-                    <div className="font-semibold text-black uppercase">Pelanggan / Customer</div>
+                    <div className="text-[11px] text-neutral-600 mb-1">{tr('Diterima & Disetujui,', 'Received & Approved By,')}</div>
+                    <div className="font-semibold text-black uppercase">{tr('Pelanggan / Customer', 'Customer / Client')}</div>
                     <div className="h-20 border-b border-black mx-4 mt-2 flex items-center justify-center">
-                      <span className="text-[10px] text-neutral-400 italic font-mono">[Tanda Tangan & Cap PT]</span>
+                      <span className="text-[10px] text-neutral-400 italic font-mono">{tr('[Tanda Tangan & Cap PT]', '[Signature & Company Stamp]')}</span>
                     </div>
                     <div className="font-bold text-black mt-2 font-mono text-[11px] truncate">
                       {customerName}
                     </div>
-                    <div className="text-[10px] text-neutral-500">Penerima Tagihan</div>
+                    <div className="text-[10px] text-neutral-500">{tr('Penerima Tagihan', 'Invoice Recipient')}</div>
                   </div>
                 </div>
               </div>
@@ -457,10 +460,10 @@ export default function InvoicePrintModal({
               {/* 6. FOOTER AUDIT METADATA */}
               <div className="mt-8 pt-3 border-t border-neutral-200 flex justify-between items-center text-[9px] text-neutral-400 font-mono">
                 <div>
-                  Dicetak pada: {createdTimestampFormatted} &bull; Dicetak oleh: {currentUser?.name || 'Admin'}
+                  {tr('Dicetak pada:', 'Printed on:')} {createdTimestampFormatted} &bull; {tr('Dicetak oleh:', 'Printed by:')} {currentUser?.name || 'Admin'}
                 </div>
                 <div>
-                  PT Berkah Alam Semesta Control Center &bull; Halaman 1 dari 1
+                  PT Berkah Alam Semesta Control Center &bull; {tr('Halaman 1 dari 1', 'Page 1 of 1')}
                 </div>
               </div>
 

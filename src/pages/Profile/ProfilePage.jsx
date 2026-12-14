@@ -26,7 +26,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import { Button, Badge } from '../../components/ui';
+import { Button, Badge, Modal } from '../../components/ui';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -34,10 +34,12 @@ export default function ProfilePage() {
   const { currentUser, isSuperAdmin, updateProfile, updateAvatar, changePassword, requestPasswordReset } = useAuth();
   const { addToast } = useToast();
   const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // Avatar upload state & ref
   const fileInputRef = useRef(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [removeAvatarModalOpen, setRemoveAvatarModalOpen] = useState(false);
 
   // Tab state: 'profile' | 'password' (sync with URL ?tab=...)
   const initialTab = searchParams.get('tab') === 'password' ? 'password' : 'profile';
@@ -101,11 +103,11 @@ export default function ProfilePage() {
   const compressImage = (file) => {
     return new Promise((resolve, reject) => {
       if (!file.type.startsWith('image/')) {
-        reject(new Error('Format file tidak didukung. Harap pilih file gambar (JPG, PNG, atau WebP).'));
+        reject(new Error(tr('Format file tidak didukung. Harap pilih file gambar (JPG, PNG, atau WebP).', 'Unsupported file format. Please select an image file (JPG, PNG, or WebP).')));
         return;
       }
       if (file.size > 10 * 1024 * 1024) {
-        reject(new Error('Ukuran file foto maksimal 10MB sebelum kompresi.'));
+        reject(new Error(tr('Ukuran file foto maksimal 10MB sebelum kompresi.', 'Maximum photo file size is 10MB before compression.')));
         return;
       }
 
@@ -139,10 +141,10 @@ export default function ProfilePage() {
           const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
           resolve(compressedDataUrl);
         };
-        img.onerror = () => reject(new Error('Gagal memproses file gambar.'));
+        img.onerror = () => reject(new Error(tr('Gagal memproses file gambar.', 'Failed to process image file.')));
         img.src = e.target.result;
       };
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onerror = () => reject(new Error(tr('Gagal membaca file gambar.', 'Failed to read image file.')));
       reader.readAsDataURL(file);
     });
   };
@@ -172,15 +174,19 @@ export default function ProfilePage() {
   };
 
   // Handle remove avatar photo
-  const handleRemoveAvatar = async () => {
+  const handleRemoveAvatar = () => {
     if (!currentUser?.avatar) return;
-    if (!window.confirm(language === 'en' ? 'Are you sure you want to remove this profile photo?' : 'Apakah Anda yakin ingin menghapus foto profil ini?')) return;
+    setRemoveAvatarModalOpen(true);
+  };
 
+  const handleConfirmRemoveAvatar = async () => {
+    if (!currentUser?.avatar || avatarUploading) return;
     setAvatarUploading(true);
     try {
       const res = await updateAvatar(null);
       setAvatarUploading(false);
       if (res && res.success) {
+        setRemoveAvatarModalOpen(false);
         addToast(language === 'en' ? 'Profile photo removed successfully.' : 'Foto profil berhasil dihapus.', 'success');
       } else {
         addToast(res?.message || (language === 'en' ? 'Failed to remove profile photo.' : 'Gagal menghapus foto profil.'), 'error');
@@ -438,11 +444,11 @@ export default function ProfilePage() {
             <div className="flex items-center gap-2 mt-2 flex-wrap text-xs">
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] ${isDark ? 'bg-black/30 border border-white/5 text-neutral-300' : 'bg-slate-100 text-slate-700'}`}>
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{language === 'en' ? 'Assignment:' : 'Penugasan:'} {currentUser?.branch && !currentUser.branch.includes('Site [') ? currentUser.branch : 'Hub Gresik'}</span>
+                <span>{language === 'en' ? 'Assignment:' : 'Penugasan:'} {currentUser?.branch && !currentUser.branch.includes('Site [') ? currentUser.branch : tr('Hub Gresik', 'Gresik Hub')}</span>
               </span>
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] ${isDark ? 'bg-black/30 border border-white/5 text-neutral-300' : 'bg-slate-100 text-slate-700'}`}>
                 <User className="w-3.5 h-3.5 text-blue-400" />
-                <span>{language === 'en' ? 'Gender:' : 'Gender:'} {currentUser?.gender || (language === 'en' ? 'Male' : 'Laki-laki')}</span>
+                <span>{tr('Jenis Kelamin:', 'Gender:')} {currentUser?.gender === 'Perempuan' ? tr('Perempuan', 'Female') : currentUser?.gender === 'Laki-laki' ? tr('Laki-laki', 'Male') : (currentUser?.gender || tr('Laki-laki', 'Male'))}</span>
               </span>
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] ${isDark ? 'bg-black/30 border border-white/5 text-neutral-300' : 'bg-slate-100 text-slate-700'}`}>
                 <Calendar className="w-3.5 h-3.5 text-amber-400" />
@@ -465,7 +471,7 @@ export default function ProfilePage() {
           </div>
           <div className="text-sm font-bold text-[#F4511E]">{currentUser?.id || 'usr-1'}</div>
           <div className={`text-[10px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-            Role: {currentUser?.role || (isSuperAdmin ? 'superadmin' : 'admin')}
+            {tr('Peran:', 'Role:')} {currentUser?.role || (isSuperAdmin ? 'superadmin' : 'admin')}
           </div>
         </div>
       </div>
@@ -968,6 +974,44 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* Modal Konfirmasi Hapus Foto Profil */}
+      <Modal
+        isOpen={removeAvatarModalOpen}
+        onClose={() => !avatarUploading && setRemoveAvatarModalOpen(false)}
+        title={language === 'en' ? 'Remove Profile Photo' : 'Hapus Foto Profil'}
+        maxWidth="max-w-md"
+      >
+        <div className="p-4 space-y-4 font-sans text-xs">
+          <div className="p-3 rounded-lg bg-rose-950/20 border border-rose-900/30 text-rose-300 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+            <p className="text-neutral-200 leading-relaxed">
+              {language === 'en'
+                ? 'Are you sure you want to remove your profile photo? Your account will revert to showing initials.'
+                : 'Apakah Anda yakin ingin menghapus foto profil ini? Akun Anda akan kembali menampilkan inisial nama.'}
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282C]">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={avatarUploading}
+              onClick={() => setRemoveAvatarModalOpen(false)}
+            >
+              {language === 'en' ? 'Cancel' : 'Batal'}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              icon={Trash2}
+              isLoading={avatarUploading}
+              onClick={handleConfirmRemoveAvatar}
+            >
+              {language === 'en' ? 'Yes, Remove Photo' : 'Ya, Hapus Foto'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

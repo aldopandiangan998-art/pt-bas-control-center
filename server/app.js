@@ -39,6 +39,7 @@ import * as jurnalService from './services/jurnalService.js';
 import * as bkkService from './services/bkkService.js';
 import * as invoiceService from './services/invoiceService.js';
 import * as reportService from './services/reportService.js';
+import * as activityCalendarService from './services/activityCalendarService.js';
 import { startAutoLockScheduler } from './services/scheduler.js';
 
 function sanitizeUser(user) {
@@ -88,6 +89,36 @@ export function createApp({
   app.use(cors());
   app.use(express.json({ limit: '15mb' }));
   app.use(express.raw({ type: 'multipart/form-data', limit: '15mb' }));
+
+  // Realtime notification SSE clients + mutation broadcaster
+  const notifSseClients = new Set();
+  const broadcastNotifications = () => {
+    if (notifSseClients.size === 0) return;
+    for (const client of notifSseClients) {
+      if (!client.res || client.res.writableEnded || client.res.destroyed) {
+        notifSseClients.delete(client);
+        continue;
+      }
+      try {
+        const data = activityCalendarService.getUserNotifications(db, client.user);
+        const calendarBadge = activityCalendarService.getCalendarBadgeSummary(db, client.user);
+        client.res.write(`event: notifications\ndata: ${JSON.stringify({ success: true, data, calendarBadge })}\n\n`);
+      } catch {
+        notifSseClients.delete(client);
+      }
+    }
+  };
+
+  app.use('/api', (req, res, next) => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      res.on('finish', () => {
+        if (res.statusCode >= 200 && res.statusCode < 400) {
+          queueMicrotask(broadcastNotifications);
+        }
+      });
+    }
+    next();
+  });
 
   async function saveUploadedDocument(req, destDir, urlSubDir, prefix) {
     let originalName = 'lampiran.bin';
@@ -1879,10 +1910,64 @@ export function createApp({
   });
 
   // ==========================================
-  // DASHBOARD & OFFICIAL REPORTS
+  // DASHBOARD, NOTIFICATIONS, CALENDAR & REPORTS
   // ==========================================
   app.get('/api/dashboard', (req, res) => {
     res.json(reportService.getDashboardSummary(db, req.user));
+  });
+
+  app.get('/api/notifications', (req, res) => {
+    const data = activityCalendarService.getUserNotifications(db, req.user);
+    const calendarBadge = activityCalendarService.getCalendarBadgeSummary(db, req.user);
+    res.json({ success: true, data, calendarBadge });
+  });
+
+  app.get('/api/notifications/stream', (req, res) => {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+
+    const client = { user: req.user, res };
+    notifSseClients.add(client);
+
+    try {
+      const initial = activityCalendarService.getUserNotifications(db, req.user);
+      const calendarBadge = activityCalendarService.getCalendarBadgeSummary(db, req.user);
+      res.write(`event: notifications\ndata: ${JSON.stringify({ success: true, data: initial, calendarBadge })}\n\n`);
+    } catch {}
+
+    const heartbeat = setInterval(() => {
+      if (res.writableEnded || res.destroyed) {
+        clearInterval(heartbeat);
+        notifSseClients.delete(client);
+        return;
+      }
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        clearInterval(heartbeat);
+        notifSseClients.delete(client);
+      }
+    }, 25000);
+    if (typeof heartbeat.unref === 'function') heartbeat.unref();
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      notifSseClients.delete(client);
+    });
+  });
+
+  app.get('/api/calendar', (req, res) => {
+    const { startDate = null, endDate = null, scope = 'mine' } = req.query || {};
+    const data = activityCalendarService.getCalendarData(db, req.user, {
+      startDate,
+      endDate,
+      scope,
+    });
+    res.json({ success: true, data });
   });
 
   app.get('/api/reports/ppn', requireSuperAdmin, (req, res) => {

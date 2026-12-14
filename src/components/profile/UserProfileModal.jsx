@@ -24,7 +24,8 @@ import { Badge } from '../ui';
 export default function UserProfileModal({ isOpen, onClose, initialTab = 'profile' }) {
   const { currentUser, isSuperAdmin, updateProfile, changePassword, requestPasswordReset } = useAuth();
   const { addToast } = useToast();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -73,7 +74,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!profileForm.name.trim()) {
-      addToast('Nama lengkap tidak boleh kosong.', 'error');
+      addToast(tr('Nama lengkap tidak boleh kosong.', 'Full name cannot be empty.'), 'error');
       return;
     }
 
@@ -88,13 +89,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
       setProfileSaving(false);
       if (res && res.success) {
-        addToast(res.message || 'Profil berhasil diperbarui!', 'success');
+        addToast(res.message || tr('Profil berhasil diperbarui!', 'Profile updated successfully!'), 'success');
       } else {
-        addToast(res?.message || 'Gagal memperbarui profil.', 'error');
+        addToast(res?.message || tr('Gagal memperbarui profil.', 'Failed to update profile.'), 'error');
       }
     } catch (err) {
       setProfileSaving(false);
-      addToast('Terjadi kesalahan saat menyimpan profil.', 'error');
+      addToast(tr('Terjadi kesalahan saat menyimpan profil.', 'Error saving profile.'), 'error');
     }
   };
 
@@ -103,17 +104,17 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
     e.preventDefault();
 
     if (!passwordForm.oldPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
-      addToast('Harap lengkapi semua kolom kata sandi.', 'warning');
+      addToast(tr('Harap lengkapi semua kolom kata sandi.', 'Please fill in all password fields.'), 'warning');
       return;
     }
 
     if (passwordForm.newPassword.length < 6) {
-      addToast('Kata sandi baru minimal 6 karakter.', 'warning');
+      addToast(tr('Kata sandi baru minimal 6 karakter.', 'New password must be at least 6 characters.'), 'warning');
       return;
     }
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      addToast('Konfirmasi kata sandi baru tidak sesuai.', 'error');
+      addToast(tr('Konfirmasi kata sandi baru tidak sesuai.', 'New password confirmation does not match.'), 'error');
       return;
     }
 
@@ -126,14 +127,14 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
       setPasswordSaving(false);
       if (res && res.success) {
-        addToast(res.message || 'Kata sandi akun berhasil diperbarui!', 'success');
+        addToast(res.message || tr('Kata sandi akun berhasil diperbarui!', 'Account password updated successfully!'), 'success');
         setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
       } else {
-        addToast(res?.message || 'Gagal mengubah kata sandi.', 'error');
+        addToast(res?.message || tr('Gagal mengubah kata sandi.', 'Failed to change password.'), 'error');
       }
     } catch (err) {
       setPasswordSaving(false);
-      addToast('Terjadi kesalahan saat memproses perubahan sandi.', 'error');
+      addToast(tr('Terjadi kesalahan saat memproses perubahan sandi.', 'Error processing password change.'), 'error');
     }
   };
 
@@ -146,16 +147,16 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
       setSendingResetLink(false);
 
       if (res && res.success) {
-        addToast(res.message, 'success');
+        addToast(res.message || tr('Tautan reset kata sandi telah dikirimkan.', 'Password reset link has been sent.'), 'success');
         if (res.resetUrl) {
           setLatestResetUrl(res.resetUrl);
         }
       } else {
-        addToast(res?.message || 'Gagal mengirim tautan reset password.', 'error');
+        addToast(res?.message || tr('Gagal mengirim tautan reset password.', 'Failed to send password reset link.'), 'error');
       }
     } catch (e) {
       setSendingResetLink(false);
-      addToast('Kendala jaringan saat meminta reset password.', 'error');
+      addToast(tr('Kendala jaringan saat meminta reset password.', 'Network error requesting password reset.'), 'error');
     }
   };
 
@@ -187,10 +188,13 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
             </div>
             <div>
               <h2 className={`text-sm font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Profil Akun {isSuperAdmin ? 'Super Admin' : 'Pengguna'}
+                {tr(`Profil Akun ${isSuperAdmin ? 'Super Admin' : 'Pengguna'}`, `${isSuperAdmin ? 'Super Admin' : 'User'} Account Profile`)}
               </h2>
               <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                Kelola data identitas operasional, tanggal lahir, jenis kelamin, dan keamanan sandi
+                {tr(
+                  'Kelola data identitas operasional, tanggal lahir, jenis kelamin, dan keamanan sandi',
+                  'Manage operational identity data, date of birth, gender, and password security'
+                )}
               </p>
             </div>
           </div>
@@ -224,7 +228,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
             }`}
           >
             <User className="w-3.5 h-3.5" />
-            <span>Data Profil</span>
+            <span>{tr('Data Profil', 'Profile Data')}</span>
           </button>
 
           <button
@@ -239,7 +243,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
-            <span>Keamanan & Sandi</span>
+            <span>{tr('Keamanan & Sandi', 'Security & Password')}</span>
           </button>
         </div>
 
@@ -280,14 +284,14 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 <div className={`text-[10px] mt-1.5 flex items-center gap-2 flex-wrap ${isDark ? 'text-neutral-400' : 'text-slate-600'}`}>
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                    <span>Penugasan: {currentUser?.branch && !currentUser.branch.includes('Site [') ? currentUser.branch : 'Hub Gresik'}</span>
+                    <span>{tr('Penugasan:', 'Assignment:')} {currentUser?.branch && !currentUser.branch.includes('Site [') ? currentUser.branch : tr('Hub Gresik', 'Gresik Hub')}</span>
                   </span>
                   <span>•</span>
-                  <span>{currentUser?.gender || 'Laki-laki'}</span>
+                  <span>{currentUser?.gender === 'Perempuan' ? tr('Perempuan', 'Female') : currentUser?.gender === 'Laki-laki' ? tr('Laki-laki', 'Male') : (currentUser?.gender || tr('Laki-laki', 'Male'))}</span>
                   {currentUser?.birth_date && (
                     <>
                       <span>•</span>
-                      <span>Lahir: {currentUser.birth_date}</span>
+                      <span>{tr('Lahir:', 'DOB:')} {currentUser.birth_date}</span>
                     </>
                   )}
                 </div>
@@ -295,7 +299,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
             </div>
 
             <div className={`text-right sm:border-l pl-0 sm:pl-3 font-mono ${isDark ? 'border-[#1F2C40]' : 'border-slate-200'}`}>
-              <div className="text-[10px] text-neutral-500 uppercase">ID Pengguna</div>
+              <div className="text-[10px] text-neutral-500 uppercase">{tr('ID Pengguna', 'User ID')}</div>
               <div className="text-xs font-bold text-[#F4511E]">{currentUser?.id || 'usr-1'}</div>
             </div>
           </div>
@@ -311,7 +315,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       isDark ? 'text-neutral-300' : 'text-slate-700'
                     }`}
                   >
-                    Nama Lengkap <span className="text-[#F4511E]">*</span>
+                    {tr('Nama Lengkap', 'Full Name')} <span className="text-[#F4511E]">*</span>
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -320,7 +324,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       required
                       value={profileForm.name}
                       onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                      placeholder="Masukkan nama lengkap"
+                      placeholder={tr('Masukkan nama lengkap', 'Enter full name')}
                       className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
                         isDark
                           ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E]'
@@ -338,9 +342,9 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                         isDark ? 'text-neutral-300' : 'text-slate-700'
                       }`}
                     >
-                      Email Gmail Terdaftar
+                      {tr('Email Gmail Terdaftar', 'Registered Gmail')}
                     </label>
-                    <span className="text-[10px] text-emerald-500 font-mono font-semibold">Tervalidasi</span>
+                    <span className="text-[10px] text-emerald-500 font-mono font-semibold">{tr('Tervalidasi', 'Verified')}</span>
                   </div>
                   <div className="relative">
                     <Mail className="w-4 h-4 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -362,7 +366,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       isDark ? 'text-neutral-300' : 'text-slate-700'
                     }`}
                   >
-                    Tanggal Lahir
+                    {tr('Tanggal Lahir', 'Date of Birth')}
                   </label>
                   <div className="relative">
                     <Calendar className="w-4 h-4 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -386,7 +390,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       isDark ? 'text-neutral-300' : 'text-slate-700'
                     }`}
                   >
-                    Jenis Kelamin
+                    {tr('Jenis Kelamin', 'Gender')}
                   </label>
                   <select
                     value={profileForm.gender}
@@ -397,8 +401,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                         : 'bg-slate-50 border-slate-300 text-slate-900 focus:border-[#F4511E]'
                     }`}
                   >
-                    <option value="Laki-laki">Laki-laki</option>
-                    <option value="Perempuan">Perempuan</option>
+                    <option value="Laki-laki">{tr('Laki-laki', 'Male')}</option>
+                    <option value="Perempuan">{tr('Perempuan', 'Female')}</option>
                   </select>
                 </div>
 
@@ -409,7 +413,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       isDark ? 'text-neutral-300' : 'text-slate-700'
                     }`}
                   >
-                    Nomor Telepon / WhatsApp Operasional
+                    {tr('Nomor Telepon / WhatsApp Operasional', 'Operational Phone / WhatsApp Number')}
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -417,7 +421,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       type="text"
                       value={profileForm.phone}
                       onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                      placeholder="Contoh: 0811-3001-992"
+                      placeholder={tr('Contoh: 0811-3001-992', 'e.g. 0811-3001-992')}
                       className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
                         isDark
                           ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E]'
@@ -435,7 +439,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                   className="px-5 py-2.5 rounded-xl bg-[#F4511E] hover:bg-[#d84315] text-white text-xs font-bold shadow-md shadow-[#F4511E]/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{profileSaving ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</span>
+                  <span>{profileSaving ? tr('Menyimpan...', 'Saving...') : tr('Simpan Perubahan Profil', 'Save Profile Changes')}</span>
                 </button>
               </div>
             </form>
@@ -453,7 +457,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 <div className="flex items-center gap-2 mb-3">
                   <KeyRound className="w-4 h-4 text-amber-500" />
                   <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    Ubah Kata Sandi Saat Login
+                    {tr('Ubah Kata Sandi Saat Login', 'Change Login Password')}
                   </h3>
                 </div>
 
@@ -462,7 +466,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                     {/* Kata Sandi Lama */}
                     <div>
                       <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}>
-                        Sandi Lama
+                        {tr('Sandi Lama', 'Current Password')}
                       </label>
                       <div className="relative">
                         <Lock className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -491,7 +495,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                     {/* Kata Sandi Baru */}
                     <div>
                       <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}>
-                        Sandi Baru
+                        {tr('Sandi Baru', 'New Password')}
                       </label>
                       <div className="relative">
                         <Lock className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -500,7 +504,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                           required
                           value={passwordForm.newPassword}
                           onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                          placeholder="Min. 6 karakter"
+                          placeholder={tr('Min. 6 karakter', 'Min. 6 chars')}
                           className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${
                             isDark
                               ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
@@ -520,7 +524,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                     {/* Konfirmasi Kata Sandi Baru */}
                     <div>
                       <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}>
-                        Ulangi Sandi Baru
+                        {tr('Ulangi Sandi Baru', 'Repeat New Password')}
                       </label>
                       <div className="relative">
                         <Lock className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-400 pointer-events-none" />
@@ -529,7 +533,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                           required
                           value={passwordForm.confirmPassword}
                           onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                          placeholder="Ulangi sandi"
+                          placeholder={tr('Ulangi sandi', 'Repeat password')}
                           className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${
                             isDark
                               ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
@@ -550,7 +554,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                   <div className="flex items-center justify-between pt-2">
                     <div className="text-[11px] text-neutral-400 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <span>Minimal 6 karakter.</span>
+                      <span>{tr('Minimal 6 karakter.', 'Minimum 6 characters.')}</span>
                     </div>
 
                     <button
@@ -559,7 +563,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
                     >
                       <Lock className="w-3.5 h-3.5" />
-                      <span>{passwordSaving ? 'Memperbarui...' : 'Perbarui Kata Sandi'}</span>
+                      <span>{passwordSaving ? tr('Memperbarui...', 'Updating...') : tr('Perbarui Kata Sandi', 'Update Password')}</span>
                     </button>
                   </div>
                 </form>
@@ -576,12 +580,20 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                     <div className="flex items-center gap-2">
                       <Mail className="w-4 h-4 text-[#F4511E]" />
                       <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        Reset Password Melalui Gmail (Opsi B)
+                        {tr('Reset Password Melalui Gmail (Opsi B)', 'Password Reset via Gmail (Option B)')}
                       </h3>
-                      <Badge size="xs" variant="primary">Opsi B Aktif</Badge>
+                      <Badge size="xs" variant="primary">{tr('Opsi B Aktif', 'Option B Active')}</Badge>
                     </div>
                     <p className={`text-xs leading-relaxed ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
-                      Tautan reset berlaku selama <strong>15 menit</strong> dan dikirimkan ke <strong>{currentUser?.email}</strong>.
+                      {language === 'en' ? (
+                        <>
+                          Reset link is valid for <strong>15 minutes</strong> and will be sent to <strong>{currentUser?.email}</strong>.
+                        </>
+                      ) : (
+                        <>
+                          Tautan reset berlaku selama <strong>15 menit</strong> dan dikirimkan ke <strong>{currentUser?.email}</strong>.
+                        </>
+                      )}
                     </p>
                   </div>
 
@@ -592,7 +604,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                     className="shrink-0 px-3 py-1.5 rounded-lg bg-[#F4511E] hover:bg-[#d84315] text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
                   >
                     <Mail className="w-3.5 h-3.5" />
-                    <span>{sendingResetLink ? 'Mengirim...' : 'Kirim Tautan Reset'}</span>
+                    <span>{sendingResetLink ? tr('Mengirim...', 'Sending...') : tr('Kirim Tautan Reset', 'Send Reset Link')}</span>
                   </button>
                 </div>
 
@@ -603,7 +615,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                     }`}
                   >
                     <div className="truncate max-w-sm">
-                      <span className="text-[#F4511E] font-bold">Link Reset:</span>{' '}
+                      <span className="text-[#F4511E] font-bold">{tr('Link Reset:', 'Reset Link:')}</span>{' '}
                       <span className="underline">{latestResetUrl}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -611,10 +623,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                         type="button"
                         onClick={() => {
                           navigator.clipboard.writeText(latestResetUrl);
-                          addToast('Tautan reset berhasil disalin!', 'success');
+                          addToast(tr('Tautan reset berhasil disalin!', 'Reset link copied!'), 'success');
                         }}
                         className="p-1 rounded hover:bg-black/20 text-neutral-400 hover:text-white cursor-pointer"
-                        title="Salin Tautan"
+                        title={tr('Salin Tautan', 'Copy Link')}
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -624,7 +636,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                         rel="noreferrer"
                         className="px-2 py-0.5 rounded bg-[#F4511E] text-white font-sans font-bold text-[10px] hover:bg-[#d84315] flex items-center gap-1"
                       >
-                        <span>Buka Link</span>
+                        <span>{tr('Buka Link', 'Open Link')}</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
@@ -648,7 +660,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
               isDark ? 'bg-[#18202C] hover:bg-[#222E40] text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
             }`}
           >
-            Tutup
+            {tr('Tutup', 'Close')}
           </button>
         </div>
       </div>

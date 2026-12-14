@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -14,8 +15,6 @@ import {
   Calendar,
   DollarSign,
   FileText,
-  ChevronDown,
-  ChevronUp,
   CheckSquare,
   Square,
   MinusSquare,
@@ -36,11 +35,12 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatVolume, formatDate } from '../../utils/formatters';
-import { Button, Badge, Card, Modal, SearchBar, Checkbox } from '../../components/ui';
+import { Button, Badge, Card, Modal, SearchBar, Checkbox, Select } from '../../components/ui';
 
 export default function ApprovalRoPage() {
   const navigate = useNavigate();
   const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { currentUser, isSuperAdmin, roleLabel } = useAuth();
   const { preOrders, approvePreOrder, rejectPreOrder, deletePreOrder, generateNomorRO, customers } = useData();
   const { addToast } = useToast();
@@ -50,9 +50,6 @@ export default function ApprovalRoPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [customerFilter, setCustomerFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('NEWEST'); // 'NEWEST' | 'MARGIN_ASC' | 'MARGIN_DESC' | 'VALUE_DESC' | 'VOLUME_DESC'
-
-  // Expanded items for multi-item breakdown
-  const [expandedIds, setExpandedIds] = useState(new Set());
 
   // Batch Selection
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -65,6 +62,8 @@ export default function ApprovalRoPage() {
   const [batchRejectModalOpen, setBatchRejectModalOpen] = useState(false);
   const [batchRejectionReason, setBatchRejectionReason] = useState('');
   const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
+  const [batchApproveModalOpen, setBatchApproveModalOpen] = useState(false);
+  const [isBatchApproving, setIsBatchApproving] = useState(false);
   const [approveConfirmData, setApproveConfirmData] = useState(null); // { id, ... }
   const [detailModalData, setDetailModalData] = useState(null); // PO object for full preview
   const [deleteModalData, setDeleteModalData] = useState(null); // PO object for delete confirmation
@@ -119,8 +118,8 @@ export default function ApprovalRoPage() {
   // Distinct Customers for filter
   const customerOptions = useMemo(() => {
     const set = new Set();
-    preOrders.forEach((po) => {
-      if (po.customer) set.add(po.customer);
+    (preOrders || []).forEach((po) => {
+      if (po?.customer) set.add(po.customer);
     });
     return Array.from(set).sort();
   }, [preOrders]);
@@ -141,20 +140,21 @@ export default function ApprovalRoPage() {
 
   // Counts for tabs
   const counts = useMemo(() => {
-    const pending = preOrders.filter((po) => isPendingStatus(po.status)).length;
-    const approved = preOrders.filter((po) => isApprovedStatus(po.status)).length;
-    const rejected = preOrders.filter((po) => isRejectedStatus(po.status)).length;
+    const list = preOrders || [];
+    const pending = list.filter((po) => isPendingStatus(po.status)).length;
+    const approved = list.filter((po) => isApprovedStatus(po.status)).length;
+    const rejected = list.filter((po) => isRejectedStatus(po.status)).length;
     return {
       pending,
       approved,
       rejected,
-      all: preOrders.length,
+      all: list.length,
     };
   }, [preOrders]);
 
   // Executive KPI Metrics (Specifically for Pending ROs)
   const pendingMetrics = useMemo(() => {
-    const pendingList = preOrders.filter((po) => isPendingStatus(po.status));
+    const pendingList = (preOrders || []).filter((po) => isPendingStatus(po.status));
     let totalVolume = 0;
     let totalNilaiPesanan = 0;
     let totalEstimasiMargin = 0;
@@ -180,7 +180,7 @@ export default function ApprovalRoPage() {
 
   // Filtered and Sorted List
   const filteredList = useMemo(() => {
-    const list = preOrders.filter((po) => {
+    const list = (preOrders || []).filter((po) => {
       // 1. Status Filter
       if (activeTab === 'pending' && !isPendingStatus(po.status)) return false;
       if (activeTab === 'approved' && !isApprovedStatus(po.status)) return false;
@@ -192,10 +192,10 @@ export default function ApprovalRoPage() {
       // 3. Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const noRo = (po.nomorRO || po.nomorRo || po.id || '').toLowerCase();
-        const noPo = (po.nomorPo || '').toLowerCase();
-        const cust = (po.customer || '').toLowerCase();
-        const mat = (po.materialName || '').toLowerCase();
+        const noRo = String(po.nomorRO || po.nomorRo || po.id || '').toLowerCase();
+        const noPo = String(po.nomorPo || '').toLowerCase();
+        const cust = String(po.customer || '').toLowerCase();
+        const mat = String(po.materialName || '').toLowerCase();
         if (!noRo.includes(q) && !noPo.includes(q) && !cust.includes(q) && !mat.includes(q)) {
           return false;
         }
@@ -237,16 +237,6 @@ export default function ApprovalRoPage() {
     setSortBy('NEWEST');
   };
 
-  // Toggle multi-item expand
-  const toggleExpand = (id) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   // Toggle batch selection
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
@@ -280,17 +270,28 @@ export default function ApprovalRoPage() {
     });
   };
 
-  const handleBatchApprove = async () => {
+  const handleBatchApprove = () => {
     if (selectedIds.size === 0) return;
-    const approver = `${currentUser?.name || 'David Rusiah'} (Direktur)`;
-    let approvedCount = 0;
-    const ids = Array.from(selectedIds);
-    for (const id of ids) {
-      await approvePreOrder(id, approver);
-      approvedCount += 1;
+    setBatchApproveModalOpen(true);
+  };
+
+  const handleConfirmBatchApprove = async () => {
+    if (selectedIds.size === 0 || isBatchApproving) return;
+    setIsBatchApproving(true);
+    try {
+      const approver = `${currentUser?.name || 'David Rusiah'} (Direktur)`;
+      let approvedCount = 0;
+      const ids = Array.from(selectedIds);
+      for (const id of ids) {
+        await approvePreOrder(id, approver);
+        approvedCount += 1;
+      }
+      setSelectedIds(new Set());
+      setBatchApproveModalOpen(false);
+      addToast(tr(`${approvedCount} Pesanan Masuk berhasil disetujui sekaligus.`, `${approvedCount} Receiver Orders approved at once.`), 'success');
+    } finally {
+      setIsBatchApproving(false);
     }
-    setSelectedIds(new Set());
-    addToast(`${approvedCount} Received Order berhasil disetujui sekaligus.`, 'success');
   };
 
   const handleOpenRejectModal = (po) => {
@@ -308,12 +309,12 @@ export default function ApprovalRoPage() {
   const handleConfirmReject = async () => {
     if (!rejectModalData || isSubmittingReject) return;
     const currentRo = rejectModalData;
-    const finalReason = rejectionReason.trim() || 'Harga atau kuota tidak sesuai dengan spesifikasi kesepakatan';
+    const finalReason = rejectionReason.trim() || tr('Harga atau kuota tidak sesuai dengan spesifikasi kesepakatan', 'Price or quota does not match the agreed specifications');
 
     setIsSubmittingReject(true);
     try {
       await rejectPreOrder(currentRo.id, finalReason);
-      addToast(`Permintaan RO ${currentRo.nomorRO || currentRo.nomorRo || currentRo.id} resmi ditolak.`, 'info');
+      addToast(tr(`Permintaan Pesanan Masuk ${currentRo.nomorRO || currentRo.nomorRo || currentRo.id} resmi ditolak.`, `Receiver Order request ${currentRo.nomorRO || currentRo.nomorRo || currentRo.id} officially rejected.`), 'info');
       handleCloseRejectModal();
       setSelectedIds((prev) => {
         const next = new Set(prev);
@@ -322,7 +323,7 @@ export default function ApprovalRoPage() {
       });
     } catch (err) {
       console.error('Error rejecting RO:', err);
-      addToast('Gagal memproses penolakan RO. Silakan coba kembali.', 'error');
+      addToast(tr('Gagal memproses penolakan Pesanan Masuk. Silakan coba kembali.', 'Failed to process Receiver Order rejection. Please try again.'), 'error');
     } finally {
       setIsSubmittingReject(false);
     }
@@ -343,7 +344,7 @@ export default function ApprovalRoPage() {
 
   const handleConfirmBatchReject = async () => {
     if (selectedIds.size === 0 || isBatchSubmitting) return;
-    const finalReason = batchRejectionReason.trim() || 'Harga atau kuota tidak sesuai dengan spesifikasi kesepakatan';
+    const finalReason = batchRejectionReason.trim() || tr('Harga atau kuota tidak sesuai dengan spesifikasi kesepakatan', 'Price or quota does not match the agreed specifications');
     const ids = Array.from(selectedIds);
 
     setIsBatchSubmitting(true);
@@ -354,10 +355,10 @@ export default function ApprovalRoPage() {
       const count = ids.length;
       setSelectedIds(new Set());
       handleCloseBatchRejectModal();
-      addToast(`${count} Received Order berhasil ditolak.`, 'info');
+      addToast(tr(`${count} Pesanan Masuk berhasil ditolak.`, `${count} Receiver Orders rejected successfully.`), 'info');
     } catch (err) {
       console.error('Error batch-rejecting RO:', err);
-      addToast('Gagal memproses penolakan massal. Silakan coba kembali.', 'error');
+      addToast(tr('Gagal memproses penolakan massal. Silakan coba kembali.', 'Failed to process bulk rejection. Please try again.'), 'error');
     } finally {
       setIsBatchSubmitting(false);
     }
@@ -365,11 +366,11 @@ export default function ApprovalRoPage() {
 
   // Pre-filled rejection reason chips
   const quickReasons = [
-    'Margin keuntungan di bawah ambang batas minimum',
-    'TOP/Jangka waktu pembayaran customer melebihi toleransi risiko',
-    'Harga beli dari supplier tidak sesuai dengan kesepakatan terbaru',
-    'Kapasitas armada logistik saat ini sudah penuh untuk jadwal tersebut',
-    'Perlu revisi nomor PO atau surat perjanjian kontrak dari customer',
+    tr('Margin keuntungan di bawah ambang batas minimum', 'Profit margin is below the minimum threshold'),
+    tr('Jangka waktu pembayaran pelanggan melebihi toleransi risiko', 'Customer payment terms exceed risk tolerance'),
+    tr('Harga beli dari pemasok tidak sesuai dengan kesepakatan terbaru', 'Supplier purchase price does not match the latest agreement'),
+    tr('Kapasitas armada logistik saat ini sudah penuh untuk jadwal tersebut', 'Logistics fleet capacity is currently full for that schedule'),
+    tr('Perlu revisi nomor PO atau surat perjanjian kontrak dari pelanggan', 'Needs revision of PO number or customer contract agreement'),
   ];
 
   // ── DELETE HANDLER ──
@@ -387,7 +388,7 @@ export default function ApprovalRoPage() {
       setDeleteModalData(null);
     } catch (err) {
       console.error('Error deleting RO:', err);
-      addToast('Gagal menghapus Received Order. Silakan coba kembali.', 'error');
+      addToast(tr('Gagal menghapus Pesanan Masuk. Silakan coba kembali.', 'Failed to delete Receiver Order. Please try again.'), 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -402,8 +403,8 @@ export default function ApprovalRoPage() {
             size="sm"
             variant="ghost"
             icon={ArrowLeft}
-            onClick={() => navigate('/pre-orders')}
-            title="Kembali ke Daftar Pre Order"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            title={tr('Kembali', 'Back')}
           />
           <div>
             <div className="flex items-center gap-2">
@@ -411,7 +412,7 @@ export default function ApprovalRoPage() {
                 <ShieldCheck className="w-4 h-4" />
               </span>
               <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                {language === 'en' ? 'RO (Received Order) Approval Center' : 'Pusat Persetujuan RO (Received Order)'}
+                {language === 'en' ? 'Receiver Order Approval Center' : 'Pusat Persetujuan Pesanan Masuk'}
               </h1>
               <Badge variant="warning" dot>
                 {language === 'en' ? 'Board Approval' : 'Persetujuan Direksi'}
@@ -419,23 +420,14 @@ export default function ApprovalRoPage() {
             </div>
             <p className="text-xs text-neutral-400 mt-0.5">
               {language === 'en'
-                ? 'Authorize customer orders, evaluate profit margins, and payment terms before Delivery Order (GI) issuance.'
-                : 'Otorisasi pesanan customer, evaluasi margin profit, dan syarat pembayaran sebelum diterbitkan Surat Jalan (GI).'}
+                ? 'Authorize customer orders, evaluate profit margins, and payment terms before Good Issue issuance.'
+                : 'Otorisasi pesanan pelanggan, evaluasi margin profit, dan syarat pembayaran sebelum diterbitkan Surat Jalan.'}
             </p>
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={FileText}
-            onClick={() => navigate('/pre-orders')}
-          >
-            Lihat Modul RO Operasional &rarr;
-          </Button>
-        </div>
       </div>
+
+      <Breadcrumbs className="mb-0" />
 
       {/* ══════════ EXECUTIVE KPI METRIC CARDS ══════════ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -443,7 +435,7 @@ export default function ApprovalRoPage() {
         <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              Menunggu Keputusan
+              {tr('Menunggu Keputusan', 'Pending Decision')}
             </span>
             <span className="p-1.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Clock className="w-4 h-4" />
@@ -453,10 +445,10 @@ export default function ApprovalRoPage() {
             <span className="text-2xl font-black text-white font-mono">
               {pendingMetrics.count}
             </span>
-            <span className="text-xs text-amber-400 font-medium">kontrak tertahan</span>
+            <span className="text-xs text-amber-400 font-medium">{tr('kontrak tertahan', 'contracts on hold')}</span>
           </div>
           <p className="text-xs text-neutral-400 mt-1">
-            Total volume: <strong className="text-neutral-200">{formatVolume(pendingMetrics.totalVolume)}</strong>
+            {tr('Total volume:', 'Total volume:')} <strong className="text-neutral-200">{formatVolume(pendingMetrics.totalVolume)}</strong>
           </p>
         </Card>
 
@@ -464,7 +456,7 @@ export default function ApprovalRoPage() {
         <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              Nilai Kontrak Pending
+              {tr('Nilai Kontrak Menunggu', 'Pending Contract Value')}
             </span>
             <span className="p-1.5 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20">
               <Receipt className="w-4 h-4" />
@@ -476,7 +468,7 @@ export default function ApprovalRoPage() {
             </span>
           </div>
           <p className="text-xs text-neutral-400 mt-1">
-            Potensi omset bruto penjualan
+            {tr('Potensi omset bruto penjualan', 'Potential gross sales revenue')}
           </p>
         </Card>
 
@@ -484,7 +476,7 @@ export default function ApprovalRoPage() {
         <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              Estimasi Gross Profit
+              {tr('Estimasi Laba Kotor', 'Estimated Gross Profit')}
             </span>
             <span className="p-1.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <TrendingUp className="w-4 h-4" />
@@ -496,7 +488,7 @@ export default function ApprovalRoPage() {
             </span>
           </div>
           <p className="text-xs text-neutral-400 mt-1">
-            Rata-rata margin:{' '}
+            {tr('Rata-rata margin:', 'Average margin:')}{' '}
             <strong className={pendingMetrics.averageMarginPct >= 10 ? 'text-emerald-400' : 'text-amber-400'}>
               {pendingMetrics.averageMarginPct.toFixed(1)}%
             </strong>
@@ -507,7 +499,7 @@ export default function ApprovalRoPage() {
         <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              Disetujui / Selesai
+              {tr('Disetujui / Selesai', 'Approved / Completed')}
             </span>
             <span className="p-1.5 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20">
               <CheckCircle2 className="w-4 h-4" />
@@ -517,11 +509,11 @@ export default function ApprovalRoPage() {
             <span className="text-2xl font-black text-white font-mono">
               {counts.approved}
             </span>
-            <span className="text-xs text-neutral-400">telah aktif</span>
+            <span className="text-xs text-neutral-400">{tr('telah aktif', 'active')}</span>
           </div>
           <p className="text-xs text-neutral-400 mt-1">
-            Ditolak:{' '}
-            <strong className="text-rose-400">{counts.rejected}</strong> berkas
+            {tr('Ditolak:', 'Rejected:')}{' '}
+            <strong className="text-rose-400">{counts.rejected}</strong> {tr('berkas', 'files')}
           </p>
         </Card>
       </div>
@@ -617,7 +609,7 @@ export default function ApprovalRoPage() {
                 }`}
             >
               <Layers className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Semua Kontrak</span>
+              <span>{tr('Semua Kontrak', 'All Contracts')}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.2 rounded font-bold font-mono ${activeTab === 'all'
                   ? 'bg-[#F4511E] text-white shadow-2xs'
@@ -632,17 +624,17 @@ export default function ApprovalRoPage() {
           {/* Right: Real-time Count & Reset Filter Indicator */}
           <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
             <span>
-              Menampilkan <strong className="text-white">{filteredList.length}</strong> kontrak
+              {tr('Menampilkan', 'Showing')} <strong className="text-white">{filteredList.length}</strong> {tr('kontrak', 'contracts')}
             </span>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={handleResetFilters}
                 className="text-[11px] text-[#FF7043] hover:text-[#FFA726] flex items-center gap-1 cursor-pointer transition-colors ml-1 font-semibold"
-                title="Reset semua filter pencarian"
+                title={tr('Reset semua filter pencarian', 'Reset all search filters')}
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Reset Filter</span>
+                <span>{tr('Reset Filter', 'Reset Filters')}</span>
               </button>
             )}
           </div>
@@ -656,44 +648,47 @@ export default function ApprovalRoPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
-            placeholder={language === 'en' ? 'Search RO number, PO number, customer, material...' : 'Cari nomor RO, nomor PO, nama customer, atau jenis material...'}
+            placeholder={language === 'en' ? 'Search order number, PO number, customer, material...' : 'Cari nomor pesanan, nomor PO, nama pelanggan, atau jenis material...'}
             size="md"
           />
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             {/* Filter Customer Dropdown */}
-            <div className="relative min-w-[170px] sm:min-w-[190px] flex-1 sm:flex-initial">
-              <Building2 className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
-              <select
+            <div className="min-w-[170px] sm:min-w-[195px] flex-1 sm:flex-initial">
+              <Select
+                icon={Building2}
                 value={customerFilter}
                 onChange={(e) => setCustomerFilter(e.target.value)}
-                className="w-full bg-[#0E1012] border border-[#22262A] rounded-lg pl-8 pr-7 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#F4511E] font-mono appearance-none cursor-pointer"
+                size="sm"
+                searchPlaceholder={tr('Cari pelanggan...', 'Search customer...')}
+                className="rounded-lg font-mono"
               >
-                <option value="ALL">Semua Customer</option>
+                <option value="ALL">{tr('Semua Pelanggan', 'All Customers')}</option>
                 {customerOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
+              </Select>
             </div>
 
             {/* Sort Dropdown (Opsi Analisis Direksi) */}
-            <div className="relative min-w-[170px] sm:min-w-[200px] flex-1 sm:flex-initial">
-              <SlidersHorizontal className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
-              <select
+            <div className="min-w-[170px] sm:min-w-[205px] flex-1 sm:flex-initial">
+              <Select
+                icon={SlidersHorizontal}
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="w-full bg-[#0E1012] border border-[#22262A] rounded-lg pl-8 pr-7 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#F4511E] font-mono appearance-none cursor-pointer"
+                size="sm"
+                align="right"
+                searchPlaceholder={tr('Cari urutan...', 'Search sort...')}
+                className="rounded-lg font-mono"
               >
-                <option value="NEWEST">Urutkan: Tanggal Terbaru</option>
-                <option value="MARGIN_ASC">Margin Terendah (Risiko)</option>
-                <option value="MARGIN_DESC">Margin Tertinggi</option>
-                <option value="VALUE_DESC">Nilai Kontrak Terbesar</option>
-                <option value="VOLUME_DESC">Volume Order Terbesar</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
+                <option value="NEWEST">{tr('Urutkan: Tanggal Terbaru', 'Sort: Newest Date')}</option>
+                <option value="MARGIN_ASC">{tr('Margin Terendah (Risiko)', 'Lowest Margin (Risk)')}</option>
+                <option value="MARGIN_DESC">{tr('Margin Tertinggi', 'Highest Margin')}</option>
+                <option value="VALUE_DESC">{tr('Nilai Kontrak Terbesar', 'Highest Contract Value')}</option>
+                <option value="VOLUME_DESC">{tr('Volume Order Terbesar', 'Largest Order Volume')}</option>
+              </Select>
             </div>
           </div>
         </div>
@@ -713,13 +708,13 @@ export default function ApprovalRoPage() {
                 <span>
                   {selectedIds.size === filteredList.length
                     ? (language === 'en' ? 'Deselect All' : 'Batal Pilih Semua')
-                    : (language === 'en' ? `Select All Pending (${filteredList.length})` : `Pilih Semua Pending (${filteredList.length})`)}
+                    : (language === 'en' ? `Select All Pending (${filteredList.length})` : `Pilih Semua Menunggu (${filteredList.length})`)}
                 </span>
               </label>
 
               {selectedIds.size > 0 && (
                 <span className="text-amber-400 font-bold bg-amber-950/40 px-2 py-0.5 rounded border border-amber-900/40">
-                  {selectedIds.size} dokumen terpilih
+                  {selectedIds.size} {tr('dokumen terpilih', 'documents selected')}
                 </span>
               )}
             </div>
@@ -731,7 +726,7 @@ export default function ApprovalRoPage() {
                   onClick={() => setSelectedIds(new Set())}
                   className="text-neutral-400 hover:text-white px-2 py-1 text-xs cursor-pointer"
                 >
-                  Batal
+                  {tr('Batal', 'Cancel')}
                 </button>
                 <Button
                   size="xs"
@@ -739,7 +734,7 @@ export default function ApprovalRoPage() {
                   icon={XCircle}
                   onClick={handleOpenBatchRejectModal}
                 >
-                  Tolak {selectedIds.size} RO Terpilih
+                  {tr(`Tolak ${selectedIds.size} Pesanan Terpilih`, `Reject ${selectedIds.size} Selected Orders`)}
                 </Button>
                 <Button
                   size="xs"
@@ -747,7 +742,7 @@ export default function ApprovalRoPage() {
                   icon={CheckCircle2}
                   onClick={handleBatchApprove}
                 >
-                  Setujui {selectedIds.size} RO Terpilih Sekaligus
+                  {tr(`Setujui ${selectedIds.size} Pesanan Terpilih`, `Approve ${selectedIds.size} Selected Orders`)}
                 </Button>
               </div>
             )}
@@ -763,14 +758,22 @@ export default function ApprovalRoPage() {
           </div>
           <div>
             <h3 className="text-base font-bold text-white">
-              {hasActiveFilters ? 'Tidak Ditemukan Kontrak yang Cocok' : 'Semua Berkas Telah Ditinjau'}
+              {hasActiveFilters
+                ? tr('Tidak Ditemukan Kontrak yang Cocok', 'No Matching Contracts Found')
+                : tr('Semua Berkas Telah Ditinjau', 'All Files Have Been Reviewed')}
             </h3>
             <p className="text-xs text-neutral-400 max-w-md mx-auto mt-1">
               {hasActiveFilters
-                ? 'Tidak ada data kontrak yang cocok dengan kata kunci pencarian atau filter yang Anda pilih.'
-                : activeTab === 'pending'
-                  ? 'Tidak ada Received Order yang menunggu persetujuan Direktur saat ini. Seluruh pesanan telah diproses.'
-                  : 'Belum ada data kontrak pada kategori ini.'}
+                ? tr(
+                    'Tidak ada data kontrak yang cocok dengan kata kunci pencarian atau filter yang Anda pilih.',
+                    'No contract data matches your search keywords or selected filters.'
+                  )
+                  : activeTab === 'pending'
+                  ? tr(
+                      'Tidak ada Pesanan Masuk yang menunggu persetujuan Direktur saat ini. Seluruh pesanan telah diproses.',
+                      'There are currently no Receiver Orders awaiting Director approval. All orders have been processed.'
+                    )
+                  : tr('Belum ada data kontrak pada kategori ini.', 'No contract data in this category yet.')}
             </p>
           </div>
           <div className="pt-2 flex justify-center gap-2">
@@ -781,7 +784,7 @@ export default function ApprovalRoPage() {
                 icon={RotateCcw}
                 onClick={handleResetFilters}
               >
-                Reset Filter Pencarian
+                {tr('Reset Filter Pencarian', 'Reset Search Filters')}
               </Button>
             ) : (
               <Button
@@ -793,17 +796,9 @@ export default function ApprovalRoPage() {
                   handleResetFilters();
                 }}
               >
-                Tampilkan Semua Kontrak
+                {tr('Tampilkan Semua Kontrak', 'Show All Contracts')}
               </Button>
             )}
-            <Button
-              size="xs"
-              variant="primary"
-              icon={ExternalLink}
-              onClick={() => navigate('/pre-orders')}
-            >
-              Buka Modul Pre Order
-            </Button>
           </div>
         </Card>
       ) : (
@@ -814,7 +809,6 @@ export default function ApprovalRoPage() {
             const isApproved = isApprovedStatus(po.status);
             const isRejected = isRejectedStatus(po.status);
             const isSelected = selectedIds.has(po.id);
-            const isExpanded = expandedIds.has(po.id);
             const hasMultipleItems = po.items && Array.isArray(po.items) && po.items.length > 1;
 
             return (
@@ -836,7 +830,7 @@ export default function ApprovalRoPage() {
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleSelect(po.id)}
-                        title={isSelected ? 'Batalkan pilihan' : 'Pilih pesanan ini'}
+                        title={isSelected ? tr('Batalkan pilihan', 'Deselect') : tr('Pilih pesanan ini', 'Select this order')}
                       />
                     )}
 
@@ -851,7 +845,7 @@ export default function ApprovalRoPage() {
                           </span>
                         ) : (
                           <span className="font-mono text-[10px] text-amber-400 px-2 py-0.5 rounded bg-amber-950/40 border border-amber-900/40">
-                            Menunggu SJ Pertama
+                            {tr('Menunggu Surat Jalan Pertama', 'Awaiting First Good Issue')}
                           </span>
                         )}
                         <h3 className="text-sm font-bold text-white tracking-tight">
@@ -874,7 +868,7 @@ export default function ApprovalRoPage() {
                           {formatDate(po.tanggal)}
                         </span>
                         <span>•</span>
-                        <span>Diajukan: {po.createdBy || 'Admin Operasional'}</span>
+                        <span>{tr('Diajukan:', 'Submitted by:')} {po.createdBy || tr('Admin Operasional', 'Operational Admin')}</span>
                         {po.top && (
                           <>
                             <span>•</span>
@@ -898,12 +892,12 @@ export default function ApprovalRoPage() {
                   {/* Material & Volume */}
                   <div className="space-y-0.5">
                     <span className="text-[10px] text-neutral-400 uppercase tracking-wider block">
-                      Material &amp; Volume
+                      {tr('Material & Volume', 'Material & Volume')}
                     </span>
                     <span className="text-white font-bold block truncate">
                       {hasMultipleItems
-                        ? `${po.materialName || 'Multi-Item'} (+${po.items.length - 1} item)`
-                        : po.materialName || 'Material Curah'}
+                        ? `${po.materialName || 'Multi-Item'} (+${po.items.length - 1} ${tr('item', 'items')})`
+                        : po.materialName || tr('Material Curah', 'Bulk Material')}
                     </span>
                     <span className="text-[11px] text-amber-400">
                       Total: {formatVolume(fin.totalQty, po.satuan || 'm3')}
@@ -913,35 +907,35 @@ export default function ApprovalRoPage() {
                   {/* Harga Beli Supplier */}
                   <div className="space-y-0.5">
                     <span className="text-[10px] text-neutral-400 uppercase tracking-wider block">
-                      Harga Beli (Modal)
+                      {tr('Harga Beli (Modal)', 'Purchase Price (Cost)')}
                     </span>
                     <span className="text-neutral-300 font-semibold block">
                       {formatCurrency(po.hargaBeli || (po.items && po.items[0]?.hargaBeli) || 0)}
                       <span className="text-[10px] text-neutral-500">/{po.satuan || 'm3'}</span>
                     </span>
                     <span className="text-[10px] text-neutral-500">
-                      Modal: {formatCurrency(fin.totalCost, false)}
+                      {tr('Modal:', 'Cost:')} {formatCurrency(fin.totalCost, false)}
                     </span>
                   </div>
 
                   {/* Harga Jual Customer */}
                   <div className="space-y-0.5">
                     <span className="text-[10px] text-neutral-400 uppercase tracking-wider block">
-                      Harga Jual Customer
+                      {tr('Harga Jual Pelanggan', 'Customer Selling Price')}
                     </span>
                     <span className="text-white font-bold block">
                       {formatCurrency(po.hargaJual || (po.items && po.items[0]?.hargaJual) || 0)}
                       <span className="text-[10px] text-neutral-500">/{po.satuan || 'm3'}</span>
                     </span>
                     <span className="text-[10px] text-neutral-400">
-                      Omset: {formatCurrency(fin.totalRevenue, false)}
+                      {tr('Omset:', 'Revenue:')} {formatCurrency(fin.totalRevenue, false)}
                     </span>
                   </div>
 
                   {/* Gross Margin Evaluator */}
                   <div className="space-y-0.5 bg-[#0E1012] p-2 rounded-lg border border-[#22262A]">
                     <span className="text-[10px] text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-                      <span>Gross Margin</span>
+                      <span>{tr('Margin Laba Kotor', 'Gross Margin')}</span>
                       <Percent className="w-3 h-3 text-emerald-400" />
                     </span>
                     <div className="flex items-baseline gap-1">
@@ -968,94 +962,26 @@ export default function ApprovalRoPage() {
                         }`}
                     >
                       {fin.marginPct >= 15
-                        ? 'Margin Sehat'
+                        ? tr('Margin Sehat', 'Healthy Margin')
                         : fin.marginPct >= 7
-                          ? 'Margin Standar'
-                          : 'Margin Tipis / Berisiko'}
+                          ? tr('Margin Standar', 'Standard Margin')
+                          : tr('Margin Tipis / Berisiko', 'Thin / Risky Margin')}
                     </span>
                   </div>
 
                   {/* Pajak & Jenis RO */}
                   <div className="space-y-0.5 col-span-2 sm:col-span-1">
                     <span className="text-[10px] text-neutral-400 uppercase tracking-wider block">
-                      Ketentuan &amp; Pajak
+                      {tr('Ketentuan & Pajak', 'Terms & Tax')}
                     </span>
                     <span className="text-neutral-300 block text-[11px] truncate">
-                      {po.jenisRO || 'JASA ANGKUT + MATERIAL'}
+                      {po.jenisRO || tr('JASA ANGKUT + MATERIAL', 'FREIGHT + MATERIAL')}
                     </span>
                     <span className="text-[10px] text-neutral-400 block">
                       PPh: {po.pphRate || 2.0}% • {po.jenis || 'CURAH'}
                     </span>
                   </div>
                 </div>
-
-                {/* ── EXPANDABLE MULTI-ITEM TABLE IF ANY ── */}
-                {hasMultipleItems && (
-                  <div className="pt-1 pb-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleExpand(po.id)}
-                      className="text-xs text-[#F4511E] hover:text-[#FF7043] font-mono flex items-center gap-1 cursor-pointer"
-                    >
-                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      <span>
-                        {isExpanded ? 'Sembunyikan' : 'Lihat'} rincian {po.items.length} item material
-                      </span>
-                    </button>
-
-                    {isExpanded && (
-                      <div className="mt-2 overflow-x-auto rounded-lg border border-[#22262A] bg-[#0E1012]">
-                        <table className="w-full text-left font-mono text-xs">
-                          <thead className="bg-[#14171A] border-b border-[#22262A] text-[10px] text-neutral-400 uppercase">
-                            <tr>
-                              <th className="px-3 py-2">Material</th>
-                              <th className="px-3 py-2 text-right">Kuantitas</th>
-                              <th className="px-3 py-2 text-right">Harga Beli</th>
-                              <th className="px-3 py-2 text-right">Harga Jual</th>
-                              <th className="px-3 py-2 text-right">Margin / Satuan</th>
-                              <th className="px-3 py-2 text-right">Subtotal Omset</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#1C1F23]">
-                            {po.items.map((it, idx) => {
-                              const qty = Number(it.kuantitas ?? it.targetVolume) || 0;
-                              const beli = Number(it.hargaBeli) || 0;
-                              const jual = Number(it.hargaJual) || 0;
-                              const marginSatuan = jual - beli;
-                              const subtotal = jual * qty;
-
-                              return (
-                                <tr key={it.id || idx} className="hover:bg-[#181B1E]">
-                                  <td className="px-3 py-1.5 text-white font-medium">
-                                    {it.nama || it.materialNama || it.name}
-                                    <span className="text-[10px] text-neutral-500 ml-1">
-                                      ({it.satuan || it.defaultUnit || 'm3'})
-                                    </span>
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-neutral-200">
-                                    {formatVolume(qty, it.satuan || it.defaultUnit || 'm3')}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-neutral-400">
-                                    {formatCurrency(beli)}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-white font-semibold">
-                                    {formatCurrency(jual)}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-emerald-400">
-                                    +{formatCurrency(marginSatuan)}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-white font-bold">
-                                    {formatCurrency(subtotal, false)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 {/* ── CARD BOTTOM ACTIONS & AUDIT FOOTER ── */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#22262A] text-xs font-mono">
@@ -1065,7 +991,7 @@ export default function ApprovalRoPage() {
                       <span className="flex items-center gap-1.5 text-emerald-400">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>
-                          Disetujui oleh: <strong className="text-white">{po.approvedBy}</strong> ({po.approvedAt || 'Telah disetujui'})
+                          {tr('Disetujui oleh:', 'Approved by:')} <strong className="text-white">{po.approvedBy}</strong> ({po.approvedAt || tr('Telah disetujui', 'Approved')})
                         </span>
                       </span>
                     )}
@@ -1074,18 +1000,18 @@ export default function ApprovalRoPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="flex items-center gap-1.5 text-rose-400">
                           <XCircle className="w-3.5 h-3.5" />
-                          <span>Alasan penolakan: &quot;{po.rejectionReason || 'Tidak sesuai'}&quot;</span>
+                          <span>{tr('Alasan penolakan:', 'Rejection reason:')} &quot;{po.rejectionReason || tr('Tidak sesuai', 'Not compliant')}&quot;</span>
                         </span>
                         <button
                           type="button"
                           onClick={() => setRejectedSuccessModalData({
                             ...po,
-                            rejectedBy: po.approvedBy || `${currentUser?.name || 'David Rusiah'} (Direktur)`,
-                            rejectedAt: po.approvedAt || 'Telah ditolak',
+                            rejectedBy: po.approvedBy || `${currentUser?.name || 'David Rusiah'} (${tr('Direktur', 'Director')})`,
+                            rejectedAt: po.approvedAt || tr('Telah ditolak', 'Rejected'),
                           })}
                           className="text-[11px] font-mono text-rose-400 hover:text-rose-300 underline underline-offset-2 cursor-pointer transition-colors"
                         >
-                          Lihat Detail Modal Penolakan
+                          {tr('Lihat Detail Modal Penolakan', 'View Rejection Details')}
                         </button>
                       </div>
                     )}
@@ -1093,7 +1019,7 @@ export default function ApprovalRoPage() {
                     {isPending && (
                       <span className="flex items-center gap-1.5 text-amber-400/90">
                         <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Membutuhkan otorisasi resmi Direktur untuk membuka pembuatan Surat Jalan.</span>
+                        <span>{tr('Membutuhkan otorisasi resmi Direktur untuk membuka pembuatan Surat Jalan.', 'Requires official Director authorization to unlock Good Issue creation.')}</span>
                       </span>
                     )}
                   </div>
@@ -1106,9 +1032,9 @@ export default function ApprovalRoPage() {
                       variant="ghost"
                       icon={Eye}
                       onClick={() => setDetailModalData(po)}
-                      title="Lihat rincian lengkap kontrak"
+                      title={tr('Lihat rincian lengkap kontrak', 'View full contract details')}
                     >
-                      Detail Kontrak
+                      {tr('Detail Kontrak', 'Contract Details')}
                     </Button>
 
                     {/* Rejected Modal Button */}
@@ -1119,13 +1045,13 @@ export default function ApprovalRoPage() {
                         icon={XCircle}
                         onClick={() => setRejectedSuccessModalData({
                           ...po,
-                          rejectedBy: po.approvedBy || `${currentUser?.name || 'David Rusiah'} (Direktur)`,
-                          rejectedAt: po.approvedAt || 'Telah ditolak',
+                          rejectedBy: po.approvedBy || `${currentUser?.name || 'David Rusiah'} (${tr('Direktur', 'Director')})`,
+                          rejectedAt: po.approvedAt || tr('Telah ditolak', 'Rejected'),
                         })}
                         className="border-rose-500/40 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
-                        title="Buka modal status penolakan RO"
+                        title={tr('Buka modal status penolakan pesanan', 'Open order rejection status modal')}
                       >
-                        Detail Penolakan
+                        {tr('Detail Penolakan', 'Rejection Details')}
                       </Button>
                     )}
 
@@ -1138,7 +1064,7 @@ export default function ApprovalRoPage() {
                           icon={XCircle}
                           onClick={() => handleOpenRejectModal(po)}
                         >
-                          Tolak RO
+                          {tr('Tolak Pesanan', 'Reject Order')}
                         </Button>
 
                         <Button
@@ -1147,7 +1073,7 @@ export default function ApprovalRoPage() {
                           icon={CheckCircle2}
                           onClick={() => setApproveConfirmData(po)}
                         >
-                          Setujui RO
+                          {tr('Setujui Pesanan', 'Approve Order')}
                         </Button>
                       </>
                     )}
@@ -1167,14 +1093,15 @@ export default function ApprovalRoPage() {
                               nomorPo: po.nomorPo || po.nomorPoCustomer || '',
                               materialId: po.materialId,
                               materialName: po.materialName,
-                              jenis: po.jenisRO || po.jenis || 'Jasa Angkut + Material',
+                              bentukMuatan: po.bentukMuatan || po.jenis || 'CURAH',
+                              jenis: po.bentukMuatan || po.jenis || 'CURAH',
                               nomorRo: po.nomorRo || po.nomorRO || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : ''),
                               isPpn: po.jenisWajibPajak === 'PKP',
                             },
                           })
                         }
                       >
-                        Buat Surat Jalan (GI) &rarr;
+                        {tr('Buat Surat Jalan', 'Create Good Issue')} &rarr;
                       </Button>
                     )}
 
@@ -1186,9 +1113,9 @@ export default function ApprovalRoPage() {
                         icon={Trash2}
                         onClick={() => setDeleteModalData(po)}
                         className="border-rose-500/40 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
-                        title="Hapus Received Order ini"
+                        title={tr('Hapus Pesanan Masuk ini', 'Delete this Receiver Order')}
                       >
-                        Hapus
+                        {tr('Hapus', 'Delete')}
                       </Button>
                     )}
                   </div>
@@ -1203,8 +1130,8 @@ export default function ApprovalRoPage() {
       <Modal
         isOpen={Boolean(rejectModalData)}
         onClose={handleCloseRejectModal}
-        title="Otorisasi & Penolakan RO"
-        subtitle={`RO: ${rejectModalData?.nomorRO || rejectModalData?.nomorRo || rejectModalData?.id}`}
+        title={tr('Otorisasi & Penolakan Pesanan Masuk', 'Receiver Order Authorization & Rejection')}
+        subtitle={`${tr('No. Pesanan', 'Order No.')}: ${rejectModalData?.nomorRO || rejectModalData?.nomorRo || rejectModalData?.id}`}
         maxWidth="max-w-md"
       >
         {rejectModalData && (
@@ -1214,10 +1141,13 @@ export default function ApprovalRoPage() {
               <XCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
               <div>
                 <p className="font-semibold text-rose-200">
-                  Penolakan Kontrak oleh Direktur
+                  {tr('Penolakan Kontrak oleh Direktur', 'Contract Rejection by Director')}
                 </p>
                 <p className="mt-0.5 text-neutral-300">
-                  Dengan menolak RO ini, tim operasional tidak diizinkan mencetak Surat Jalan (GI) dan pesanan dikembalikan ke status Ditolak.
+                  {tr(
+                    'Dengan menolak pesanan ini, tim operasional tidak diizinkan mencetak Surat Jalan dan pesanan dikembalikan ke status Ditolak.',
+                    'By rejecting this order, the operational team is not permitted to print Good Issues and the order is returned to Rejected status.'
+                  )}
                 </p>
               </div>
             </div>
@@ -1225,7 +1155,7 @@ export default function ApprovalRoPage() {
             {/* Info Card (Identical layout to screenshot) */}
             <div className="bg-[#0E1012] rounded-lg p-3 border border-[#22262A] space-y-2 font-mono text-xs">
               <div className="flex justify-between">
-                <span className="text-neutral-400">Customer:</span>
+                <span className="text-neutral-400">{tr('Pelanggan:', 'Customer:')}</span>
                 <span className="text-white font-bold">{rejectModalData.customer}</span>
               </div>
               <div className="flex justify-between">
@@ -1238,13 +1168,13 @@ export default function ApprovalRoPage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-neutral-400">Syarat Pembayaran:</span>
-                <span className="text-white">{rejectModalData.top || '30 Hari'}</span>
+                <span className="text-neutral-400">{tr('Syarat Pembayaran:', 'Payment Terms:')}</span>
+                <span className="text-white">{rejectModalData.top || tr('30 Hari', '30 Days')}</span>
               </div>
               <div className="flex justify-between border-t border-[#22262A] pt-2">
-                <span className="text-neutral-400">Evaluator Terdaftar:</span>
+                <span className="text-neutral-400">{tr('Evaluator Terdaftar:', 'Registered Evaluator:')}</span>
                 <span className="text-rose-400 font-bold">
-                  {currentUser?.name || 'David Rusiah'} (Direktur)
+                  {currentUser?.name || 'David Rusiah'} ({tr('Direktur', 'Director')})
                 </span>
               </div>
             </div>
@@ -1252,14 +1182,14 @@ export default function ApprovalRoPage() {
             {/* Alasan Penolakan (Sleek & Efficient) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-mono text-neutral-400">
-                <span>Alasan Penolakan:</span>
-                <span className="text-[10px] text-neutral-500">(Opsional)</span>
+                <span>{tr('Alasan Penolakan:', 'Rejection Reason:')}</span>
+                <span className="text-[10px] text-neutral-500">{tr('(Opsional)', '(Optional)')}</span>
               </div>
               <textarea
                 rows={2}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="Catatan penolakan untuk operasional (opsional)..."
+                placeholder={tr('Catatan penolakan untuk operasional (opsional)...', 'Rejection notes for operations (optional)...')}
                 data-testid="rejection-reason-input"
                 disabled={isSubmittingReject}
                 className="w-full bg-[#0E1012] border border-[#22262A] rounded-lg p-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500 font-mono resize-none transition-colors disabled:opacity-50"
@@ -1295,7 +1225,7 @@ export default function ApprovalRoPage() {
                 onClick={handleCloseRejectModal}
                 disabled={isSubmittingReject}
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button
                 size="sm"
@@ -1305,7 +1235,7 @@ export default function ApprovalRoPage() {
                 onClick={handleConfirmReject}
                 disabled={isSubmittingReject}
               >
-                {isSubmittingReject ? 'Memproses...' : 'Konfirmasi Tolak'}
+                {isSubmittingReject ? tr('Memproses...', 'Processing...') : tr('Konfirmasi Tolak', 'Confirm Rejection')}
               </Button>
             </div>
           </div>
@@ -1316,11 +1246,14 @@ export default function ApprovalRoPage() {
       <Modal
         isOpen={Boolean(rejectedSuccessModalData)}
         onClose={() => setRejectedSuccessModalData(null)}
-        title="Permintaan Received Order Ditolak"
+        title={tr('Permintaan Pesanan Masuk Ditolak', 'Receiver Order Request Rejected')}
         subtitle={
           rejectedSuccessModalData?.isBatch
-            ? `${rejectedSuccessModalData.count} Received Order Berhasil Ditolak`
-            : `RO: ${rejectedSuccessModalData?.nomorRO || rejectedSuccessModalData?.id} • Customer: ${rejectedSuccessModalData?.customer}`
+            ? tr(
+                `${rejectedSuccessModalData.count} Pesanan Masuk Berhasil Ditolak`,
+                `${rejectedSuccessModalData.count} Receiver Orders Successfully Rejected`
+              )
+            : `${tr('No. Pesanan', 'Order No.')}: ${rejectedSuccessModalData?.nomorRO || rejectedSuccessModalData?.id} • ${tr('Pelanggan', 'Customer')}: ${rejectedSuccessModalData?.customer}`
         }
         maxWidth="max-w-lg"
       >
@@ -1332,11 +1265,16 @@ export default function ApprovalRoPage() {
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-white">Status Permintaan: DITOLAK</span>
-                <Badge variant="error" size="xs">REJECTED</Badge>
+                <span className="font-bold text-sm text-white">
+                  {tr('Status Permintaan: DITOLAK', 'Request Status: REJECTED')}
+                </span>
+                <Badge variant="error" size="xs">{tr('DITOLAK', 'REJECTED')}</Badge>
               </div>
               <p className="text-xs text-neutral-300 leading-relaxed">
-                Permintaan persetujuan Received Order telah resmi ditolak oleh Direksi. Pembuatan Surat Jalan untuk pesanan ini telah diblokir secara otomatis di seluruh sistem.
+                {tr(
+                  'Permintaan persetujuan Pesanan Masuk telah resmi ditolak oleh Direksi. Pembuatan Surat Jalan untuk pesanan ini telah diblokir secara otomatis di seluruh sistem.',
+                  'The Receiver Order approval request has been officially rejected by the Board of Directors. Good Issue creation for this order has been automatically blocked across the system.'
+                )}
               </p>
             </div>
           </div>
@@ -1346,16 +1284,16 @@ export default function ApprovalRoPage() {
             {!rejectedSuccessModalData?.isBatch && (
               <>
                 <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                  <span className="text-neutral-400">Nomor Dokumen RO:</span>
+                  <span className="text-neutral-400">{tr('Nomor Dokumen Pesanan:', 'Order Document Number:')}</span>
                   <span className="text-white font-bold">{rejectedSuccessModalData?.nomorRO || rejectedSuccessModalData?.id}</span>
                 </div>
                 <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                  <span className="text-neutral-400">Customer / Pelanggan:</span>
+                  <span className="text-neutral-400">{tr('Pelanggan:', 'Customer:')}</span>
                   <span className="text-white font-semibold">{rejectedSuccessModalData?.customer}</span>
                 </div>
                 {rejectedSuccessModalData?.materialName && (
                   <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                    <span className="text-neutral-400">Material Utama:</span>
+                    <span className="text-neutral-400">{tr('Material Utama:', 'Primary Material:')}</span>
                     <span className="text-neutral-200">{rejectedSuccessModalData?.materialName}</span>
                   </div>
                 )}
@@ -1364,23 +1302,25 @@ export default function ApprovalRoPage() {
 
             {rejectedSuccessModalData?.isBatch && (
               <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-                <span className="text-neutral-400">Total RO Ditolak:</span>
-                <span className="text-rose-400 font-bold">{rejectedSuccessModalData.count} Dokumen Pre-Order</span>
+                <span className="text-neutral-400">{tr('Total Pesanan Ditolak:', 'Total Orders Rejected:')}</span>
+                <span className="text-rose-400 font-bold">
+                  {rejectedSuccessModalData.count} {tr('Dokumen Pesanan Masuk', 'Receiver Order Documents')}
+                </span>
               </div>
             )}
 
             <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-              <span className="text-neutral-400">Ditolak Oleh:</span>
+              <span className="text-neutral-400">{tr('Ditolak Oleh:', 'Rejected By:')}</span>
               <span className="text-neutral-200">{rejectedSuccessModalData?.rejectedBy}</span>
             </div>
 
             <div className="flex justify-between items-center pb-2 border-b border-[#1C1F23]">
-              <span className="text-neutral-400">Waktu Penolakan:</span>
+              <span className="text-neutral-400">{tr('Waktu Penolakan:', 'Rejection Time:')}</span>
               <span className="text-neutral-300">{rejectedSuccessModalData?.rejectedAt}</span>
             </div>
 
             <div className="pt-1">
-              <span className="text-neutral-400 block mb-1">Catatan / Alasan Penolakan:</span>
+              <span className="text-neutral-400 block mb-1">{tr('Catatan / Alasan Penolakan:', 'Rejection Notes / Reason:')}</span>
               <div className="p-2.5 rounded-lg bg-rose-950/20 border border-rose-900/30 text-rose-300 font-medium text-xs break-words">
                 &ldquo;{rejectedSuccessModalData?.rejectionReason}&rdquo;
               </div>
@@ -1389,11 +1329,13 @@ export default function ApprovalRoPage() {
 
           {/* Action Guidance */}
           <div className="p-3 rounded-lg bg-[#14171A] border border-[#22262A] text-[11px] text-neutral-400 space-y-1">
-            <span className="font-semibold text-neutral-300 block">Langkah Selanjutnya bagi Tim Operasional:</span>
+            <span className="font-semibold text-neutral-300 block">
+              {tr('Langkah Selanjutnya bagi Tim Operasional:', 'Next Steps for Operational Team:')}
+            </span>
             <ul className="list-disc list-inside space-y-0.5 text-neutral-400">
-              <li>Admin logistik akan menerima notifikasi alasan penolakan ini.</li>
-              <li>Admin dapat melakukan penyesuaian harga jual, kuota, atau jangka waktu pembayaran di menu Pre-Order.</li>
-              <li>Setelah direvisi, dokumen dapat diajukan kembali ke Direksi untuk disetujui.</li>
+              <li>{tr('Admin logistik akan menerima notifikasi alasan penolakan ini.', 'Logistics admin will receive a notification with this rejection reason.')}</li>
+              <li>{tr('Admin dapat melakukan penyesuaian harga jual, kuota, atau jangka waktu pembayaran di menu Pesanan Masuk.', 'Admin can adjust the selling price, quota, or payment terms in the Receiver Order menu.')}</li>
+              <li>{tr('Setelah direvisi, dokumen dapat diajukan kembali ke Direksi untuk disetujui.', 'Once revised, the document can be resubmitted to the Directors for approval.')}</li>
             </ul>
           </div>
 
@@ -1408,7 +1350,7 @@ export default function ApprovalRoPage() {
               }}
               className="text-xs"
             >
-              Lihat di Tab Ditolak
+              {tr('Lihat di Tab Ditolak', 'View in Rejected Tab')}
             </Button>
             <Button
               size="sm"
@@ -1416,7 +1358,7 @@ export default function ApprovalRoPage() {
               onClick={() => setRejectedSuccessModalData(null)}
               className="text-xs"
             >
-              Tutup & Selesai
+              {tr('Tutup & Selesai', 'Close & Done')}
             </Button>
           </div>
         </div>
@@ -1426,8 +1368,8 @@ export default function ApprovalRoPage() {
       <Modal
         isOpen={batchRejectModalOpen}
         onClose={handleCloseBatchRejectModal}
-        title="Otorisasi & Penolakan Massal RO"
-        subtitle={`Menolak ${selectedIds.size} Received Order sekaligus`}
+        title={tr('Otorisasi & Penolakan Massal Pesanan Masuk', 'Bulk Receiver Order Authorization & Rejection')}
+        subtitle={tr(`Menolak ${selectedIds.size} Pesanan Masuk sekaligus`, `Rejecting ${selectedIds.size} Receiver Orders at once`)}
         maxWidth="max-w-md"
       >
         <div className="space-y-4" data-testid="batch-reject-ro-modal">
@@ -1435,37 +1377,40 @@ export default function ApprovalRoPage() {
             <XCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
             <div>
               <p className="font-semibold text-rose-200">
-                Penolakan Kontrak Massal oleh Direktur
+                {tr('Penolakan Kontrak Massal oleh Direktur', 'Bulk Contract Rejection by Director')}
               </p>
               <p className="mt-0.5 text-neutral-300">
-                {selectedIds.size} dokumen Received Order akan ditolak sekaligus dan dikembalikan ke status Ditolak.
+                {tr(
+                  `${selectedIds.size} dokumen Pesanan Masuk akan ditolak sekaligus dan dikembalikan ke status Ditolak.`,
+                  `${selectedIds.size} Receiver Order documents will be rejected at once and returned to Rejected status.`
+                )}
               </p>
             </div>
           </div>
 
           <div className="bg-[#0E1012] rounded-lg p-3 border border-[#22262A] space-y-2 font-mono text-xs">
             <div className="flex justify-between">
-              <span className="text-neutral-400">Total RO Terpilih:</span>
-              <span className="text-rose-400 font-bold">{selectedIds.size} Dokumen</span>
+              <span className="text-neutral-400">{tr('Total Pesanan Terpilih:', 'Total Selected Orders:')}</span>
+              <span className="text-rose-400 font-bold">{selectedIds.size} {tr('Dokumen', 'Documents')}</span>
             </div>
             <div className="flex justify-between border-t border-[#22262A] pt-2">
-              <span className="text-neutral-400">Evaluator Terdaftar:</span>
+              <span className="text-neutral-400">{tr('Evaluator Terdaftar:', 'Registered Evaluator:')}</span>
               <span className="text-rose-400 font-bold">
-                {currentUser?.name || 'David Rusiah'} (Direktur)
+                {currentUser?.name || 'David Rusiah'} ({tr('Direktur', 'Director')})
               </span>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-mono text-neutral-400">
-              <span>Alasan Penolakan Massal:</span>
-              <span className="text-[10px] text-neutral-500">(Opsional)</span>
+              <span>{tr('Alasan Penolakan Massal:', 'Bulk Rejection Reason:')}</span>
+              <span className="text-[10px] text-neutral-500">{tr('(Opsional)', '(Optional)')}</span>
             </div>
             <textarea
               rows={2}
               value={batchRejectionReason}
               onChange={(e) => setBatchRejectionReason(e.target.value)}
-              placeholder="Catatan penolakan untuk seluruh RO yang dipilih..."
+              placeholder={tr('Catatan penolakan untuk seluruh pesanan yang dipilih...', 'Rejection notes for all selected orders...')}
               data-testid="batch-rejection-reason-input"
               disabled={isBatchSubmitting}
               className="w-full bg-[#0E1012] border border-[#22262A] rounded-lg p-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500 font-mono resize-none transition-colors disabled:opacity-50"
@@ -1498,7 +1443,7 @@ export default function ApprovalRoPage() {
               onClick={handleCloseBatchRejectModal}
               disabled={isBatchSubmitting}
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               size="sm"
@@ -1508,7 +1453,7 @@ export default function ApprovalRoPage() {
               onClick={handleConfirmBatchReject}
               disabled={isBatchSubmitting}
             >
-              {isBatchSubmitting ? 'Memproses...' : `Konfirmasi Tolak (${selectedIds.size} RO)`}
+              {isBatchSubmitting ? tr('Memproses...', 'Processing...') : tr(`Konfirmasi Tolak (${selectedIds.size} Pesanan)`, `Confirm Reject (${selectedIds.size} Orders)`)}
             </Button>
           </div>
         </div>
@@ -1518,8 +1463,8 @@ export default function ApprovalRoPage() {
       <Modal
         isOpen={Boolean(approveConfirmData)}
         onClose={() => setApproveConfirmData(null)}
-        title="Otorisasi & Persetujuan RO"
-        subtitle={`RO: ${approveConfirmData?.nomorRO || approveConfirmData?.id}`}
+        title={tr('Otorisasi & Persetujuan Pesanan Masuk', 'Receiver Order Authorization & Approval')}
+        subtitle={`${tr('No. Pesanan', 'Order No.')}: ${approveConfirmData?.nomorRO || approveConfirmData?.id}`}
         maxWidth="max-w-md"
       >
         {approveConfirmData && (
@@ -1528,17 +1473,20 @@ export default function ApprovalRoPage() {
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
               <div>
                 <p className="font-semibold text-emerald-200">
-                  Persetujuan Kontrak oleh Direktur
+                  {tr('Persetujuan Kontrak oleh Direktur', 'Contract Approval by Director')}
                 </p>
                 <p className="mt-0.5 text-neutral-300">
-                  Dengan menyetujui RO ini, tim operasional resmi diizinkan mencetak Surat Jalan (GI) dan armada logistik dapat diberangkatkan.
+                  {tr(
+                    'Dengan menyetujui pesanan ini, tim operasional resmi diizinkan mencetak Surat Jalan dan armada logistik dapat diberangkatkan.',
+                    'By approving this order, the operational team is officially authorized to print Good Issues and dispatch the logistics fleet.'
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="bg-[#0E1012] rounded-lg p-3 border border-[#22262A] space-y-2 font-mono text-xs">
               <div className="flex justify-between">
-                <span className="text-neutral-400">Customer:</span>
+                <span className="text-neutral-400">{tr('Pelanggan:', 'Customer:')}</span>
                 <span className="text-white font-bold">{approveConfirmData.customer}</span>
               </div>
               <div className="flex justify-between">
@@ -1548,13 +1496,13 @@ export default function ApprovalRoPage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-neutral-400">Syarat Pembayaran:</span>
-                <span className="text-white">{approveConfirmData.top || '30 Hari'}</span>
+                <span className="text-neutral-400">{tr('Syarat Pembayaran:', 'Payment Terms:')}</span>
+                <span className="text-white">{approveConfirmData.top || tr('30 Hari', '30 Days')}</span>
               </div>
               <div className="flex justify-between border-t border-[#22262A] pt-2">
-                <span className="text-neutral-400">Approver Terdaftar:</span>
+                <span className="text-neutral-400">{tr('Penyetuju Terdaftar:', 'Registered Approver:')}</span>
                 <span className="text-emerald-400 font-bold">
-                  {currentUser?.name || 'David Rusiah'} (Direktur)
+                  {currentUser?.name || 'David Rusiah'} ({tr('Direktur', 'Director')})
                 </span>
               </div>
             </div>
@@ -1565,7 +1513,7 @@ export default function ApprovalRoPage() {
                 variant="ghost"
                 onClick={() => setApproveConfirmData(null)}
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button
                 size="sm"
@@ -1573,19 +1521,80 @@ export default function ApprovalRoPage() {
                 icon={CheckCircle2}
                 onClick={() => handleApprove(approveConfirmData)}
               >
-                Konfirmasi Setujui
+                {tr('Konfirmasi Setujui', 'Confirm Approval')}
               </Button>
             </div>
           </div>
         )}
       </Modal>
 
+      {/* ══════════ MODAL 2B: KONFIRMASI PERSETUJUAN MASSAL ══════════ */}
+      <Modal
+        isOpen={batchApproveModalOpen}
+        onClose={() => !isBatchApproving && setBatchApproveModalOpen(false)}
+        title={tr('Persetujuan Massal Pesanan Masuk', 'Bulk Receiver Order Approval')}
+        subtitle={tr(`${selectedIds.size} Pesanan Terpilih`, `${selectedIds.size} Selected Orders`)}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4 font-mono text-xs">
+          <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/30 text-emerald-300 flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+            <div>
+              <p className="font-semibold text-emerald-200">
+                {tr('Persetujuan Kontrak Massal oleh Direktur', 'Bulk Contract Approval by Director')}
+              </p>
+              <p className="mt-0.5 text-neutral-300">
+                {tr(
+                  `${selectedIds.size} dokumen Pesanan Masuk akan disetujui sekaligus sehingga tim operasional dapat mencetak Surat Jalan.`,
+                  `${selectedIds.size} Receiver Order documents will be approved at once so operations can issue Good Issues.`
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-[#0E1012] rounded-lg p-3 border border-[#22262A] space-y-2">
+            <div className="flex justify-between">
+              <span className="text-neutral-400">{tr('Total Pesanan Terpilih:', 'Total Selected Orders:')}</span>
+              <span className="text-emerald-400 font-bold">{selectedIds.size} {tr('Dokumen', 'Documents')}</span>
+            </div>
+            <div className="flex justify-between border-t border-[#22262A] pt-2">
+              <span className="text-neutral-400">{tr('Penyetuju Terdaftar:', 'Registered Approver:')}</span>
+              <span className="text-white font-bold">
+                {currentUser?.name || 'David Rusiah'} ({tr('Direktur', 'Director')})
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#22262A]">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isBatchApproving}
+              onClick={() => setBatchApproveModalOpen(false)}
+            >
+              {tr('Batal', 'Cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={CheckCircle2}
+              isLoading={isBatchApproving}
+              onClick={handleConfirmBatchApprove}
+            >
+              {isBatchApproving
+                ? tr('Memproses...', 'Processing...')
+                : tr(`Ya, Setujui ${selectedIds.size} Pesanan`, `Yes, Approve ${selectedIds.size} Orders`)}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       {/* ══════════ MODAL 3: DETAIL LENGKAP KONTRAK RO ══════════ */}
       <Modal
         isOpen={Boolean(detailModalData)}
         onClose={() => setDetailModalData(null)}
-        title="Lembar Ringkasan Kontrak Received Order"
-        subtitle={`Nomor Berkas: ${detailModalData?.nomorRO || detailModalData?.id}`}
+        title={tr('Lembar Ringkasan Kontrak Pesanan Masuk', 'Receiver Order Contract Summary Sheet')}
+        subtitle={tr(`Nomor Berkas: ${detailModalData?.nomorRO || detailModalData?.id}`, `File Number: ${detailModalData?.nomorRO || detailModalData?.id}`)}
         maxWidth="max-w-2xl"
       >
         {detailModalData && (
@@ -1593,27 +1602,27 @@ export default function ApprovalRoPage() {
             {/* Header Identity */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-[#0E1012] border border-[#22262A]">
               <div>
-                <span className="text-[10px] text-neutral-400 block uppercase">Customer</span>
+                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Pelanggan', 'Customer')}</span>
                 <span className="text-white font-bold">{detailModalData.customer}</span>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 block uppercase">Status Pajak</span>
+                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Status Pajak', 'Tax Status')}</span>
                 <span className="text-neutral-200">{detailModalData.jenisWajibPajak || 'PKP'}</span>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 block uppercase">Term of Payment</span>
-                <span className="text-amber-400 font-semibold">{detailModalData.top || '30 Hari'}</span>
+                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Syarat Pembayaran', 'Term of Payment')}</span>
+                <span className="text-amber-400 font-semibold">{detailModalData.top || tr('30 Hari', '30 Days')}</span>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 block uppercase">Tanggal Kontrak</span>
+                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Tanggal Kontrak', 'Contract Date')}</span>
                 <span className="text-neutral-200">{formatDate(detailModalData.tanggal)}</span>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 block uppercase">Jenis RO</span>
-                <span className="text-neutral-200">{detailModalData.jenisRO || 'Jasa Angkut + Material'}</span>
+                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Jenis Pesanan', 'Order Type')}</span>
+                <span className="text-neutral-200">{detailModalData.jenisRO || tr('Jasa Angkut + Material', 'Freight + Material')}</span>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 block uppercase">Mata Uang</span>
+                <span className="text-[10px] text-neutral-400 block uppercase">{tr('Mata Uang', 'Currency')}</span>
                 <span className="text-neutral-200">{detailModalData.mataUang || 'IDR'}</span>
               </div>
             </div>
@@ -1621,16 +1630,16 @@ export default function ApprovalRoPage() {
             {/* Items Table */}
             <div>
               <span className="text-xs font-bold text-white block mb-1.5 uppercase tracking-wider">
-                Rincian Item Material Kontrak
+                {tr('Rincian Item Material Kontrak', 'Contract Material Item Details')}
               </span>
               <div className="overflow-x-auto rounded-lg border border-[#22262A]">
                 <table className="w-full text-left">
                   <thead className="bg-[#14171A] border-b border-[#22262A] text-[10px] text-neutral-400 uppercase">
                     <tr>
                       <th className="px-3 py-2">Material</th>
-                      <th className="px-3 py-2 text-right">Kuantitas</th>
-                      <th className="px-3 py-2 text-right">Harga Beli</th>
-                      <th className="px-3 py-2 text-right">Harga Jual</th>
+                      <th className="px-3 py-2 text-right">{tr('Kuantitas', 'Quantity')}</th>
+                      <th className="px-3 py-2 text-right">{tr('Harga Beli', 'Purchase Price')}</th>
+                      <th className="px-3 py-2 text-right">{tr('Harga Jual', 'Selling Price')}</th>
                       <th className="px-3 py-2 text-right">Gross Profit</th>
                     </tr>
                   </thead>
@@ -1676,18 +1685,18 @@ export default function ApprovalRoPage() {
             {/* Audit Status Info */}
             <div className="p-3 rounded-lg bg-[#0E1012] border border-[#22262A] space-y-1 text-[11px]">
               <div className="flex justify-between">
-                <span className="text-neutral-400">Status Saat Ini:</span>
+                <span className="text-neutral-400">{tr('Status Saat Ini:', 'Current Status:')}</span>
                 <span className="font-bold text-white">{detailModalData.status}</span>
               </div>
               {detailModalData.approvedBy && (
                 <div className="flex justify-between">
-                  <span className="text-neutral-400">Disetujui Oleh:</span>
+                  <span className="text-neutral-400">{tr('Disetujui Oleh:', 'Approved By:')}</span>
                   <span className="text-emerald-400 font-semibold">{detailModalData.approvedBy} ({detailModalData.approvedAt})</span>
                 </div>
               )}
               {detailModalData.rejectionReason && (
                 <div className="flex justify-between">
-                  <span className="text-neutral-400">Catatan Penolakan:</span>
+                  <span className="text-neutral-400">{tr('Catatan Penolakan:', 'Rejection Notes:')}</span>
                   <span className="text-rose-400">{detailModalData.rejectionReason}</span>
                 </div>
               )}
@@ -1706,11 +1715,11 @@ export default function ApprovalRoPage() {
                       handleOpenRejectModal(target);
                     }}
                   >
-                    Tolak RO Ini
+                    {tr('Tolak Pesanan Ini', 'Reject This Order')}
                   </Button>
                   <div className="flex items-center gap-2">
                     <Button size="sm" variant="secondary" onClick={() => setDetailModalData(null)}>
-                      Batal
+                      {tr('Batal', 'Cancel')}
                     </Button>
                     <Button
                       size="sm"
@@ -1722,7 +1731,7 @@ export default function ApprovalRoPage() {
                         setApproveConfirmData(target);
                       }}
                     >
-                      Setujui RO Ini
+                      {tr('Setujui Pesanan Ini', 'Approve This Order')}
                     </Button>
                   </div>
                 </>
@@ -1738,21 +1747,21 @@ export default function ApprovalRoPage() {
                       setDetailModalData(null);
                       setRejectedSuccessModalData({
                         ...target,
-                        rejectedBy: target.approvedBy || `${currentUser?.name || 'David Rusiah'} (Direktur)`,
-                        rejectedAt: target.approvedAt || 'Telah ditolak',
+                        rejectedBy: target.approvedBy || `${currentUser?.name || 'David Rusiah'} (${tr('Direktur', 'Director')})`,
+                        rejectedAt: target.approvedAt || tr('Telah ditolak', 'Rejected'),
                       });
                     }}
                   >
-                    Buka Modal Penolakan
+                    {tr('Buka Modal Penolakan', 'Open Rejection Modal')}
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => setDetailModalData(null)}>
-                    Tutup Ringkasan
+                    {tr('Tutup Ringkasan', 'Close Summary')}
                   </Button>
                 </>
               ) : (
                 <div className="flex justify-end w-full">
                   <Button size="sm" variant="secondary" onClick={() => setDetailModalData(null)}>
-                    Tutup Ringkasan
+                    {tr('Tutup Ringkasan', 'Close Summary')}
                   </Button>
                 </div>
               )}
@@ -1765,8 +1774,8 @@ export default function ApprovalRoPage() {
       <Modal
         isOpen={Boolean(deleteModalData)}
         onClose={() => setDeleteModalData(null)}
-        title="Hapus Data Received Order"
-        subtitle={deleteModalData ? `Nomor RO: ${deleteModalData.nomorRO || deleteModalData.nomorRo || deleteModalData.id}` : ''}
+        title={tr('Hapus Data Pesanan Masuk', 'Delete Receiver Order Data')}
+        subtitle={deleteModalData ? tr(`Nomor Pesanan: ${deleteModalData.nomorRO || deleteModalData.nomorRo || deleteModalData.id}`, `Order Number: ${deleteModalData.nomorRO || deleteModalData.nomorRo || deleteModalData.id}`) : ''}
         maxWidth="max-w-md"
       >
         {deleteModalData && (
@@ -1774,16 +1783,19 @@ export default function ApprovalRoPage() {
             <div className="p-3 rounded-lg bg-rose-950/20 border border-rose-900/30 text-rose-300 text-xs flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
               <div>
-                <p className="font-semibold text-rose-200">Peringatan: Penghapusan Permanen</p>
+                <p className="font-semibold text-rose-200">{tr('Peringatan: Penghapusan Permanen', 'Warning: Permanent Deletion')}</p>
                 <p className="mt-0.5 text-neutral-300">
-                  Tindakan ini akan menghapus data kontrak pesanan secara permanen dari sistem dan tidak dapat dibatalkan.
+                  {tr(
+                    'Tindakan ini akan menghapus data kontrak pesanan secara permanen dari sistem dan tidak dapat dibatalkan.',
+                    'This action will permanently delete the order contract data from the system and cannot be undone.'
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="bg-[#0E1012] rounded-lg p-3 border border-[#22262A] space-y-2">
               <div className="flex justify-between">
-                <span className="text-neutral-400">Customer:</span>
+                <span className="text-neutral-400">{tr('Pelanggan:', 'Customer:')}</span>
                 <span className="text-white font-bold">{deleteModalData.customer}</span>
               </div>
               <div className="flex justify-between">
@@ -1791,7 +1803,7 @@ export default function ApprovalRoPage() {
                 <span className="text-neutral-200">{deleteModalData.materialName || '-'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-neutral-400">Total Order:</span>
+                <span className="text-neutral-400">{tr('Total Pesanan:', 'Total Order:')}</span>
                 <span className="text-[#F4511E] font-bold">{formatVolume(deleteModalData.totalOrder, deleteModalData.satuan || 'm³')}</span>
               </div>
               <div className="flex justify-between">
@@ -1802,7 +1814,7 @@ export default function ApprovalRoPage() {
 
             <div className="pt-2 flex items-center justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={() => setDeleteModalData(null)}>
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button
                 variant="danger"
@@ -1811,7 +1823,7 @@ export default function ApprovalRoPage() {
                 onClick={handleConfirmDelete}
                 disabled={isDeleting}
               >
-                {isDeleting ? 'Menghapus...' : 'Ya, Hapus RO'}
+                {isDeleting ? tr('Menghapus...', 'Deleting...') : tr('Ya, Hapus Pesanan', 'Yes, Delete Order')}
               </Button>
             </div>
           </div>

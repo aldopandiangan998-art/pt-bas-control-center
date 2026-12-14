@@ -2,8 +2,12 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft } from 'lucide-react';
 import { Button, Card, Badge } from '../../components/ui';
 
+import { useApp } from '../../context/AppContext';
+
 export default function NotFoundPage() {
   const navigate = useNavigate();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center p-4">
@@ -13,10 +17,13 @@ export default function NotFoundPage() {
         </div>
         
         <div>
-          <Badge size="xs" variant="warning" className="mb-2">404 Error</Badge>
-          <h2 className="text-lg font-bold text-white tracking-tight">Halaman Tidak Ditemukan</h2>
+          <Badge size="xs" variant="warning" className="mb-2">{tr('Galat 404', '404 Error')}</Badge>
+          <h2 className="text-lg font-bold text-white tracking-tight">{tr('Halaman Tidak Ditemukan', 'Page Not Found')}</h2>
           <p className="text-xs text-neutral-400 mt-1">
-            Modul atau rute yang Anda tuju tidak terdaftar dalam direktori sistem kontrol Gresik Hub.
+            {tr(
+              'Modul atau rute yang Anda tuju tidak terdaftar dalam direktori sistem kontrol Gresik Hub.',
+              'The module or route you requested is not registered in the Gresik Hub control system directory.'
+            )}
           </p>
         </div>
 
@@ -27,7 +34,7 @@ export default function NotFoundPage() {
             onClick={() => navigate('/')}
             className="w-full justify-center font-bold tracking-wider uppercase text-xs"
           >
-            Kembali ke Dashboard Operasi
+            {tr('Kembali ke Dasbor Operasi', 'Back to Operations Dashboard')}
           </Button>
         </div>
       </Card>

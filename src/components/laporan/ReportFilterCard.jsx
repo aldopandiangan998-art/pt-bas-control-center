@@ -16,7 +16,7 @@ import { useApp } from '../../context/AppContext';
  * Houses filter inputs, validation state, Apply button, and optional Reset / Print / Export buttons.
  */
 export default function ReportFilterCard({
-  title = 'Filter Parameter Laporan',
+  title,
   children,
   onApply,
   onReset,
@@ -24,12 +24,15 @@ export default function ReportFilterCard({
   onExportCsv,
   loading = false,
   applyDisabled = false,
-  applyLabel = 'Terapkan Filter',
+  applyLabel,
   canReset = true,
   className = '',
   onToggleCollapse,
 }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
+  const resolvedTitle = title ?? tr('Filter Parameter Laporan', 'Report Filter Parameters');
+  const resolvedApplyLabel = applyLabel ?? tr('Terapkan Filter', 'Apply Filter');
   const [collapsed, setCollapsed] = useState(false);
 
   const handleToggle = () => {
@@ -70,7 +73,7 @@ export default function ReportFilterCard({
               isDark ? 'text-neutral-200' : 'text-slate-700'
             }`}
           >
-            {title}
+            {resolvedTitle}
           </span>
         </div>
 
@@ -85,10 +88,10 @@ export default function ReportFilterCard({
                   ? 'border-emerald-500/30 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 hover:border-emerald-500/50'
                   : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:border-emerald-300'
               }`}
-              title="Ekspor CSV / Excel"
+              title={tr('Ekspor CSV / Excel', 'Export CSV / Excel')}
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ekspor CSV</span>
+              <span className="hidden sm:inline">{tr('Ekspor CSV', 'Export CSV')}</span>
             </button>
           )}
 
@@ -101,10 +104,10 @@ export default function ReportFilterCard({
                   ? 'border-neutral-700 text-neutral-300 bg-neutral-800/60 hover:bg-neutral-700 hover:text-white'
                   : 'border-slate-200 text-slate-600 bg-white hover:bg-slate-100 hover:text-slate-800'
               }`}
-              title="Cetak Halaman Laporan"
+              title={tr('Cetak Halaman Laporan', 'Print Report Page')}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Cetak</span>
+              <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
             </button>
           )}
 
@@ -116,8 +119,8 @@ export default function ReportFilterCard({
                 ? 'border-neutral-800 text-neutral-500 hover:text-white hover:bg-neutral-800 hover:border-neutral-700'
                 : 'border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100'
             }`}
-            title={collapsed ? 'Tampilkan Filter' : 'Sembunyikan Filter'}
-            aria-label="Toggle Filter Visibility"
+            title={collapsed ? tr('Tampilkan Filter', 'Show Filter') : tr('Sembunyikan Filter', 'Hide Filter')}
+            aria-label={tr('Ubah Tampilan Filter', 'Toggle Filter Visibility')}
           >
             {collapsed ? (
               <ChevronDown className="w-4 h-4" />
@@ -157,7 +160,7 @@ export default function ReportFilterCard({
                   }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset</span>
+                  <span>{tr('Reset', 'Reset')}</span>
                 </button>
               )}
             </div>
@@ -187,12 +190,12 @@ export default function ReportFilterCard({
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                    <span>Memproses...</span>
+                    <span>{tr('Memproses...', 'Processing...')}</span>
                   </>
                 ) : (
                   <>
                     <Search className="w-3.5 h-3.5 shrink-0" />
-                    <span>{applyLabel}</span>
+                    <span>{resolvedApplyLabel}</span>
                   </>
                 )}
               </button>

@@ -36,7 +36,8 @@ export default function LoginPage({ defaultMode = null }) {
   const location = useLocation();
   const { login, register, requestPasswordReset } = useAuth();
   const { addToast } = useToast();
-  const { isDark, setTheme, toggleTheme } = useApp();
+  const { isDark, setTheme, toggleTheme, language, setLanguage } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // Mode: 'login' or 'register'
   const [mode, setMode] = useState(() => {
@@ -84,7 +85,7 @@ export default function LoginPage({ defaultMode = null }) {
     e.preventDefault();
     setResetError('');
     if (!resetEmail.trim()) {
-      setResetError('Harap masukkan alamat email akun Anda.');
+      setResetError(tr('Harap masukkan alamat email akun Anda.', 'Please enter your account email address.'));
       return;
     }
 
@@ -101,11 +102,11 @@ export default function LoginPage({ defaultMode = null }) {
           emailNotice: res.emailNotice,
         });
       } else {
-        setResetError(res?.message || 'Gagal memproses permohonan reset sandi.');
+        setResetError(res?.message || tr('Gagal memproses permohonan reset sandi.', 'Failed to process password reset request.'));
       }
     } catch (err) {
       setResetSubmitting(false);
-      setResetError('Kendala koneksi ke server dispatch.');
+      setResetError(tr('Kendala koneksi ke server dispatch.', 'Connection issue to dispatch server.'));
     }
   };
 
@@ -140,7 +141,7 @@ export default function LoginPage({ defaultMode = null }) {
     setErrorMessage('');
 
     if (!loginEmail || !loginPassword) {
-      setErrorMessage('Harap isi alamat email operasional dan kata sandi site.');
+      setErrorMessage(tr('Harap isi alamat email operasional dan kata sandi site.', 'Please enter operational email address and site password.'));
       return;
     }
 
@@ -152,7 +153,10 @@ export default function LoginPage({ defaultMode = null }) {
 
       if (res && res.success) {
         addToast(
-          `Otorisasi berhasil. Selamat datang, ${res.user.name} (${res.user.roleLabel || res.user.role})!`,
+          tr(
+            `Otorisasi berhasil. Selamat datang, ${res.user.name} (${res.user.roleLabel || res.user.role})!`,
+            `Authorization successful. Welcome, ${res.user.name} (${res.user.roleLabel || res.user.role})!`
+          ),
           'success'
         );
         navigate('/');
@@ -161,11 +165,11 @@ export default function LoginPage({ defaultMode = null }) {
         setPendingInfo({ name: res.userName || loginEmail.split('@')[0], email: res.userEmail || loginEmail });
         setMode('pending');
       } else {
-        setErrorMessage(res?.message || 'Email operasional atau kata sandi tidak valid.');
+        setErrorMessage(res?.message || tr('Email operasional atau kata sandi tidak valid.', 'Invalid operational email or password.'));
       }
     } catch (err) {
       setLoading(false);
-      setErrorMessage('Kendala koneksi ke server dispatch site. Silakan coba kembali.');
+      setErrorMessage(tr('Kendala koneksi ke server dispatch site. Silakan coba kembali.', 'Connection issue to site dispatch server. Please try again.'));
     }
   };
 
@@ -175,22 +179,22 @@ export default function LoginPage({ defaultMode = null }) {
     setErrorMessage('');
 
     if (!regData.fullName || !regData.email || !regData.password) {
-      setErrorMessage('Harap lengkapi nama lengkap, email, dan kata sandi.');
+      setErrorMessage(tr('Harap lengkapi nama lengkap, email, dan kata sandi.', 'Please complete full name, email, and password.'));
       return;
     }
 
     if (regData.password.length < 6) {
-      setErrorMessage('Kata sandi minimal 6 karakter.');
+      setErrorMessage(tr('Kata sandi minimal 6 karakter.', 'Password must be at least 6 characters.'));
       return;
     }
 
     if (regData.password !== regData.confirmPassword) {
-      setErrorMessage('Kata sandi dan masukkan ulang kata sandi tidak cocok.');
+      setErrorMessage(tr('Kata sandi dan masukkan ulang kata sandi tidak cocok.', 'Password and confirmation password do not match.'));
       return;
     }
 
     if (!regData.agreeTerms) {
-      setErrorMessage('Anda harus menyetujui Ketentuan Layanan dan Kebijakan Privasi.');
+      setErrorMessage(tr('Anda harus menyetujui Ketentuan Layanan dan Kebijakan Privasi.', 'You must agree to the Terms of Service and Privacy Policy.'));
       return;
     }
 
@@ -217,7 +221,7 @@ export default function LoginPage({ defaultMode = null }) {
           navigate('/login');
         } else {
           addToast(
-            'Pendaftaran berhasil! Akun Anda telah aktif.',
+            tr('Pendaftaran berhasil! Akun Anda telah aktif.', 'Registration successful! Your account is now active.'),
             'success'
           );
           switchToMode('login');
@@ -225,61 +229,95 @@ export default function LoginPage({ defaultMode = null }) {
           setLoginPassword(regData.password);
         }
       } else {
-        setErrorMessage(res?.message || 'Pengajuan registrasi gagal.');
+        setErrorMessage(res?.message || tr('Pengajuan registrasi gagal.', 'Registration submission failed.'));
       }
     } catch (err) {
       setLoading(false);
-      setErrorMessage('Gagal menghubungi node dispatch. Silakan coba kembali.');
+      setErrorMessage(tr('Gagal menghubungi node dispatch. Silakan coba kembali.', 'Failed to reach dispatch node. Please try again.'));
     }
   };
 
-  // Top-Right Corner Theme Toggle Controller (Pojok Kanan Atas)
+  // Top-Right Corner Theme & Language Toggle Controller (Pojok Kanan Atas)
   const topThemeToggle = (
-    <div
-      className={`inline-flex items-center p-1 rounded-full border shadow-2xl backdrop-blur-xl transition-all duration-300 select-none ${isDark
-        ? 'bg-[#0B1019]/90 border-[#1E2D44] shadow-black/50'
-        : 'bg-white/95 border-slate-300 shadow-slate-200/80'
-        }`}
-      role="group"
-      aria-label="Pilih Mode Tema Tampilan"
-    >
-      {/* Tombol Terang (Light Mode) */}
-      <button
-        type="button"
-        onClick={() => {
-          if (isDark) {
-            setTheme('light');
-            addToast('Beralih ke Mode Terang (Light Mode)', 'info');
-          }
-        }}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${!isDark
-          ? 'bg-amber-500 text-white shadow-sm'
-          : 'text-neutral-400 hover:text-white'
+    <div className="flex items-center gap-2 select-none">
+      <div
+        className={`inline-flex items-center p-1 rounded-full border shadow-2xl backdrop-blur-xl transition-all duration-300 ${isDark
+          ? 'bg-[#0B1019]/90 border-[#1E2D44] shadow-black/50'
+          : 'bg-white/95 border-slate-300 shadow-slate-200/80'
           }`}
-        title="Aktifkan Mode Terang"
+        role="group"
+        aria-label={tr('Pilih Bahasa', 'Select Language')}
       >
-        <Sun className="w-3.5 h-3.5" />
-        <span>Terang</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setLanguage('id')}
+          className={`px-2.5 py-1.5 rounded-full text-[11px] font-mono font-bold transition-all cursor-pointer ${language === 'id'
+            ? 'bg-[#F4511E] text-white shadow-sm'
+            : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          title="Bahasa Indonesia"
+        >
+          ID
+        </button>
+        <button
+          type="button"
+          onClick={() => setLanguage('en')}
+          className={`px-2.5 py-1.5 rounded-full text-[11px] font-mono font-bold transition-all cursor-pointer ${language === 'en'
+            ? 'bg-[#F4511E] text-white shadow-sm'
+            : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          title="English"
+        >
+          EN
+        </button>
+      </div>
 
-      {/* Tombol Gelap (Dark Mode) */}
-      <button
-        type="button"
-        onClick={() => {
-          if (!isDark) {
-            setTheme('dark');
-            addToast('Beralih ke Mode Gelap (Dark Mode)', 'info');
-          }
-        }}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${isDark
-          ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/40'
-          : 'text-slate-600 hover:text-slate-900'
+      <div
+        className={`inline-flex items-center p-1 rounded-full border shadow-2xl backdrop-blur-xl transition-all duration-300 ${isDark
+          ? 'bg-[#0B1019]/90 border-[#1E2D44] shadow-black/50'
+          : 'bg-white/95 border-slate-300 shadow-slate-200/80'
           }`}
-        title="Aktifkan Mode Gelap"
+        role="group"
+        aria-label={tr('Pilih Mode Tema Tampilan', 'Select Display Theme Mode')}
       >
-        <Moon className="w-3.5 h-3.5" />
-        <span>Gelap</span>
-      </button>
+        {/* Tombol Terang (Light Mode) */}
+        <button
+          type="button"
+          onClick={() => {
+            if (isDark) {
+              setTheme('light');
+              addToast(tr('Beralih ke Mode Terang (Light Mode)', 'Switched to Light Mode'), 'info');
+            }
+          }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${!isDark
+            ? 'bg-amber-500 text-white shadow-sm'
+            : 'text-neutral-400 hover:text-white'
+            }`}
+          title={tr('Aktifkan Mode Terang', 'Enable Light Mode')}
+        >
+          <Sun className="w-3.5 h-3.5" />
+          <span>{tr('Terang', 'Light')}</span>
+        </button>
+
+        {/* Tombol Gelap (Dark Mode) */}
+        <button
+          type="button"
+          onClick={() => {
+            if (!isDark) {
+              setTheme('dark');
+              addToast(tr('Beralih ke Mode Gelap (Dark Mode)', 'Switched to Dark Mode'), 'info');
+            }
+          }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${isDark
+            ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/40'
+            : 'text-slate-600 hover:text-slate-900'
+            }`}
+          title={tr('Aktifkan Mode Gelap', 'Enable Dark Mode')}
+        >
+          <Moon className="w-3.5 h-3.5" />
+          <span>{tr('Gelap', 'Dark')}</span>
+        </button>
+      </div>
     </div>
   );
 
@@ -323,11 +361,20 @@ export default function LoginPage({ defaultMode = null }) {
 
               {/* Title */}
               <h2 className={`text-xl font-black tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Menunggu Persetujuan
+                {tr('Menunggu Persetujuan', 'Awaiting Approval')}
               </h2>
               <p className={`text-xs leading-relaxed mb-5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                Pendaftaran akun Anda telah berhasil dikirim dan sedang menunggu verifikasi dari{' '}
-                <span className="text-amber-400 font-bold">Super Admin</span> PT Berkah Alam Semesta.
+                {language === 'en' ? (
+                  <>
+                    Your account registration has been submitted and is awaiting verification from the{' '}
+                    <span className="text-amber-400 font-bold">Super Admin</span> of PT Berkah Alam Semesta.
+                  </>
+                ) : (
+                  <>
+                    Pendaftaran akun Anda telah berhasil dikirim dan sedang menunggu verifikasi dari{' '}
+                    <span className="text-amber-400 font-bold">Super Admin</span> PT Berkah Alam Semesta.
+                  </>
+                )}
               </p>
 
               {/* Alert note */}
@@ -337,7 +384,10 @@ export default function LoginPage({ defaultMode = null }) {
                 }`}>
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
                 <span>
-                  Akun Anda akan diaktifkan setelah disetujui oleh Super Admin. Silakan hubungi Super Admin PT BAS untuk mempercepat proses persetujuan.
+                  {tr(
+                    'Akun Anda akan diaktifkan setelah disetujui oleh Super Admin. Silakan hubungi Super Admin PT BAS untuk mempercepat proses persetujuan.',
+                    'Your account will be activated after being approved by the Super Admin. Please contact PT BAS Super Admin to expedite the approval process.'
+                  )}
                 </span>
               </div>
 
@@ -351,7 +401,7 @@ export default function LoginPage({ defaultMode = null }) {
                 className="w-full py-3 px-4 rounded-xl border border-[#F4511E]/40 text-[#F4511E] hover:bg-[#F4511E]/10 font-bold text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <ChevronLeft className="w-4 h-4" />
-                Kembali ke Halaman Login
+                {tr('Kembali ke Halaman Login', 'Back to Login Page')}
               </button>
             </motion.div>
 
@@ -429,7 +479,7 @@ export default function LoginPage({ defaultMode = null }) {
                     Login
                   </h1>
                   <p className={`text-xs mt-1 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                    Masuk ke sistem operasional dispatch
+                    {tr('Masuk ke sistem operasional dispatch', 'Sign in to the dispatch operations system')}
                   </p>
                 </div>
               ) : (
@@ -438,8 +488,8 @@ export default function LoginPage({ defaultMode = null }) {
                     type="button"
                     onClick={() => switchToMode('login')}
                     className="w-10 h-10 rounded-full bg-[#F4511E] hover:bg-[#D84315] flex items-center justify-center text-white shadow-md shadow-[#F4511E]/30 transition-transform active:scale-95 cursor-pointer shrink-0"
-                    title="Kembali ke Login"
-                    aria-label="Kembali ke Login"
+                    title={tr('Kembali ke Login', 'Back to Login')}
+                    aria-label={tr('Kembali ke Login', 'Back to Login')}
                   >
                     <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
                   </button>
@@ -448,7 +498,7 @@ export default function LoginPage({ defaultMode = null }) {
                       Register
                     </h1>
                     <p className={`text-xs mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                      Mohon masukkan profil akun Anda
+                      {tr('Mohon masukkan profil akun Anda', 'Please enter your account profile')}
                     </p>
                   </div>
                 </div>
@@ -474,7 +524,7 @@ export default function LoginPage({ defaultMode = null }) {
                   {/* Field 1: EMAIL OPERASIONAL */}
                   <div className="space-y-1.5">
                     <label className={`block text-[11px] font-mono font-bold uppercase tracking-wider ${isDark ? 'text-neutral-200' : 'text-slate-700'}`}>
-                      EMAIL OPERASIONAL
+                      {tr('EMAIL OPERASIONAL', 'OPERATIONAL EMAIL')}
                     </label>
 
                     <div className="portal-input-box rounded-xl px-3.5 py-3 flex items-center gap-3">
@@ -498,7 +548,7 @@ export default function LoginPage({ defaultMode = null }) {
                   <div className="space-y-1.5 pt-1">
                     <div className="flex items-center justify-between text-[11px] font-mono">
                       <label className={`font-bold uppercase tracking-wider ${isDark ? 'text-neutral-200' : 'text-slate-700'}`}>
-                        KATA SANDI
+                        {tr('KATA SANDI', 'PASSWORD')}
                       </label>
                       <button
                         type="button"
@@ -510,7 +560,7 @@ export default function LoginPage({ defaultMode = null }) {
                         }}
                         className="text-[#F4511E] hover:text-[#FB8C00] font-bold text-[11px] transition-colors cursor-pointer"
                       >
-                        Lupa Sandi?
+                        {tr('Lupa Sandi?', 'Forgot Password?')}
                       </button>
                     </div>
 
@@ -521,7 +571,7 @@ export default function LoginPage({ defaultMode = null }) {
                         required
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        placeholder="Masukkan kata sandi site"
+                        placeholder={tr('Masukkan kata sandi site', 'Enter site password')}
                         autoComplete="current-password"
                         className={`w-full bg-transparent text-xs sm:text-sm outline-none font-mono ${isDark
                           ? 'text-white placeholder:text-neutral-500'
@@ -533,7 +583,7 @@ export default function LoginPage({ defaultMode = null }) {
                         onClick={() => setShowPassword(!showPassword)}
                         className={`transition-colors cursor-pointer ${isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
                           }`}
-                        title={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                        title={showPassword ? tr('Sembunyikan sandi', 'Hide password') : tr('Tampilkan sandi', 'Show password')}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -550,7 +600,7 @@ export default function LoginPage({ defaultMode = null }) {
                         className="cursor-pointer"
                       />
                       <span className={`text-xs font-medium ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}>
-                        Ingat sesi perangkat ini
+                        {tr('Ingat sesi perangkat ini', 'Remember this device session')}
                       </span>
                     </label>
                   </div>
@@ -564,12 +614,12 @@ export default function LoginPage({ defaultMode = null }) {
                     {loading ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin text-white" />
-                        <span>MEMVERIFIKASI KREDENSIAL...</span>
+                        <span>{tr('MEMVERIFIKASI KREDENSIAL...', 'VERIFYING CREDENTIALS...')}</span>
                       </>
                     ) : (
                       <>
                         <LogIn className="w-4 h-4 text-white" />
-                        <span className="font-bold tracking-wider">Masuk ke Sistem</span>
+                        <span className="font-bold tracking-wider">{tr('Masuk ke Sistem', 'Sign In to System')}</span>
                         <ArrowRight className="w-4 h-4 text-white" />
                       </>
                     )}
@@ -588,7 +638,7 @@ export default function LoginPage({ defaultMode = null }) {
                       required
                       value={regData.fullName}
                       onChange={(e) => setRegData({ ...regData, fullName: e.target.value })}
-                      placeholder="Nama Lengkap"
+                      placeholder={tr('Nama Lengkap', 'Full Name')}
                       className={`w-full bg-transparent text-sm outline-none ${isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
                         }`}
                     />
@@ -602,7 +652,7 @@ export default function LoginPage({ defaultMode = null }) {
                       required
                       value={regData.email}
                       onChange={(e) => setRegData({ ...regData, email: e.target.value })}
-                      placeholder="Alamat Email"
+                      placeholder={tr('Alamat Email', 'Email Address')}
                       className={`w-full bg-transparent text-sm outline-none ${isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
                         }`}
                     />
@@ -617,7 +667,7 @@ export default function LoginPage({ defaultMode = null }) {
                       onBlur={() => setBirthDateFocused(false)}
                       value={regData.birthDate}
                       onChange={(e) => setRegData({ ...regData, birthDate: e.target.value })}
-                      placeholder="Tanggal Lahir"
+                      placeholder={tr('Tanggal Lahir', 'Date of Birth')}
                       className={`w-full bg-transparent text-sm outline-none ${isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
                         }`}
                     />
@@ -634,7 +684,7 @@ export default function LoginPage({ defaultMode = null }) {
                       className={`absolute -top-2.5 left-3.5 px-1.5 text-xs font-semibold text-[#F4511E] ${isDark ? 'bg-[#0B1019]' : 'bg-white'
                         }`}
                     >
-                      Jenis Kelamin
+                      {tr('Jenis Kelamin', 'Gender')}
                     </span>
 
                     <div className="flex items-center gap-8 pt-0.5">
@@ -661,7 +711,7 @@ export default function LoginPage({ defaultMode = null }) {
                           )}
                         </div>
                         <span className={`text-sm font-medium ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                          Laki-Laki
+                          {tr('Laki-Laki', 'Male')}
                         </span>
                       </label>
 
@@ -688,7 +738,7 @@ export default function LoginPage({ defaultMode = null }) {
                           )}
                         </div>
                         <span className={`text-sm font-medium ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                          Perempuan
+                          {tr('Perempuan', 'Female')}
                         </span>
                       </label>
                     </div>
@@ -701,7 +751,7 @@ export default function LoginPage({ defaultMode = null }) {
                       type="tel"
                       value={regData.phone}
                       onChange={(e) => setRegData({ ...regData, phone: e.target.value.replace(/[^0-9]/g, '') })}
-                      placeholder="Nomor Telepon (tanpa +62 atau 0)"
+                      placeholder={tr('Nomor Telepon (tanpa +62 atau 0)', 'Phone Number (without +62 or 0)')}
                       className={`w-full bg-transparent text-sm outline-none font-mono ${isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
                         }`}
                     />
@@ -715,7 +765,7 @@ export default function LoginPage({ defaultMode = null }) {
                       required
                       value={regData.password}
                       onChange={(e) => setRegData({ ...regData, password: e.target.value })}
-                      placeholder="Kata Sandi"
+                      placeholder={tr('Kata Sandi', 'Password')}
                       className={`w-full bg-transparent text-sm outline-none ${isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
                         }`}
                     />
@@ -723,7 +773,7 @@ export default function LoginPage({ defaultMode = null }) {
                       type="button"
                       onClick={() => setShowRegPassword(!showRegPassword)}
                       className="cursor-pointer text-[#F4511E] hover:text-[#FF7043] transition-colors shrink-0"
-                      title={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      title={showRegPassword ? tr('Sembunyikan kata sandi', 'Hide password') : tr('Tampilkan kata sandi', 'Show password')}
                     >
                       {showRegPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
                     </button>
@@ -737,7 +787,7 @@ export default function LoginPage({ defaultMode = null }) {
                       required
                       value={regData.confirmPassword}
                       onChange={(e) => setRegData({ ...regData, confirmPassword: e.target.value })}
-                      placeholder="Masukkan Ulang Kata Sandi"
+                      placeholder={tr('Masukkan Ulang Kata Sandi', 'Repeat Password')}
                       className={`w-full bg-transparent text-sm outline-none ${isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
                         }`}
                     />
@@ -745,7 +795,7 @@ export default function LoginPage({ defaultMode = null }) {
                       type="button"
                       onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
                       className="cursor-pointer text-[#F4511E] hover:text-[#FF7043] transition-colors shrink-0"
-                      title={showRegConfirmPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      title={showRegConfirmPassword ? tr('Sembunyikan kata sandi', 'Hide password') : tr('Tampilkan kata sandi', 'Show password')}
                     >
                       {showRegConfirmPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
                     </button>
@@ -761,7 +811,7 @@ export default function LoginPage({ defaultMode = null }) {
                       className="cursor-pointer shrink-0 mt-0.5"
                     />
                     <span className={`text-xs leading-relaxed ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}>
-                      Saya setuju dengan Ketentuan Layanan dan Kebijakan Privasi
+                      {tr('Saya setuju dengan Ketentuan Layanan dan Kebijakan Privasi', 'I agree to the Terms of Service and Privacy Policy')}
                     </span>
                   </label>
 
@@ -774,10 +824,10 @@ export default function LoginPage({ defaultMode = null }) {
                     {loading ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin text-white" />
-                        <span>MEMPROSES PENDAFTARAN...</span>
+                        <span>{tr('MEMPROSES PENDAFTARAN...', 'PROCESSING REGISTRATION...')}</span>
                       </>
                     ) : (
-                      <span>DAFTAR</span>
+                      <span>{tr('DAFTAR', 'REGISTER')}</span>
                     )}
                   </button>
                 </form>
@@ -790,24 +840,24 @@ export default function LoginPage({ defaultMode = null }) {
             <div className={`text-center text-xs mb-4 font-sans ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
               {mode === 'login' ? (
                 <>
-                  <span>Belum memiliki akun? </span>
+                  <span>{tr('Belum memiliki akun? ', "Don't have an account? ")}</span>
                   <button
                     type="button"
                     onClick={() => switchToMode('register')}
                     className="text-[#F4511E] font-bold hover:underline cursor-pointer transition-colors"
                   >
-                    Register Akun Baru
+                    {tr('Register Akun Baru', 'Register New Account')}
                   </button>
                 </>
               ) : (
                 <>
-                  <span>Sudah memiliki akun? </span>
+                  <span>{tr('Sudah memiliki akun? ', 'Already have an account? ')}</span>
                   <button
                     type="button"
                     onClick={() => switchToMode('login')}
                     className="text-[#F4511E] font-bold hover:underline cursor-pointer transition-colors"
                   >
-                    Login ke Akun Anda
+                    {tr('Login ke Akun Anda', 'Log In to Your Account')}
                   </button>
                 </>
               )}
@@ -848,7 +898,7 @@ export default function LoginPage({ defaultMode = null }) {
                       className={`text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-white' : 'text-slate-900'
                         }`}
                     >
-                      Reset Kata Sandi via Gmail (Opsi B)
+                      {tr('Reset Kata Sandi via Gmail (Opsi B)', 'Password Reset via Gmail (Option B)')}
                     </span>
                   </div>
                   <button
@@ -871,9 +921,19 @@ export default function LoginPage({ defaultMode = null }) {
                         className={`leading-relaxed ${isDark ? 'text-neutral-300' : 'text-slate-600'
                           }`}
                       >
-                        Masukkan alamat Gmail yang terdaftar pada akun Anda. Tautan token verifikasi
-                        khusus (berlaku <strong>15 menit</strong>) akan dikirimkan ke kotak masuk Gmail Anda
-                        untuk mengatur ulang kata sandi baru.
+                        {language === 'en' ? (
+                          <>
+                            Enter the Gmail address registered to your account. A dedicated verification token link
+                            (valid for <strong>15 minutes</strong>) will be sent to your Gmail inbox
+                            to set a new password.
+                          </>
+                        ) : (
+                          <>
+                            Masukkan alamat Gmail yang terdaftar pada akun Anda. Tautan token verifikasi
+                            khusus (berlaku <strong>15 menit</strong>) akan dikirimkan ke kotak masuk Gmail Anda
+                            untuk mengatur ulang kata sandi baru.
+                          </>
+                        )}
                       </p>
 
                       {resetError && (
@@ -893,7 +953,7 @@ export default function LoginPage({ defaultMode = null }) {
                           className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'
                             }`}
                         >
-                          Email Gmail Terdaftar
+                          {tr('Email Gmail Terdaftar', 'Registered Gmail Address')}
                         </label>
                         <div className="relative">
                           <Mail className="w-4 h-4 absolute left-3 top-3 text-neutral-400 pointer-events-none" />
@@ -902,7 +962,7 @@ export default function LoginPage({ defaultMode = null }) {
                             required
                             value={resetEmail}
                             onChange={(e) => setResetEmail(e.target.value)}
-                            placeholder="Contoh: superadmin@ptbas.co.id"
+                            placeholder={tr('Contoh: superadmin@ptbas.co.id', 'e.g.: superadmin@ptbas.co.id')}
                             className={`w-full text-xs pl-9 pr-3 py-2.5 rounded-xl border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${isDark
                               ? 'bg-[#121824] border-[#22314A] text-white placeholder-neutral-500 focus:border-[#F4511E]'
                               : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E]'
@@ -919,12 +979,12 @@ export default function LoginPage({ defaultMode = null }) {
                         {resetSubmitting ? (
                           <>
                             <RefreshCw className="w-4 h-4 animate-spin" />
-                            <span>Mengirim Tautan ke Gmail...</span>
+                            <span>{tr('Mengirim Tautan ke Gmail...', 'Sending Link to Gmail...')}</span>
                           </>
                         ) : (
                           <>
                             <Mail className="w-4 h-4" />
-                            <span>Kirim Tautan Reset Password</span>
+                            <span>{tr('Kirim Tautan Reset Password', 'Send Password Reset Link')}</span>
                           </>
                         )}
                       </button>
@@ -934,8 +994,8 @@ export default function LoginPage({ defaultMode = null }) {
                         className={`pt-3 border-t text-[11px] leading-relaxed ${isDark ? 'border-[#192436] text-neutral-400' : 'border-slate-200 text-slate-500'
                           }`}
                       >
-                        <div className="font-semibold text-[#F4511E] mb-0.5">Bantuan Lapangan Tambang:</div>
-                        Radio Dispatch: <strong>CH 09 / 148.550 MHz</strong> | Hotline Supervisor:{' '}
+                        <div className="font-semibold text-[#F4511E] mb-0.5">{tr('Bantuan Lapangan Tambang:', 'Mining Field Support:')}</div>
+                        {tr('Radio Dispatch:', 'Radio Dispatch:')} <strong>CH 09 / 148.550 MHz</strong> | {tr('Hotline Supervisor:', 'Supervisor Hotline:')}{' '}
                         <strong>+62 811-5409-8821</strong>
                       </div>
                     </form>
@@ -949,7 +1009,7 @@ export default function LoginPage({ defaultMode = null }) {
                           className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'
                             }`}
                         >
-                          Tautan Reset Telah Diproses!
+                          {tr('Tautan Reset Telah Diproses!', 'Reset Link Processed!')}
                         </h4>
                         <p
                           className={`text-xs leading-relaxed ${isDark ? 'text-neutral-300' : 'text-slate-600'
@@ -968,16 +1028,16 @@ export default function LoginPage({ defaultMode = null }) {
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-bold text-[#F4511E] uppercase">
-                              Tautan Reset URL (Direct Access)
+                              {tr('Tautan Reset URL (Akses Langsung)', 'Reset URL Link (Direct Access)')}
                             </span>
                             <button
                               type="button"
                               onClick={() => {
                                 navigator.clipboard.writeText(resetSentInfo.resetUrl);
-                                addToast('Tautan reset password berhasil disalin!', 'success');
+                                addToast(tr('Tautan reset password berhasil disalin!', 'Password reset link copied!'), 'success');
                               }}
                               className="p-1 rounded hover:bg-black/20 text-neutral-400 hover:text-white cursor-pointer"
-                              title="Salin Tautan"
+                              title={tr('Salin Tautan', 'Copy Link')}
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
@@ -996,7 +1056,7 @@ export default function LoginPage({ defaultMode = null }) {
                               }}
                               className="w-full py-2 px-3 rounded-lg bg-[#F4511E] hover:bg-[#d84315] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer font-sans shadow-sm"
                             >
-                              <span>Buka Halaman Reset Sekarang</span>
+                              <span>{tr('Buka Halaman Reset Sekarang', 'Open Reset Page Now')}</span>
                               <ExternalLink className="w-3.5 h-3.5" />
                             </button>
                           </div>
@@ -1019,7 +1079,7 @@ export default function LoginPage({ defaultMode = null }) {
                       : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
                       }`}
                   >
-                    Tutup
+                    {tr('Tutup', 'Close')}
                   </button>
                 </div>
               </motion.div>

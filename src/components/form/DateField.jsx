@@ -8,7 +8,7 @@ import { useApp } from '../../context/AppContext';
  * Uses <input type="date"> with adaptive color-scheme.
  */
 export default function DateField({
-  label = 'Tanggal',
+  label,
   value = '',
   onChange,
   required = false,
@@ -20,7 +20,8 @@ export default function DateField({
   max,
   ...props
 }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const effectiveLabel = label || (language === 'en' ? 'Date' : 'Tanggal');
   const [focused, setFocused] = useState(false);
   const uid = useId();
 
@@ -28,7 +29,7 @@ export default function DateField({
     <FilledField
       id={uid}
       icon={Calendar}
-      label={label}
+      label={effectiveLabel}
       required={required}
       error={error}
       helper={helper}

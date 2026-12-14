@@ -23,6 +23,7 @@ import { Badge, Button, SearchBar } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 
 // Helper to calculate current month start & end dates in YYYY-MM-DD format
 const getDefaultDateRange = () => {
@@ -41,7 +42,8 @@ export default function BuatLaporanPajakPage() {
   const [searchParams] = useSearchParams();
   const { addToast } = useToast();
   const { isSuperAdmin } = useAuth();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // Determine report type: 'pph21', 'pph23' or 'ppn'
   const taxType = (params.type || searchParams.get('type') || 'pph23').toLowerCase();
@@ -64,7 +66,7 @@ export default function BuatLaporanPajakPage() {
   }
 
   // Title matching screenshot: "Buat Laporan PPH 21", "Buat Laporan PPH 23", or "Buat Laporan PPN"
-  const pageTitle = isPph21 ? 'Buat Laporan PPH 21' : isPph23 ? 'Buat Laporan PPH 23' : 'Buat Laporan PPN';
+  const pageTitle = isPph21 ? tr('Buat Laporan PPH 21', 'Create PPh 21 Report') : isPph23 ? tr('Buat Laporan PPH 23', 'Create PPh 23 Report') : tr('Buat Laporan PPN', 'Create VAT Report');
 
   // Filter State matching screenshot: auto-populates from URL searchParams or current month
   const [startDate, setStartDate] = useState(() => {
@@ -85,21 +87,20 @@ export default function BuatLaporanPajakPage() {
   if (!isSuperAdmin) {
     return (
       <div className="p-8 text-center font-mono space-y-4">
-        <div className={`p-6 rounded-2xl border max-w-md mx-auto ${
-          isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700'
-        }`}>
+        <div className={`p-6 rounded-2xl border max-w-md mx-auto ${isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}>
           <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-3" />
           <h2 className={`text-base font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            Akses Dibatasi
+            {tr('Akses Dibatasi', 'Access Restricted')}
           </h2>
           <p className="text-xs">
-            Halaman {pageTitle} hanya dapat diakses oleh Super Admin / Pimpinan Direksi PT BAS.
+            {tr(`Halaman ${pageTitle} hanya dapat diakses oleh Super Admin / Pimpinan Direksi PT BAS.`, `The ${pageTitle} page can only be accessed by Super Admin / Board of Directors of PT BAS.`)}
           </p>
           <button
             onClick={() => navigate('/')}
             className="mt-4 px-4 py-2 rounded-lg bg-[#F4511E] text-white text-xs font-bold cursor-pointer hover:bg-[#D84315] transition-colors"
           >
-            Kembali ke Dashboard
+            {tr('Kembali ke Dashboard', 'Back to Dashboard')}
           </button>
         </div>
       </div>
@@ -322,7 +323,7 @@ export default function BuatLaporanPajakPage() {
 
   const handleEndDateChange = (val) => {
     if (startDate && val && val < startDate) {
-      addToast('Tanggal akhir tidak boleh sebelum tanggal mulai', 'warning');
+      addToast(tr('Tanggal akhir tidak boleh sebelum tanggal mulai', 'End date cannot be earlier than start date'), 'warning');
       return;
     }
     setEndDate(val);
@@ -330,11 +331,11 @@ export default function BuatLaporanPajakPage() {
 
   const handleApplyFilter = () => {
     if (startDate && endDate && endDate < startDate) {
-      addToast('Tanggal akhir tidak boleh sebelum tanggal mulai', 'error');
+      addToast(tr('Tanggal akhir tidak boleh sebelum tanggal mulai', 'End date cannot be earlier than start date'), 'error');
       return;
     }
     setHasApplied(true);
-    addToast(`Filter berhasil diterapkan untuk periode ${startDate || 'Awal'} s/d ${endDate || 'Akhir'}`, 'success');
+    addToast(tr(`Filter berhasil diterapkan untuk periode ${startDate || 'Awal'} s/d ${endDate || 'Akhir'}`, `Filter applied for period ${startDate || 'Start'} to ${endDate || 'End'}`), 'success');
   };
 
   const handleResetFilter = () => {
@@ -342,43 +343,39 @@ export default function BuatLaporanPajakPage() {
     setStartDate(def.startDate);
     setEndDate(def.endDate);
     setSearchQuery('');
-    addToast('Filter tanggal dan pencarian berhasil direset ke bulan berjalan.', 'info');
+    addToast(tr('Filter tanggal dan pencarian berhasil direset ke bulan berjalan.', 'Date and search filters reset to current month.'), 'info');
   };
 
   const handleExportCsv = () => {
     const fileName = isPph23 ? 'Laporan-PPh23' : 'Laporan-PPN-11';
-    addToast(`Menyiapkan berkas ekspor CSV ${fileName}...`, 'info');
+    addToast(tr(`Menyiapkan berkas ekspor CSV ${fileName}...`, `Preparing CSV export file ${fileName}...`), 'info');
     setTimeout(() => {
-      addToast(`Unduhan CSV siap: ${fileName}.csv tersimpan`, 'success');
+      addToast(tr(`Unduhan CSV siap: ${fileName}.csv tersimpan`, `CSV download ready: ${fileName}.csv saved`), 'success');
     }, 400);
   };
 
   return (
-    <div className={`min-h-screen select-none transition-colors ${
-      isDark ? 'bg-black text-white' : 'bg-slate-50 text-slate-900'
-    }`}>
-      {/* ── TOP APP BAR MATCHING SCREENSHOT ── */}
-      <div className={`flex items-center justify-between px-4 h-14 border-b transition-colors ${
-        isDark ? 'bg-[#111315] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+    <div className={`min-h-screen select-none transition-colors ${isDark ? 'bg-black text-white' : 'bg-slate-50 text-slate-900'
       }`}>
+      {/* ── TOP APP BAR MATCHING SCREENSHOT ── */}
+      <div className={`flex items-center justify-between px-4 h-14 border-b transition-colors ${isDark ? 'bg-[#111315] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+        }`}>
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors cursor-pointer ${
-              isDark
-                ? 'text-white hover:bg-white/10 active:bg-white/20'
-                : 'text-slate-800 hover:bg-slate-100 active:bg-slate-200'
-            }`}
-            title="Kembali"
-            aria-label="Kembali"
+            className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors cursor-pointer ${isDark
+              ? 'text-white hover:bg-white/10 active:bg-white/20'
+              : 'text-slate-800 hover:bg-slate-100 active:bg-slate-200'
+              }`}
+            title={tr('Kembali', 'Back')}
+            aria-label={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <h1 className={`text-sm sm:text-base font-semibold tracking-tight truncate ${
-            isDark ? 'text-white' : 'text-slate-900'
-          }`}>
+          <h1 className={`text-sm sm:text-base font-semibold tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-900'
+            }`}>
             {pageTitle}
           </h1>
         </div>
@@ -388,13 +385,12 @@ export default function BuatLaporanPajakPage() {
           <button
             type="button"
             onClick={handleResetFilter}
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              isDark
-                ? 'text-neutral-400 hover:text-white hover:bg-white/10'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            title="Reset Filter"
-            aria-label="Reset Filter"
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${isDark
+              ? 'text-neutral-400 hover:text-white hover:bg-white/10'
+              : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            title={tr('Reset Filter', 'Reset Filter')}
+            aria-label={tr('Reset Filter', 'Reset Filter')}
           >
             <FilterX className="w-5 h-5" />
           </button>
@@ -403,12 +399,12 @@ export default function BuatLaporanPajakPage() {
 
       {/* ── MAIN CONTENT CONTAINER ── */}
       <div className="max-w-4xl mx-auto p-4 sm:p-5 space-y-4">
+        <Breadcrumbs className="mb-0" />
         {/* ── FILTER CARD CONTAINER EXACTLY MATCHING SCREENSHOT ── */}
-        <div className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors shadow-lg ${
-          isDark
-            ? 'bg-[#1A1D21] border-[#282C32] shadow-black/60'
-            : 'bg-white border-slate-200 shadow-slate-200/50'
-        }`}>
+        <div className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors shadow-lg ${isDark
+          ? 'bg-[#1A1D21] border-[#282C32] shadow-black/60'
+          : 'bg-white border-slate-200 shadow-slate-200/50'
+          }`}>
           {/* Collapsible Inputs & Terapkan Button */}
           <AnimatePresence initial={false}>
             {!filterHidden && (
@@ -422,45 +418,43 @@ export default function BuatLaporanPajakPage() {
                 {/* 2 Date Inputs: Mulai & Akhir */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Input Mulai */}
-                  <div className={`flex items-center rounded-xl border px-3.5 py-3 transition-colors ${
-                    isDark
-                      ? 'bg-[#22262B] border-[#2E333B] text-neutral-200 focus-within:border-[#F4511E]'
-                      : 'bg-slate-50 border-slate-300 text-slate-800 focus-within:border-[#F4511E]'
-                  }`}>
+                  <div className={`flex items-center rounded-xl border px-3.5 py-3 transition-colors ${isDark
+                    ? 'bg-[#22262B] border-[#2E333B] text-neutral-200 focus-within:border-[#F4511E]'
+                    : 'bg-slate-50 border-slate-300 text-slate-800 focus-within:border-[#F4511E]'
+                    }`}>
                     <Calendar className="w-4 h-4 text-neutral-400 shrink-0 mr-3" />
                     <div className="flex-1 min-w-0">
                       <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block leading-tight">
-                        Mulai
+                        {tr('Mulai', 'Start')}
                       </span>
                       <input
                         type="date"
                         value={startDate}
                         onChange={(e) => handleStartDateChange(e.target.value)}
-                        placeholder="Mulai"
+                        placeholder={tr('Mulai', 'Start')}
                         className="w-full bg-transparent text-xs font-mono font-medium focus:outline-none cursor-pointer mt-0.5"
                       />
                     </div>
                   </div>
 
                   {/* Input Akhir */}
-                  <div className={`flex items-center rounded-xl border px-3.5 py-3 transition-colors ${
-                    startDate && endDate && endDate < startDate
-                      ? 'border-rose-500 focus-within:border-rose-500 text-rose-300'
-                      : isDark
-                        ? 'bg-[#22262B] border-[#2E333B] text-neutral-200 focus-within:border-[#F4511E]'
-                        : 'bg-slate-50 border-slate-300 text-slate-800 focus-within:border-[#F4511E]'
-                  }`}>
+                  <div className={`flex items-center rounded-xl border px-3.5 py-3 transition-colors ${startDate && endDate && endDate < startDate
+                    ? 'border-rose-500 focus-within:border-rose-500 text-rose-300'
+                    : isDark
+                      ? 'bg-[#22262B] border-[#2E333B] text-neutral-200 focus-within:border-[#F4511E]'
+                      : 'bg-slate-50 border-slate-300 text-slate-800 focus-within:border-[#F4511E]'
+                    }`}>
                     <Calendar className="w-4 h-4 text-neutral-400 shrink-0 mr-3" />
                     <div className="flex-1 min-w-0">
                       <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block leading-tight">
-                        Akhir
+                        {tr('Akhir', 'End')}
                       </span>
                       <input
                         type="date"
                         value={endDate}
                         min={startDate || undefined}
                         onChange={(e) => handleEndDateChange(e.target.value)}
-                        placeholder="Akhir"
+                        placeholder={tr('Akhir', 'End')}
                         className="w-full bg-transparent text-xs font-mono font-medium focus:outline-none cursor-pointer mt-0.5"
                       />
                     </div>
@@ -469,7 +463,7 @@ export default function BuatLaporanPajakPage() {
 
                 {startDate && endDate && endDate < startDate && (
                   <p className="text-[11px] text-rose-500 font-medium font-mono px-1">
-                    Tanggal akhir tidak boleh sebelum tanggal mulai
+                    {tr('Tanggal akhir tidak boleh sebelum tanggal mulai', 'End date cannot be earlier than start date')}
                   </p>
                 )}
 
@@ -479,7 +473,7 @@ export default function BuatLaporanPajakPage() {
                   onClick={handleApplyFilter}
                   className="w-full py-3 sm:py-3.5 rounded-xl bg-[#F4511E] hover:bg-[#E04418] active:bg-[#C93C15] text-neutral-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md shadow-[#F4511E]/25 cursor-pointer text-center"
                 >
-                  TERAPKAN
+                  {tr('TERAPKAN', 'APPLY')}
                 </button>
               </motion.div>
             )}
@@ -501,13 +495,12 @@ export default function BuatLaporanPajakPage() {
                   setHasApplied(true);
                 }
               }}
-              className={`px-4 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#181B1F] border-[#2C3138] hover:border-neutral-500 text-neutral-300 hover:text-white'
-                  : 'bg-slate-100 border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900'
-              }`}
+              className={`px-4 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${isDark
+                ? 'bg-[#181B1F] border-[#2C3138] hover:border-neutral-500 text-neutral-300 hover:text-white'
+                : 'bg-slate-100 border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900'
+                }`}
             >
-              <span>{filterHidden ? 'Tampilkan Filter' : 'Sembunyikan Filter'}</span>
+              <span>{filterHidden ? tr('Tampilkan Filter', 'Show Filter') : tr('Sembunyikan Filter', 'Hide Filter')}</span>
               {filterHidden ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
             </button>
           </div>
@@ -522,22 +515,20 @@ export default function BuatLaporanPajakPage() {
             className="space-y-4 pt-1"
           >
             {/* Header Strip with Summary & Quick Export Actions */}
-            <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-              isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
-            }`}>
+            <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+              }`}>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs font-mono font-bold uppercase tracking-wider ${
-                    isPph23 ? 'text-emerald-400' : 'text-[#FF7043]'
-                  }`}>
-                    {isPph23 ? 'Bukti Pemotongan PPh 23' : 'Faktur Pajak Keluaran PPN 11%'}
+                  <span className={`text-xs font-mono font-bold uppercase tracking-wider ${isPph23 ? 'text-emerald-400' : 'text-[#FF7043]'
+                    }`}>
+                    {isPph23 ? tr('Bukti Pemotongan PPh 23', 'PPh 23 Withholding Slips') : tr('Faktur Pajak Keluaran PPN 11%', 'Output VAT Tax Invoices 11%')}
                   </span>
                   <Badge size="xs" variant={isPph23 ? 'success' : 'primary'}>
-                    {filteredData.length} Transaksi
+                    {filteredData.length} {tr('Transaksi', 'Transactions')}
                   </Badge>
                 </div>
                 <div className="text-[11px] text-neutral-400 mt-0.5 font-mono">
-                  Periode: <strong>{startDate || 'Awal'}</strong> s/d <strong>{endDate || 'Akhir'}</strong>
+                  {tr('Periode:', 'Period:')} <strong>{startDate || tr('Awal', 'Start')}</strong> {tr('s/d', 'to')} <strong>{endDate || tr('Akhir', 'End')}</strong>
                 </div>
               </div>
 
@@ -547,18 +538,18 @@ export default function BuatLaporanPajakPage() {
                   variant="outline"
                   icon={FileSpreadsheet}
                   onClick={handleExportCsv}
-                  title="Ekspor CSV"
+                  title={tr('Ekspor CSV', 'Export CSV')}
                 >
-                  Ekspor CSV
+                  {tr('Ekspor CSV', 'Export CSV')}
                 </Button>
                 <Button
                   size="xs"
                   variant="primary"
                   icon={Printer}
                   onClick={() => window.print()}
-                  title="Cetak Berkas Laporan"
+                  title={tr('Cetak Berkas Laporan', 'Print Report Document')}
                 >
-                  Cetak Laporan
+                  {tr('Cetak Laporan', 'Print Report')}
                 </Button>
               </div>
             </div>
@@ -568,37 +559,35 @@ export default function BuatLaporanPajakPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onClear={() => setSearchQuery('')}
-              placeholder={isPph23 ? 'Cari Vendor, Driver, No BKK, atau Bukti Potong...' : 'Cari Customer, No Faktur Pajak, atau Invoice...'}
+              placeholder={isPph23 ? tr('Cari Vendor, Driver, No BKK, atau Bukti Potong...', 'Search Vendor, Driver, BKK No., or Withholding Slip...') : tr('Cari Customer, No Faktur Pajak, atau Invoice...', 'Search Customer, Tax Invoice No., or Invoice...')}
               size="md"
             />
 
             {/* Table of Filtered Tax Transactions */}
-            <div className={`rounded-xl border overflow-hidden transition-colors ${
-              isDark ? 'bg-[#14171A] border-[#24282C]' : 'bg-white border-slate-200 shadow-xs'
-            }`}>
+            <div className={`rounded-xl border overflow-hidden transition-colors ${isDark ? 'bg-[#14171A] border-[#24282C]' : 'bg-white border-slate-200 shadow-xs'
+              }`}>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className={`border-b font-mono uppercase text-[11px] ${
-                      isDark ? 'bg-[#181B1E] border-[#24282C] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'
-                    }`}>
+                    <tr className={`border-b font-mono uppercase text-[11px] ${isDark ? 'bg-[#181B1E] border-[#24282C] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'
+                      }`}>
                       <th className="py-3 px-3.5">No</th>
                       <th className="py-3 px-3.5">
-                        {isPph23 ? 'Bukti Potong & No. BKK' : 'Faktur Pajak & Tanggal'}
+                        {isPph23 ? tr('Bukti Potong & No. BKK', 'Withholding Slip & BKK No.') : tr('Faktur Pajak & Tanggal', 'Tax Invoice & Date')}
                       </th>
                       <th className="py-3 px-3.5">
-                        {isPph23 ? 'Vendor / Sopir & NIK/NPWP' : 'Customer & NPWP'}
+                        {isPph23 ? tr('Vendor / Sopir & NIK/NPWP', 'Vendor / Driver & NIK/NPWP') : 'Customer & NPWP'}
                       </th>
                       <th className="py-3 px-3.5">
-                        {isPph23 ? 'Objek Pajak' : 'Material / Pekerjaan'}
+                        {isPph23 ? tr('Objek Pajak', 'Tax Object') : tr('Material / Pekerjaan', 'Material / Work')}
                       </th>
-                      <th className="py-3 px-3.5 text-right">DPP (Rp)</th>
-                      <th className="py-3 px-3.5 text-center">Tarif</th>
+                      <th className="py-3 px-3.5 text-right">{tr('DPP (Rp)', 'Tax Base (Rp)')}</th>
+                      <th className="py-3 px-3.5 text-center">{tr('Tarif', 'Rate')}</th>
                       <th className="py-3 px-3.5 text-right">
-                        {isPph23 ? 'Potongan PPh (Rp)' : 'PPN 11% (Rp)'}
+                        {isPph23 ? tr('Potongan PPh (Rp)', 'PPh Deduction (Rp)') : tr('PPN 11% (Rp)', 'VAT 11% (Rp)')}
                       </th>
                       <th className="py-3 px-3.5 text-right">
-                        {isPph23 ? 'Net Kas Keluar (Rp)' : 'Total Tagihan (Rp)'}
+                        {isPph23 ? tr('Net Kas Keluar (Rp)', 'Net Cash Out (Rp)') : tr('Total Tagihan (Rp)', 'Total Invoiced (Rp)')}
                       </th>
                       <th className="py-3 px-3.5 text-center">Status</th>
                     </tr>
@@ -607,16 +596,15 @@ export default function BuatLaporanPajakPage() {
                     {filteredData.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="py-8 text-center text-neutral-500">
-                          Tidak ada transaksi yang cocok untuk periode tanggal yang dipilih.
+                          {tr('Tidak ada transaksi yang cocok untuk periode tanggal yang dipilih.', 'No matching transactions for the selected date range.')}
                         </td>
                       </tr>
                     ) : (
                       filteredData.map((row, idx) => (
                         <tr
                           key={row.id}
-                          className={`transition-colors ${
-                            isDark ? 'hover:bg-[#1A1E24]' : 'hover:bg-slate-50/80'
-                          }`}
+                          className={`transition-colors ${isDark ? 'hover:bg-[#1A1E24]' : 'hover:bg-slate-50/80'
+                            }`}
                         >
                           <td className="py-3 px-3.5 font-mono text-neutral-500">{idx + 1}</td>
 
@@ -655,38 +643,34 @@ export default function BuatLaporanPajakPage() {
                           </td>
 
                           {/* DPP */}
-                          <td className={`py-3 px-3.5 text-right font-mono font-medium ${
-                            isDark ? 'text-neutral-200' : 'text-slate-800'
-                          }`}>
+                          <td className={`py-3 px-3.5 text-right font-mono font-medium ${isDark ? 'text-neutral-200' : 'text-slate-800'
+                            }`}>
                             {formatCurrency(row.dpp)}
                           </td>
 
                           {/* Tarif */}
                           <td className="py-3 px-3.5 text-center">
                             <span
-                              className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
-                                isPph23
-                                  ? row.tarif === 2.0
-                                    ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
-                                    : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                                  : 'bg-orange-500/10 text-[#FF7043] border-orange-500/20'
-                              }`}
+                              className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${isPph23
+                                ? row.tarif === 2.0
+                                  ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
+                                  : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                : 'bg-orange-500/10 text-[#FF7043] border-orange-500/20'
+                                }`}
                             >
                               {row.tarif}%
                             </span>
                           </td>
 
                           {/* Pajak */}
-                          <td className={`py-3 px-3.5 text-right font-mono font-bold ${
-                            isPph23 ? 'text-emerald-400' : 'text-[#F4511E]'
-                          }`}>
+                          <td className={`py-3 px-3.5 text-right font-mono font-bold ${isPph23 ? 'text-emerald-400' : 'text-[#F4511E]'
+                            }`}>
                             {formatCurrency(isPph23 ? row.potonganPph : row.ppn)}
                           </td>
 
                           {/* Total / Netto */}
-                          <td className={`py-3 px-3.5 text-right font-mono font-bold ${
-                            isDark ? 'text-white' : 'text-slate-900'
-                          }`}>
+                          <td className={`py-3 px-3.5 text-right font-mono font-bold ${isDark ? 'text-white' : 'text-slate-900'
+                            }`}>
                             {formatCurrency(isPph23 ? row.nettoBkk : row.total)}
                           </td>
 
@@ -697,7 +681,7 @@ export default function BuatLaporanPajakPage() {
                               variant={isPph23 ? 'success' : row.statusBayar === 'Lunas' ? 'success' : 'warning'}
                               dot
                             >
-                              {isPph23 ? row.statusBupot : row.statusBayar}
+                              {isPph23 ? (row.statusBupot === 'TERBIT' ? tr('TERBIT', 'ISSUED') : row.statusBupot) : (row.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (row.statusBayar === 'Belum Lunas' ? tr('Belum Lunas', 'Unpaid') : row.statusBayar))}
                             </Badge>
                           </td>
                         </tr>
@@ -708,21 +692,20 @@ export default function BuatLaporanPajakPage() {
               </div>
 
               {/* Table Footer */}
-              <div className={`p-3 px-4 flex flex-col sm:flex-row items-center justify-between gap-2 border-t font-mono text-xs ${
-                isDark ? 'bg-[#101215] border-[#24282C] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}>
+              <div className={`p-3 px-4 flex flex-col sm:flex-row items-center justify-between gap-2 border-t font-mono text-xs ${isDark ? 'bg-[#101215] border-[#24282C] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'
+                }`}>
                 <div>
-                  Total <strong>{filteredData.length}</strong> transaksi terpilih
+                  Total <strong>{filteredData.length}</strong> {tr('transaksi terpilih', 'selected transactions')}
                 </div>
                 <div className="flex items-center gap-4">
                   <span>
-                    Total Pajak:{' '}
+                    {tr('Total Pajak:', 'Total Tax:')}{' '}
                     <strong className={isPph23 ? 'text-emerald-400' : 'text-[#F4511E]'}>
                       {formatCurrency(totalPajak)}
                     </strong>
                   </span>
                   <span>
-                    Total DPP:{' '}
+                    {tr('Total DPP:', 'Total Tax Base:')}{' '}
                     <strong className={isDark ? 'text-white' : 'text-slate-900'}>
                       {formatCurrency(totalDpp)}
                     </strong>

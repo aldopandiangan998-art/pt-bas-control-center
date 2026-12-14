@@ -30,7 +30,8 @@ import { useApp } from '../../context/AppContext';
 export default function LaporanPage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { customers, suratJalanList, bkkList, invoiceList, preOrders, generateNomorRO, generatePoNumber } = useData();
 
   // ── States strictly matching Screenshot media_1794964617296_7cac7e57.jpg ──
@@ -80,7 +81,7 @@ export default function LaporanPage() {
             id: po.id,
             nomorRoLabel: roLabel,
             nomorPo: poNum,
-            material: po.materialName || po.material || 'Material Curah',
+            material: po.materialName || po.material || tr('Material Curah', 'Bulk Material'),
             tanggal: po.tanggal || '-',
             volume: po.totalOrder || 0,
             satuan: po.satuan || 'm3',
@@ -99,7 +100,7 @@ export default function LaporanPage() {
             id: sj.poNumber,
             nomorRoLabel: roLabel,
             nomorPo: sj.poNumber,
-            material: sj.material || 'Material Tambang',
+            material: sj.material || tr('Material Tambang', 'Mining Material'),
             tanggal: sj.tanggal || '-',
             volume: sj.volumeAkhir || 0,
             satuan: 'm3',
@@ -193,32 +194,32 @@ export default function LaporanPage() {
     setSelectedRo(null);
     setSelectedPoNumber('');
     setHasApplied(false);
-    addToast('Filter berhasil direset.', 'info');
+    addToast(tr('Filter berhasil direset.', 'Filter has been reset.'), 'info');
   };
 
   const handleApplyFilter = () => {
     if (!selectedCustomer) {
-      addToast('Pilih pelanggan terlebih dahulu sebelum menerapkan filter.', 'warning');
+      addToast(tr('Pilih pelanggan terlebih dahulu sebelum menerapkan filter.', 'Please select a customer first before applying the filter.'), 'warning');
       setCustomerModalOpen(true);
       return;
     }
     if (!selectedRo) {
-      addToast('ID Received Order wajib dipilih terlebih dahulu sebelum menerapkan filter.', 'warning');
+      addToast(tr('ID Received Order wajib dipilih terlebih dahulu sebelum menerapkan filter.', 'Received Order ID must be selected first before applying the filter.'), 'warning');
       setRoModalOpen(true);
       return;
     }
     setHasApplied(true);
-    addToast(`Filter diterapkan untuk ${selectedCustomer.name} (${selectedRo.nomorRoLabel})`, 'success');
+    addToast(tr(`Filter diterapkan untuk ${selectedCustomer.name} (${selectedRo.nomorRoLabel})`, `Filter applied for ${selectedCustomer.name} (${selectedRo.nomorRoLabel})`), 'success');
   };
 
   const handleBuatLaporan = () => {
     if (!selectedCustomer) {
-      addToast('Silakan pilih pelanggan terlebih dahulu untuk membuat laporan All-In-One.', 'info');
+      addToast(tr('Silakan pilih pelanggan terlebih dahulu untuk membuat laporan All-In-One.', 'Please select a customer first to create an All-In-One report.'), 'info');
       setCustomerModalOpen(true);
       return;
     }
     if (!selectedRo) {
-      addToast('ID Received Order wajib dipilih terlebih dahulu.', 'warning');
+      addToast(tr('ID Received Order wajib dipilih terlebih dahulu.', 'Received Order ID must be selected first.'), 'warning');
       setRoModalOpen(true);
       return;
     }
@@ -231,14 +232,16 @@ export default function LaporanPage() {
 
   const handleExportCsv = () => {
     if (!selectedCustomer || !customerReports) return;
-    const headers = ['Tipe', 'Kode/No Dokumen', 'Tanggal', 'Material', 'Volume (m3)', 'Nominal (IDR)', 'Status'];
+    const headers = language === 'en'
+      ? ['Type', 'Document Code/No', 'Date', 'Material', 'Volume (m3)', 'Amount (IDR)', 'Status']
+      : ['Tipe', 'Kode/No Dokumen', 'Tanggal', 'Material', 'Volume (m3)', 'Nominal (IDR)', 'Status'];
     const rows = [];
 
     customerReports.relatedSj.forEach((sj) => {
-      rows.push(['Surat Jalan', sj.nomorSj, sj.tanggal, sj.material, sj.volumeAkhir, '-', sj.status || 'Selesai']);
+      rows.push([tr('Surat Jalan', 'Delivery Order'), sj.nomorSj, sj.tanggal, sj.material, sj.volumeAkhir, '-', sj.status === 'Selesai' || !sj.status ? tr('Selesai', 'Completed') : sj.status]);
     });
     customerReports.relatedInvoices.forEach((inv) => {
-      rows.push(['Invoice', inv.kodeTransaksi, inv.timestamp?.slice(0, 10), inv.material, inv.volume, inv.amount, inv.statusBayar]);
+      rows.push(['Invoice', inv.kodeTransaksi, inv.timestamp?.slice(0, 10), inv.material, inv.volume, inv.amount, inv.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (inv.statusBayar === 'Belum Lunas' || !inv.statusBayar ? tr('Belum Lunas', 'Unpaid') : inv.statusBayar)]);
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -250,7 +253,7 @@ export default function LaporanPage() {
     link.click();
     document.body.removeChild(link);
 
-    addToast('Laporan All-In-One berhasil diekspor ke CSV!', 'success');
+    addToast(tr('Laporan All-In-One berhasil diekspor ke CSV!', 'All-In-One report successfully exported to CSV!'), 'success');
     setExportModalOpen(false);
   };
 
@@ -269,13 +272,13 @@ export default function LaporanPage() {
               }
             }}
             className="p-1 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            title="Kembali"
-            aria-label="Kembali"
+            title={tr('Kembali', 'Back')}
+            aria-label={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5 text-white" />
           </button>
           <h1 className="text-base sm:text-lg font-bold tracking-tight text-white font-sans">
-            Buat Laporan All-In-One
+            {tr('Buat Laporan All-In-One', 'Create All-In-One Report')}
           </h1>
         </div>
 
@@ -283,7 +286,7 @@ export default function LaporanPage() {
           type="button"
           onClick={() => setFilterHidden(!filterHidden)}
           className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          title="Toggle Filter"
+          title={tr('Ubah Tampilan Filter', 'Toggle Filter')}
           aria-label="Filter"
         >
           <Filter className="w-5 h-5 text-white" />
@@ -313,10 +316,10 @@ export default function LaporanPage() {
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && setCustomerModalOpen(true)}
-                    title="Klik untuk memilih pelanggan"
+                    title={tr('Klik untuk memilih pelanggan', 'Click to select customer')}
                   >
                     <span className="text-[10px] text-[#F4511E] font-medium tracking-wide">
-                      Pilih Pelanggan
+                      {tr('Pilih Pelanggan', 'Select Customer')}
                     </span>
                     <div className="flex items-center justify-between gap-2 mt-0.5 min-w-0">
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -328,7 +331,7 @@ export default function LaporanPage() {
                         >
                           {selectedCustomer
                             ? `${selectedCustomer.kodePrefix ? `${selectedCustomer.kodePrefix} - ` : ''}${selectedCustomer.name}`
-                            : 'Pilih Pelanggan'}
+                            : tr('Pilih Pelanggan', 'Select Customer')}
                         </span>
                       </div>
                       <ChevronDown className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
@@ -340,8 +343,8 @@ export default function LaporanPage() {
                     type="button"
                     onClick={handleResetFilter}
                     className="w-13 h-13 sm:w-14 sm:h-14 bg-[#F4511E] hover:bg-[#E04418] active:scale-95 text-white rounded-xl flex items-center justify-center shrink-0 transition-all shadow-md shadow-[#F4511E]/25 cursor-pointer"
-                    title="Reset Filter"
-                    aria-label="Reset Filter"
+                    title={tr('Reset Filter', 'Reset Filter')}
+                    aria-label={tr('Reset Filter', 'Reset Filter')}
                   >
                     <RotateCcw className="w-5 h-5 text-white stroke-[2.5]" />
                   </button>
@@ -351,7 +354,7 @@ export default function LaporanPage() {
                 <div
                   onClick={() => {
                     if (!selectedCustomer) {
-                      addToast('Pilih pelanggan terlebih dahulu.', 'warning');
+                      addToast(tr('Pilih pelanggan terlebih dahulu.', 'Please select a customer first.'), 'warning');
                       setCustomerModalOpen(true);
                       return;
                     }
@@ -369,7 +372,7 @@ export default function LaporanPage() {
                       }
                     }
                   }}
-                  title="Pilih ID Received Order (Wajib)"
+                  title={tr('Pilih ID Received Order (Wajib)', 'Select Received Order ID (Required)')}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Receipt className="w-4 h-4 text-neutral-400 group-hover:text-white transition-colors shrink-0" />
@@ -378,7 +381,7 @@ export default function LaporanPage() {
                         selectedRo ? 'text-white font-semibold' : 'text-neutral-400'
                       }`}
                     >
-                      {selectedRo ? selectedRo.nomorRoLabel : 'ID Received Order'}
+                      {selectedRo ? selectedRo.nomorRoLabel : tr('ID Received Order', 'Received Order ID')}
                     </span>
                   </div>
                 </div>
@@ -387,12 +390,12 @@ export default function LaporanPage() {
                 <div
                   onClick={() => {
                     if (!selectedCustomer) {
-                      addToast('Pilih pelanggan terlebih dahulu.', 'warning');
+                      addToast(tr('Pilih pelanggan terlebih dahulu.', 'Please select a customer first.'), 'warning');
                       setCustomerModalOpen(true);
                       return;
                     }
                     if (!selectedRo) {
-                      addToast('Pilih ID Received Order terlebih dahulu agar Nomor PO Customer terisi otomatis.', 'info');
+                      addToast(tr('Pilih ID Received Order terlebih dahulu agar Nomor PO Customer terisi otomatis.', 'Select Received Order ID first so Customer PO Number fills automatically.'), 'info');
                       setRoModalOpen(true);
                       return;
                     }
@@ -400,7 +403,7 @@ export default function LaporanPage() {
                   className="bg-[#1E2228] rounded-xl px-4 py-3.5 flex items-center justify-between transition-colors border border-transparent group cursor-pointer"
                   role="button"
                   tabIndex={0}
-                  title="ID Nomor PO Customer terisi otomatis saat Received Order dipilih"
+                  title={tr('ID Nomor PO Customer terisi otomatis saat Received Order dipilih', 'Customer PO Number ID is auto-filled when Received Order is selected')}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Receipt className="w-4 h-4 text-neutral-400 shrink-0" />
@@ -409,7 +412,7 @@ export default function LaporanPage() {
                         selectedPoNumber ? 'text-white font-semibold' : 'text-neutral-400'
                       }`}
                     >
-                      {selectedPoNumber ? selectedPoNumber : 'ID Nomor PO Customer (auto)'}
+                      {selectedPoNumber ? selectedPoNumber : tr('ID Nomor PO Customer (auto)', 'Customer PO Number ID (auto)')}
                     </span>
                   </div>
                 </div>
@@ -420,7 +423,7 @@ export default function LaporanPage() {
                   onClick={handleApplyFilter}
                   className="w-full py-3.5 rounded-xl bg-[#F4511E] hover:bg-[#E04418] active:scale-[0.99] text-black font-bold text-xs uppercase tracking-wider transition-all shadow-md shadow-[#F4511E]/25 cursor-pointer text-center"
                 >
-                  TERAPKAN
+                  {tr('TERAPKAN', 'APPLY')}
                 </button>
               </motion.div>
             )}
@@ -433,7 +436,7 @@ export default function LaporanPage() {
               onClick={() => setFilterHidden(!filterHidden)}
               className="px-4 py-1.5 rounded-lg border border-[#383E46] hover:border-[#F4511E] text-[#F4511E] hover:text-[#FF7043] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer bg-transparent"
             >
-              <span>{filterHidden ? 'Tampilkan Filter' : 'Sembunyikan Filter'}</span>
+              <span>{filterHidden ? tr('Tampilkan Filter', 'Show Filter') : tr('Sembunyikan Filter', 'Hide Filter')}</span>
               {filterHidden ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
             </button>
           </div>
@@ -451,7 +454,7 @@ export default function LaporanPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#20242A]">
                 <div>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#F4511E] block">
-                    Pelanggan Terpilih
+                    {tr('Pelanggan Terpilih', 'Selected Customer')}
                   </span>
                   <h2 className="text-base sm:text-lg font-bold text-white mt-0.5">
                     {selectedCustomer.name}
@@ -477,18 +480,18 @@ export default function LaporanPage() {
                     variant="outline"
                     icon={Printer}
                     onClick={handlePrint}
-                    title="Cetak Laporan"
+                    title={tr('Cetak Laporan', 'Print Report')}
                   >
-                    Cetak
+                    {tr('Cetak', 'Print')}
                   </Button>
                   <Button
                     size="sm"
                     variant="primary"
                     icon={Download}
                     onClick={() => setExportModalOpen(true)}
-                    title="Ekspor Laporan"
+                    title={tr('Ekspor Laporan', 'Export Report')}
                   >
-                    Ekspor
+                    {tr('Ekspor', 'Export')}
                   </Button>
                 </div>
               </div>
@@ -498,23 +501,23 @@ export default function LaporanPage() {
             <div className="bg-[#121417] border border-[#20242A] rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg">
               <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300 font-mono flex items-center gap-2">
                 <Truck className="w-4 h-4 text-[#F4511E]" />
-                <span>Riwayat Surat Jalan ({customerReports.relatedSj.length})</span>
+                <span>{tr('Riwayat Surat Jalan', 'Delivery Order History')} ({customerReports.relatedSj.length})</span>
               </h3>
 
               {customerReports.relatedSj.length === 0 ? (
                 <p className="text-xs text-neutral-500 py-3 text-center">
-                  Belum ada transaksi Surat Jalan untuk filter ini.
+                  {tr('Belum ada transaksi Surat Jalan untuk filter ini.', 'No Delivery Order transactions for this filter yet.')}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs font-mono">
                     <thead className="bg-[#171A1E] text-neutral-400 border-b border-[#24282F]">
                       <tr>
-                        <th className="py-2.5 px-3">No. SJ</th>
-                        <th className="py-2.5 px-3">Tanggal</th>
-                        <th className="py-2.5 px-3">No. PO Customer</th>
+                        <th className="py-2.5 px-3">{tr('No. SJ', 'DO No.')}</th>
+                        <th className="py-2.5 px-3">{tr('Tanggal', 'Date')}</th>
+                        <th className="py-2.5 px-3">{tr('No. PO Customer', 'Customer PO No.')}</th>
                         <th className="py-2.5 px-3">Material</th>
-                        <th className="py-2.5 px-3">Armada / Driver</th>
+                        <th className="py-2.5 px-3">{tr('Armada / Driver', 'Fleet / Driver')}</th>
                         <th className="py-2.5 px-3 text-right">Volume</th>
                         <th className="py-2.5 px-3 text-center">Status</th>
                       </tr>
@@ -530,7 +533,7 @@ export default function LaporanPage() {
                           <td className="py-2.5 px-3 text-right text-white font-bold">{sj.volumeAkhir} m³</td>
                           <td className="py-2.5 px-3 text-center">
                             <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              {sj.status || 'Selesai'}
+                              {sj.status === 'Selesai' || !sj.status ? tr('Selesai', 'Completed') : sj.status === 'Terkirim' ? tr('Terkirim', 'Delivered') : sj.status}
                             </span>
                           </td>
                         </tr>
@@ -545,23 +548,23 @@ export default function LaporanPage() {
             <div className="bg-[#121417] border border-[#20242A] rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg">
               <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300 font-mono flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-[#F4511E]" />
-                <span>Riwayat Tagihan Invoice ({customerReports.relatedInvoices.length})</span>
+                <span>{tr('Riwayat Tagihan Invoice', 'Invoice Billing History')} ({customerReports.relatedInvoices.length})</span>
               </h3>
 
               {customerReports.relatedInvoices.length === 0 ? (
                 <p className="text-xs text-neutral-500 py-3 text-center">
-                  Belum ada faktur invoice untuk filter ini.
+                  {tr('Belum ada faktur invoice untuk filter ini.', 'No invoices found for this filter yet.')}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs font-mono">
                     <thead className="bg-[#171A1E] text-neutral-400 border-b border-[#24282F]">
                       <tr>
-                        <th className="py-2.5 px-3">Kode Invoice</th>
-                        <th className="py-2.5 px-3">Tanggal</th>
-                        <th className="py-2.5 px-3">No. PO Customer</th>
-                        <th className="py-2.5 px-3">Deskripsi / Material</th>
-                        <th className="py-2.5 px-3 text-right">Nominal</th>
+                        <th className="py-2.5 px-3">{tr('Kode Invoice', 'Invoice Code')}</th>
+                        <th className="py-2.5 px-3">{tr('Tanggal', 'Date')}</th>
+                        <th className="py-2.5 px-3">{tr('No. PO Customer', 'Customer PO No.')}</th>
+                        <th className="py-2.5 px-3">{tr('Deskripsi / Material', 'Description / Material')}</th>
+                        <th className="py-2.5 px-3 text-right">{tr('Nominal', 'Amount')}</th>
                         <th className="py-2.5 px-3 text-center">Status</th>
                       </tr>
                     </thead>
@@ -571,7 +574,7 @@ export default function LaporanPage() {
                           <td className="py-2.5 px-3 font-bold text-white">{inv.kodeTransaksi}</td>
                           <td className="py-2.5 px-3 text-neutral-400">{inv.timestamp?.slice(0, 10)}</td>
                           <td className="py-2.5 px-3 text-[#F4511E] font-medium">{inv.poNumber || '-'}</td>
-                          <td className="py-2.5 px-3 text-neutral-200">{inv.material || 'Material Tambang'}</td>
+                          <td className="py-2.5 px-3 text-neutral-200">{inv.material || tr('Material Tambang', 'Mining Material')}</td>
                           <td className="py-2.5 px-3 text-right font-bold text-white">
                             {formatCurrency(inv.amount)}
                           </td>
@@ -583,7 +586,7 @@ export default function LaporanPage() {
                                   : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                               }`}
                             >
-                              {inv.statusBayar || 'Belum Lunas'}
+                              {inv.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (inv.statusBayar === 'Belum Lunas' || !inv.statusBayar ? tr('Belum Lunas', 'Unpaid') : inv.statusBayar)}
                             </span>
                           </td>
                         </tr>
@@ -602,18 +605,18 @@ export default function LaporanPage() {
         type="button"
         onClick={handleBuatLaporan}
         className="fixed bottom-6 right-6 z-40 bg-[#F4511E] hover:bg-[#E04418] active:scale-95 text-white font-bold text-xs uppercase tracking-wider px-5 py-3 rounded-full flex items-center gap-2 shadow-xl shadow-[#F4511E]/40 transition-all cursor-pointer font-sans"
-        title="Buat Laporan All-In-One"
+        title={tr('Buat Laporan All-In-One', 'Create All-In-One Report')}
       >
         <Plus className="w-4 h-4 stroke-[3]" />
-        <span>BUAT</span>
+        <span>{tr('BUAT', 'CREATE')}</span>
       </button>
 
       {/* ── MODAL PILIH PELANGGAN ── */}
       <Modal
         isOpen={customerModalOpen}
         onClose={() => setCustomerModalOpen(false)}
-        title="Pilih Pelanggan"
-        subtitle="Pilih salah satu customer untuk menyusun laporan All-In-One"
+        title={tr('Pilih Pelanggan', 'Select Customer')}
+        subtitle={tr('Pilih salah satu customer untuk menyusun laporan All-In-One', 'Select a customer to compile the All-In-One report')}
       >
         <div className="p-4 space-y-3 font-sans">
           {/* Search Box */}
@@ -621,7 +624,7 @@ export default function LaporanPage() {
             value={customerSearch}
             onChange={(e) => setCustomerSearch(e.target.value)}
             onClear={() => setCustomerSearch('')}
-            placeholder="Cari nama atau kode pelanggan..."
+            placeholder={tr('Cari nama atau kode pelanggan...', 'Search customer name or code...')}
             size="md"
             autoFocus
           />
@@ -630,7 +633,7 @@ export default function LaporanPage() {
           <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
             {customerOptions.length === 0 ? (
               <div className="py-8 text-center text-xs text-neutral-500">
-                Tidak ada pelanggan yang cocok dengan pencarian.
+                {tr('Tidak ada pelanggan yang cocok dengan pencarian.', 'No customers match your search.')}
               </div>
             ) : (
               customerOptions.map((c) => {
@@ -644,7 +647,7 @@ export default function LaporanPage() {
                       setSelectedPoNumber('');
                       setCustomerModalOpen(false);
                       setHasApplied(false);
-                      addToast(`Pelanggan "${c.name}" dipilih`, 'info');
+                      addToast(tr(`Pelanggan "${c.name}" dipilih`, `Customer "${c.name}" selected`), 'info');
                     }}
                     className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                       isSelected
@@ -675,7 +678,7 @@ export default function LaporanPage() {
 
           <div className="pt-2 flex justify-end">
             <Button size="sm" variant="outline" onClick={() => setCustomerModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
           </div>
         </div>
@@ -685,8 +688,8 @@ export default function LaporanPage() {
       <Modal
         isOpen={roModalOpen}
         onClose={() => setRoModalOpen(false)}
-        title="Pilih ID Received Order (RO)"
-        subtitle={selectedCustomer ? `Pelanggan: ${selectedCustomer.name}` : ''}
+        title={tr('Pilih ID Received Order (RO)', 'Select Received Order (RO) ID')}
+        subtitle={selectedCustomer ? tr(`Pelanggan: ${selectedCustomer.name}`, `Customer: ${selectedCustomer.name}`) : ''}
       >
         <div className="p-4 space-y-3 font-sans">
           {/* Search Box */}
@@ -694,7 +697,7 @@ export default function LaporanPage() {
             value={roSearch}
             onChange={(e) => setRoSearch(e.target.value)}
             onClear={() => setRoSearch('')}
-            placeholder="Cari ID RO atau Nomor PO Customer..."
+            placeholder={tr('Cari ID RO atau Nomor PO Customer...', 'Search RO ID or Customer PO Number...')}
             size="md"
             autoFocus
           />
@@ -703,7 +706,7 @@ export default function LaporanPage() {
           <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
             {roOptions.length === 0 ? (
               <div className="py-8 text-center text-xs text-neutral-500">
-                Tidak ada Received Order ditemukan untuk pelanggan ini.
+                {tr('Tidak ada Received Order ditemukan untuk pelanggan ini.', 'No Received Orders found for this customer.')}
               </div>
             ) : (
               roOptions.map((ro) => {
@@ -716,7 +719,7 @@ export default function LaporanPage() {
                       setSelectedPoNumber(ro.nomorPo);
                       setRoModalOpen(false);
                       setHasApplied(false);
-                      addToast(`RO "${ro.nomorRoLabel}" dipilih (Nomor PO terisi otomatis)`, 'success');
+                      addToast(tr(`RO "${ro.nomorRoLabel}" dipilih (Nomor PO terisi otomatis)`, `RO "${ro.nomorRoLabel}" selected (PO Number auto-filled)`), 'success');
                     }}
                     className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                       isSelected
@@ -752,14 +755,14 @@ export default function LaporanPage() {
                 setSelectedRo(null);
                 setSelectedPoNumber('');
                 setRoModalOpen(false);
-                addToast('RO diatur ke Semua', 'info');
+                addToast(tr('RO diatur ke Semua', 'RO reset to All'), 'info');
               }}
               className="text-xs text-neutral-400 hover:text-white font-mono underline"
             >
-              Reset ke Semua RO
+              {tr('Reset ke Semua RO', 'Reset to All ROs')}
             </button>
             <Button size="sm" variant="outline" onClick={() => setRoModalOpen(false)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
           </div>
         </div>
@@ -769,12 +772,12 @@ export default function LaporanPage() {
       <Modal
         isOpen={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
-        title="Buat Laporan All-In-One"
-        subtitle={selectedCustomer ? `Pelanggan: ${selectedCustomer.name}` : ''}
+        title={tr('Buat Laporan All-In-One', 'Create All-In-One Report')}
+        subtitle={selectedCustomer ? tr(`Pelanggan: ${selectedCustomer.name}`, `Customer: ${selectedCustomer.name}`) : ''}
       >
         <div className="p-4 space-y-4 font-sans text-xs">
           <p className="text-neutral-300 leading-relaxed">
-            Laporan All-In-One merangkum seluruh pergerakan operasional, pengiriman Surat Jalan, tagihan Invoice, serta saldo piutang customer secara komprehensif.
+            {tr('Laporan All-In-One merangkum seluruh pergerakan operasional, pengiriman Surat Jalan, tagihan Invoice, serta saldo piutang customer secara komprehensif.', 'The All-In-One report comprehensively summarizes all operational movements, Delivery Order shipments, Invoice billings, and customer receivables balances.')}
           </p>
 
           <div className="space-y-2">
@@ -787,8 +790,8 @@ export default function LaporanPage() {
                 <Printer className="w-4 h-4" />
               </div>
               <div>
-                <span className="font-bold block">Cetak / Simpan PDF Laporan</span>
-                <span className="text-[11px] text-neutral-400 block">Kirim langsung ke printer atau simpan sebagai dokumen PDF resmi</span>
+                <span className="font-bold block">{tr('Cetak / Simpan PDF Laporan', 'Print / Save Report as PDF')}</span>
+                <span className="text-[11px] text-neutral-400 block">{tr('Kirim langsung ke printer atau simpan sebagai dokumen PDF resmi', 'Send directly to printer or save as an official PDF document')}</span>
               </div>
             </button>
 
@@ -801,15 +804,15 @@ export default function LaporanPage() {
                 <FileSpreadsheet className="w-4 h-4" />
               </div>
               <div>
-                <span className="font-bold block">Ekspor ke Spreadsheet (.CSV)</span>
-                <span className="text-[11px] text-neutral-400 block">Format CSV lengkap kompatibel dengan Microsoft Excel dan Google Sheets</span>
+                <span className="font-bold block">{tr('Ekspor ke Spreadsheet (.CSV)', 'Export to Spreadsheet (.CSV)')}</span>
+                <span className="text-[11px] text-neutral-400 block">{tr('Format CSV lengkap kompatibel dengan Microsoft Excel dan Google Sheets', 'Complete CSV format compatible with Microsoft Excel and Google Sheets')}</span>
               </div>
             </button>
           </div>
 
           <div className="pt-2 flex justify-end">
             <Button size="sm" variant="outline" onClick={() => setExportModalOpen(false)}>
-              Tutup
+              {tr('Tutup', 'Close')}
             </Button>
           </div>
         </div>

@@ -7,12 +7,16 @@ const ToastContext = createContext(null);
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   
-  // Dynamic theme detection
+  // Dynamic theme & language detection
   let isDark = true;
+  let language = 'id';
   try {
     const app = useApp();
     if (app && typeof app.isDark === 'boolean') {
       isDark = app.isDark;
+    }
+    if (app && app.language) {
+      language = app.language;
     }
   } catch (e) {
     // fallback
@@ -82,7 +86,7 @@ export function ToastProvider({ children }) {
                 className={`toast-close p-0.5 transition-colors cursor-pointer ${
                   isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
                 }`}
-                aria-label="Tutup notifikasi"
+                aria-label={language === 'en' ? 'Close notification' : 'Tutup notifikasi'}
               >
                 <X className="w-3.5 h-3.5" />
               </button>

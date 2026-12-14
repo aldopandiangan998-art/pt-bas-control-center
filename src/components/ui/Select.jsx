@@ -71,7 +71,8 @@ const Select = forwardRef(function Select(
     disabled = false,
     placeholder,
     searchable = true,
-    searchPlaceholder = 'Cari pilihan...',
+    searchPlaceholder,
+    hideArrow = false,
     name,
     options: directOptions,
     title,
@@ -79,7 +80,9 @@ const Select = forwardRef(function Select(
   },
   ref
 ) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
+  const effectiveSearchPlaceholder = searchPlaceholder || tr('Cari pilihan...', 'Search options...');
   const selectId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]/g, '-') : undefined);
 
   const [isOpen, setIsOpen] = useState(false);
@@ -127,7 +130,7 @@ const Select = forwardRef(function Select(
     if (emptyOpt) {
       return emptyOpt.label;
     }
-    return placeholder || (label ? `-- Pilih ${label} --` : '-- Pilih --');
+    return placeholder || (label ? tr(`-- Pilih ${label} --`, `-- Select ${label} --`) : tr('-- Pilih --', '-- Select --'));
   }, [selectedOption, currentValue, parsedOptions, placeholder, label]);
 
   const isPlaceholder = useMemo(() => {
@@ -295,7 +298,8 @@ const Select = forwardRef(function Select(
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           className={clsx(
-            'w-full border rounded-md py-2 text-xs transition-colors appearance-none pr-8 text-left relative flex items-center',
+            'w-full border rounded-md py-2 text-xs transition-colors appearance-none text-left relative flex items-center',
+            hideArrow ? 'pr-3' : 'pr-8',
             isDark
               ? 'bg-[#14171A] text-neutral-100'
               : 'bg-white text-slate-900',
@@ -325,15 +329,17 @@ const Select = forwardRef(function Select(
           </span>
         </button>
 
-        <div
-          className={clsx(
-            'absolute right-2.5 pointer-events-none flex items-center transition-transform duration-200',
-            isDark ? 'text-neutral-400' : 'text-slate-400',
-            isOpen && 'rotate-180 text-[#F4511E]'
-          )}
-        >
-          <ChevronDown className="w-3.5 h-3.5" />
-        </div>
+        {!hideArrow && (
+          <div
+            className={clsx(
+              'absolute right-2.5 pointer-events-none flex items-center transition-transform duration-200',
+              isDark ? 'text-neutral-400' : 'text-slate-400',
+              isOpen && 'rotate-180 text-[#F4511E]'
+            )}
+          >
+            <ChevronDown className="w-3.5 h-3.5" />
+          </div>
+        )}
 
         {/* Dropdown Popover */}
         {isOpen && (
@@ -364,7 +370,7 @@ const Select = forwardRef(function Select(
                     setSearch(e.target.value);
                     setHighlightIndex(0);
                   }}
-                  placeholder={searchPlaceholder}
+                  placeholder={effectiveSearchPlaceholder}
                   className={clsx(
                     'flex-1 bg-transparent text-xs focus:outline-none',
                     isDark ? 'text-white placeholder:text-neutral-500' : 'text-slate-900 placeholder:text-slate-400'
@@ -421,7 +427,7 @@ const Select = forwardRef(function Select(
               {filteredOptions.length === 0 ? (
                 <li className={clsx('px-3 py-4 text-xs text-center flex flex-col items-center justify-center gap-1', isDark ? 'text-neutral-500' : 'text-slate-400')}>
                   <Search className="w-4 h-4 opacity-40 mb-0.5" />
-                  <span>Tidak ada hasil yang cocok</span>
+                  <span>{tr('Tidak ada hasil yang cocok', 'No matching results')}</span>
                   {search && <span className="text-[10px] opacity-75 font-mono">"{search}"</span>}
                 </li>
               ) : (

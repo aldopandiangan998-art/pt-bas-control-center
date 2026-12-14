@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_USERS_DB, INITIAL_USER, determineRoleByEmail } from '../utils/constants';
+import { useApp } from './AppContext';
 
 const AuthContext = createContext(null);
 
@@ -7,6 +8,8 @@ const USERS_STORAGE_KEY = 'ptbas_users_db_v2';
 const AUTH_STORAGE_KEY = 'ptbas_auth_session_v1';
 
 export function AuthProvider({ children }) {
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   // 1. Initialize registered users database from localStorage or default
   const [users, setUsers] = useState(() => {
     try {
@@ -235,7 +238,10 @@ export function AuthProvider({ children }) {
             isPendingApproval: true,
             userName: user.name,
             userEmail: user.email,
-            message: 'Akun Anda sedang menunggu persetujuan dari Super Admin. Silakan hubungi Super Admin untuk aktivasi.',
+            message: tr(
+              'Akun Anda sedang menunggu persetujuan dari Super Admin. Silakan hubungi Super Admin untuk aktivasi.',
+              'Your account is awaiting Super Admin approval. Please contact the Super Admin for activation.'
+            ),
           };
         }
 
@@ -255,7 +261,7 @@ export function AuthProvider({ children }) {
 
       return {
         success: false,
-        message: 'Email atau kata sandi tidak valid. Pastikan data akun benar.',
+        message: tr('Email atau kata sandi tidak valid. Pastikan data akun benar.', 'Invalid email or password. Please verify your account credentials.'),
       };
     }
   };
@@ -310,14 +316,14 @@ export function AuthProvider({ children }) {
 
       return {
         success: false,
-        message: data.message || 'Pendaftaran gagal.',
+        message: data.message || tr('Pendaftaran gagal.', 'Registration failed.'),
       };
     } catch (err) {
       // Fallback
       if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
         return {
           success: false,
-          message: `Email ${email} sudah terdaftar dalam sistem PT BAS.`,
+          message: tr(`Email ${email} sudah terdaftar dalam sistem PT BAS.`, `Email ${email} is already registered in PT BAS system.`),
         };
       }
 
@@ -346,8 +352,8 @@ export function AuthProvider({ children }) {
         pendingApproval: !isSuper,
         user: newUser,
         message: !isSuper
-          ? 'Pendaftaran berhasil! Akun Anda sedang menunggu persetujuan dari Super Admin.'
-          : 'Pendaftaran akun Super Admin berhasil!',
+          ? tr('Pendaftaran berhasil! Akun Anda sedang menunggu persetujuan dari Super Admin.', 'Registration successful! Your account is awaiting Super Admin approval.')
+          : tr('Pendaftaran akun Super Admin berhasil!', 'Super Admin account registered successfully!'),
       };
     }
   };
@@ -363,10 +369,10 @@ export function AuthProvider({ children }) {
         setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, aktif: 1 } : u)));
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Gagal menyetujui akun pengguna.' };
+      return { success: false, message: data.message || tr('Gagal menyetujui akun pengguna.', 'Failed to approve user account.') };
     } catch (e) {
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, aktif: 1 } : u)));
-      return { success: true, message: 'Akun berhasil disetujui (offline).' };
+      return { success: true, message: tr('Akun berhasil disetujui (offline).', 'Account approved successfully (offline).') };
     }
   };
 
@@ -405,9 +411,9 @@ export function AuthProvider({ children }) {
           } catch (err) {}
           return updated;
         });
-        return { success: true, message: data.message || 'Pengguna berhasil dihapus.' };
+        return { success: true, message: data.message || tr('Pengguna berhasil dihapus.', 'User deleted successfully.') };
       }
-      return { success: false, message: data.message || 'Gagal menghapus pengguna.' };
+      return { success: false, message: data.message || tr('Gagal menghapus pengguna.', 'Failed to delete user.') };
     } catch (e) {
       setUsers((prev) => {
         const updated = prev.filter((u) => u.id !== userId);
@@ -416,7 +422,7 @@ export function AuthProvider({ children }) {
         } catch (err) {}
         return updated;
       });
-      return { success: true, message: 'Pengguna berhasil dihapus (offline mode).' };
+      return { success: true, message: tr('Pengguna berhasil dihapus (offline mode).', 'User deleted successfully (offline mode).') };
     }
   };
 
@@ -437,12 +443,12 @@ export function AuthProvider({ children }) {
         );
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Gagal mengubah kata sandi pengguna.' };
+      return { success: false, message: data.message || tr('Gagal mengubah kata sandi pengguna.', 'Failed to update user password.') };
     } catch (e) {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, password: newPassword } : u))
       );
-      return { success: true, message: 'Kata sandi berhasil diperbarui (offline mode).' };
+      return { success: true, message: tr('Kata sandi berhasil diperbarui (offline mode).', 'Password updated successfully (offline mode).') };
     }
   };
 
@@ -466,7 +472,7 @@ export function AuthProvider({ children }) {
         }
         return { success: true, message: data.message, user: data.user };
       }
-      return { success: false, message: data.message || 'Gagal memperbarui data pengguna.' };
+      return { success: false, message: data.message || tr('Gagal memperbarui data pengguna.', 'Failed to update user data.') };
     } catch (e) {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, ...userData } : u))
@@ -474,7 +480,7 @@ export function AuthProvider({ children }) {
       if (currentUser?.id === userId) {
         setCurrentUser((prev) => ({ ...prev, ...userData }));
       }
-      return { success: true, message: 'Data pengguna berhasil diperbarui (offline mode).' };
+      return { success: true, message: tr('Data pengguna berhasil diperbarui (offline mode).', 'User data updated successfully (offline mode).') };
     }
   };
 
@@ -493,7 +499,7 @@ export function AuthProvider({ children }) {
         setUsers((prev) => [data.user, ...prev]);
         return { success: true, message: data.message, user: data.user };
       }
-      return { success: false, message: data.message || 'Gagal membuat pengguna baru.' };
+      return { success: false, message: data.message || tr('Gagal membuat pengguna baru.', 'Failed to create new user.') };
     } catch (e) {
       const autoRole = determineRoleByEmail(userData.email);
       const newUser = {
@@ -511,7 +517,7 @@ export function AuthProvider({ children }) {
         created_at: new Date().toISOString(),
       };
       setUsers((prev) => [newUser, ...prev]);
-      return { success: true, message: 'Pengguna baru berhasil ditambahkan (offline mode).', user: newUser };
+      return { success: true, message: tr('Pengguna baru berhasil ditambahkan (offline mode).', 'New user added successfully (offline mode).'), user: newUser };
     }
   };
 
@@ -519,7 +525,7 @@ export function AuthProvider({ children }) {
    * Update Profile data (Super Admin & Admin)
    */
   const updateProfile = async ({ name, phone, birth_date, gender, avatar }) => {
-    if (!currentUser) return { success: false, message: 'Tidak ada sesi pengguna aktif.' };
+    if (!currentUser) return { success: false, message: tr('Tidak ada sesi pengguna aktif.', 'No active user session.') };
 
     try {
       const res = await fetch(`/api/users/profile/${currentUser.id}`, {
@@ -533,7 +539,7 @@ export function AuthProvider({ children }) {
         setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, ...data.user } : u)));
         return { success: true, message: data.message, user: data.user };
       }
-      return { success: false, message: data.message || 'Gagal memperbarui profil.' };
+      return { success: false, message: data.message || tr('Gagal memperbarui profil.', 'Failed to update profile.') };
     } catch (e) {
       // Fallback
       const updated = {
@@ -546,7 +552,7 @@ export function AuthProvider({ children }) {
       };
       setCurrentUser(updated);
       setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? updated : u)));
-      return { success: true, message: 'Profil akun berhasil diperbarui (offline mode).', user: updated };
+      return { success: true, message: tr('Profil akun berhasil diperbarui (offline mode).', 'Account profile updated successfully (offline mode).'), user: updated };
     }
   };
 
@@ -554,7 +560,7 @@ export function AuthProvider({ children }) {
    * Update Profile Avatar (upload photo or remove photo)
    */
   const updateAvatar = async (avatarDataUrl) => {
-    if (!currentUser) return { success: false, message: 'Tidak ada sesi pengguna aktif.' };
+    if (!currentUser) return { success: false, message: tr('Tidak ada sesi pengguna aktif.', 'No active user session.') };
 
     try {
       const res = await fetch(`/api/users/avatar/${currentUser.id}`, {
@@ -568,7 +574,7 @@ export function AuthProvider({ children }) {
         setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, ...data.user } : u)));
         return { success: true, message: data.message, user: data.user };
       }
-      return { success: false, message: data.message || 'Gagal memperbarui foto profil.' };
+      return { success: false, message: data.message || tr('Gagal memperbarui foto profil.', 'Failed to update profile photo.') };
     } catch (e) {
       // Fallback
       const updated = {
@@ -579,7 +585,9 @@ export function AuthProvider({ children }) {
       setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? updated : u)));
       return {
         success: true,
-        message: avatarDataUrl ? 'Foto profil akun berhasil diperbarui (offline mode).' : 'Foto profil akun berhasil dihapus (offline mode).',
+        message: avatarDataUrl
+          ? tr('Foto profil akun berhasil diperbarui (offline mode).', 'Profile photo updated successfully (offline mode).')
+          : tr('Foto profil akun berhasil dihapus (offline mode).', 'Profile photo removed successfully (offline mode).'),
         user: updated,
       };
     }
@@ -589,7 +597,7 @@ export function AuthProvider({ children }) {
    * Change Password for current user
    */
   const changePassword = async ({ oldPassword, newPassword }) => {
-    if (!currentUser) return { success: false, message: 'Tidak ada sesi pengguna aktif.' };
+    if (!currentUser) return { success: false, message: tr('Tidak ada sesi pengguna aktif.', 'No active user session.') };
 
     try {
       const res = await fetch(`/api/users/change-password/${currentUser.id}`, {
@@ -601,9 +609,9 @@ export function AuthProvider({ children }) {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Gagal mengubah kata sandi.' };
+      return { success: false, message: data.message || tr('Gagal mengubah kata sandi.', 'Failed to change password.') };
     } catch (e) {
-      return { success: true, message: 'Kata sandi berhasil diperbarui (offline mode).' };
+      return { success: true, message: tr('Kata sandi berhasil diperbarui (offline mode).', 'Password updated successfully (offline mode).') };
     }
   };
 
@@ -629,12 +637,12 @@ export function AuthProvider({ children }) {
       }
       return {
         success: false,
-        message: data.message || 'Gagal memproses permohonan reset kata sandi.',
+        message: data.message || tr('Gagal memproses permohonan reset kata sandi.', 'Failed to process password reset request.'),
       };
     } catch (e) {
       return {
         success: false,
-        message: 'Tidak dapat menghubungi server backend. Pastikan server backend sedang berjalan.',
+        message: tr('Tidak dapat menghubungi server backend. Pastikan server backend sedang berjalan.', 'Unable to contact backend server. Please ensure the backend server is running.'),
       };
     }
   };
@@ -649,9 +657,9 @@ export function AuthProvider({ children }) {
       if (res.ok && data.success) {
         return { success: true, email: data.email, name: data.name };
       }
-      return { success: false, message: data.message || 'Token tidak valid atau telah kedaluwarsa.' };
+      return { success: false, message: data.message || tr('Token tidak valid atau telah kedaluwarsa.', 'Token is invalid or has expired.') };
     } catch (e) {
-      return { success: false, message: 'Koneksi ke server gagal saat memverifikasi token reset.' };
+      return { success: false, message: tr('Koneksi ke server gagal saat memverifikasi token reset.', 'Server connection failed while verifying reset token.') };
     }
   };
 
@@ -669,9 +677,9 @@ export function AuthProvider({ children }) {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Gagal mereset kata sandi.' };
+      return { success: false, message: data.message || tr('Gagal mereset kata sandi.', 'Failed to reset password.') };
     } catch (e) {
-      return { success: false, message: 'Koneksi ke server gagal saat mereset kata sandi.' };
+      return { success: false, message: tr('Koneksi ke server gagal saat mereset kata sandi.', 'Server connection failed while resetting password.') };
     }
   };
 

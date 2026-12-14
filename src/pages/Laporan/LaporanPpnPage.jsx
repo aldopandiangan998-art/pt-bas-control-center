@@ -21,6 +21,7 @@ import { useApp } from '../../context/AppContext';
 import DateRangeFilter from '../../components/laporan/DateRangeFilter';
 import ReportFilterCard from '../../components/laporan/ReportFilterCard';
 import ReportEmptyState from '../../components/laporan/ReportEmptyState';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 
 // Helper to calculate current month start & end dates in YYYY-MM-DD format
 const getDefaultDateRange = () => {
@@ -34,17 +35,16 @@ const getDefaultDateRange = () => {
 };
 
 // Card view item component for Grid Mode
-function PpnGridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
+function PpnGridCard({ row, idx, isDark, isSelected, onToggleSelect, tr }) {
   return (
     <div
       onClick={onToggleSelect}
-      className={`rounded-xl border p-4 transition-all duration-150 flex flex-col justify-between gap-3.5 hover:shadow-md cursor-pointer ${
-        isSelected
-          ? 'border-[#F4511E] ring-1 ring-[#F4511E] bg-[#F4511E]/5'
-          : isDark
-            ? 'bg-[#181B1E] border-[#22262A] hover:border-[#383E46]'
-            : 'bg-white border-slate-200 hover:border-slate-300'
-      }`}
+      className={`rounded-xl border p-4 transition-all duration-150 flex flex-col justify-between gap-3.5 hover:shadow-md cursor-pointer ${isSelected
+        ? 'border-[#F4511E] ring-1 ring-[#F4511E] bg-[#F4511E]/5'
+        : isDark
+          ? 'bg-[#181B1E] border-[#22262A] hover:border-[#383E46]'
+          : 'bg-white border-slate-200 hover:border-slate-300'
+        }`}
     >
       {/* Top Header */}
       <div>
@@ -54,14 +54,14 @@ function PpnGridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
               <IndeterminateCheckbox
                 checked={isSelected}
                 onChange={onToggleSelect}
-                title={isSelected ? 'Batal pilih faktur' : 'Pilih faktur'}
+                title={isSelected ? tr('Batal pilih faktur', 'Deselect invoice') : tr('Pilih faktur', 'Select invoice')}
               />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
                 <span>#{idx + 1}</span>
                 <span>•</span>
-                <span>Faktur Pajak</span>
+                <span>{tr('Faktur Pajak', 'Tax Invoice')}</span>
               </div>
               <div className="text-sm font-mono font-bold text-[#FF7043] truncate mt-0.5" title={row.nomorFakturPajak}>
                 {row.nomorFakturPajak || '-'}
@@ -70,16 +70,15 @@ function PpnGridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              {row.statusFaktur || 'APPROVED DJP'}
+              {row.statusFaktur === 'APPROVED DJP' || !row.statusFaktur ? tr('APPROVED DJP', 'DJP APPROVED') : row.statusFaktur}
             </span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                row.statusBayar === 'Lunas'
-                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-              }`}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${row.statusBayar === 'Lunas'
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                }`}
             >
-              {row.statusBayar || 'Belum Dibayar'}
+              {row.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (row.statusBayar === 'Belum Dibayar' || row.statusBayar === 'Belum Lunas' || !row.statusBayar ? tr('Belum Dibayar', 'Unpaid') : row.statusBayar)}
             </span>
           </div>
         </div>
@@ -113,29 +112,28 @@ function PpnGridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
         <div className="flex items-start gap-2">
           <Package className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
           <div className={`text-[11px] leading-relaxed line-clamp-2 ${isDark ? 'text-neutral-300' : 'text-slate-600'}`} title={row.material}>
-            {row.material || 'Material Tambang'}
+            {row.material || tr('Material Tambang', 'Mining Material')}
           </div>
         </div>
       </div>
 
       {/* Financial Breakdown Box */}
       <div
-        className={`p-3 rounded-lg border space-y-1.5 font-mono text-xs ${
-          isDark ? 'bg-[#141619] border-[#22262A]' : 'bg-slate-50 border-slate-200/80'
-        }`}
+        className={`p-3 rounded-lg border space-y-1.5 font-mono text-xs ${isDark ? 'bg-[#141619] border-[#22262A]' : 'bg-slate-50 border-slate-200/80'
+          }`}
       >
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-neutral-400">DPP:</span>
+          <span className="text-neutral-400">{tr('DPP:', 'Tax Base (DPP):')}</span>
           <span className="font-semibold">{formatCurrency(row.dpp || 0)}</span>
         </div>
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-neutral-400">Tarif PPN:</span>
+          <span className="text-neutral-400">{tr('Tarif PPN:', 'VAT Rate:')}</span>
           <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-[#FF7043] font-bold text-[10px]">
             {row.tarifPpn || 11}%
           </span>
         </div>
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-[#FF7043] font-medium">PPN 11%:</span>
+          <span className="text-[#FF7043] font-medium">{tr('PPN 11%:', 'VAT 11%:')}</span>
           <span className="font-bold text-[#FF7043]">{formatCurrency(row.ppn || 0)}</span>
         </div>
         <div className="pt-1.5 border-t border-neutral-700/30 flex items-center justify-between text-xs font-bold">
@@ -155,7 +153,8 @@ export default function LaporanPpnPage() {
   const location = useLocation();
   const { addToast } = useToast();
   const { isSuperAdmin } = useAuth();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // View mode state (List vs Grid), persisted in localStorage
   const [viewMode, setViewMode] = useState(() => {
@@ -237,11 +236,11 @@ export default function LaporanPpnPage() {
   // Fetch report from API
   const fetchReport = useCallback(async (start, end) => {
     if (!start || !end) {
-      addToast('Tanggal mulai dan tanggal akhir wajib diisi.', 'warning');
+      addToast(tr('Tanggal mulai dan tanggal akhir wajib diisi.', 'Start date and end date are required.'), 'warning');
       return;
     }
     if (end < start) {
-      addToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'error');
+      addToast(tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.'), 'error');
       return;
     }
 
@@ -254,7 +253,7 @@ export default function LaporanPpnPage() {
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.message || `Gagal memuat laporan PPN (${res.status})`);
+        throw new Error(errJson.message || tr(`Gagal memuat laporan PPN (${res.status})`, `Failed to load VAT report (${res.status})`));
       }
 
       const json = await res.json().catch(() => ({}));
@@ -271,7 +270,7 @@ export default function LaporanPpnPage() {
     } finally {
       setLoading(false);
     }
-  }, [addToast, isSuperAdmin]);
+  }, [addToast, isSuperAdmin, language]);
 
   useEffect(() => {
     const def = getDefaultDateRange();
@@ -282,11 +281,11 @@ export default function LaporanPpnPage() {
 
   const handleApply = () => {
     if (isInvalidDateRange) {
-      addToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'error');
+      addToast(tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.'), 'error');
       return;
     }
     fetchReport(startDate, endDate);
-    addToast(`Filter PPN berhasil diterapkan (${startDate} s/d ${endDate})`, 'success');
+    addToast(tr(`Filter PPN berhasil diterapkan (${startDate} s/d ${endDate})`, `VAT filter applied (${startDate} to ${endDate})`), 'success');
   };
 
   const handleReset = () => {
@@ -296,7 +295,7 @@ export default function LaporanPpnPage() {
     setSearchQuery('');
     setSelectedIds(new Set());
     fetchReport(def.startDate, def.endDate);
-    addToast('Filter berhasil direset ke bulan berjalan.', 'info');
+    addToast(tr('Filter berhasil direset ke bulan berjalan.', 'Filter reset to current month.'), 'info');
   };
 
   // Filtered rows for client search
@@ -327,24 +326,40 @@ export default function LaporanPpnPage() {
       : filteredRows;
 
     if (rowsToExport.length === 0) {
-      addToast('Tidak ada data untuk diekspor.', 'info');
+      addToast(tr('Tidak ada data untuk diekspor.', 'No data available to export.'), 'info');
       return;
     }
-    const headers = [
-      'No',
-      'Tanggal',
-      'No. Faktur Pajak',
-      'No. Invoice',
-      'Customer',
-      'NPWP',
-      'Material / Uraian',
-      'DPP (Rp)',
-      'Tarif PPN (%)',
-      'PPN (Rp)',
-      'Total (Rp)',
-      'Status Faktur',
-      'Status Bayar',
-    ];
+    const headers = language === 'en'
+      ? [
+        'No',
+        'Date',
+        'Tax Invoice No.',
+        'Invoice No.',
+        'Customer',
+        'NPWP',
+        'Material / Description',
+        'Tax Base / DPP (Rp)',
+        'VAT Rate (%)',
+        'VAT (Rp)',
+        'Total (Rp)',
+        'Invoice Status',
+        'Payment Status',
+      ]
+      : [
+        'No',
+        'Tanggal',
+        'No. Faktur Pajak',
+        'No. Invoice',
+        'Customer',
+        'NPWP',
+        'Material / Uraian',
+        'DPP (Rp)',
+        'Tarif PPN (%)',
+        'PPN (Rp)',
+        'Total (Rp)',
+        'Status Faktur',
+        'Status Bayar',
+      ];
     const rows = rowsToExport.map((r, i) => [
       i + 1,
       r.tanggal,
@@ -357,8 +372,8 @@ export default function LaporanPpnPage() {
       r.tarifPpn || 11,
       r.ppn,
       r.amount || r.total,
-      r.statusFaktur,
-      r.statusBayar,
+      r.statusFaktur === 'APPROVED DJP' || !r.statusFaktur ? tr('APPROVED DJP', 'DJP APPROVED') : r.statusFaktur,
+      r.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (r.statusBayar === 'Belum Dibayar' || r.statusBayar === 'Belum Lunas' || !r.statusBayar ? tr('Belum Dibayar', 'Unpaid') : r.statusBayar),
     ]);
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -370,8 +385,8 @@ export default function LaporanPpnPage() {
     link.click();
     addToast(
       selectedIds.size > 0
-        ? `${selectedIds.size} transaksi PPN terpilih berhasil diekspor.`
-        : 'File CSV Laporan PPN berhasil diunduh.',
+        ? tr(`${selectedIds.size} transaksi PPN terpilih berhasil diekspor.`, `${selectedIds.size} selected VAT transactions exported successfully.`)
+        : tr('File CSV Laporan PPN berhasil diunduh.', 'VAT Report CSV file downloaded successfully.'),
       'success'
     );
   };
@@ -387,14 +402,14 @@ export default function LaporanPpnPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Laporan Pajak Pertambahan Nilai (PPN)
+                {tr('Laporan Pajak Pertambahan Nilai (PPN)', 'Value Added Tax (VAT) Report')}
               </h1>
               <Badge variant="warning" className="text-[10px] font-mono uppercase">
-                PPN 11%
+                {tr('PPN 11%', 'VAT 11%')}
               </Badge>
             </div>
             <p className="text-xs text-neutral-400 mt-0.5">
-              Rekapitulasi Faktur Pajak Keluaran & PPN Penjualan Material Proyek
+              {tr('Rekapitulasi Faktur Pajak Keluaran & PPN Penjualan Material Proyek', 'Recapitulation of Output Tax Invoices & Project Material Sales VAT')}
             </p>
           </div>
         </div>
@@ -408,7 +423,7 @@ export default function LaporanPpnPage() {
             className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Ekspor CSV</span>
+            <span>{tr('Ekspor CSV', 'Export CSV')}</span>
           </Button>
           <Button
             type="button"
@@ -418,19 +433,21 @@ export default function LaporanPpnPage() {
             className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Printer className="w-3.5 h-3.5 text-neutral-400" />
-            <span>Cetak</span>
+            <span>{tr('Cetak', 'Print')}</span>
           </Button>
         </div>
       </div>
 
+      <Breadcrumbs className="mb-0" />
+
       {/* Filter Panel */}
       <ReportFilterCard
-        title="Filter Rentang Tanggal PPN"
+        title={tr('Filter Rentang Tanggal PPN', 'VAT Date Range Filter')}
         onApply={handleApply}
         onReset={handleReset}
         loading={loading}
         applyDisabled={isInvalidDateRange || !startDate || !endDate}
-        applyLabel="Terapkan Filter"
+        applyLabel={tr('Terapkan Filter', 'Apply Filter')}
       >
         <DateRangeFilter
           startDate={startDate}
@@ -438,36 +455,36 @@ export default function LaporanPpnPage() {
           onStartDateChange={setStartDate}
           onEndDateChange={setEndDate}
           disabled={loading}
-          error={isInvalidDateRange ? 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.' : ''}
+          error={isInvalidDateRange ? tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.') : ''}
         />
       </ReportFilterCard>
 
       {/* Search Bar & Table Card / Belum Terapkan Filter State */}
       {!hasApplied ? (
-        <div className={`p-12 text-center rounded-2xl border flex flex-col items-center justify-center space-y-3 ${
-          isDark ? 'bg-[#14171A]/60 border-[#22262A] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-500'
-        }`}>
-          <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
-            isDark ? 'bg-[#1D2126] text-[#F4511E]' : 'bg-orange-50 text-[#F4511E]'
+        <div className={`p-12 text-center rounded-2xl border flex flex-col items-center justify-center space-y-3 ${isDark ? 'bg-[#14171A]/60 border-[#22262A] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-500'
           }`}>
+          <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${isDark ? 'bg-[#1D2126] text-[#F4511E]' : 'bg-orange-50 text-[#F4511E]'
+            }`}>
             <Filter className="w-7 h-7" />
           </div>
           <div>
             <h4 className={`text-sm sm:text-base font-bold ${isDark ? 'text-neutral-200' : 'text-slate-800'}`}>
-              Filter Belum Diterapkan
+              {tr('Filter Belum Diterapkan', 'Filter Not Applied Yet')}
             </h4>
             <p className="text-xs mt-1 max-w-md mx-auto leading-relaxed">
-              Silakan tentukan rentang tanggal pada panel filter di atas, kemudian klik tombol <strong className="text-[#F4511E]">"Terapkan Filter"</strong> untuk memuat daftar transaksi Faktur Pajak PPN.
+              {language === 'en' ? (
+                <>Please select a date range in the filter panel above, then click <strong className="text-[#F4511E]">"Apply Filter"</strong> to load the VAT Tax Invoice transactions.</>
+              ) : (
+                <>Silakan tentukan rentang tanggal pada panel filter di atas, kemudian klik tombol <strong className="text-[#F4511E]">"Terapkan Filter"</strong> untuk memuat daftar transaksi Faktur Pajak PPN.</>
+              )}
             </p>
           </div>
         </div>
       ) : (
-        <div className={`rounded-2xl border overflow-hidden ${
-          isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
-        }`}>
-          <div className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+        <div className={`rounded-2xl border overflow-hidden ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
           }`}>
+          <div className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+            }`}>
             <div className="flex items-center gap-3">
               {filteredRows.length > 0 && (
                 <div className="flex items-center gap-2 pr-2 border-r border-neutral-700/50">
@@ -475,18 +492,17 @@ export default function LaporanPpnPage() {
                     checked={filteredRows.length > 0 && selectedIds.size === filteredRows.length}
                     indeterminate={selectedIds.size > 0 && selectedIds.size < filteredRows.length}
                     onChange={handleSelectAll}
-                    title={selectedIds.size === filteredRows.length ? 'Batal pilih semua' : 'Pilih semua'}
+                    title={selectedIds.size === filteredRows.length ? tr('Batal pilih semua', 'Deselect all') : tr('Pilih semua', 'Select all')}
                   />
                 </div>
               )}
               <div>
-                <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${
-                  isDark ? 'text-neutral-200' : 'text-slate-800'
-                }`}>
-                  Daftar Transaksi Faktur Pajak PPN
+                <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-neutral-200' : 'text-slate-800'
+                  }`}>
+                  {tr('Daftar Transaksi Faktur Pajak PPN', 'VAT Tax Invoice Transactions')}
                 </h3>
                 <p className="text-[11px] text-neutral-400 mt-0.5">
-                  Menampilkan {filteredRows.length} dari {reportData.length} transaksi {selectedIds.size > 0 && `• ${selectedIds.size} dipilih`}
+                  {tr(`Menampilkan ${filteredRows.length} dari ${reportData.length} transaksi`, `Showing ${filteredRows.length} of ${reportData.length} transactions`)} {selectedIds.size > 0 && `• ${selectedIds.size} ${tr('dipilih', 'selected')}`}
                 </p>
               </div>
             </div>
@@ -497,7 +513,7 @@ export default function LaporanPpnPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onClear={() => setSearchQuery('')}
-                placeholder="Cari Customer, Faktur, Invoice..."
+                placeholder={tr('Cari Customer, Faktur, Invoice...', 'Search Customer, Tax Invoice, Invoice...')}
                 size="sm"
               />
               <ViewToggle viewMode={viewMode} onChange={handleSetViewMode} />
@@ -508,8 +524,8 @@ export default function LaporanPpnPage() {
           {filteredRows.length === 0 ? (
             <div className="p-6">
               <ReportEmptyState
-                title="Tidak ada data transaksi PPN untuk filter yang dipilih"
-                message={`Tidak ditemukan faktur pajak penjualan pada rentang ${startDate} s/d ${endDate}. Silakan ubah tanggal atau kata kunci pencarian.`}
+                title={tr('Tidak ada data transaksi PPN untuk filter yang dipilih', 'No VAT transaction data for the selected filter')}
+                message={tr(`Tidak ditemukan faktur pajak penjualan pada rentang ${startDate} s/d ${endDate}. Silakan ubah tanggal atau kata kunci pencarian.`, `No sales tax invoices found in the range ${startDate} to ${endDate}. Please change the dates or search keywords.`)}
                 onReset={handleReset}
               />
             </div>
@@ -517,35 +533,33 @@ export default function LaporanPpnPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${
-                    isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
-                  }`}>
+                  <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
+                    }`}>
                     <th className="py-3 px-3 w-10 text-center">
                       <IndeterminateCheckbox
                         checked={filteredRows.length > 0 && selectedIds.size === filteredRows.length}
                         indeterminate={selectedIds.size > 0 && selectedIds.size < filteredRows.length}
                         onChange={handleSelectAll}
-                        title={selectedIds.size === filteredRows.length ? 'Batal pilih semua' : 'Pilih semua'}
+                        title={selectedIds.size === filteredRows.length ? tr('Batal pilih semua', 'Deselect all') : tr('Pilih semua', 'Select all')}
                       />
                     </th>
                     <th className="py-3 px-3 w-10 text-center">No</th>
-                    <th className="py-3 px-3">Tanggal</th>
-                    <th className="py-3 px-3">No. Faktur Pajak</th>
-                    <th className="py-3 px-3">No. Invoice</th>
+                    <th className="py-3 px-3">{tr('Tanggal', 'Date')}</th>
+                    <th className="py-3 px-3">{tr('No. Faktur Pajak', 'Tax Invoice No.')}</th>
+                    <th className="py-3 px-3">{tr('No. Invoice', 'Invoice No.')}</th>
                     <th className="py-3 px-3">Customer</th>
                     <th className="py-3 px-3">NPWP</th>
-                    <th className="py-3 px-3">Material / Uraian</th>
-                    <th className="py-3 px-3 text-right">DPP (Rp)</th>
-                    <th className="py-3 px-3 text-center">Tarif</th>
-                    <th className="py-3 px-3 text-right">PPN 11% (Rp)</th>
-                    <th className="py-3 px-3 text-right">Total Tagihan (Rp)</th>
-                    <th className="py-3 px-3 text-center">Status Faktur</th>
-                    <th className="py-3 px-3 text-center">Status Bayar</th>
+                    <th className="py-3 px-3">{tr('Material / Uraian', 'Material / Description')}</th>
+                    <th className="py-3 px-3 text-right">{tr('DPP (Rp)', 'Tax Base (Rp)')}</th>
+                    <th className="py-3 px-3 text-center">{tr('Tarif', 'Rate')}</th>
+                    <th className="py-3 px-3 text-right">{tr('PPN 11% (Rp)', 'VAT 11% (Rp)')}</th>
+                    <th className="py-3 px-3 text-right">{tr('Total Tagihan (Rp)', 'Total Invoiced (Rp)')}</th>
+                    <th className="py-3 px-3 text-center">{tr('Status Faktur', 'Invoice Status')}</th>
+                    <th className="py-3 px-3 text-center">{tr('Status Bayar', 'Payment Status')}</th>
                   </tr>
                 </thead>
-                <tbody className={`divide-y font-mono ${
-                  isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
-                }`}>
+                <tbody className={`divide-y font-mono ${isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
+                  }`}>
                   {filteredRows.map((row, idx) => {
                     const rowId = row.id || row.nomorFakturPajak || `row-${idx}`;
                     const isSelected = selectedIds.has(rowId);
@@ -553,17 +567,16 @@ export default function LaporanPpnPage() {
                       <tr
                         key={rowId}
                         onClick={() => toggleSelect(rowId)}
-                        className={`transition-colors cursor-pointer ${
-                          isSelected
-                            ? isDark ? 'bg-[#F4511E]/10 hover:bg-[#F4511E]/15' : 'bg-orange-50 hover:bg-orange-100/80'
-                            : isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'
-                        }`}
+                        className={`transition-colors cursor-pointer ${isSelected
+                          ? isDark ? 'bg-[#F4511E]/10 hover:bg-[#F4511E]/15' : 'bg-orange-50 hover:bg-orange-100/80'
+                          : isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'
+                          }`}
                       >
                         <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                           <IndeterminateCheckbox
                             checked={isSelected}
                             onChange={() => toggleSelect(rowId)}
-                            title={isSelected ? 'Batal pilih' : 'Pilih'}
+                            title={isSelected ? tr('Batal pilih', 'Deselect') : tr('Pilih', 'Select')}
                           />
                         </td>
                         <td className="py-3 px-3 text-center text-neutral-400 text-[11px] font-mono">
@@ -585,7 +598,7 @@ export default function LaporanPpnPage() {
                           {row.npwp || '-'}
                         </td>
                         <td className="py-3 px-3 font-sans max-w-[180px] truncate" title={row.material}>
-                          {row.material || 'Material Tambang'}
+                          {row.material || tr('Material Tambang', 'Mining Material')}
                         </td>
                         <td className="py-3 px-3 text-right font-semibold whitespace-nowrap">
                           {formatCurrency(row.dpp || 0)}
@@ -603,16 +616,15 @@ export default function LaporanPpnPage() {
                         </td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                            {row.statusFaktur || 'APPROVED DJP'}
+                            {row.statusFaktur === 'APPROVED DJP' || !row.statusFaktur ? tr('APPROVED DJP', 'DJP APPROVED') : row.statusFaktur}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            row.statusBayar === 'Lunas'
-                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                              : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                          }`}>
-                            {row.statusBayar || 'Belum Dibayar'}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${row.statusBayar === 'Lunas'
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                            }`}>
+                            {row.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (row.statusBayar === 'Belum Dibayar' || row.statusBayar === 'Belum Lunas' || !row.statusBayar ? tr('Belum Dibayar', 'Unpaid') : row.statusBayar)}
                           </span>
                         </td>
                       </tr>
@@ -621,11 +633,10 @@ export default function LaporanPpnPage() {
                 </tbody>
                 {/* Summary Total Footer Row */}
                 <tfoot>
-                  <tr className={`border-t-2 font-mono font-bold ${
-                    isDark ? 'border-[#2E3339] bg-[#181B1E] text-white' : 'border-slate-300 bg-slate-100 text-slate-900'
-                  }`}>
+                  <tr className={`border-t-2 font-mono font-bold ${isDark ? 'border-[#2E3339] bg-[#181B1E] text-white' : 'border-slate-300 bg-slate-100 text-slate-900'
+                    }`}>
                     <td colSpan={8} className="py-3 px-3 text-right uppercase tracking-wider text-[11px]">
-                      Total Keseluruhan ({filteredRows.length} Transaksi):
+                      {tr(`Total Keseluruhan (${filteredRows.length} Transaksi):`, `Grand Total (${filteredRows.length} Transactions):`)}
                     </td>
                     <td className="py-3 px-3 text-right text-xs">
                       {formatCurrency(totalDpp)}
@@ -638,7 +649,7 @@ export default function LaporanPpnPage() {
                       {formatCurrency(totalAmount)}
                     </td>
                     <td colSpan={2} className="py-3 px-3 text-center text-[10px] text-neutral-400 font-sans">
-                      Rekapitulasi PPN Resmi
+                      {tr('Rekapitulasi PPN Resmi', 'Official VAT Recapitulation')}
                     </td>
                   </tr>
                 </tfoot>
@@ -658,6 +669,7 @@ export default function LaporanPpnPage() {
                       isDark={isDark}
                       isSelected={selectedIds.has(rowId)}
                       onToggleSelect={() => toggleSelect(rowId)}
+                      tr={tr}
                     />
                   );
                 })}
@@ -665,30 +677,29 @@ export default function LaporanPpnPage() {
 
               {/* Grid Summary Footer Banner */}
               <div
-                className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono ${
-                  isDark ? 'bg-[#181B1E] border-[#262A30] text-neutral-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-                }`}
+                className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono ${isDark ? 'bg-[#181B1E] border-[#262A30] text-neutral-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+                  }`}
               >
                 <div className="flex items-center gap-2 text-xs">
                   <span className="w-2 h-2 rounded-full bg-[#F4511E]" />
-                  <span className="font-bold">Total Keseluruhan:</span>
-                  <span className="text-neutral-400">({filteredRows.length} Transaksi PPN)</span>
+                  <span className="font-bold">{tr('Total Keseluruhan:', 'Grand Total:')}</span>
+                  <span className="text-neutral-400">({filteredRows.length} {tr('Transaksi PPN', 'VAT Transactions')})</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs">
                   <div>
-                    <span className="text-neutral-400 block text-[10px] uppercase">Total DPP</span>
+                    <span className="text-neutral-400 block text-[10px] uppercase">{tr('Total DPP', 'Total Tax Base')}</span>
                     <span className="font-bold">{formatCurrency(totalDpp)}</span>
                   </div>
                   <div>
-                    <span className="text-neutral-400 block text-[10px] uppercase">Tarif PPN</span>
+                    <span className="text-neutral-400 block text-[10px] uppercase">{tr('Tarif PPN', 'VAT Rate')}</span>
                     <span className="font-bold text-[#FF7043]">11%</span>
                   </div>
                   <div>
-                    <span className="text-[#FF7043] block text-[10px] uppercase font-bold">Total PPN 11%</span>
+                    <span className="text-[#FF7043] block text-[10px] uppercase font-bold">{tr('Total PPN 11%', 'Total VAT 11%')}</span>
                     <span className="font-bold text-[#FF7043]">{formatCurrency(totalPpn)}</span>
                   </div>
                   <div>
-                    <span className="text-neutral-400 block text-[10px] uppercase">Total Tagihan</span>
+                    <span className="text-neutral-400 block text-[10px] uppercase">{tr('Total Tagihan', 'Total Invoiced')}</span>
                     <span className="font-bold text-sm text-emerald-400">{formatCurrency(totalAmount)}</span>
                   </div>
                 </div>
@@ -703,24 +714,24 @@ export default function LaporanPpnPage() {
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#16191D] border border-[#2B313C] rounded-full px-5 py-2.5 shadow-2xl flex items-center gap-4 font-mono text-xs text-white">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#F4511E] animate-pulse" />
-            <span><strong className="text-[#FF7043]">{selectedIds.size}</strong> transaksi dipilih</span>
+            <span><strong className="text-[#FF7043]">{selectedIds.size}</strong> {tr('transaksi dipilih', 'transactions selected')}</span>
           </div>
           <div className="h-4 w-px bg-neutral-700" />
           <button
             type="button"
             onClick={handleExportCsv}
             className="flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-bold cursor-pointer"
-            title="Ekspor transaksi terpilih ke CSV"
+            title={tr('Ekspor transaksi terpilih ke CSV', 'Export selected transactions to CSV')}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Ekspor Terpilih</span>
+            <span>{tr('Ekspor Terpilih', 'Export Selected')}</span>
           </button>
           <button
             type="button"
             onClick={() => setSelectedIds(new Set())}
             className="text-neutral-400 hover:text-white text-[11px] cursor-pointer"
           >
-            Batal
+            {tr('Batal', 'Cancel')}
           </button>
         </div>
       )}

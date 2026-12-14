@@ -1,8 +1,10 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
+import { useApp } from '../../context/AppContext';
 
 import {
   FileText,
@@ -46,51 +48,51 @@ const formatCurrency = (val) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Status Badge Helper (Matching BKK Pill Style)
 // ─────────────────────────────────────────────────────────────────────────────
-function getInvoiceStatusBadge(item) {
+function getInvoiceStatusBadge(item, tr) {
   const isV2 = item.version === 2 || item.isRevision === 1;
   const s = String(item.status || 'draft').toLowerCase();
   const isPaid = s === 'paid' || item.statusBayar === 'Lunas';
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {isV2 && (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono font-bold shrink-0" title={`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`}>
-          <span>V2 ADENDUM</span>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono font-bold shrink-0" title={tr(`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`, `Final delivery variance addendum revision (Parent: ${item.parentDocId || '-'})`)}>
+          <span>{tr('V2 ADENDUM', 'V2 ADDENDUM')}</span>
         </span>
       )}
       {isPaid ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold shrink-0">
           <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-          <span>LUNAS</span>
+          <span>{tr('LUNAS', 'PAID')}</span>
         </span>
       ) : s === 'pending_verification' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F4511E]/15 text-orange-400 border border-[#F4511E]/30 text-[10px] font-mono font-bold shrink-0">
           <ShieldCheck className="w-3 h-3 text-orange-400" />
-          <span>VERIFIKASI</span>
+          <span>{tr('VERIFIKASI', 'VERIFICATION')}</span>
         </span>
       ) : s === 'revision_required' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <RotateCw className="w-3 h-3 text-rose-400" />
-          <span>REVISI TTD</span>
+          <span>{tr('REVISI TTD', 'SIGN REVISION')}</span>
         </span>
       ) : s === 'approved' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-mono font-bold shrink-0">
           <Printer className="w-3 h-3 text-blue-400" />
-          <span>SIAP CETAK</span>
+          <span>{tr('SIAP CETAK', 'READY TO PRINT')}</span>
         </span>
-      ) : s === 'rejected' ? (
+      ) : s === 'rejected' || s === 'ditolak' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <X className="w-3 h-3 text-rose-400" />
-          <span>DITOLAK</span>
+          <span>{tr('DITOLAK', 'REJECTED')}</span>
         </span>
-      ) : s === 'pending_approval' || s === 'menunggu_approval' ? (
+      ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
           <Clock className="w-3 h-3 text-amber-400" />
-          <span>APPROVAL</span>
+          <span>{tr('APPROVAL', 'APPROVAL')}</span>
         </span>
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 border border-neutral-700 text-[10px] font-mono font-bold shrink-0">
           <Clock className="w-3 h-3 text-neutral-400" />
-          <span>DRAFT</span>
+          <span>{tr('DRAFT', 'DRAFT')}</span>
         </span>
       )}
     </div>
@@ -100,11 +102,11 @@ function getInvoiceStatusBadge(item) {
 // ─────────────────────────────────────────────────────────────────────────────
 // InvoiceCard (Balanced, Symmetrical Medium-Sized Layout matching CashOutCard)
 // ─────────────────────────────────────────────────────────────────────────────
-function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
+function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) {
   const normalizedStatus = (inv.status || 'draft').toLowerCase();
   const isApprovedOrBeyond = ['approved', 'pending_verification', 'revision_required', 'paid'].includes(normalizedStatus);
   const isPaid = normalizedStatus === 'paid' || inv.statusBayar === 'Lunas';
-  const statusBadge = getInvoiceStatusBadge(inv);
+  const statusBadge = getInvoiceStatusBadge(inv, tr);
 
   const docCode = inv.nomorInvoice || '-';
   const customerName = inv.customerName || inv.customer || '-';
@@ -116,7 +118,7 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
     .replace(/\s*\(Padat\)/i, '');
 
   const dateDisplay = inv.createdAt
-    ? new Date(inv.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(inv.createdAt).toLocaleDateString(language === 'en' ? 'en-US' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
     : inv.tanggal || '-';
 
   const amountNet = Number(inv.totalTagihan || inv.nominal || inv.amount) || 0;
@@ -146,17 +148,17 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
               {docCode}
             </span>
             {inv.parentDocId && (
-              <span className="text-[10px] text-purple-400 font-mono truncate" title={`Adendum selisih dari: ${inv.parentDocId}`}>
-                &rarr; Induk: {inv.parentDocId}
+              <span className="text-[10px] text-purple-400 font-mono truncate" title={tr(`Adendum selisih dari: ${inv.parentDocId}`, `Variance addendum from: ${inv.parentDocId}`)}>
+                &rarr; {tr('Induk:', 'Parent:')} {inv.parentDocId}
               </span>
             )}
             {inv.hasSignedDocument && (
               <span
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-[#181B1F] text-neutral-300 border border-[#282D34] shrink-0 w-fit"
-                title="Berkas TTD Fisik Terunggah"
+                title={tr('Berkas TTD Fisik Terunggah', 'Signed Physical Document Uploaded')}
               >
                 <ShieldCheck className="w-2.5 h-2.5 text-[#F4511E]" />
-                <span>TTD FISIK</span>
+                <span>{tr('TTD FISIK', 'SIGNED DOC')}</span>
               </span>
             )}
           </div>
@@ -167,7 +169,7 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
         <div className="py-3.5 space-y-3 flex-1 flex flex-col justify-between">
           <div>
             <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 block">
-              Pelanggan (Customer)
+              {tr('Pelanggan (Customer)', 'Customer')}
             </span>
             <div
               className="font-bold text-sm text-white truncate group-hover:text-[#F4511E] transition-colors leading-snug mt-0.5"
@@ -185,28 +187,28 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
           {/* Symmetrical 2x2 Specs Grid */}
           <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-1">
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Nomor RO</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Nomor RO', 'RO Number')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={inv.nomorRO || '-'}>
                 {inv.nomorRO || '-'}
               </span>
             </div>
 
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Volume</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Volume', 'Volume')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={`${formattedVolume} ${satuan}`}>
                 {formattedVolume} {satuan}
               </span>
             </div>
 
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Material</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Material', 'Material')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5 uppercase" title={material || 'SIRTU'}>
                 {material || 'SIRTU'}
               </span>
             </div>
 
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Tanggal</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Tanggal', 'Date')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={dateDisplay}>
                 {dateDisplay}
               </span>
@@ -231,7 +233,7 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
         <div className="pt-3 border-t border-[#20242A] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[10px] text-neutral-500 font-mono uppercase tracking-wider block">
-              Total Tagihan Net
+              {tr('Total Tagihan Net', 'Total Net Bill')}
             </span>
             <div className="text-base sm:text-lg font-black font-mono text-white tracking-tight leading-none mt-1 truncate">
               {amountFormatted}
@@ -251,10 +253,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
                   ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
                   : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
               }`}
-              title={isApprovedOrBeyond ? 'Cetak Faktur' : 'Perlu Approval Superadmin'}
+              title={isApprovedOrBeyond ? tr('Cetak Faktur', 'Print Invoice') : tr('Perlu Approval Superadmin', 'Requires Superadmin Approval')}
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span className="hidden sm:inline">Cetak</span>
+              <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
             </button>
 
             <button
@@ -264,10 +266,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
                 onInfo();
               }}
               className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Rincian Faktur Invoice"
+              title={tr('Rincian Faktur Invoice', 'Invoice Details')}
             >
               <Info className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Detail</span>
+              <span>{tr('Detail', 'Details')}</span>
             </button>
           </div>
         </div>
@@ -290,8 +292,8 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
               {docCode}
             </span>
             {inv.parentDocId && (
-              <span className="text-[10px] text-purple-400 font-mono" title={`Adendum selisih dari: ${inv.parentDocId}`}>
-                (Induk: {inv.parentDocId})
+              <span className="text-[10px] text-purple-400 font-mono" title={tr(`Adendum selisih dari: ${inv.parentDocId}`, `Variance addendum from: ${inv.parentDocId}`)}>
+                ({tr('Induk:', 'Parent:')} {inv.parentDocId})
               </span>
             )}
             {statusBadge}
@@ -302,7 +304,7 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
             {inv.hasSignedDocument && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181B1F] text-neutral-300 border border-[#282D34]">
                 <ShieldCheck className="w-3 h-3 text-[#F4511E]" />
-                <span>TTD FISIK</span>
+                <span>{tr('TTD FISIK', 'SIGNED DOC')}</span>
               </span>
             )}
           </div>
@@ -368,15 +370,15 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
         <div className="flex sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between lg:justify-center gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#20242A] lg:border-l lg:border-[#20242A] lg:pl-6 shrink-0">
           <div className="text-left lg:text-right">
             <span className="text-[10px] text-neutral-500 uppercase font-mono tracking-wider block">
-              Total Tagihan Net
+              {tr('Total Tagihan Net', 'Total Net Bill')}
             </span>
             <div className="text-base sm:text-xl font-black font-mono text-white tracking-tight leading-none mt-1">
               {amountFormatted}
             </div>
             <div className="text-[10px] text-neutral-400 font-mono mt-1">
-              Status:{' '}
+              {tr('Status:', 'Status:')}{' '}
               <span className="text-neutral-200 font-medium">
-                {isPaid ? 'Lunas' : 'Belum Lunas'}
+                {isPaid ? tr('Lunas', 'Paid') : tr('Belum Lunas', 'Unpaid')}
               </span>
             </div>
           </div>
@@ -394,10 +396,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
                   ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
                   : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
               }`}
-              title={isApprovedOrBeyond ? 'Cetak Faktur Invoice Resmi' : 'Perlu Approval Superadmin sebelum cetak'}
+              title={isApprovedOrBeyond ? tr('Cetak Faktur Invoice Resmi', 'Print Official Invoice') : tr('Perlu Approval Superadmin sebelum cetak', 'Requires Superadmin Approval before printing')}
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Cetak</span>
+              <span>{tr('Cetak', 'Print')}</span>
             </button>
 
             <button
@@ -407,10 +409,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
                 onInfo();
               }}
               className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Rincian Faktur Invoice"
+              title={tr('Rincian Faktur Invoice', 'Invoice Details')}
             >
               <Info className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Detail</span>
+              <span>{tr('Detail', 'Details')}</span>
             </button>
           </div>
         </div>
@@ -433,6 +435,8 @@ export default function InvoicePage() {
     createInvoice,
   } = useData();
   const { addToast } = useToast();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   const [activeTab, setActiveTab] = useState(() => {
     if (location.state?.activeTab === 'create' || location.state?.fromRekapan) {
@@ -538,7 +542,7 @@ export default function InvoicePage() {
       else if (s === 'pending_verification') verification++;
       else if (s === 'revision_required') revision++;
       else if (s === 'approved') approved++;
-      else if (s === 'pending_approval' || s === 'menunggu_approval') pending++;
+      else if (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') pending++;
     });
 
     return {
@@ -573,7 +577,7 @@ export default function InvoicePage() {
 
         const matchStatus =
           statusFilter === 'ALL' ||
-          (statusFilter === 'PENDING' && (s === 'pending_approval' || s === 'menunggu_approval')) ||
+          (statusFilter === 'PENDING' && (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval')) ||
           (statusFilter === 'APPROVED' && s === 'approved') ||
           (statusFilter === 'VERIFIKASI' && s === 'pending_verification') ||
           (statusFilter === 'REVISI' && s === 'revision_required') ||
@@ -587,7 +591,7 @@ export default function InvoicePage() {
   const handleResetList = () => {
     setSearchQuery('');
     setStatusFilter('ALL');
-    if (addToast) addToast('Filter daftar faktur berhasil di-reset', 'info');
+    if (addToast) addToast(tr('Filter daftar faktur berhasil di-reset', 'Invoice list filters reset'), 'info');
   };
 
   // Handle select order to invoice
@@ -620,7 +624,7 @@ export default function InvoicePage() {
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     if (!selectedOrder) {
-      setCreateErrorMsg('Pilih Order/Jurnal yang telah selesai terlebih dahulu.');
+      setCreateErrorMsg(tr('Pilih Order/Jurnal yang telah selesai terlebih dahulu.', 'Please select a completed Order/Journal first.'));
       return;
     }
 
@@ -671,7 +675,10 @@ export default function InvoicePage() {
       const res = await createInvoice(payload);
       if (res.success) {
         setCreateSuccessMsg(
-          `Faktur Invoice #${res.data?.nomorInvoice || ''} berhasil dibuat dan otomatis dikunci menunggu Approval Superadmin.`
+          tr(
+            `Faktur Invoice #${res.data?.nomorInvoice || ''} berhasil dibuat dan otomatis dikunci menunggu Approval Superadmin.`,
+            `Invoice #${res.data?.nomorInvoice || ''} created and automatically locked awaiting Superadmin Approval.`
+          )
         );
         setSelectedOrder(null);
         await fetchInvoices();
@@ -680,10 +687,10 @@ export default function InvoicePage() {
           setCreateSuccessMsg('');
         }, 1800);
       } else {
-        setCreateErrorMsg(res.message || 'Gagal membuat invoice.');
+        setCreateErrorMsg(res.message || tr('Gagal membuat invoice.', 'Failed to create invoice.'));
       }
     } catch (err) {
-      setCreateErrorMsg(err.message || 'Terjadi kesalahan sistem saat membuat invoice.');
+      setCreateErrorMsg(err.message || tr('Terjadi kesalahan sistem saat membuat invoice.', 'System error occurred while creating invoice.'));
     } finally {
       setCreateSubmitting(false);
     }
@@ -707,40 +714,32 @@ export default function InvoicePage() {
           <button
             type="button"
             onClick={() => {
-              if (activeTab === 'create') {
-                setActiveTab('list');
-              } else if (window.history.length > 1) {
+              if (window.history.length > 1) {
                 navigate(-1);
               } else {
                 navigate('/');
               }
             }}
             className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-            title="Kembali"
+            title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-              Data Invoice
+              {tr('Daftar Faktur', 'Invoice List')}
             </h1>
             <p className="text-[11px] text-neutral-400">
-              Daftar tagihan material B2B (otomatis dibuat saat BKK Cash-Out diajukan) &amp; approval Superadmin
+              {tr(
+                'Daftar tagihan penjualan material (otomatis dibuat saat Bukti Kas Keluar diajukan) & persetujuan Super Admin',
+                'Material sales billing list (automatically created when Cash Out is submitted) & Super Admin approval'
+              )}
             </p>
           </div>
         </div>
-
-        {/* Tab switcher: [Daftar Invoice (X)] */}
-        <div className="flex items-center gap-1.5 bg-[#131517] p-1 rounded-md border border-[#24282C] self-start sm:self-auto">
-          <Button
-            size="xs"
-            variant="primary"
-            onClick={() => setActiveTab('list')}
-          >
-            Daftar Invoice ({invoiceList.length})
-          </Button>
-        </div>
       </div>
+
+      <Breadcrumbs className="mb-0" />
 
       {/* ════════════════════════════════════════════════════════════════════════
           VIEW 1 — DAFTAR INVOICE (List of Invoices - Visually Identical to BKK)
@@ -750,7 +749,7 @@ export default function InvoicePage() {
           {/* ── Toolbar Row 1: count + icon buttons + viewMode ── */}
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] text-neutral-400 font-mono">
-              Total {filteredInvoices.length} Faktur Invoice
+              {tr('Total', 'Total')} {filteredInvoices.length} {tr('Faktur Invoice', 'Invoices')}
             </span>
 
             <div className="flex items-center gap-1">
@@ -777,7 +776,7 @@ export default function InvoicePage() {
                     ? 'bg-[#F4511E]/20 text-[#F4511E]'
                     : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
                 }`}
-                title={`Filter Status: ${statusFilter}`}
+                title={tr(`Filter Status: ${statusFilter}`, `Status Filter: ${statusFilter}`)}
               >
                 <Filter className="w-4 h-4" />
               </button>
@@ -786,10 +785,10 @@ export default function InvoicePage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (addToast) addToast('Pilih rentang tanggal faktur invoice', 'info');
+                  if (addToast) addToast(tr('Pilih rentang tanggal faktur invoice', 'Select invoice date range'), 'info');
                 }}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-                title="Rentang Tanggal"
+                title={tr('Rentang Tanggal', 'Date Range')}
               >
                 <Calendar className="w-4 h-4" />
               </button>
@@ -799,7 +798,7 @@ export default function InvoicePage() {
                 type="button"
                 onClick={handleResetList}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-                title="Refresh Data"
+                title={tr('Refresh Data', 'Refresh Data')}
               >
                 <RotateCw className="w-4 h-4" />
               </button>
@@ -814,7 +813,7 @@ export default function InvoicePage() {
                       ? 'bg-[#F4511E] text-white shadow-xs'
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
                   }`}
-                  title="Tampilan List"
+                  title={tr('Tampilan List', 'List View')}
                 >
                   <LayoutList className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">List</span>
@@ -827,7 +826,7 @@ export default function InvoicePage() {
                       ? 'bg-[#F4511E] text-white shadow-xs'
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
                   }`}
-                  title="Tampilan Grid"
+                  title={tr('Tampilan Grid', 'Grid View')}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Grid</span>
@@ -843,7 +842,7 @@ export default function InvoicePage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Ketik nomor invoice, customer, nomor RO, nomor PO..."
+              placeholder={tr('Ketik nomor invoice, customer, nomor RO, nomor PO...', 'Type invoice number, customer, RO number, PO number...')}
               className="w-full bg-[#14171A] border border-[#24282E] rounded-xl pl-9 pr-8 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#F4511E]"
             />
             {searchQuery && (
@@ -865,7 +864,7 @@ export default function InvoicePage() {
                   : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
               }`}
             >
-              SEMUA ({counts.all})
+              {tr('SEMUA', 'ALL')} ({counts.all})
             </button>
             <button
               type="button"
@@ -877,7 +876,7 @@ export default function InvoicePage() {
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              <span>APPROVAL ({counts.pending})</span>
+              <span>{tr('APPROVAL', 'APPROVAL')} ({counts.pending})</span>
             </button>
             <button
               type="button"
@@ -889,7 +888,7 @@ export default function InvoicePage() {
               }`}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>SIAP CETAK ({counts.approved})</span>
+              <span>{tr('SIAP CETAK', 'READY TO PRINT')} ({counts.approved})</span>
             </button>
             <button
               type="button"
@@ -901,7 +900,7 @@ export default function InvoicePage() {
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>VERIFIKASI ({counts.verification})</span>
+              <span>{tr('VERIFIKASI', 'VERIFICATION')} ({counts.verification})</span>
             </button>
             <button
               type="button"
@@ -913,7 +912,7 @@ export default function InvoicePage() {
               }`}
             >
               <RotateCw className="w-3.5 h-3.5" />
-              <span>REVISI ({counts.revision})</span>
+              <span>{tr('REVISI', 'REVISION')} ({counts.revision})</span>
             </button>
             <button
               type="button"
@@ -925,7 +924,7 @@ export default function InvoicePage() {
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>LUNAS ({counts.paid})</span>
+              <span>{tr('LUNAS', 'PAID')} ({counts.paid})</span>
             </button>
           </div>
 
@@ -934,22 +933,14 @@ export default function InvoicePage() {
             <div className="p-8 text-center bg-[#121417] border border-[#20242A] rounded-2xl space-y-3 font-mono">
               <FileText className="w-10 h-10 text-neutral-500 mx-auto" />
               <div className="text-sm text-neutral-300 font-bold">
-                Tidak ada data Invoice yang sesuai filter
+                {tr('Tidak ada data Faktur yang sesuai filter', 'No Invoice data matches your filters')}
               </div>
               <p className="text-xs text-neutral-500">
-                Coba reset filter atau buat faktur invoice baru.
+                {tr('Coba atur ulang filter pencarian untuk melihat faktur lainnya.', 'Try resetting search filters to view other invoices.')}
               </p>
               <div className="flex items-center justify-center gap-2 mt-2">
                 <Button size="xs" variant="outline" onClick={handleResetList}>
-                  Reset Filter
-                </Button>
-                <Button
-                  size="xs"
-                  variant="primary"
-                  icon={Plus}
-                  onClick={() => setActiveTab('create')}
-                >
-                  Buat Invoice
+                  {tr('Atur Ulang Filter', 'Reset Filters')}
                 </Button>
               </div>
             </div>
@@ -968,6 +959,8 @@ export default function InvoicePage() {
                   onInfo={() => openDetailModal(inv)}
                   onPrint={() => openPrintModal(inv)}
                   viewMode={viewMode}
+                  language={language}
+                  tr={tr}
                 />
               ))}
             </div>
@@ -999,13 +992,16 @@ export default function InvoicePage() {
                 <CheckCircle2 className="w-6 h-6 text-emerald-500" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-sm font-bold text-white">Semua Order Telah Ditagihkan</h3>
+                <h3 className="text-sm font-bold text-white">{tr('Semua Order Telah Ditagihkan', 'All Orders Have Been Billed')}</h3>
                 <p className="text-xs text-neutral-400 leading-relaxed">
-                  Tidak ada order selesai yang menunggu penerbitan invoice saat ini. Faktur baru dapat dibuat ketika ada pesanan yang mencapai 100% pengiriman.
+                  {tr(
+                    'Tidak ada order selesai yang menunggu penerbitan invoice saat ini. Faktur baru dapat dibuat ketika ada pesanan yang mencapai 100% pengiriman.',
+                    'No completed orders awaiting invoice issuance right now. New invoices can be created when an order reaches 100% delivery.'
+                  )}
                 </p>
               </div>
               <Button size="xs" variant="outline" onClick={() => setActiveTab('list')}>
-                Lihat Daftar Invoice
+                {tr('Lihat Daftar Invoice', 'View Invoice List')}
               </Button>
             </div>
           ) : (
@@ -1019,19 +1015,19 @@ export default function InvoicePage() {
                       <div className="flex items-center gap-2">
                         <Building2 className="w-4 h-4 text-[#F4511E]" />
                         <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight">
-                          Sumber Pesanan (RO)
+                          {tr('Sumber Pesanan (RO)', 'Order Source (RO)')}
                         </h2>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-                          100% Selesai Kirim
+                          {tr('100% Selesai Kirim', '100% Delivery Completed')}
                         </span>
                         <button
                           type="button"
                           onClick={loadAvailableOrders}
                           disabled={isLoadingAvailable}
                           className="w-6 h-6 rounded-md bg-[#181B1E] border border-[#2A2E35] flex items-center justify-center text-neutral-400 hover:text-white transition-colors cursor-pointer"
-                          title="Refresh data order"
+                          title={tr('Refresh data order', 'Refresh order data')}
                         >
                           <RotateCw className={`w-3 h-3 ${isLoadingAvailable ? 'animate-spin text-[#F4511E]' : ''}`} />
                         </button>
@@ -1041,7 +1037,7 @@ export default function InvoicePage() {
                     {/* Order Selector */}
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-medium text-neutral-400">
-                        Pilih Pesanan Selesai
+                        {tr('Pilih Pesanan Selesai', 'Select Completed Order')}
                       </label>
                       <div className="relative">
                         <select
@@ -1098,7 +1094,7 @@ export default function InvoicePage() {
                         {/* Customer Card */}
                         <div className="p-3 bg-[#181B1E] border border-[#262A30] rounded-xl space-y-1">
                           <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block">
-                            Pelanggan (Customer)
+                            {tr('Pelanggan (Customer)', 'Customer')}
                           </span>
                           <div className="text-xs font-bold text-white">{selectedOrder.customerName}</div>
                           {selectedOrder.customerNpwp && (
@@ -1117,25 +1113,25 @@ export default function InvoicePage() {
                         {/* Specs 2x2 Grid */}
                         <div className="grid grid-cols-2 gap-2">
                           <div className="p-2.5 bg-[#181B1E] border border-[#262A30] rounded-xl space-y-0.5">
-                            <span className="text-[10px] text-neutral-400 block">Nomor RO</span>
+                            <span className="text-[10px] text-neutral-400 block">{tr('Nomor RO', 'RO Number')}</span>
                             <div className="font-mono text-xs font-bold text-white truncate">
                               {selectedOrder.nomorRO}
                             </div>
                           </div>
                           <div className="p-2.5 bg-[#181B1E] border border-[#262A30] rounded-xl space-y-0.5">
-                            <span className="text-[10px] text-neutral-400 block">Nomor PO</span>
+                            <span className="text-[10px] text-neutral-400 block">{tr('Nomor PO', 'PO Number')}</span>
                             <div className="font-mono text-xs font-bold text-neutral-200 truncate">
                               {selectedOrder.poNumber || '-'}
                             </div>
                           </div>
                           <div className="p-2.5 bg-[#181B1E] border border-[#262A30] rounded-xl space-y-0.5">
-                            <span className="text-[10px] text-neutral-400 block">Material</span>
+                            <span className="text-[10px] text-neutral-400 block">{tr('Material', 'Material')}</span>
                             <div className="text-xs font-medium text-neutral-200 truncate">
                               {selectedOrder.material}
                             </div>
                           </div>
                           <div className="p-2.5 bg-[#181B1E] border border-[#262A30] rounded-xl space-y-0.5">
-                            <span className="text-[10px] text-neutral-400 block">Volume Terkirim</span>
+                            <span className="text-[10px] text-neutral-400 block">{tr('Volume Terkirim', 'Delivered Volume')}</span>
                             <div className="font-mono text-xs font-bold text-white">
                               {selectedOrder.totalVolume} m³
                             </div>
@@ -1149,13 +1145,13 @@ export default function InvoicePage() {
                   {selectedOrder && (
                     <div className="p-3 bg-[#181B1E] border border-[#262A30] rounded-xl flex items-center justify-between">
                       <div>
-                        <div className="text-[10px] text-neutral-400">Harga Satuan</div>
+                        <div className="text-[10px] text-neutral-400">{tr('Harga Satuan', 'Unit Price')}</div>
                         <div className="font-mono text-xs text-neutral-300 font-semibold">
                           {formatCurrency(selectedOrder.hargaSatuan)} <span className="text-[10px] font-normal text-neutral-500">/ m³</span>
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[10px] text-neutral-400">Subtotal DPP</div>
+                        <div className="text-[10px] text-neutral-400">{tr('Subtotal DPP', 'Subtotal (Tax Base)')}</div>
                         <div className="font-mono text-sm font-bold text-[#F4511E]">
                           {formatCurrency(formCalculations.dpp)}
                         </div>
@@ -1172,39 +1168,39 @@ export default function InvoicePage() {
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-[#F4511E]" />
                         <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight">
-                          Rincian Faktur & Pajak
+                          {tr('Rincian Faktur & Pajak', 'Invoice & Tax Details')}
                         </h2>
                       </div>
                       <span className="text-[10px] font-mono text-neutral-400">
-                        Termin: {formData.tempoHari} Hari
+                        {tr('Termin:', 'Term:')} {formData.tempoHari} {tr('Hari', 'Days')}
                       </span>
                     </div>
 
                     {/* Tax Dropdowns (2 Cols) */}
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-neutral-400">Tarif PPN</label>
+                        <label className="text-[11px] font-medium text-neutral-400">{tr('Tarif PPN', 'VAT Rate')}</label>
                         <select
                           value={formData.ppnPercent}
                           onChange={(e) => setFormData({ ...formData, ppnPercent: Number(e.target.value) })}
                           className="w-full bg-[#181B1E] border border-[#2B3037] rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#F4511E] cursor-pointer"
                         >
-                          <option value={11}>11% (Standar)</option>
+                          <option value={11}>{tr('11% (Standar)', '11% (Standard)')}</option>
                           <option value={12}>12%</option>
-                          <option value={0}>0% (Non-PPN)</option>
+                          <option value={0}>{tr('0% (Non-PPN)', '0% (Non-VAT)')}</option>
                         </select>
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-neutral-400">Tarif PPh 23</label>
+                        <label className="text-[11px] font-medium text-neutral-400">{tr('Tarif PPh 23', 'Income Tax (PPh 23)')}</label>
                         <select
                           value={formData.pphType}
                           onChange={(e) => setFormData({ ...formData, pphType: e.target.value })}
                           className="w-full bg-[#181B1E] border border-[#2B3037] rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#F4511E] cursor-pointer"
                         >
-                          <option value="2%">2% (Ber-NPWP)</option>
-                          <option value="2.65%">2.65% (Khusus)</option>
-                          <option value="none">0% (Tanpa PPh)</option>
+                          <option value="2%">{tr('2% (Ber-NPWP)', '2% (With NPWP)')}</option>
+                          <option value="2.65%">{tr('2.65% (Khusus)', '2.65% (Special)')}</option>
+                          <option value="none">{tr('0% (Tanpa PPh)', '0% (No PPh)')}</option>
                         </select>
                       </div>
                     </div>
@@ -1212,7 +1208,7 @@ export default function InvoicePage() {
                     {/* Due Date & Bank Account (2 Cols) */}
                     <div className="grid grid-cols-3 gap-2.5">
                       <div className="space-y-1 col-span-1">
-                        <label className="text-[11px] font-medium text-neutral-400">Tempo (Hari)</label>
+                        <label className="text-[11px] font-medium text-neutral-400">{tr('Tempo (Hari)', 'Term (Days)')}</label>
                         <input
                           type="number"
                           value={formData.tempoHari}
@@ -1223,7 +1219,7 @@ export default function InvoicePage() {
                       </div>
 
                       <div className="space-y-1 col-span-2">
-                        <label className="text-[11px] font-medium text-neutral-400">Rekening Tujuan</label>
+                        <label className="text-[11px] font-medium text-neutral-400">{tr('Rekening Tujuan', 'Destination Account')}</label>
                         <input
                           type="text"
                           value={formData.bankAccount}
@@ -1235,12 +1231,12 @@ export default function InvoicePage() {
 
                     {/* Notes (Optional) */}
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-neutral-400">Catatan Tagihan (Opsional)</label>
+                      <label className="text-[11px] font-medium text-neutral-400">{tr('Catatan Tagihan (Opsional)', 'Billing Notes (Optional)')}</label>
                       <input
                         type="text"
                         value={formData.notes}
                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                        placeholder="Contoh: Berita transfer nomor invoice..."
+                        placeholder={tr('Contoh: Berita transfer nomor invoice...', 'Example: Transfer description with invoice number...')}
                         className="w-full bg-[#181B1E] border border-[#2B3037] rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#F4511E]"
                       />
                     </div>
@@ -1248,13 +1244,13 @@ export default function InvoicePage() {
                     {/* Net Calculation Summary */}
                     <div className="p-3.5 bg-[#181B1E] border border-[#262A30] rounded-xl space-y-2">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-neutral-400">Dasar Pengenaan Pajak (DPP)</span>
+                        <span className="text-neutral-400">{tr('Dasar Pengenaan Pajak (DPP)', 'Tax Base (DPP)')}</span>
                         <span className="font-mono text-neutral-200 font-semibold">
                           {formatCurrency(formCalculations.dpp)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-neutral-400">PPN ({formData.ppnPercent}%)</span>
+                        <span className="text-neutral-400">{tr('PPN', 'VAT')} ({formData.ppnPercent}%)</span>
                         <span className="font-mono text-emerald-400 font-medium">
                           + {formatCurrency(formCalculations.ppn)}
                         </span>
@@ -1267,7 +1263,7 @@ export default function InvoicePage() {
                       </div>
                       <div className="border-t border-[#262A30] pt-2 flex items-center justify-between">
                         <span className="text-xs font-bold text-white uppercase tracking-wider">
-                          Total Tagihan (Net)
+                          {tr('Total Tagihan (Net)', 'Total Net Bill')}
                         </span>
                         <span className="text-base font-bold font-mono text-white tracking-tight">
                           {formatCurrency(formCalculations.netTotal)}
@@ -1283,7 +1279,7 @@ export default function InvoicePage() {
                       onClick={() => setActiveTab('list')}
                       className="px-4 py-2.5 rounded-xl bg-[#181B1E] border border-[#2B3037] text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
                     >
-                      Batal
+                      {tr('Batal', 'Cancel')}
                     </button>
                     <button
                       type="submit"
@@ -1293,12 +1289,12 @@ export default function InvoicePage() {
                       {createSubmitting ? (
                         <>
                           <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Menerbitkan...</span>
+                          <span>{tr('Menerbitkan...', 'Issuing...')}</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Terbitkan Faktur</span>
+                          <span>{tr('Terbitkan Faktur', 'Issue Invoice')}</span>
                         </>
                       )}
                     </button>

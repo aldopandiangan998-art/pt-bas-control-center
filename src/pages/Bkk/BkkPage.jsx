@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import {
   ArrowLeft,
   Trash2,
@@ -27,12 +28,14 @@ import {
   LayoutList,
   LayoutGrid,
   Building2,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
+import { useApp } from '../../context/AppContext';
 import { formatCurrency } from '../../utils/formatters';
-import { Modal, Button, Card, Badge, SearchBar, Checkbox, IndeterminateCheckbox } from '../../components/ui';
+import { Modal, Button, Card, Badge, SearchBar, Checkbox, IndeterminateCheckbox, Select } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
 import BkkDetailWorkflowModal from '../../components/bkk/BkkDetailWorkflowModal';
 
@@ -51,46 +54,51 @@ function BinaryIcon({ className = 'text-neutral-500' }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Status Badge Helper
 // ─────────────────────────────────────────────────────────────────────────────
-function getBkkStatusBadge(item) {
+function getBkkStatusBadge(item, tr) {
   const isV2 = item.version === 2 || item.isRevision === 1;
   const s = String(item.status || '').toLowerCase();
   const isPaid = s === 'paid' || item.statusBayar === 'Lunas';
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {isV2 && (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono font-bold shrink-0" title={`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`}>
-          <span>V2 ADENDUM</span>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono font-bold shrink-0" title={tr(`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`, `Final delivery variance addendum revision (Parent: ${item.parentDocId || '-'})`)}>
+          <span>{tr('V2 ADENDUM', 'V2 ADDENDUM')}</span>
         </span>
       )}
       {isPaid ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold shrink-0">
           <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-          <span>LUNAS</span>
+          <span>{tr('LUNAS', 'PAID')}</span>
         </span>
       ) : s === 'pending_verification' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F4511E]/15 text-orange-400 border border-[#F4511E]/30 text-[10px] font-mono font-bold shrink-0">
           <ShieldCheck className="w-3 h-3 text-orange-400" />
-          <span>VERIFIKASI</span>
+          <span>{tr('VERIFIKASI', 'VERIFICATION')}</span>
         </span>
       ) : s === 'revision_required' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <RotateCw className="w-3 h-3 text-rose-400" />
-          <span>REVISI TTD</span>
+          <span>{tr('REVISI TTD', 'SIGN REVISION')}</span>
         </span>
       ) : s === 'approved' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-mono font-bold shrink-0">
           <Printer className="w-3 h-3 text-blue-400" />
-          <span>SIAP CETAK</span>
+          <span>{tr('SIAP CETAK', 'READY TO PRINT')}</span>
         </span>
-      ) : s === 'rejected' ? (
+      ) : s === 'rejected' || s === 'ditolak' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <X className="w-3 h-3 text-rose-400" />
-          <span>DITOLAK</span>
+          <span>{tr('DITOLAK', 'REJECTED')}</span>
+        </span>
+      ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
+          <Clock className="w-3 h-3 text-amber-400" />
+          <span>{tr('APPROVAL', 'APPROVAL')}</span>
         </span>
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
           <Lock className="w-3 h-3 text-amber-400" />
-          <span>TERKUNCI</span>
+          <span>{tr('TERKUNCI', 'LOCKED')}</span>
         </span>
       )}
     </div>
@@ -100,7 +108,7 @@ function getBkkStatusBadge(item) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CashOutCard (Balanced, Symmetrical Medium-Sized Layout)
 // ─────────────────────────────────────────────────────────────────────────────
-function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'list' }) {
+function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'list', tr }) {
   const volumeNum = Number(item.volume ?? item.kubikasi) || 0;
   const formattedVolume = volumeNum.toFixed(2);
   const rawSatuan = item.satuan || 'm3';
@@ -132,7 +140,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
     });
   };
 
-  const statusBadge = getBkkStatusBadge(item);
+  const statusBadge = getBkkStatusBadge(item, tr);
 
   // ── GRID VIEW CARD (Symmetrical, Equal-height, Clean proportions)
   if (viewMode === 'grid') {
@@ -151,8 +159,8 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
               {docCode}
             </span>
             {item.parentDocId && (
-              <span className="text-[10px] text-purple-400 font-mono truncate" title={`Adendum selisih dari: ${item.parentDocId}`}>
-                &rarr; Induk: {item.parentDocId}
+              <span className="text-[10px] text-purple-400 font-mono truncate" title={tr(`Adendum selisih dari: ${item.parentDocId}`, `Variance addendum from: ${item.parentDocId}`)}>
+                &rarr; {tr('Induk:', 'Parent:')} {item.parentDocId}
               </span>
             )}
           </div>
@@ -165,7 +173,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
           <div className="space-y-1.5">
             <div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 block">
-                Pelanggan (Customer)
+                {tr('Pelanggan (Customer)', 'Customer')}
               </span>
               <div
                 className="font-bold text-sm text-white truncate group-hover:text-[#F4511E] transition-colors leading-snug mt-0.5"
@@ -177,7 +185,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
 
             <div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 block">
-                Supplier Vendor
+                {tr('Supplier Vendor', 'Vendor Supplier')}
               </span>
               <div
                 className="text-xs text-neutral-300 truncate leading-snug mt-0.5 font-medium"
@@ -191,28 +199,28 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
           {/* Symmetrical 2x2 Specs Grid */}
           <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-1">
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Nomor RO</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Nomor RO', 'RO Number')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={item.nomorRO || '-'}>
                 {item.nomorRO || '-'}
               </span>
             </div>
 
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Volume</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Volume', 'Volume')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={`${formattedVolume} ${satuan}`}>
                 {formattedVolume} {satuan}
               </span>
             </div>
 
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Material</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Material', 'Material')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5 uppercase" title={material || 'SIRTU'}>
                 {material || 'SIRTU'}
               </span>
             </div>
 
             <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">Tanggal</span>
+              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Tanggal', 'Date')}</span>
               <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={dateDisplay}>
                 {dateDisplay}
               </span>
@@ -230,7 +238,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                 className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#16191D] border border-[#22262B] hover:border-neutral-600 text-neutral-300 cursor-pointer transition-colors"
               >
                 <span className="text-[10px] uppercase tracking-wider text-neutral-400">
-                  Jurnal Termasuk ({journals.length})
+                  {tr('Jurnal Termasuk', 'Included Journals')} ({journals.length})
                 </span>
                 <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${showJournalsDropdown ? 'rotate-180' : ''}`} />
               </button>
@@ -258,7 +266,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                               <div key={g.id || giIdx} className="flex items-center justify-between gap-2">
                                 <span className="truncate">
                                   {g.nopol} &bull; {g.materialNama}
-                                  {g.nomorNota ? ` (Nota: ${g.nomorNota})` : ''}
+                                  {g.nomorNota ? ` (${tr('Nota:', 'Ticket:')} ${g.nomorNota})` : ''}
                                 </span>
                                 <span className="text-neutral-200 shrink-0">{Number(g.volume || 0).toFixed(2)} m³</span>
                               </div>
@@ -278,7 +286,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
         <div className="pt-3 border-t border-[#20242A] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[10px] text-neutral-500 font-mono uppercase tracking-wider block">
-              Total Kas Keluar
+              {tr('Total Kas Keluar', 'Total Cash Out')}
             </span>
             <div className="text-base sm:text-lg font-black font-mono text-white tracking-tight leading-none mt-1 truncate">
               {amountFormatted}
@@ -294,10 +302,10 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                 onInfo();
               }}
               className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Rincian Finansial (Financial Details)"
+              title={tr('Rincian Finansial', 'Financial Details')}
             >
               <Info className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Detail</span>
+              <span>{tr('Detail', 'Details')}</span>
             </button>
 
             {canDelete && (
@@ -308,7 +316,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                   onDelete();
                 }}
                 className="h-8 w-8 rounded-lg bg-[#181B1E] hover:bg-rose-500/10 border border-[#2A2E35] hover:border-rose-500/40 text-neutral-400 hover:text-[#F4511E] flex items-center justify-center transition-colors cursor-pointer"
-                title="Hapus Cash Out"
+                title={tr('Hapus Cash Out', 'Delete Cash Out')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -334,8 +342,8 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
               {docCode}
             </span>
             {item.parentDocId && (
-              <span className="text-[10px] text-purple-400 font-mono" title={`Adendum selisih dari: ${item.parentDocId}`}>
-                (Induk: {item.parentDocId})
+              <span className="text-[10px] text-purple-400 font-mono" title={tr(`Adendum selisih dari: ${item.parentDocId}`, `Variance addendum from: ${item.parentDocId}`)}>
+                ({tr('Induk:', 'Parent:')} {item.parentDocId})
               </span>
             )}
             {statusBadge}
@@ -355,7 +363,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
             </h3>
             <div className="flex items-center gap-1.5 text-xs text-neutral-400 truncate">
               <Building2 className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-              <span>Vendor:</span>
+              <span>{tr('Vendor:', 'Vendor:')}</span>
               <span className="text-neutral-200 font-medium truncate" title={supplierName || '-'}>
                 {supplierName || '-'}
               </span>
@@ -398,9 +406,9 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                     ? 'bg-[#F4511E]/15 border-[#F4511E]/40 text-[#F4511E]'
                     : 'bg-[#16191D] border-[#24282E] hover:border-neutral-500 text-neutral-300'
                 }`}
-                title="Klik untuk melihat daftar Jurnal & GI"
+                title={tr('Klik untuk melihat daftar Jurnal & GI', 'Click to view Journals & GI list')}
               >
-                <span className="text-neutral-500">Jurnal:</span>
+                <span className="text-neutral-500">{tr('Jurnal:', 'Journals:')}</span>
                 <strong className="text-white font-semibold">{journals.length}</strong>
                 <ChevronDown className={`w-3 h-3 transition-transform ${showJournalsDropdown ? 'rotate-180' : ''}`} />
               </button>
@@ -439,7 +447,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                           >
                             <span className="truncate">
                               <strong className="text-neutral-200">{g.nopol}</strong> &bull; {g.materialNama}
-                              {g.nomorNota ? ` • Nota: ${g.nomorNota}` : ''}
+                              {g.nomorNota ? ` • ${tr('Nota:', 'Ticket:')} ${g.nomorNota}` : ''}
                             </span>
                             <span className="text-amber-300 font-semibold shrink-0">
                               {Number(g.volume || 0).toFixed(2)} m³
@@ -459,7 +467,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
         <div className="flex sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between lg:justify-center gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#20242A] lg:border-l lg:border-[#20242A] lg:pl-6 shrink-0">
           <div className="text-left lg:text-right">
             <span className="text-[10px] text-neutral-500 uppercase font-mono tracking-wider block">
-              Total Kas Keluar
+              {tr('Total Kas Keluar', 'Total Cash Out')}
             </span>
             <div className="text-base sm:text-xl font-black font-mono text-white tracking-tight leading-none mt-1">
               {amountFormatted}
@@ -474,10 +482,10 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                 onInfo();
               }}
               className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Rincian Finansial (Financial Details)"
+              title={tr('Rincian Finansial', 'Financial Details')}
             >
               <Info className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Detail</span>
+              <span>{tr('Detail', 'Details')}</span>
             </button>
 
             {canDelete && (
@@ -488,7 +496,7 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
                   onDelete();
                 }}
                 className="h-8 w-8 rounded-lg bg-[#181B1E] hover:bg-rose-500/10 border border-[#2A2E35] hover:border-rose-500/40 text-neutral-400 hover:text-[#F4511E] flex items-center justify-center transition-colors cursor-pointer"
-                title="Hapus Cash Out"
+                title={tr('Hapus Cash Out', 'Delete Cash Out')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -530,14 +538,37 @@ export default function BkkPage() {
     fetchAvailableOrdersForBkk,
   } = useData();
   const { addToast } = useToast();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
+  const getKeteranganTypeLabel = (type) => {
+    if (type === 'general') return tr('Umum', 'General');
+    if (type === 'deduction') return tr('Potongan', 'Deduction');
+    if (type === 'addition') return tr('Tambahan', 'Addition');
+    return type;
+  };
 
   // ── Tab: 'list' | 'create' (Like Invoice page placement)
   const [activeTab, setActiveTab] = useState(() => {
-    if (location.state?.activeTab === 'create' || location.state?.fromRekapan) {
+    const queryTab = new URLSearchParams(location.search).get('tab');
+    if (queryTab === 'create' || location.state?.activeTab === 'create' || location.state?.fromRekapan) {
       return 'create';
     }
     return 'list';
   });
+
+  useEffect(() => {
+    const queryTab = new URLSearchParams(location.search).get('tab');
+    if (queryTab === 'create' || queryTab === 'list') {
+      setActiveTab(queryTab);
+    } else if (!queryTab && !location.state?.activeTab && !location.state?.fromRekapan) {
+      setActiveTab('list');
+    }
+  }, [location.search, location.state]);
+
+  const switchBkkTab = (nextTab) => {
+    setActiveTab(nextTab);
+    navigate(`/bkk?tab=${nextTab}`, { replace: true });
+  };
 
   // ── Form State
   const defaultCustomer = useMemo(() => {
@@ -875,7 +906,7 @@ export default function BkkPage() {
       else if (s === 'pending_verification') verification++;
       else if (s === 'revision_required') revision++;
       else if (s === 'approved') approved++;
-      else if (s === 'pending_approval' || s === 'menunggu_approval') pending++;
+      else if (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') pending++;
     });
 
     return {
@@ -892,22 +923,23 @@ export default function BkkPage() {
   const [workflowModalItem, setWorkflowModalItem] = useState(null);
   const [printModalItem, setPrintModalItem] = useState(null);
   const [deleteConfirmItem, setDeleteConfirmItem] = useState(null);
+  const [deleteNoteTarget, setDeleteNoteTarget] = useState(null);
 
   // ── Reset handlers
   const handleResetCustomer = () => {
     setFormCustomerId('');
-    addToast('Pilihan pelanggan di-reset', 'info');
+    addToast(tr('Pilihan pelanggan di-reset', 'Customer selection reset'), 'info');
   };
 
   const handleResetSupplier = () => {
     setFormSupplierId('');
-    addToast('Pilihan supplier di-reset', 'info');
+    addToast(tr('Pilihan supplier di-reset', 'Supplier selection reset'), 'info');
   };
 
   const handleResetList = () => {
     setSearchFilter('');
     setStatusFilter('ALL');
-    addToast('Filter daftar berhasil di-reset', 'info');
+    addToast(tr('Filter daftar berhasil di-reset', 'List filters reset'), 'info');
   };
 
   // ── Keterangan list handlers
@@ -919,11 +951,22 @@ export default function BkkPage() {
   };
 
   const handleRemoveKeterangan = (id) => {
+    const target = keteranganList.find((k) => k.id === id);
+    if (target && target.deskripsi && target.deskripsi.trim()) {
+      setDeleteNoteTarget(target);
+      return;
+    }
+    executeRemoveKeterangan(id);
+  };
+
+  const executeRemoveKeterangan = (id) => {
     if (keteranganList.length <= 1) {
       setKeteranganList([{ id: Date.now(), type: 'general', deskripsi: '' }]);
+      setDeleteNoteTarget(null);
       return;
     }
     setKeteranganList((prev) => prev.filter((k) => k.id !== id));
+    setDeleteNoteTarget(null);
   };
 
   const handleUpdateKeterangan = (id, field, value) => {
@@ -938,17 +981,17 @@ export default function BkkPage() {
     if (isSubmitting) return;
 
     if (!formCustomerId) {
-      addToast('Silakan pilih PT (Customer) terlebih dahulu.', 'error');
+      addToast(tr('Silakan pilih PT (Customer) terlebih dahulu.', 'Please select a Customer first.'), 'error');
       return;
     }
 
     if (!formRoNumber || !formPreOrderId) {
-      addToast('Silakan pilih Nomor RO terlebih dahulu.', 'error');
+      addToast(tr('Silakan pilih Nomor RO terlebih dahulu.', 'Please select an RO Number first.'), 'error');
       return;
     }
 
     if (selectedJurnalIds.length === 0) {
-      addToast('Pilih minimal 1 Jurnal yang sudah berstatus LOCKED untuk diajukan BKK.', 'error');
+      addToast(tr('Pilih minimal 1 Jurnal yang sudah berstatus LOCKED untuk diajukan BKK.', 'Select at least 1 LOCKED Journal to submit a BKK.'), 'error');
       return;
     }
 
@@ -1005,7 +1048,7 @@ export default function BkkPage() {
         setFormPreOrderId('');
         setSelectedJurnalIds([]);
         await loadAvailableOrders(true);
-        setActiveTab('list');
+        switchBkkTab('list');
       }
     } finally {
       setIsSubmitting(false);
@@ -1034,7 +1077,7 @@ export default function BkkPage() {
 
       const matchStatus =
         statusFilter === 'ALL' ||
-        (statusFilter === 'PENDING' && (s === 'pending_approval' || s === 'menunggu_approval')) ||
+        (statusFilter === 'PENDING' && (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval')) ||
         (statusFilter === 'APPROVED' && s === 'approved') ||
         (statusFilter === 'VERIFIKASI' && s === 'pending_verification') ||
         (statusFilter === 'REVISI' && s === 'revision_required') ||
@@ -1054,50 +1097,31 @@ export default function BkkPage() {
           <button
             type="button"
             onClick={() => {
-              if (activeTab === 'create') {
-                setActiveTab('list');
-              } else if (window.history.length > 1) {
+              if (window.history.length > 1) {
                 navigate(-1);
               } else {
                 navigate('/');
               }
             }}
             className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-            title="Kembali"
+            title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-              {activeTab === 'list' ? 'Data BKK' : 'Buat Cash Out'}
+              {activeTab === 'list' ? tr('Daftar Bukti Kas Keluar', 'Cash Out List') : tr('Buat Bukti Kas Keluar', 'Create Cash Out')}
             </h1>
             <p className="text-[11px] text-neutral-400">
               {activeTab === 'list'
-                ? 'Daftar bukti kas keluar ke supplier & pelunasan kas operasional'
-                : 'Formulir pengeluaran kas vendor & operasional tambang'}
+                ? tr('Daftar bukti kas keluar ke pemasok & pelunasan kas operasional', 'List of cash out disbursements to suppliers & operational cash settlements')
+                : tr('Formulir pengeluaran kas pemasok & operasional tambang', 'Supplier cash disbursement & mining operational expense form')}
             </p>
           </div>
         </div>
-
-        {/* Tab switcher: [Daftar BKK (X)]  [+ Input BKK] */}
-        <div className="flex items-center gap-1.5 bg-[#131517] p-1 rounded-md border border-[#24282C] self-start sm:self-auto">
-          <Button
-            size="xs"
-            variant={activeTab === 'list' ? 'primary' : 'ghost'}
-            onClick={() => setActiveTab('list')}
-          >
-            Daftar BKK ({bkkList.length})
-          </Button>
-          <Button
-            size="xs"
-            variant={activeTab === 'create' ? 'primary' : 'ghost'}
-            icon={Plus}
-            onClick={() => setActiveTab('create')}
-          >
-            Input BKK
-          </Button>
-        </div>
       </div>
+
+      <Breadcrumbs className="mb-0" />
 
       {/* ════════════════════════════════════════════════════════════════════════
           VIEW 1 — DAFTAR BKK (List of Cash Out transactions)
@@ -1107,7 +1131,7 @@ export default function BkkPage() {
           {/* ── Toolbar Row 1: count + icon buttons ── */}
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] text-neutral-400 font-mono">
-              Total {filteredBkk.length} Bukti Kas Keluar (BKK)
+              {tr('Total', 'Total')} {filteredBkk.length} {tr('Bukti Kas Keluar (BKK)', 'Cash-Out Vouchers (BKK)')}
             </span>
 
             <div className="flex items-center gap-1">
@@ -1133,7 +1157,7 @@ export default function BkkPage() {
                   ? 'bg-[#F4511E]/20 text-[#F4511E]'
                   : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
                   }`}
-                title={`Filter Status: ${statusFilter}`}
+                title={tr(`Filter Status: ${statusFilter}`, `Status Filter: ${statusFilter}`)}
               >
                 <Filter className="w-4 h-4" />
               </button>
@@ -1141,9 +1165,9 @@ export default function BkkPage() {
               {/* Date button */}
               <button
                 type="button"
-                onClick={() => addToast('Pilih rentang tanggal transaksi kas keluar', 'info')}
+                onClick={() => addToast(tr('Pilih rentang tanggal transaksi kas keluar', 'Select cash-out transaction date range'), 'info')}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-                title="Rentang Tanggal"
+                title={tr('Rentang Tanggal', 'Date Range')}
               >
                 <Calendar className="w-4 h-4" />
               </button>
@@ -1153,7 +1177,7 @@ export default function BkkPage() {
                 type="button"
                 onClick={handleResetList}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
-                title="Refresh Data"
+                title={tr('Refresh Data', 'Refresh Data')}
               >
                 <RotateCw className="w-4 h-4" />
               </button>
@@ -1168,7 +1192,7 @@ export default function BkkPage() {
                       ? 'bg-[#F4511E] text-white shadow-xs'
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
                   }`}
-                  title="Tampilan List"
+                  title={tr('Tampilan List', 'List View')}
                 >
                   <LayoutList className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">List</span>
@@ -1181,7 +1205,7 @@ export default function BkkPage() {
                       ? 'bg-[#F4511E] text-white shadow-xs'
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
                   }`}
-                  title="Tampilan Grid"
+                  title={tr('Tampilan Grid', 'Grid View')}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Grid</span>
@@ -1195,7 +1219,7 @@ export default function BkkPage() {
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             onClear={() => setSearchFilter('')}
-            placeholder="Ketik nomor transaksi, customer, supplier, material..."
+            placeholder={tr('Ketik nomor transaksi, customer, supplier, material...', 'Type transaction number, customer, supplier, material...')}
             size="md"
           />
 
@@ -1209,7 +1233,7 @@ export default function BkkPage() {
                 : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
                 }`}
             >
-              SEMUA ({counts.all})
+              {tr('SEMUA', 'ALL')} ({counts.all})
             </button>
             <button
               type="button"
@@ -1220,7 +1244,7 @@ export default function BkkPage() {
                 }`}
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>APPROVAL ({counts.pending})</span>
+              <span>{tr('APPROVAL', 'APPROVAL')} ({counts.pending})</span>
             </button>
             <button
               type="button"
@@ -1231,7 +1255,7 @@ export default function BkkPage() {
                 }`}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>SIAP CETAK ({counts.approved})</span>
+              <span>{tr('SIAP CETAK', 'READY TO PRINT')} ({counts.approved})</span>
             </button>
             <button
               type="button"
@@ -1242,7 +1266,7 @@ export default function BkkPage() {
                 }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>VERIFIKASI ({counts.verification})</span>
+              <span>{tr('VERIFIKASI', 'VERIFICATION')} ({counts.verification})</span>
             </button>
             <button
               type="button"
@@ -1253,7 +1277,7 @@ export default function BkkPage() {
                 }`}
             >
               <RotateCw className="w-3.5 h-3.5" />
-              <span>REVISI ({counts.revision})</span>
+              <span>{tr('REVISI', 'REVISION')} ({counts.revision})</span>
             </button>
             <button
               type="button"
@@ -1264,7 +1288,7 @@ export default function BkkPage() {
                 }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>LUNAS ({counts.paid})</span>
+              <span>{tr('LUNAS', 'PAID')} ({counts.paid})</span>
             </button>
           </div>
 
@@ -1273,22 +1297,14 @@ export default function BkkPage() {
             <div className="p-8 text-center bg-[#121417] border border-[#20242A] rounded-2xl space-y-3 font-mono">
               <Receipt className="w-10 h-10 text-neutral-500 mx-auto" />
               <div className="text-sm text-neutral-300 font-bold">
-                Tidak ada data Cash Out yang sesuai filter
+                {tr('Tidak ada data Bukti Kas Keluar yang sesuai filter', 'No Cash Out data matches your filters')}
               </div>
               <p className="text-xs text-neutral-500">
-                Coba reset filter atau buat bukti kas keluar baru.
+                {tr('Coba atur ulang filter pencarian untuk melihat data lainnya.', 'Try resetting search filters to see other records.')}
               </p>
               <div className="flex items-center justify-center gap-2 mt-2">
                 <Button size="xs" variant="outline" onClick={handleResetList}>
-                  Reset Filter
-                </Button>
-                <Button
-                  size="xs"
-                  variant="primary"
-                  icon={Plus}
-                  onClick={() => setActiveTab('create')}
-                >
-                  Input BKK Baru
+                  {tr('Atur Ulang Filter', 'Reset Filters')}
                 </Button>
               </div>
             </div>
@@ -1302,6 +1318,7 @@ export default function BkkPage() {
                   onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
                   canDelete={isSuperAdmin}
+                  tr={tr}
                 />
               ))}
             </div>
@@ -1315,6 +1332,7 @@ export default function BkkPage() {
                   onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
                   canDelete={isSuperAdmin}
+                  tr={tr}
                 />
               ))}
             </div>
@@ -1334,14 +1352,14 @@ export default function BkkPage() {
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-white tracking-tight flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-[#F4511E]" />
-                  <span>Formulir Pengajuan BKK (Cash Out)</span>
+                  <span>{tr('Formulir Pengajuan BKK (Cash Out)', 'BKK (Cash Out) Submission Form')}</span>
                 </h2>
                 <p className="text-[11px] text-neutral-400 mt-0.5">
-                  Pilih pesanan yang telah komplit 100% untuk pengeluaran kas supplier
+                  {tr('Pilih pesanan yang telah komplit 100% untuk pengeluaran kas supplier', 'Select 100% completed orders for supplier cash disbursement')}
                 </p>
               </div>
               <Badge variant="outline" size="xs" className="font-mono text-[#F4511E] border-[#F4511E]/30">
-                Alur Sah PT BAS
+                {tr('Alur Sah PT BAS', 'Official PT BAS Flow')}
               </Badge>
             </div>
 
@@ -1351,37 +1369,37 @@ export default function BkkPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                    <span>1. PT (Customer)</span>
+                    <span>{tr('1. PT (Customer)', '1. Company (Customer)')}</span>
                     <span className="text-[#F4511E]">*</span>
                   </label>
                   <span className="text-[10px] font-mono text-neutral-500">
-                    {loadingOrders && availableOrders.length === 0 ? 'Memuat database...' : `${availableCustomers.length} PT Tersedia`}
+                    {loadingOrders && availableOrders.length === 0
+                      ? tr('Memuat database...', 'Loading database...')
+                      : `${availableCustomers.length} ${tr('PT Tersedia', 'Customers Available')}`}
                   </span>
                 </div>
 
-                <div className="relative">
-                  <select
-                    value={formCustomerId}
-                    disabled={loadingOrders && availableOrders.length === 0}
-                    onChange={(e) => handleSelectCustomer(e.target.value)}
-                    className="w-full bg-[#181B1E] text-white text-xs sm:text-sm font-medium rounded-xl px-3 py-2.5 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    required
-                  >
-                    <option value="" className="text-neutral-500">
-                      {loadingOrders && availableOrders.length === 0
-                        ? '— Sedang memeriksa database... —'
-                        : availableCustomers.length === 0
-                          ? '— Tidak ada PT dengan Jurnal LOCKED tersedia —'
-                          : '— Pilih PT (Customer) —'}
+                <Select
+                  value={formCustomerId}
+                  disabled={loadingOrders && availableOrders.length === 0}
+                  onChange={(e) => handleSelectCustomer(e.target.value)}
+                  searchPlaceholder={tr('Cari PT / Customer...', 'Search Company / Customer...')}
+                  required
+                  className="rounded-xl"
+                >
+                  <option value="">
+                    {loadingOrders && availableOrders.length === 0
+                      ? tr('— Sedang memeriksa database... —', '— Checking database... —')
+                      : availableCustomers.length === 0
+                        ? tr('— Tidak ada PT dengan Jurnal LOCKED tersedia —', '— No Customer with LOCKED Journals available —')
+                        : tr('— Pilih PT (Customer) —', '— Select Company (Customer) —')}
+                  </option>
+                  {availableCustomers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.kodePrefix ? `${c.kodePrefix} - ${c.name}` : c.name} ({c.roCount} RO • {c.jurnalCount} {tr('Jurnal', 'Journals')})
                     </option>
-                    {availableCustomers.map((c) => (
-                      <option key={c.id} value={c.id} className="bg-[#181B1E]">
-                        {c.kodePrefix ? `${c.kodePrefix} - ${c.name}` : c.name} ({c.roCount} RO • {c.jurnalCount} Jurnal)
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-neutral-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
+                  ))}
+                </Select>
               </div>
 
               {/* 2. Pilih Nomor RO & 3. Nomor PO */}
@@ -1389,46 +1407,44 @@ export default function BkkPage() {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-semibold text-neutral-300">
-                      2. Nomor RO <span className="text-[#F4511E]">*</span>
+                      {tr('2. Nomor RO', '2. RO Number')} <span className="text-[#F4511E]">*</span>
                     </label>
                     {formCustomerId && (
                       <span className="text-[10px] font-mono text-neutral-500">
-                        {availableRosForCustomer.length} RO Tersedia
+                        {availableRosForCustomer.length} {tr('RO Tersedia', 'ROs Available')}
                       </span>
                     )}
                   </div>
-                  <div className="relative">
-                    <select
-                      value={formRoNumber}
-                      disabled={!formCustomerId || availableRosForCustomer.length === 0}
-                      onChange={(e) => handleSelectCompletedOrder(e.target.value)}
-                      className="w-full bg-[#181B1E] text-white text-xs font-medium rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                      required
-                    >
-                      <option value="" className="text-neutral-500">
-                        {!formCustomerId
-                          ? '— Pilih PT terlebih dahulu —'
-                          : availableRosForCustomer.length === 0
-                            ? '— Tidak ada RO tersedia —'
-                            : '— Pilih Nomor RO —'}
+                  <Select
+                    value={formRoNumber}
+                    disabled={!formCustomerId || availableRosForCustomer.length === 0}
+                    onChange={(e) => handleSelectCompletedOrder(e.target.value)}
+                    searchPlaceholder={tr('Cari nomor RO...', 'Search RO number...')}
+                    required
+                    className="rounded-xl"
+                  >
+                    <option value="">
+                      {!formCustomerId
+                        ? tr('— Pilih PT terlebih dahulu —', '— Select Customer first —')
+                        : availableRosForCustomer.length === 0
+                          ? tr('— Tidak ada RO tersedia —', '— No ROs available —')
+                          : tr('— Pilih Nomor RO —', '— Select RO Number —')}
+                    </option>
+                    {availableRosForCustomer.map((ro) => (
+                      <option key={ro.nomorRO} value={ro.nomorRO}>
+                        {ro.nomorRO} ({ro.jurnalCount} {tr('Jurnal', 'Journals')} • {ro.totalVolume} m³)
                       </option>
-                      {availableRosForCustomer.map((ro) => (
-                        <option key={ro.nomorRO} value={ro.nomorRO} className="bg-[#181B1E]">
-                          {ro.nomorRO} ({ro.jurnalCount} Jurnal • {ro.totalVolume} m³)
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                    ))}
+                  </Select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-neutral-400">3. Nomor PO Customer (Opsional)</label>
+                  <label className="text-[11px] font-medium text-neutral-400">{tr('3. Nomor PO Customer (Opsional)', '3. Customer PO Number (Optional)')}</label>
                   <input
                     type="text"
                     value={formPoNumber}
                     onChange={(e) => setFormPoNumber(e.target.value)}
-                    placeholder="Belum ada PO (dapat diisi manual)"
+                    placeholder={tr('Belum ada PO (dapat diisi manual)', 'No PO yet (can be entered manually)')}
                     disabled={!formRoNumber}
                     className="w-full bg-[#181B1E] text-xs font-mono text-white rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] disabled:opacity-50"
                   />
@@ -1439,7 +1455,7 @@ export default function BkkPage() {
               <div className="space-y-2 pt-1 border-t border-[#22262B]">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                    <span>4. Pilih Jurnal Harian (Status LOCKED)</span>
+                    <span>{tr('4. Pilih Jurnal Harian (Status LOCKED)', '4. Select Daily Journals (LOCKED Status)')}</span>
                     <span className="text-[#F4511E]">*</span>
                   </label>
                   {availableJurnalsForRo.length > 0 && (
@@ -1448,19 +1464,19 @@ export default function BkkPage() {
                       onClick={handleSelectAllJurnals}
                       className="text-[11px] text-[#F4511E] hover:underline font-semibold cursor-pointer"
                     >
-                      {selectedJurnalIds.length === availableJurnalsForRo.length ? 'Batal Pilih Semua' : 'Pilih Semua'}
+                      {selectedJurnalIds.length === availableJurnalsForRo.length ? tr('Batal Pilih Semua', 'Deselect All') : tr('Pilih Semua', 'Select All')}
                     </button>
                   )}
                 </div>
 
                 {!formRoNumber ? (
                   <div className="p-3 rounded-xl bg-[#181B1E]/60 border border-dashed border-[#2B3037] text-[11px] text-neutral-500 font-mono text-center">
-                    Pilih PT dan Nomor RO terlebih dahulu untuk melihat daftar Jurnal LOCKED yang tersedia.
+                    {tr('Pilih PT dan Nomor RO terlebih dahulu untuk melihat daftar Jurnal LOCKED yang tersedia.', 'Select a Customer and RO Number first to view available LOCKED Journals.')}
                   </div>
                 ) : availableJurnalsForRo.length === 0 ? (
                   <div className="p-3 rounded-xl bg-neutral-900/60 border border-neutral-800 text-[11px] text-neutral-400 flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Tidak ada Jurnal LOCKED yang tersisa untuk RO ini (semua sudah masuk BKK atau masih OPEN).</span>
+                    <span>{tr('Tidak ada Jurnal LOCKED yang tersisa untuk RO ini (semua sudah masuk BKK atau masih OPEN).', 'No remaining LOCKED Journals for this RO (all are already in a BKK or still OPEN).')}</span>
                   </div>
                 ) : (
                   <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
@@ -1512,33 +1528,31 @@ export default function BkkPage() {
               {/* 5. Supplier & Rekening Pembayaran */}
               <div className="space-y-2 pt-1 border-t border-[#22262B]">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-neutral-400">Supplier Vendor</label>
-                  <div className="relative">
-                    <select
-                      value={formSupplierId}
-                      onChange={(e) => setFormSupplierId(e.target.value)}
-                      className="w-full bg-[#181B1E] text-white text-xs font-medium rounded-xl px-3 py-2 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] appearance-none pr-8 cursor-pointer truncate"
-                      required
-                    >
-                      <option value="" className="text-neutral-500">— Pilih Supplier —</option>
-                      {suppliers.filter((s) => s.aktif !== false).map((s) => (
-                        <option key={s.id} value={s.id} className="bg-[#181B1E]">
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <label className="text-[11px] font-medium text-neutral-400">{tr('Supplier Vendor', 'Vendor Supplier')}</label>
+                  <Select
+                    value={formSupplierId}
+                    onChange={(e) => setFormSupplierId(e.target.value)}
+                    searchPlaceholder={tr('Cari supplier...', 'Search supplier...')}
+                    required
+                    className="rounded-xl"
+                  >
+                    <option value="">{tr('— Pilih Supplier —', '— Select Supplier —')}</option>
+                    {suppliers.filter((s) => s.aktif !== false).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
 
                 {/* Info Rekening Bank & Penerima (Slim Readonly Card) */}
                 <div className="bg-[#181B1E] border border-[#262A30] rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                   <div>
-                    <span className="text-[10px] text-neutral-500 block uppercase">Rekening Tujuan:</span>
+                    <span className="text-[10px] text-neutral-500 block uppercase">{tr('Rekening Tujuan:', 'Destination Account:')}</span>
                     <span className="text-white font-medium">{nomorRekeningDisplay || '-'}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-neutral-500 block uppercase">Atas Nama / Penerima:</span>
+                    <span className="text-[10px] text-neutral-500 block uppercase">{tr('Atas Nama / Penerima:', 'Account Holder / Recipient:')}</span>
                     <span className="text-white font-medium truncate block">
                       {rekeningAtasNamaDisplay || penerimaDisplay || '-'}
                     </span>
@@ -1549,34 +1563,37 @@ export default function BkkPage() {
               {/* 4. Daftar Keterangan (Slim) */}
               <div className="space-y-2 pt-1 border-t border-[#22262B]">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium text-neutral-400">Keterangan Transaksi</label>
+                  <label className="text-[11px] font-medium text-neutral-400">{tr('Keterangan Transaksi', 'Transaction Notes')}</label>
                   <button
                     type="button"
                     onClick={handleAddKeterangan}
                     className="text-[11px] text-[#F4511E] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
-                    <span>Tambah Baris</span>
+                    <span>{tr('Tambah Baris', 'Add Row')}</span>
                   </button>
                 </div>
 
                 <div className="space-y-1.5">
                   {keteranganList.map((ket) => (
                     <div key={ket.id} className="flex items-center gap-1.5">
-                      <select
+                      <Select
                         value={ket.type}
                         onChange={(e) => handleUpdateKeterangan(ket.id, 'type', e.target.value)}
-                        className="w-32 bg-[#181B1E] text-neutral-200 text-xs rounded-lg px-2.5 py-1.5 border border-[#2B3037] focus:outline-none focus:border-[#F4511E] cursor-pointer"
+                        size="sm"
+                        containerClassName="w-36 shrink-0"
+                        searchPlaceholder={tr('Cari tipe...', 'Search type...')}
+                        className="rounded-lg"
                       >
                         {KETERANGAN_TYPES.map((t) => (
-                          <option key={t} value={t} className="bg-[#181B1E]">{t}</option>
+                          <option key={t} value={t}>{getKeteranganTypeLabel(t)}</option>
                         ))}
-                      </select>
+                      </Select>
                       <input
                         type="text"
                         value={ket.deskripsi}
                         onChange={(e) => handleUpdateKeterangan(ket.id, 'deskripsi', e.target.value)}
-                        placeholder="Deskripsi keterangan..."
+                        placeholder={tr('Deskripsi keterangan...', 'Note description...')}
                         className="flex-1 bg-[#181B1E] text-white text-xs rounded-lg px-3 py-1.5 border border-[#2B3037] focus:outline-none focus:border-[#F4511E]"
                       />
                       {keteranganList.length > 1 && (
@@ -1584,7 +1601,7 @@ export default function BkkPage() {
                           type="button"
                           onClick={() => handleRemoveKeterangan(ket.id)}
                           className="w-7 h-7 rounded-lg bg-[#202428] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                          title="Hapus"
+                          title={tr('Hapus', 'Remove')}
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -1597,15 +1614,15 @@ export default function BkkPage() {
               {/* 5. Ringkasan Finansial (Slim 3-Column Box) */}
               <div className="p-3 bg-[#181B1E] border border-[#282C33] rounded-xl grid grid-cols-3 gap-2 text-center font-mono text-xs">
                 <div>
-                  <span className="text-[10px] text-neutral-500 block uppercase">Jurnal Dipilih</span>
-                  <span className="text-white font-bold">{selectedJurnalsSummary.count} Jurnal</span>
+                  <span className="text-[10px] text-neutral-500 block uppercase">{tr('Jurnal Dipilih', 'Selected Journals')}</span>
+                  <span className="text-white font-bold">{selectedJurnalsSummary.count} {tr('Jurnal', 'Journals')}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-500 block uppercase">Volume Kirim</span>
+                  <span className="text-[10px] text-neutral-500 block uppercase">{tr('Volume Kirim', 'Delivery Volume')}</span>
                   <span className="text-white font-bold">{selectedJurnalsSummary.totalVolume} m³</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-neutral-500 block uppercase">Total Nilai BKK</span>
+                  <span className="text-[10px] text-neutral-500 block uppercase">{tr('Total Nilai BKK', 'Total BKK Value')}</span>
                   <span className="text-[#F4511E] font-black text-sm">
                     {formatCurrency(selectedJurnalsSummary.totalNominalBeli)}
                   </span>
@@ -1613,25 +1630,16 @@ export default function BkkPage() {
               </div>
 
               {/* 6. Tombol Aksi */}
-              <div className="pt-2 flex flex-col sm:flex-row items-center gap-2">
+              <div className="pt-2 flex items-center">
                 <Button
                   type="submit"
                   variant="primary"
                   size="md"
                   icon={Lock}
                   disabled={!formCustomerId || !formRoNumber || selectedJurnalIds.length === 0 || isSubmitting}
-                  className="w-full sm:flex-1 cursor-pointer"
+                  className="w-full cursor-pointer"
                 >
-                  {isSubmitting ? 'Mengajukan...' : 'Ajukan BKK (Menunggu Approval)'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="md"
-                  onClick={() => setActiveTab('list')}
-                  className="w-full sm:w-auto cursor-pointer"
-                >
-                  Kembali ke Daftar
+                  {isSubmitting ? tr('Mengajukan...', 'Submitting...') : tr('Ajukan Bukti Kas Keluar (Menunggu Persetujuan)', 'Submit Cash Out (Awaiting Approval)')}
                 </Button>
               </div>
 
@@ -1651,7 +1659,7 @@ export default function BkkPage() {
           const s = String(item?.status || '').toLowerCase();
           const canPrint = ['approved', 'pending_verification', 'revision_required', 'paid'].includes(s) || item?.statusBayar === 'Lunas';
           if (!canPrint) {
-            addToast('Dokumen Cash-Out (BKK) belum dapat dicetak. Menunggu persetujuan Superadmin terlebih dahulu.', 'warning');
+            addToast(tr('Dokumen Cash-Out (BKK) belum dapat dicetak. Menunggu persetujuan Superadmin terlebih dahulu.', 'Cash-Out (BKK) document cannot be printed yet. Awaiting Superadmin approval first.'), 'warning');
             return;
           }
           setPrintModalItem(item);
@@ -1666,19 +1674,19 @@ export default function BkkPage() {
       <Modal
         isOpen={Boolean(deleteConfirmItem)}
         onClose={() => setDeleteConfirmItem(null)}
-        title="Hapus Bukti Kas Keluar"
+        title={tr('Hapus Bukti Kas Keluar', 'Delete Cash-Out Voucher')}
         subtitle={deleteConfirmItem?.kodeTransaksi}
       >
         <div className="p-4 space-y-4 font-sans">
           <p className="text-xs text-neutral-300">
-            Apakah Anda yakin ingin menghapus data BKK Kas Keluar{' '}
+            {tr('Apakah Anda yakin ingin menghapus data BKK Kas Keluar', 'Are you sure you want to delete Cash-Out Voucher')}{' '}
             <strong className="text-white">{deleteConfirmItem?.kodeTransaksi}</strong> (
-            {deleteConfirmItem?.customer || deleteConfirmItem?.perusahaan}) senilai{' '}
+            {deleteConfirmItem?.customer || deleteConfirmItem?.perusahaan}) {tr('senilai', 'worth')}{' '}
             <strong className="text-[#F4511E]">{formatCurrency(deleteConfirmItem?.amount)}</strong>?
           </p>
           <div className="flex justify-end gap-2 pt-2 border-t border-[#262A2F]">
             <Button variant="ghost" size="sm" onClick={() => setDeleteConfirmItem(null)}>
-              Batal
+              {tr('Batal', 'Cancel')}
             </Button>
             <Button
               variant="danger"
@@ -1689,7 +1697,7 @@ export default function BkkPage() {
                 setDeleteConfirmItem(null);
               }}
             >
-              Hapus BKK
+              {tr('Hapus BKK', 'Delete BKK')}
             </Button>
           </div>
         </div>
@@ -1703,6 +1711,36 @@ export default function BkkPage() {
         onClose={() => setPrintModalItem(null)}
         bkkItem={printModalItem}
       />
+
+      {/* ── MODAL KONFIRMASI HAPUS BARIS KETERANGAN ── */}
+      <Modal
+        isOpen={Boolean(deleteNoteTarget)}
+        onClose={() => setDeleteNoteTarget(null)}
+        title={tr('Hapus Baris Keterangan', 'Delete Note Row')}
+        maxWidth="max-w-md"
+      >
+        {deleteNoteTarget && (
+          <div className="p-4 space-y-4 font-sans text-xs">
+            <p className="text-neutral-300 leading-relaxed">
+              {tr('Apakah Anda yakin ingin menghapus baris keterangan', 'Are you sure you want to delete the note row')}{' '}
+              &ldquo;<strong className="text-white">{deleteNoteTarget.deskripsi}</strong>&rdquo;?
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#262A2F]">
+              <Button variant="ghost" size="sm" onClick={() => setDeleteNoteTarget(null)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Trash2}
+                onClick={() => executeRemoveKeterangan(deleteNoteTarget.id)}
+              >
+                {tr('Ya, Hapus Baris', 'Yes, Delete Row')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -25,19 +25,22 @@ import {
   Coins,
   LogOut,
   User,
-  KeyRound,
   ShieldCheck,
   Clock,
   TrendingUp,
   AlertCircle,
   FileText,
   UserCheck,
+  List,
+  PlusCircle,
+  Calendar,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { NAV_CATEGORIES } from '../../utils/constants';
+import { Button, Modal } from '../ui';
 import logo from '../../assets/logo.png';
 
 const ICON_MAP = {
@@ -63,6 +66,9 @@ const ICON_MAP = {
   AlertCircle,
   FileText,
   UserCheck,
+  List,
+  PlusCircle,
+  Calendar,
 };
 
 export default function Sidebar() {
@@ -70,20 +76,21 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { sidebarOpen, closeMobileSidebar, sidebarCollapsed, toggleCollapseSidebar, isDark, language } = useApp();
   const { currentUser, isSuperAdmin, logout, users } = useAuth();
-  const { preOrders, bkkList, invoiceList } = useData();
+  const { preOrders, bkkList, invoiceList, calendarBadge } = useData();
   const { addToast } = useToast();
 
   // Pending RO counter for notification badge
   const pendingRoCount = useMemo(() => {
-    return preOrders ? preOrders.filter((po) => po.status === 'MENUNGGU_APPROVAL').length : 0;
-  }, [preOrders]);
+    if (!isSuperAdmin || !preOrders) return 0;
+    return preOrders.filter((po) => po.status === 'MENUNGGU_APPROVAL').length;
+  }, [preOrders, isSuperAdmin]);
 
   // Pending BKK counter for notification badge
   const pendingBkkCount = useMemo(() => {
     if (!isSuperAdmin || !bkkList) return 0;
     return bkkList.filter((b) => {
       const s = String(b.status || '').toLowerCase();
-      return s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
+      return s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
     }).length;
   }, [bkkList, isSuperAdmin]);
 
@@ -92,7 +99,7 @@ export default function Sidebar() {
     if (!isSuperAdmin || !invoiceList) return 0;
     return invoiceList.filter((inv) => {
       const s = (inv.status || '').toLowerCase();
-      return s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
+      return s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
     }).length;
   }, [invoiceList, isSuperAdmin]);
 
@@ -108,11 +115,18 @@ export default function Sidebar() {
     ).length;
   }, [users, isSuperAdmin]);
 
-  // Profile dropdown state
+  // Profile dropdown & logout modal state
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const isProfileActive = location.pathname === '/profile' || location.pathname === '/profil';
 
   const handleLogout = () => {
+    setProfileDropdownOpen(false);
+    setLogoutModalOpen(true);
+  };
+
+  const handleConfirmLogout = () => {
+    setLogoutModalOpen(false);
     logout();
     addToast(language === 'en' ? 'Session ended. Please log in again.' : 'Sesi akun telah diakhiri. Silakan masuk kembali.', 'info');
     navigate('/login');
@@ -120,29 +134,72 @@ export default function Sidebar() {
 
   const navLabel = (label) => {
     if (language !== 'en') {
-      // Bahasa Indonesia: ganti "Approval" menjadi "Persetujuan"
-      if (label === 'Approval Registrasi Admin') return 'Persetujuan Registrasi Admin';
-      if (label === 'Approval RO') return 'Persetujuan RO';
-      return label.replace(/\bApproval\b/g, 'Persetujuan');
+      const idMap = {
+        'Dashboard': 'Dasbor',
+        'Kalender Aktivitas': 'Kalender Aktivitas',
+        'Data Received Order': 'Data Pesanan Masuk',
+        'Daftar Received Order': 'Daftar Pesanan Masuk',
+        'Input Received Order': 'Buat Pesanan Masuk',
+        'Persetujuan Received Order': 'Persetujuan Pesanan Masuk',
+        'Surat Jalan (GI)': 'Surat Jalan',
+        'Rekapan (Jurnal GI)': 'Rekapan Jurnal',
+        'BKK (Cash Out)': 'Bukti Kas Keluar',
+        'Input BKK': 'Buat Bukti Kas Keluar',
+        'Daftar BKK': 'Daftar Bukti Kas Keluar',
+        'Persetujuan BKK': 'Persetujuan Bukti Kas Keluar',
+        'Invoice': 'Faktur',
+        'Daftar Invoice': 'Daftar Faktur',
+        'Persetujuan Invoice': 'Persetujuan Faktur',
+        'Laporan': 'Laporan',
+        'Pajak Pertambahan Nilai (PPN)': 'Pajak Pertambahan Nilai (PPN)',
+        'Pajak Penghasilan Pasal 21 (PPh 21)': 'Pajak Penghasilan Pasal 21 (PPh 21)',
+        'Pajak Penghasilan Pasal 23 (PPh 23)': 'Pajak Penghasilan Pasal 23 (PPh 23)',
+        'Laporan All in One': 'Laporan Terpadu',
+        'Laporan Supplier': 'Laporan Pemasok',
+        'Data Master': 'Data Induk',
+        'Data Supplier': 'Data Pemasok',
+        'Data Material': 'Data Material',
+        'Data Customer': 'Data Pelanggan',
+        'Data Armada': 'Data Armada',
+        'Data Bank': 'Data Bank',
+        'Data Rekening Bank': 'Data Rekening Bank',
+        'Data Pengguna': 'Data Pengguna',
+        'Data Mata Uang': 'Data Mata Uang',
+        'Approval Registrasi Admin': 'Persetujuan Registrasi Admin',
+        'Persetujuan Registrasi Admin': 'Persetujuan Registrasi Admin',
+        'Approval RO': 'Persetujuan Pesanan Masuk',
+        'Pengaturan': 'Pengaturan',
+      };
+      return idMap[label] || label.replace(/\bApproval\b/g, 'Persetujuan');
     }
     const map = {
-      'Data Received Order': 'Received Order',
-      'Surat Jalan (GI)': 'Delivery Order (GI)',
-      'Rekapan (Jurnal GI)': 'GI Journal Recap',
-      'BKK (Cash Out)': 'BKK (Cash Out)',
+      'Dashboard': 'Dashboard',
+      'Kalender Aktivitas': 'Activity Calendar',
+      'Data Received Order': 'Receiver Order',
+      'Daftar Received Order': 'Receiver Order List',
+      'Input Received Order': 'Create Receiver Order',
+      'Persetujuan Received Order': 'Receiver Order Approval',
+      'Surat Jalan (GI)': 'Good Issue',
+      'Rekapan (Jurnal GI)': 'Good Issue Journal',
+      'BKK (Cash Out)': 'Cash Out',
+      'Input BKK': 'Create Cash Out',
+      'Daftar BKK': 'Cash Out List',
+      'Persetujuan BKK': 'Cash Out Approval',
+      'Invoice': 'Invoice',
+      'Daftar Invoice': 'Invoice List',
+      'Persetujuan Invoice': 'Invoice Approval',
       'Laporan': 'Reports',
       'Data Master': 'Master Data',
       'Approval Registrasi Admin': 'Admin Registration Approval',
       'Persetujuan Registrasi Admin': 'Admin Registration Approval',
       'Pengaturan': 'Settings',
-      'Approval RO': 'RO Approval',
-      'Persetujuan RO': 'RO Approval',
+      'Approval RO': 'Receiver Order Approval',
+      'Persetujuan RO': 'Receiver Order Approval',
       'Approval Invoice': 'Invoice Approval',
-      'Persetujuan Invoice': 'Invoice Approval',
-      'Approval BKK': 'BKK Approval',
-      'Persetujuan BKK': 'BKK Approval',
-      'Pajak Pertambahan Nilai (PPN)': 'Value Added Tax (VAT)',
-      'Pajak Penghasilan Pasal 23 (PPh 23)': 'Income Tax Art. 23',
+      'Approval BKK': 'Cash Out Approval',
+      'Pajak Pertambahan Nilai (PPN)': 'Value Added Tax (PPN)',
+      'Pajak Penghasilan Pasal 21 (PPh 21)': 'Income Tax Art. 21 (PPh 21)',
+      'Pajak Penghasilan Pasal 23 (PPh 23)': 'Income Tax Art. 23 (PPh 23)',
       'Laporan All in One': 'All-in-One Report',
       'Laporan Supplier': 'Supplier Report',
       'Data Supplier': 'Supplier Data',
@@ -157,8 +214,46 @@ export default function Sidebar() {
     return map[label] || label;
   };
 
+  const navDescription = (path, fallback) => {
+    const idDesc = {
+      '/': 'Pusat kontrol dan ringkasan operasional',
+      '/kalender': 'Rekam jejak aktivitas dan peringatan jatuh tempo',
+      '/pre-orders': 'Pemesanan awal material dari pelanggan',
+      '/surat-jalan': 'Pencatatan kiriman harian & kalkulator kubikasi',
+      '/rekapan': 'Rekap kiriman per pesanan, tanggal, dan PPN',
+      '/bkk': 'Bukti kas keluar ke pemasok',
+      '/invoices': 'Tagihan penjualan ke pelanggan',
+      '/laporan': 'Pusat Laporan Pajak, Terpadu, & Pemasok',
+      '/master-data': 'Pengguna, Material, Pemasok, Pelanggan, Armada, Bank',
+      '/approval-admin': 'Persetujuan pendaftaran akun Admin baru oleh Super Admin',
+      '/pengaturan': 'Konfigurasi akun, biometrik, tema, tanya jawab & legal',
+    };
+    const enDesc = {
+      '/': 'Control center and operational overview',
+      '/kalender': 'Activity record track and expiry alerts',
+      '/pre-orders': 'Initial material orders from customers',
+      '/surat-jalan': 'Daily dispatch recording & cubic volume calculator',
+      '/rekapan': 'Dispatch recap by order, date, and PPN tax',
+      '/bkk': 'Cash out vouchers to suppliers',
+      '/invoices': 'Sales billing invoices to customers',
+      '/laporan': 'Tax, All-in-One, & Supplier Report Center',
+      '/master-data': 'Users, Materials, Suppliers, Customers, Fleet, Banks',
+      '/approval-admin': 'New Admin account registration approval by Super Admin',
+      '/pengaturan': 'Account configuration, biometrics, theme, FAQ & legal',
+    };
+    return (language === 'en' ? enDesc[path] : idDesc[path]) || fallback;
+  };
+
   const navCategory = (cat) => {
-    if (language !== 'en') return cat;
+    if (language !== 'en') {
+      const idCatMap = {
+        'Utama': 'Utama',
+        'Logistik & Dispatch': 'Logistik & Pengiriman',
+        'Keuangan & Faktur': 'Keuangan & Faktur',
+        'Sistem & Master': 'Sistem & Data Induk',
+      };
+      return idCatMap[cat] || cat;
+    }
     const map = {
       'Utama': 'Main',
       'Logistik & Dispatch': 'Logistics & Dispatch',
@@ -172,31 +267,51 @@ export default function Sidebar() {
   const filteredNavCategories = useMemo(() => {
     return NAV_CATEGORIES.map((cat) => ({
       ...cat,
-      items: cat.items.filter((item) => {
-        if (!isSuperAdmin) {
-          if (
-            item.path === '/laporan' ||
-            item.path === '/master-data' ||
-            item.path === '/pengaturan' ||
-            item.path === '/approval-ro' ||
-            item.superAdminOnly
-          ) {
-            return false;
+      items: cat.items
+        .filter((item) => {
+          if (!isSuperAdmin) {
+            if (
+              item.path === '/laporan' ||
+              item.path === '/master-data' ||
+              item.path === '/approval-ro' ||
+              item.superAdminOnly
+            ) {
+              return false;
+            }
           }
-        }
-        return true;
-      }),
+          return true;
+        })
+        .map((item) =>
+          item.children
+            ? {
+                ...item,
+                children: item.children.filter((child) => isSuperAdmin || !child.superAdminOnly),
+              }
+            : item
+        ),
     })).filter((cat) => cat.items.length > 0);
   }, [isSuperAdmin]);
 
   // Track expanded state for expandable submenus
   const [openSubmenus, setOpenSubmenus] = useState(() => ({
+    '/pre-orders': location.pathname === '/pre-orders' || location.pathname === '/approval-ro',
+    '/bkk': location.pathname === '/bkk' || location.pathname === '/approval-bkk',
+    '/invoices': location.pathname === '/invoices' || location.pathname === '/approval-invoice',
     '/master-data': location.pathname === '/master-data',
     '/laporan': location.pathname.startsWith('/laporan'),
   }));
 
-  // Automatically expand submenu if on /master-data or /laporan
+  // Automatically expand active submenu on route change
   useEffect(() => {
+    if (location.pathname === '/pre-orders' || location.pathname === '/approval-ro') {
+      setOpenSubmenus((prev) => ({ ...prev, '/pre-orders': true }));
+    }
+    if (location.pathname === '/bkk' || location.pathname === '/approval-bkk') {
+      setOpenSubmenus((prev) => ({ ...prev, '/bkk': true }));
+    }
+    if (location.pathname === '/invoices' || location.pathname === '/approval-invoice') {
+      setOpenSubmenus((prev) => ({ ...prev, '/invoices': true }));
+    }
     if (location.pathname === '/master-data') {
       setOpenSubmenus((prev) => ({ ...prev, '/master-data': true }));
     }
@@ -209,7 +324,23 @@ export default function Sidebar() {
     setOpenSubmenus((prev) => ({ ...prev, [path]: !prev[path] }));
   };
 
-  const currentTab = new URLSearchParams(location.search).get('tab') || 'supplier';
+  const getParentPendingCount = (path) => {
+    if (path === '/pre-orders' || path === '/approval-ro') return pendingRoCount;
+    if (path === '/bkk' || path === '/approval-bkk') return pendingBkkCount;
+    if (path === '/invoices' || path === '/approval-invoice') return pendingInvoiceCount;
+    if (path === '/approval-admin') return pendingAdminCount;
+    return 0;
+  };
+
+  const getChildPendingCount = (childPath) => {
+    if (childPath === '/approval-ro') return pendingRoCount;
+    if (childPath === '/approval-bkk') return pendingBkkCount;
+    if (childPath === '/approval-invoice') return pendingInvoiceCount;
+    if (childPath === '/approval-admin') return pendingAdminCount;
+    return 0;
+  };
+
+  const currentQueryTab = new URLSearchParams(location.search).get('tab');
 
   return (
     <>
@@ -268,7 +399,7 @@ export default function Sidebar() {
                   className={`lg:hidden p-1.5 rounded-md cursor-pointer transition-colors ${
                     isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'
                   }`}
-                  aria-label="Tutup Menu"
+                  aria-label={language === 'en' ? 'Close Menu' : 'Tutup Menu'}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -281,7 +412,7 @@ export default function Sidebar() {
                       ? 'text-neutral-400 hover:text-white hover:bg-neutral-800'
                       : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
                   }`}
-                  title="Persempit Sidebar"
+                  title={language === 'en' ? 'Collapse Sidebar' : 'Persempit Sidebar'}
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -296,7 +427,7 @@ export default function Sidebar() {
                   ? 'bg-[#16181B] hover:bg-neutral-800 border-[#22262A] text-neutral-300 hover:text-white'
                   : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-900 shadow-2xs'
               }`}
-              title="Perluas Sidebar"
+              title={language === 'en' ? 'Expand Sidebar' : 'Perluas Sidebar'}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -328,9 +459,13 @@ export default function Sidebar() {
                   const isSubmenuOpen = Boolean(openSubmenus[link.path]);
                   const isParentActive =
                     location.pathname === link.path ||
-                    (link.path === '/laporan' && location.pathname.startsWith('/laporan'));
+                    (link.path === '/laporan' && location.pathname.startsWith('/laporan')) ||
+                    (link.path === '/pre-orders' && location.pathname === '/approval-ro') ||
+                    (link.path === '/bkk' && location.pathname === '/approval-bkk') ||
+                    (link.path === '/invoices' && location.pathname === '/approval-invoice');
+                  const parentBadgeCount = getParentPendingCount(link.path);
 
-                  // 1. Render item with submenu (e.g. Data Master)
+                  // 1. Render item with submenu (e.g. Received Order, BKK, Invoice, Laporan, Data Master)
                   if (hasChildren) {
                     return (
                       <div key={link.path} className="space-y-0.5">
@@ -347,7 +482,7 @@ export default function Sidebar() {
                           onKeyDown={(e) => e.key === 'Enter' && toggleSubmenu(link.path)}
                           className={`sidebar-submenu-trigger flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${
                             sidebarCollapsed
-                              ? 'justify-center w-10 h-10 mx-auto'
+                              ? 'justify-center w-10 h-10 mx-auto relative'
                               : 'justify-between px-3 py-2.5'
                           } ${
                             isParentActive
@@ -358,19 +493,27 @@ export default function Sidebar() {
                                 ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#181B1E]'
                                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                             }`}
-                          title={sidebarCollapsed ? `${navLabel(link.label)} (${link.children.length} sub-item)` : link.description}
+                          title={sidebarCollapsed ? `${navLabel(link.label)} (${link.children.length} ${language === 'en' ? 'sub-items' : 'sub-item'})${parentBadgeCount > 0 ? ` • ${parentBadgeCount} ${language === 'en' ? 'pending' : 'menunggu'}` : ''}` : navDescription(link.path, link.description)}
                         >
-                          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 min-w-0 flex-1'}`}>
+                          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center relative' : 'gap-3 min-w-0 flex-1'}`}>
                             <Icon className={`w-4.5 h-4.5 shrink-0 transition-colors ${
                               isParentActive ? 'text-[#F4511E]' : isDark ? 'text-neutral-400 group-hover:text-white' : 'text-slate-500 group-hover:text-slate-900'
                             }`} />
+                            {sidebarCollapsed && parentBadgeCount > 0 && (
+                              <span className="absolute -top-1.5 -right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-[#111315] animate-pulse" />
+                            )}
                             {!sidebarCollapsed && (
-                              <span className="whitespace-nowrap leading-normal">{navLabel(link.label)}</span>
+                              <span className="whitespace-nowrap leading-normal truncate">{navLabel(link.label)}</span>
                             )}
                           </div>
 
                           {!sidebarCollapsed && (
                             <div className="flex items-center gap-1.5 shrink-0 ml-1">
+                              {parentBadgeCount > 0 && !isSubmenuOpen && (
+                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-black shadow-xs animate-pulse">
+                                  {parentBadgeCount}
+                                </span>
+                              )}
                               <ChevronDown
                                 className={`w-4 h-4 transition-transform duration-200 ${
                                   isSubmenuOpen
@@ -389,9 +532,13 @@ export default function Sidebar() {
                           }`}>
                             {link.children.map((child) => {
                               const ChildIcon = ICON_MAP[child.icon] || Database;
-                              const isChildActive =
-                                location.pathname === child.path ||
-                                (child.tab && isParentActive && currentTab === child.tab);
+                              const childPathname = child.path.split('?')[0];
+                              const defaultTabForParent = link.path === '/master-data' ? 'supplier' : 'list';
+                              const effectiveTab = currentQueryTab || defaultTabForParent;
+                              const isChildActive = child.tab
+                                ? location.pathname === childPathname && effectiveTab === child.tab
+                                : location.pathname === childPathname;
+                              const childBadgeCount = getChildPendingCount(child.path);
 
                               return (
                                 <button
@@ -423,8 +570,14 @@ export default function Sidebar() {
                                     />
                                     <span className="truncate">{navLabel(child.label)}</span>
                                   </div>
-                                  {isChildActive && (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[#F4511E] shrink-0" />
+                                  {childBadgeCount > 0 ? (
+                                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-black shadow-xs shrink-0 ml-1 animate-pulse">
+                                      {childBadgeCount}
+                                    </span>
+                                  ) : (
+                                    isChildActive && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#F4511E] shrink-0" />
+                                    )
                                   )}
                                 </button>
                               );
@@ -440,7 +593,12 @@ export default function Sidebar() {
                   const isAdminApproval = link.path === '/approval-admin';
                   const isBkkApproval = link.path === '/approval-bkk';
                   const isInvoiceApproval = link.path === '/approval-invoice';
-                  const badgeCount = isRoApproval
+                  const isKalender = link.path === '/kalender';
+                  const calendarCount = calendarBadge?.totalActiveDeadlines || 0;
+                  const isCriticalKalender = isKalender && (calendarBadge?.criticalCount || 0) > 0;
+                  const badgeCount = isKalender
+                    ? calendarCount
+                    : isRoApproval
                     ? pendingRoCount
                     : (isAdminApproval ? pendingAdminCount : (isBkkApproval ? pendingBkkCount : (isInvoiceApproval ? pendingInvoiceCount : 0)));
                   const showBadge = badgeCount > 0;
@@ -465,12 +623,16 @@ export default function Sidebar() {
                               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                         }`
                       }
-                      title={sidebarCollapsed ? `${navCategory(cat.category)}: ${navLabel(link.label)}${showBadge ? ` (${badgeCount} pending)` : ''}` : link.description}
+                      title={sidebarCollapsed ? `${navCategory(cat.category)}: ${navLabel(link.label)}${showBadge ? ` (${badgeCount} ${language === 'en' ? 'pending' : 'menunggu'})` : ''}` : navDescription(link.path, link.description)}
                     >
                       <div className="relative shrink-0 flex items-center justify-center">
                         <Icon className="w-4 h-4 shrink-0 transition-colors group-hover:scale-105" />
                         {sidebarCollapsed && showBadge && (
-                          <span className="absolute -top-1.5 -right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-[#111315] animate-pulse" />
+                          <span
+                            className={`absolute -top-1.5 -right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#111315] animate-pulse ${
+                              isCriticalKalender ? 'bg-red-500' : 'bg-amber-500'
+                            }`}
+                          />
                         )}
                       </div>
 
@@ -479,7 +641,11 @@ export default function Sidebar() {
                       )}
 
                       {!sidebarCollapsed && showBadge && (
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-black shadow-xs shrink-0 ml-auto animate-pulse">
+                        <span
+                          className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-xs shrink-0 ml-auto animate-pulse ${
+                            isCriticalKalender ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
+                          }`}
+                        >
                           {badgeCount}
                         </span>
                       )}
@@ -632,31 +798,6 @@ export default function Sidebar() {
                       </div>
                       <div className={`text-[10px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                         {language === 'en' ? 'Full name, DOB, gender, contact' : 'Nama lengkap, tgl lahir, gender, kontak'}
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Ubah Kata Sandi */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDropdownOpen(false);
-                      navigate('/profile?tab=password');
-                      closeMobileSidebar();
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors cursor-pointer text-left ${
-                      isDark
-                        ? 'hover:bg-[#1D2125] text-neutral-200 hover:text-white'
-                        : 'hover:bg-slate-100 text-slate-700 hover:text-slate-900'
-                    }`}
-                  >
-                    <KeyRound className="w-4 h-4 text-amber-500 shrink-0" />
-                    <div>
-                      <div className="font-bold text-[11px]">
-                        {language === 'en' ? 'Change Password & Security' : 'Ubah Sandi & Keamanan'}
-                      </div>
-                      <div className={`text-[10px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                        {language === 'en' ? 'New password & Option B verification' : 'Kata sandi baru & verifikasi Opsi B'}
                       </div>
                     </div>
                   </button>
@@ -858,6 +999,33 @@ export default function Sidebar() {
           )}
         </div>
       </aside>
+
+      {/* Logout Confirmation Modal */}
+      <Modal
+        isOpen={logoutModalOpen}
+        onClose={() => setLogoutModalOpen(false)}
+        title={language === 'en' ? 'Confirm Sign Out' : 'Konfirmasi Keluar Akun'}
+        maxWidth="max-w-md"
+      >
+        <div className="p-4 space-y-4 font-sans text-xs">
+          <div className="p-3 rounded-lg bg-rose-950/20 border border-rose-900/30 text-rose-300 flex items-start gap-2.5">
+            <LogOut className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+            <p className="text-neutral-200 leading-relaxed">
+              {language === 'en'
+                ? 'Are you sure you want to sign out of your current session? Unsaved changes on the active form may be lost.'
+                : 'Apakah Anda yakin ingin keluar dari sesi akun saat ini? Perubahan yang belum disimpan pada formulir aktif mungkin akan hilang.'}
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282C]">
+            <Button size="sm" variant="ghost" onClick={() => setLogoutModalOpen(false)}>
+              {language === 'en' ? 'Cancel' : 'Batal'}
+            </Button>
+            <Button size="sm" variant="danger" icon={LogOut} onClick={handleConfirmLogout}>
+              {language === 'en' ? 'Yes, Sign Out' : 'Ya, Keluar'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

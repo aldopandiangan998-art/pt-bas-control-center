@@ -23,6 +23,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useData } from '../../context/DataContext';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import DateRangeFilter from '../../components/laporan/DateRangeFilter';
 import ReportFilterCard from '../../components/laporan/ReportFilterCard';
 import ReportEmptyState from '../../components/laporan/ReportEmptyState';
@@ -44,7 +45,8 @@ export default function LaporanSupplierPage() {
   const location = useLocation();
   const { addToast } = useToast();
   const { isSuperAdmin } = useAuth();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { suppliers: contextSuppliers, bkkList } = useData();
 
   // Filters state: auto-populates from URL query params or current month on initial open
@@ -89,9 +91,9 @@ export default function LaporanSupplierPage() {
     if (!contextSuppliers || !Array.isArray(contextSuppliers)) return [];
     return contextSuppliers.map((s) => ({
       value: s.id,
-      label: s.name + (s.penerima && s.penerima !== s.name ? ` (a/n ${s.penerima})` : ''),
+      label: s.name + (s.penerima && s.penerima !== s.name ? ` (${tr('a/n', 'c/o')} ${s.penerima})` : ''),
     }));
-  }, [contextSuppliers]);
+  }, [contextSuppliers, language]);
 
   // Set default selected supplier if not set
   useEffect(() => {
@@ -107,15 +109,15 @@ export default function LaporanSupplierPage() {
   // Fetch report from API
   const fetchReport = useCallback(async (supplierId, start, end) => {
     if (!supplierId) {
-      addToast('Silakan pilih supplier terlebih dahulu.', 'warning');
+      addToast(tr('Silakan pilih supplier terlebih dahulu.', 'Please select a supplier first.'), 'warning');
       return;
     }
     if (!start || !end) {
-      addToast('Tanggal mulai dan tanggal akhir wajib diisi.', 'warning');
+      addToast(tr('Tanggal mulai dan tanggal akhir wajib diisi.', 'Start date and end date are required.'), 'warning');
       return;
     }
     if (end < start) {
-      addToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'error');
+      addToast(tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.'), 'error');
       return;
     }
 
@@ -130,7 +132,7 @@ export default function LaporanSupplierPage() {
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.message || `Gagal memuat laporan supplier (${res.status})`);
+        throw new Error(errJson.message || tr(`Gagal memuat laporan supplier (${res.status})`, `Failed to load supplier report (${res.status})`));
       }
 
       const json = await res.json();
@@ -187,17 +189,17 @@ export default function LaporanSupplierPage() {
   const handleApply = () => {
     if (!isFormValid) {
       if (!selectedSupplierId) {
-        addToast('Pilih supplier terlebih dahulu.', 'warning');
+        addToast(tr('Pilih supplier terlebih dahulu.', 'Please select a supplier first.'), 'warning');
       } else if (isInvalidDateRange) {
-        addToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'error');
+        addToast(tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.'), 'error');
       } else {
-        addToast('Lengkapi parameter tanggal mulai dan akhir.', 'warning');
+        addToast(tr('Lengkapi parameter tanggal mulai dan akhir.', 'Please complete start and end date parameters.'), 'warning');
       }
       return;
     }
     fetchReport(selectedSupplierId, startDate, endDate);
     const supObj = (contextSuppliers || []).find((s) => s.id === selectedSupplierId);
-    addToast(`Filter Supplier diterapkan untuk ${supObj?.name || 'Supplier'} (${startDate} s/d ${endDate})`, 'success');
+    addToast(tr(`Filter Supplier diterapkan untuk ${supObj?.name || 'Supplier'} (${startDate} s/d ${endDate})`, `Supplier filter applied for ${supObj?.name || 'Supplier'} (${startDate} to ${endDate})`), 'success');
   };
 
   const handleReset = () => {
@@ -211,7 +213,7 @@ export default function LaporanSupplierPage() {
     if (supplierOptions.length > 0) {
       fetchReport(supplierOptions[0].value, def.startDate, def.endDate);
     }
-    addToast('Filter supplier berhasil direset ke bulan berjalan.', 'info');
+    addToast(tr('Filter supplier berhasil direset ke bulan berjalan.', 'Supplier filter reset to current month.'), 'info');
   };
 
   // Filtered rows for client-side search query
@@ -241,22 +243,36 @@ export default function LaporanSupplierPage() {
 
   const handleExportCsv = () => {
     if (filteredRows.length === 0) {
-      addToast('Tidak ada data untuk diekspor.', 'info');
+      addToast(tr('Tidak ada data untuk diekspor.', 'No data available to export.'), 'info');
       return;
     }
-    const headers = [
-      'No',
-      'Tanggal',
-      'No. Transaksi (BKK)',
-      'Material',
-      'Ritase',
-      'Volume (m3)',
-      'Harga Satuan (Rp)',
-      'Total Pembayaran (Rp)',
-      'Rekening Tujuan',
-      'Status Bayar',
-      'Tanggal Bayar',
-    ];
+    const headers = language === 'en'
+      ? [
+        'No',
+        'Date',
+        'Transaction No. (BKK)',
+        'Material',
+        'Trips',
+        'Volume (m3)',
+        'Unit Price (Rp)',
+        'Total Payment (Rp)',
+        'Destination Account',
+        'Payment Status',
+        'Payment Date',
+      ]
+      : [
+        'No',
+        'Tanggal',
+        'No. Transaksi (BKK)',
+        'Material',
+        'Ritase',
+        'Volume (m3)',
+        'Harga Satuan (Rp)',
+        'Total Pembayaran (Rp)',
+        'Rekening Tujuan',
+        'Status Bayar',
+        'Tanggal Bayar',
+      ];
     const rows = filteredRows.map((r, i) => [
       i + 1,
       r.tanggal,
@@ -267,7 +283,7 @@ export default function LaporanSupplierPage() {
       r.hargaSatuan || 0,
       r.amount || 0,
       `"${r.rekeningTujuan || ''}"`,
-      r.statusBayar || 'Belum Dibayar',
+      r.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (r.statusBayar === 'Belum Dibayar' || r.statusBayar === 'Belum Lunas' || !r.statusBayar ? tr('Belum Dibayar', 'Unpaid') : r.statusBayar),
       r.tanggalBayar || '-',
     ]);
 
@@ -278,7 +294,7 @@ export default function LaporanSupplierPage() {
     link.setAttribute('download', `Laporan_Supplier_${supplierInfo?.name ? supplierInfo.name.replace(/[^a-zA-Z0-9]/g, '_') : 'Supplier'}_${startDate}_sd_${endDate}.csv`);
     document.body.appendChild(link);
     link.click();
-    addToast('File CSV Laporan Supplier berhasil diunduh.', 'success');
+    addToast(tr('File CSV Laporan Supplier berhasil diunduh.', 'Supplier Report CSV file downloaded successfully.'), 'success');
   };
 
   return (
@@ -292,14 +308,14 @@ export default function LaporanSupplierPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Laporan Supplier
+                {tr('Laporan Supplier', 'Supplier Report')}
               </h1>
               <Badge variant="warning" className="text-[10px] font-mono uppercase">
-                Pengadaan & Kas Keluar
+                {tr('Pengadaan & Kas Keluar', 'Procurement & Cash Out')}
               </Badge>
             </div>
             <p className="text-xs text-neutral-400 mt-0.5">
-              Rekapitulasi Pembelian Material Tambang, Ritase Kirim, & Pembayaran Kas Keluar (BKK) Supplier
+              {tr('Rekapitulasi Pembelian Material Tambang, Ritase Kirim, & Pembayaran Kas Keluar (BKK) Supplier', 'Recapitulation of Mining Material Purchases, Delivery Trips, & Supplier Cash Out (BKK) Payments')}
             </p>
           </div>
         </div>
@@ -313,7 +329,7 @@ export default function LaporanSupplierPage() {
             className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Ekspor CSV</span>
+            <span>{tr('Ekspor CSV', 'Export CSV')}</span>
           </Button>
           <Button
             type="button"
@@ -322,34 +338,36 @@ export default function LaporanSupplierPage() {
             className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5 text-neutral-400" />
-            <span>Cetak</span>
+            <span>{tr('Cetak', 'Print')}</span>
           </Button>
         </div>
       </div>
 
+      <Breadcrumbs className="mb-0" />
+
       {/* Filter Panel */}
       <ReportFilterCard
-        title="Parameter Filter Laporan Supplier"
+        title={tr('Parameter Filter Laporan Supplier', 'Supplier Report Filter Parameters')}
         onApply={handleApply}
         onReset={handleReset}
         loading={loading}
         applyDisabled={!isFormValid}
-        applyLabel="Terapkan Filter"
+        applyLabel={tr('Terapkan Filter', 'Apply Filter')}
       >
         <div className="space-y-4">
           {/* Supplier Searchable Select */}
           <div>
             <SelectField
               icon={HardHat}
-              label="Pilih Supplier / Vendor"
+              label={tr('Pilih Supplier / Vendor', 'Select Supplier / Vendor')}
               value={selectedSupplierId}
               onChange={(val) => setSelectedSupplierId(val)}
               options={supplierOptions}
               searchable
-              placeholder="Cari nama supplier / vendor..."
+              placeholder={tr('Cari nama supplier / vendor...', 'Search supplier / vendor name...')}
               required
               disabled={loading}
-              helper="Supplier wajib dipilih untuk menampilkan rincian laporan pengadaan"
+              helper={tr('Supplier wajib dipilih untuk menampilkan rincian laporan pengadaan', 'Supplier must be selected to display procurement report details')}
             />
           </div>
 
@@ -361,7 +379,7 @@ export default function LaporanSupplierPage() {
               onStartDateChange={setStartDate}
               onEndDateChange={setEndDate}
               disabled={loading}
-              error={isInvalidDateRange ? 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.' : ''}
+              error={isInvalidDateRange ? tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.') : ''}
             />
           </div>
         </div>
@@ -369,9 +387,8 @@ export default function LaporanSupplierPage() {
 
       {/* Supplier Profile Info Bar (if supplier selected) */}
       {supplierInfo && (
-        <div className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-          isDark ? 'bg-[#16191D] border-[#22262A]' : 'bg-slate-50 border-slate-200'
-        }`}>
+        <div className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${isDark ? 'bg-[#16191D] border-[#22262A]' : 'bg-slate-50 border-slate-200'
+          }`}>
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-[#FF7043] flex items-center justify-center font-bold">
               <Building2 className="w-4.5 h-4.5" />
@@ -395,15 +412,14 @@ export default function LaporanSupplierPage() {
                 )}
               </div>
               <p className="text-xs text-neutral-400 mt-0.5">
-                Penerima: <strong className="text-neutral-300">{supplierInfo.penerima || '-'}</strong> • Telp: {supplierInfo.telepon || '-'}
+                {tr('Penerima:', 'Recipient:')} <strong className="text-neutral-300">{supplierInfo.penerima || '-'}</strong> • {tr('Telp:', 'Phone:')} {supplierInfo.telepon || '-'}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3 text-xs font-mono">
-            <div className={`px-3 py-1.5 rounded-xl border flex items-center gap-2 ${
-              isDark ? 'bg-[#111315] border-[#24282D]' : 'bg-white border-slate-200'
-            }`}>
+            <div className={`px-3 py-1.5 rounded-xl border flex items-center gap-2 ${isDark ? 'bg-[#111315] border-[#24282D]' : 'bg-white border-slate-200'
+              }`}>
               <CreditCard className="w-3.5 h-3.5 text-neutral-400" />
               <span>{supplierInfo.bank || 'BCA'}: <strong className="text-[#FF7043]">{supplierInfo.noRekening || '-'}</strong></span>
             </div>
@@ -412,20 +428,17 @@ export default function LaporanSupplierPage() {
       )}
 
       {/* Search Bar & Table Card */}
-      <div className={`rounded-2xl border overflow-hidden ${
-        isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
-      }`}>
-        <div className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-          isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+      <div className={`rounded-2xl border overflow-hidden ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
         }`}>
+        <div className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+          }`}>
           <div>
-            <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${
-              isDark ? 'text-neutral-200' : 'text-slate-800'
-            }`}>
-              Daftar Transaksi Pengadaan & Kas Keluar (BKK)
+            <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-neutral-200' : 'text-slate-800'
+              }`}>
+              {tr('Daftar Transaksi Pengadaan & Kas Keluar (BKK)', 'Procurement & Cash Out (BKK) Transactions')}
             </h3>
             <p className="text-[11px] text-neutral-400 mt-0.5">
-              Menampilkan {filteredRows.length} dari {transactions.length} transaksi pengadaan supplier
+              {tr(`Menampilkan ${filteredRows.length} dari ${transactions.length} transaksi pengadaan supplier`, `Showing ${filteredRows.length} of ${transactions.length} supplier procurement transactions`)}
             </p>
           </div>
 
@@ -434,7 +447,7 @@ export default function LaporanSupplierPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
-            placeholder="Cari No. BKK, Material, Rekening..."
+            placeholder={tr('Cari No. BKK, Material, Rekening...', 'Search BKK No., Material, Account...')}
             size="sm"
           />
         </div>
@@ -443,8 +456,8 @@ export default function LaporanSupplierPage() {
         {filteredRows.length === 0 ? (
           <div className="p-6">
             <ReportEmptyState
-              title="Tidak ada data transaksi untuk supplier dan rentang tanggal yang dipilih"
-              message={`Tidak ditemukan catatan transaksi kas keluar (BKK) untuk ${supplierInfo?.name || 'supplier'} pada rentang ${startDate} s/d ${endDate}.`}
+              title={tr('Tidak ada data transaksi untuk supplier dan rentang tanggal yang dipilih', 'No transaction data for the selected supplier and date range')}
+              message={tr(`Tidak ditemukan catatan transaksi kas keluar (BKK) untuk ${supplierInfo?.name || 'supplier'} pada rentang ${startDate} s/d ${endDate}.`, `No cash out (BKK) transaction records found for ${supplierInfo?.name || 'supplier'} in the range ${startDate} to ${endDate}.`)}
               onReset={handleReset}
             />
           </div>
@@ -452,31 +465,28 @@ export default function LaporanSupplierPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${
-                  isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
-                }`}>
+                <tr className={`border-b text-[10px] font-mono uppercase tracking-wider ${isDark ? 'border-[#22262A] bg-[#16191D] text-neutral-400' : 'border-slate-200 bg-slate-50 text-slate-600'
+                  }`}>
                   <th className="py-3 px-3 w-10 text-center">No</th>
-                  <th className="py-3 px-3">Tanggal</th>
-                  <th className="py-3 px-3">No. BKK / Transaksi</th>
+                  <th className="py-3 px-3">{tr('Tanggal', 'Date')}</th>
+                  <th className="py-3 px-3">{tr('No. BKK / Transaksi', 'BKK / Transaction No.')}</th>
                   <th className="py-3 px-3">Material</th>
-                  <th className="py-3 px-3 text-center">Ritase</th>
+                  <th className="py-3 px-3 text-center">{tr('Ritase', 'Trips')}</th>
                   <th className="py-3 px-3 text-right">Volume (m³)</th>
-                  <th className="py-3 px-3 text-right">Harga Satuan (Rp)</th>
-                  <th className="py-3 px-3 text-right">Total Pembayaran (Rp)</th>
-                  <th className="py-3 px-3">Rekening Tujuan / Bank</th>
-                  <th className="py-3 px-3 text-center">Status Bayar</th>
-                  <th className="py-3 px-3">Tanggal Bayar</th>
+                  <th className="py-3 px-3 text-right">{tr('Harga Satuan (Rp)', 'Unit Price (Rp)')}</th>
+                  <th className="py-3 px-3 text-right">{tr('Total Pembayaran (Rp)', 'Total Payment (Rp)')}</th>
+                  <th className="py-3 px-3">{tr('Rekening Tujuan / Bank', 'Destination Account / Bank')}</th>
+                  <th className="py-3 px-3 text-center">{tr('Status Bayar', 'Payment Status')}</th>
+                  <th className="py-3 px-3">{tr('Tanggal Bayar', 'Payment Date')}</th>
                 </tr>
               </thead>
-              <tbody className={`divide-y font-mono ${
-                isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
-              }`}>
+              <tbody className={`divide-y font-mono ${isDark ? 'divide-[#202428] text-neutral-200' : 'divide-slate-100 text-slate-700'
+                }`}>
                 {filteredRows.map((row, idx) => (
                   <tr
                     key={row.id || idx}
-                    className={`transition-colors ${
-                      isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'
-                    }`}
+                    className={`transition-colors ${isDark ? 'hover:bg-[#1A1D21]' : 'hover:bg-slate-50'
+                      }`}
                   >
                     <td className="py-3 px-3 text-center text-neutral-400 text-[11px] font-mono">
                       {idx + 1}
@@ -488,11 +498,11 @@ export default function LaporanSupplierPage() {
                       {row.kodeTransaksi || row.id}
                     </td>
                     <td className="py-3 px-3 font-sans max-w-[180px] truncate" title={row.material}>
-                      {row.material || 'Material Tambang'}
+                      {row.material || tr('Material Tambang', 'Mining Material')}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       <span className="px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 font-bold text-[10px]">
-                        {row.ritaseCount || 1} Rit
+                        {row.ritaseCount || 1} {tr('Rit', 'Trips')}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-right font-semibold whitespace-nowrap">
@@ -508,12 +518,11 @@ export default function LaporanSupplierPage() {
                       {row.rekeningTujuan || supplierInfo?.noRekening || '-'}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                        row.statusBayar === 'Lunas'
-                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                          : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                      }`}>
-                        {row.statusBayar || 'Belum Dibayar'}
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${row.statusBayar === 'Lunas'
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        }`}>
+                        {row.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (row.statusBayar === 'Belum Dibayar' || row.statusBayar === 'Belum Lunas' || !row.statusBayar ? tr('Belum Dibayar', 'Unpaid') : row.statusBayar)}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-[11px] text-neutral-400 whitespace-nowrap">
@@ -524,14 +533,13 @@ export default function LaporanSupplierPage() {
               </tbody>
               {/* Summary Total Footer Row */}
               <tfoot>
-                <tr className={`border-t-2 font-mono font-bold ${
-                  isDark ? 'border-[#2E3339] bg-[#181B1E] text-white' : 'border-slate-300 bg-slate-100 text-slate-900'
-                }`}>
+                <tr className={`border-t-2 font-mono font-bold ${isDark ? 'border-[#2E3339] bg-[#181B1E] text-white' : 'border-slate-300 bg-slate-100 text-slate-900'
+                  }`}>
                   <td colSpan={4} className="py-3 px-3 text-right uppercase tracking-wider text-[11px]">
-                    Total ({filteredRows.length} Transaksi):
+                    {tr(`Total (${filteredRows.length} Transaksi):`, `Total (${filteredRows.length} Transactions):`)}
                   </td>
                   <td className="py-3 px-3 text-center text-xs">
-                    {totalRitase} Rit
+                    {totalRitase} {tr('Rit', 'Trips')}
                   </td>
                   <td className="py-3 px-3 text-right text-xs">
                     {formatVolume(totalVolume)}
@@ -541,7 +549,7 @@ export default function LaporanSupplierPage() {
                     {formatCurrency(totalAmount)}
                   </td>
                   <td colSpan={3} className="py-3 px-3 text-right text-[10px] text-neutral-400 font-sans">
-                    Lunas: <span className="text-emerald-400 font-bold">{formatCurrency(totalLunas)}</span> | Belum: <span className="text-amber-400 font-bold">{formatCurrency(sisaBelumDibayar)}</span>
+                    {tr('Lunas:', 'Paid:')} <span className="text-emerald-400 font-bold">{formatCurrency(totalLunas)}</span> | {tr('Belum:', 'Unpaid:')} <span className="text-amber-400 font-bold">{formatCurrency(sisaBelumDibayar)}</span>
                   </td>
                 </tr>
               </tfoot>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, Minus } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 
 /**
  * IndeterminateCheckbox
@@ -16,6 +17,7 @@ export default function IndeterminateCheckbox({
   disabled = false,
   ariaLabel,
 }) {
+  const { language } = useApp();
   const isChecked = Boolean(checked);
   const isIndeterminate = !isChecked && Boolean(indeterminate);
 
@@ -48,7 +50,7 @@ export default function IndeterminateCheckbox({
       type="button"
       role="checkbox"
       aria-checked={isIndeterminate ? 'mixed' : isChecked}
-      aria-label={ariaLabel || title || 'Pilih item'}
+      aria-label={ariaLabel || title || (language === 'en' ? 'Select item' : 'Pilih item')}
       disabled={disabled}
       onClick={handleClick}
       title={title}

@@ -5,8 +5,9 @@ import { useApp } from '../../context/AppContext';
  * FormAppBar – sticky top bar for the form with back button and title.
  * Triggers the same cancel action as the existing "Batal" button.
  */
-export default function FormAppBar({ title = 'Buat Received Order (RO)', onBack }) {
-  const { isDark } = useApp();
+export default function FormAppBar({ title, onBack }) {
+  const { isDark, language } = useApp();
+  const resolvedTitle = title ?? (language === 'en' ? 'Create Receiver Order' : 'Buat Pesanan Masuk');
 
   return (
     <div
@@ -24,7 +25,7 @@ export default function FormAppBar({ title = 'Buat Received Order (RO)', onBack 
             ? 'text-neutral-300 hover:bg-[#1C2029] hover:text-white'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }`}
-        aria-label="Kembali"
+        aria-label={language === 'en' ? 'Back' : 'Kembali'}
       >
         <ArrowLeft className="w-5 h-5" />
       </button>
@@ -33,7 +34,7 @@ export default function FormAppBar({ title = 'Buat Received Order (RO)', onBack 
           isDark ? 'text-white' : 'text-slate-900'
         }`}
       >
-        {title}
+        {resolvedTitle}
       </h2>
     </div>
   );

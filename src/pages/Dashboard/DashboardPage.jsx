@@ -49,8 +49,9 @@ import {
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { preOrders, suratJalanList, bkkList } = useData();
-  const { currentUser, isSuperAdmin } = useAuth();
+  const { isSuperAdmin } = useAuth();
 
   // State dialog modal Jenis Laporan Pajak (PPN & PPh 23)
   const [taxModalOpen, setTaxModalOpen] = useState(false);
@@ -127,63 +128,52 @@ export default function DashboardPage() {
   // 2. Donut Breakdown Categories matching PT BAS Logistics & Mining Domain
   const materialAndCustomerTypes = isExecView
     ? [
-      { label: 'PT Chiyoda International (Smelter Freeport)', percent: '26.7%', count: '8 faktur', color: '#F4511E' },
-      { label: 'PT Waskita Beton Precast (Tol KLBM)', percent: '16.7%', count: '5 faktur', color: '#FB8C00' },
-      { label: 'PT Semen Indonesia Logistik (Tuban Hub)', percent: '16.7%', count: '5 faktur', color: '#F59E0B' },
-      { label: 'PT Varia Usaha Fabrikasi Gresik', percent: '10%', count: '3 faktur', color: '#FCD34D' },
-      { label: 'Rekanan Kontraktor Tambang Lainnya', percent: '30%', count: '9 faktur', color: '#374151' },
+      { label: 'PT Chiyoda International (Smelter Freeport)', percent: '26.7%', count: tr('8 faktur', '8 invoices'), color: '#F4511E' },
+      { label: tr('PT Waskita Beton Precast (Tol KLBM)', 'PT Waskita Beton Precast (KLBM Toll)'), percent: '16.7%', count: tr('5 faktur', '5 invoices'), color: '#FB8C00' },
+      { label: 'PT Semen Indonesia Logistik (Tuban Hub)', percent: '16.7%', count: tr('5 faktur', '5 invoices'), color: '#F59E0B' },
+      { label: 'PT Varia Usaha Fabrikasi Gresik', percent: '10%', count: tr('3 faktur', '3 invoices'), color: '#FCD34D' },
+      { label: tr('Rekanan Kontraktor Tambang Lainnya', 'Other Mining Contractor Partners'), percent: '30%', count: tr('9 faktur', '9 invoices'), color: '#374151' },
     ]
     : [
-      { label: 'Batu Split 1-2 (Cor & Konstruksi Beton)', percent: '26.7%', count: '8 rit', color: '#F4511E' },
-      { label: 'Abu Batu Super (Batching Plant & Aspal)', percent: '16.7%', count: '5 rit', color: '#FB8C00' },
-      { label: 'Sirtu Urugan Pilihan (Proyek Smelter)', percent: '16.7%', count: '5 rit', color: '#F59E0B' },
-      { label: 'Base Course A / Makadam Lapis Pondasi', percent: '10%', count: '3 rit', color: '#FCD34D' },
-      { label: 'Batu Belah Pondasi & Urugan Biasa', percent: '30%', count: '9 rit', color: '#374151' },
+      { label: tr('Batu Split 1-2 (Cor & Konstruksi Beton)', 'Split Stone 1-2 (Concrete & Construction)'), percent: '26.7%', count: tr('8 rit', '8 trips'), color: '#F4511E' },
+      { label: tr('Abu Batu Super (Batching Plant & Aspal)', 'Super Stone Dust (Batching Plant & Asphalt)'), percent: '16.7%', count: tr('5 rit', '5 trips'), color: '#FB8C00' },
+      { label: tr('Sirtu Urugan Pilihan (Proyek Smelter)', 'Selected Gravel Fill (Smelter Project)'), percent: '16.7%', count: tr('5 rit', '5 trips'), color: '#F59E0B' },
+      { label: tr('Base Course A / Makadam Lapis Pondasi', 'Base Course A / Macadam Subbase'), percent: '10%', count: tr('3 rit', '3 trips'), color: '#FCD34D' },
+      { label: tr('Batu Belah Pondasi & Urugan Biasa', 'Foundation Rubble & Regular Fill'), percent: '30%', count: tr('9 rit', '9 trips'), color: '#374151' },
     ];
 
   // 3. Compliance and Efficiency stats
   const complianceScore = isExecView ? '86.4%' : '46.7%';
   const complianceArcOffset = isExecView ? 162.8 : 88.0; // strokeDasharray for semi-circle
   const complianceText = isExecView
-    ? 'Sebanyak 26 dari 30 transaksi BKK kas keluar sopir & PO telah disetujui direksi secara tertib keuangan.'
-    : 'Sebanyak 14 dari 30 ritase armada dump truck telah tervalidasi timbangan Gresik & terbit BKK sesuai SOP.';
-  const statUserCount = isExecView ? '84 Transaksi' : '60 Armada';
-  const statActiveUnits = isExecView ? '31 Rekanan' : '23 Rute';
+    ? tr(
+        'Sebanyak 26 dari 30 transaksi BKK kas keluar sopir & PO telah disetujui direksi secara tertib keuangan.',
+        '26 out of 30 driver BKK cash-out & PO transactions have been approved by directors in financial compliance.'
+      )
+    : tr(
+        'Sebanyak 14 dari 30 ritase armada dump truck telah tervalidasi timbangan Gresik & terbit BKK sesuai SOP.',
+        '14 out of 30 dump truck trips have been validated by Gresik weighbridge & issued BKK per SOP.'
+      );
+  const statUserCount = isExecView ? tr('84 Transaksi', '84 Transactions') : tr('60 Armada', '60 Fleets');
+  const statActiveUnits = isExecView ? tr('31 Rekanan', '31 Partners') : tr('23 Rute', '23 Routes');
 
   // 4. Most active units (Top 4) with PT BAS Projects & Contractors
   const activeUnits = isExecView
     ? [
-      { name: 'PT Chiyoda International (Smelter Freeport)', count: 'Rp 42.5 Jt', percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
-      { name: 'PT Waskita Beton Precast (Tol KLBM)', count: 'Rp 38.0 Jt', percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
-      { name: 'PT Semen Indonesia (Tuban Hub)', count: 'Rp 24.5 Jt', percent: '10%', barWidth: '10%', color: 'bg-[#FB8C00]' },
-      { name: 'PT Maspion Industrial Estate Manyar', count: 'Rp 8.2 Jt', percent: '3.3%', barWidth: '3.3%', color: 'bg-[#F59E0B]' },
+      { name: 'PT Chiyoda International (Smelter Freeport)', count: tr('Rp 42.5 Jt', 'IDR 42.5M'), percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
+      { name: tr('PT Waskita Beton Precast (Tol KLBM)', 'PT Waskita Beton Precast (KLBM Toll)'), count: tr('Rp 38.0 Jt', 'IDR 38.0M'), percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
+      { name: 'PT Semen Indonesia (Tuban Hub)', count: tr('Rp 24.5 Jt', 'IDR 24.5M'), percent: '10%', barWidth: '10%', color: 'bg-[#FB8C00]' },
+      { name: 'PT Maspion Industrial Estate Manyar', count: tr('Rp 8.2 Jt', 'IDR 8.2M'), percent: '3.3%', barWidth: '3.3%', color: 'bg-[#F59E0B]' },
     ]
     : [
-      { name: 'Proyek Smelter Freeport Manyar (Split 1-2)', count: '5 rit', percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
-      { name: 'Proyek Tol KLBM Ruas Bunder (Sirtu Urug)', count: '5 rit', percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
-      { name: 'Batching Plant Semen Indonesia Tuban (Abu Batu)', count: '3 rit', percent: '10%', barWidth: '10%', color: 'bg-[#FB8C00]' },
-      { name: 'Dermaga Pelabuhan Maspion Manyar (Base Course)', count: '1 rit', percent: '3.3%', barWidth: '3.3%', color: 'bg-[#F59E0B]' },
+      { name: tr('Proyek Smelter Freeport Manyar (Split 1-2)', 'Freeport Manyar Smelter Project (Split 1-2)'), count: tr('5 rit', '5 trips'), percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
+      { name: tr('Proyek Tol KLBM Ruas Bunder (Sirtu Urug)', 'KLBM Toll Bunder Section Project (Gravel Fill)'), count: tr('5 rit', '5 trips'), percent: '16.7%', barWidth: '16.7%', color: 'bg-[#F4511E]' },
+      { name: tr('Batching Plant Semen Indonesia Tuban (Abu Batu)', 'Semen Indonesia Tuban Batching Plant (Stone Dust)'), count: tr('3 rit', '3 trips'), percent: '10%', barWidth: '10%', color: 'bg-[#FB8C00]' },
+      { name: tr('Dermaga Pelabuhan Maspion Manyar (Base Course)', 'Maspion Port Jetty Manyar (Base Course)'), count: tr('1 rit', '1 trip'), percent: '3.3%', barWidth: '3.3%', color: 'bg-[#F59E0B]' },
     ];
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Top Console Strip: Role Identification & Perspective Switcher */}
-      <div className="bg-[#14171A] border border-[#22262A] rounded-xl p-3 sm:p-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-sm">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
-          <span className="text-xs font-mono font-bold text-white uppercase tracking-wider">
-            {language === 'en' ? 'PT BAS Operations Control Center • Gresik Hub' : 'Pusat Kendali Operasi PT BAS • Gresik Hub'}
-          </span>
-          <span className="text-neutral-600 hidden sm:inline">•</span>
-          <span className="text-xs text-neutral-300">
-            {language === 'en' ? 'Session:' : 'Sesi:'} <strong className="text-white font-medium">{currentUser?.name || (language === 'en' ? 'Administrator' : 'Administrator')}</strong>{' '}
-            <span className="text-[#FF7043] font-mono text-[11px] font-semibold">
-              ({currentUser?.role === 'superadmin' ? 'Super Admin' : (language === 'en' ? 'Operational Admin' : 'Admin Operasional')})
-            </span>
-          </span>
-        </div>
-      </div>
-
       {/* 4 SIGNATURE DASHBOARD WIDGETS WITH PT BAS OPERATIONAL CONTEXT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* ==================================================================== */}
@@ -233,11 +223,11 @@ export default function DashboardPage() {
 
               {/* Horizontal Gridlines and Y-axis scale */}
               {[
-                { y: 20, label: isExecView ? '50Jt' : '5 rit' },
-                { y: 52, label: isExecView ? '40Jt' : '4 rit' },
-                { y: 84, label: isExecView ? '30Jt' : '3 rit' },
-                { y: 116, label: isExecView ? '20Jt' : '2 rit' },
-                { y: 148, label: isExecView ? '10Jt' : '1 rit' },
+                { y: 20, label: isExecView ? tr('50Jt', '50M') : tr('5 rit', '5 trips') },
+                { y: 52, label: isExecView ? tr('40Jt', '40M') : tr('4 rit', '4 trips') },
+                { y: 84, label: isExecView ? tr('30Jt', '30M') : tr('3 rit', '3 trips') },
+                { y: 116, label: isExecView ? tr('20Jt', '20M') : tr('2 rit', '2 trips') },
+                { y: 148, label: isExecView ? tr('10Jt', '10M') : tr('1 rit', '1 trip') },
                 { y: 180, label: isExecView ? '0' : '0' },
               ].map((grid, idx) => (
                 <g key={idx}>

@@ -34,6 +34,7 @@ import { formatCurrency, formatVolume } from '../../utils/formatters';
 import { Button, Badge, Card, Input, Select, Modal, SearchBar, Checkbox } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { useData } from '../../context/DataContext';
+import { useApp } from '../../context/AppContext';
 
 function getJournalPendingSjs(rek, suratJalanList = []) {
   if (!rek || rek.statusLock === 'LOCKED') return [];
@@ -49,6 +50,14 @@ function getJournalPendingSjs(rek, suratJalanList = []) {
 export default function RekapanPage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
+  const getDeliveryStatusLabel = (status) => {
+    if (status === 'Selesai Kirim') return tr('Selesai Kirim', 'Completed');
+    if (status === 'Dalam Pengiriman') return tr('Dalam Pengiriman', 'In Transit');
+    if (status === 'Siap Kirim') return tr('Siap Kirim', 'Ready to Ship');
+    return status || tr('Siap Kirim', 'Ready to Ship');
+  };
   const { rekapanList, preOrders, suratJalanList, customers, generateNomorRO, materials, lockJurnal, unlockJurnal, fetchJurnalAuditLogs, updateSuratJalanNota } = useData();
 
   // Active view tab: 'ledger' (Buku Besar Jurnal GI) | 'orders' (Detail Received Order & Realisasi SJ)
@@ -108,6 +117,7 @@ export default function RekapanPage() {
 
   // Jurnal Lock & Audit Trail States
   const [lockingId, setLockingId] = useState(null);
+  const [lockModalJurnal, setLockModalJurnal] = useState(null);
   const [unlockModalJurnal, setUnlockModalJurnal] = useState(null);
   const [unlockReason, setUnlockReason] = useState('');
   const [unlockingId, setUnlockingId] = useState(null);
@@ -116,13 +126,16 @@ export default function RekapanPage() {
   const [loadingAudit, setLoadingAudit] = useState(false);
   const [selectedJurnalForAudit, setSelectedJurnalForAudit] = useState(null);
 
-  const handleLockJurnal = async (jurnalId) => {
-    if (!window.confirm('Kunci Jurnal ini?\n\nSemua Surat Jalan (GI) pada tanggal input jurnal ini akan disegel/dikunci. Setelah LOCKED, GI baru pada tanggal yang sama ditolak kecuali GI terjadwal masa depan (Bagian D).')) {
-      return;
-    }
-    setLockingId(jurnalId);
+  const handleOpenLockModal = (rek) => {
+    setLockModalJurnal(rek);
+  };
+
+  const handleConfirmLockJurnal = async () => {
+    if (!lockModalJurnal || lockingId) return;
+    setLockingId(lockModalJurnal.id);
     try {
-      await lockJurnal(jurnalId);
+      await lockJurnal(lockModalJurnal.id);
+      setLockModalJurnal(null);
     } catch (err) {
       // Error toast is already handled by DataContext.lockJurnal
     } finally {
@@ -140,7 +153,7 @@ export default function RekapanPage() {
     if (!unlockModalJurnal || unlockingId) return;
     const cleanReason = unlockReason.trim();
     if (!cleanReason) {
-      addToast('Alasan buka kunci (Unlock) Jurnal wajib diisi.', 'error');
+      addToast(tr('Alasan buka kunci Jurnal wajib diisi.', 'Reason for unlocking the Journal is required.'), 'error');
       return;
     }
     setUnlockingId(unlockModalJurnal.id);
@@ -583,7 +596,7 @@ export default function RekapanPage() {
 
   const handleAkhirChange = (val) => {
     if (startDate && val && val < startDate) {
-      addToast('Tanggal akhir tidak boleh sebelum tanggal mulai', 'warning');
+      addToast(tr('Tanggal akhir tidak boleh sebelum tanggal mulai', 'End date cannot be earlier than start date'), 'warning');
       return;
     }
     setEndDate(val);
@@ -607,7 +620,7 @@ export default function RekapanPage() {
     setTaxFilter('all');
     setStartDate('');
     setEndDate('');
-    addToast('Semua filter rekapan berhasil di-reset', 'info');
+    addToast(tr('Semua filter rekapan berhasil di-reset', 'All recap filters have been reset'), 'info');
   };
 
   const currentCount = activeTab === 'orders' ? filteredReceivedOrders.length : filteredData.length;
@@ -623,15 +636,18 @@ export default function RekapanPage() {
             variant="ghost"
             icon={ArrowLeft}
             onClick={() => navigate('/')}
-            title="Kembali ke Dashboard"
+            title={tr('Kembali ke Dasbor', 'Back to Dashboard')}
           />
           <div>
             <h1 className="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-2">
-              <span>Jurnal GI &amp; Realisasi Pengiriman</span>
-              <Badge size="xs" variant="primary">Dispatch Ledger</Badge>
+              <span>{tr('Rekapan Jurnal & Realisasi Pengiriman', 'Good Issue Journal & Delivery Realization')}</span>
+              <Badge size="xs" variant="primary">{tr('Buku Pengiriman', 'Dispatch Ledger')}</Badge>
             </h1>
             <p className="text-xs text-neutral-400">
-              Monitoring Received Order (RO), realisasi volume pengiriman Good Issue (GI), dan buku besar rekapan tagihan
+              {tr(
+                'Pemantauan Pesanan Masuk, realisasi volume pengiriman Surat Jalan, dan buku besar rekapan tagihan',
+                'Monitoring Receiver Orders, Good Issue delivery volume realization, and billing recap ledger'
+              )}
             </p>
           </div>
         </div>
@@ -649,7 +665,7 @@ export default function RekapanPage() {
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Buku Besar Jurnal GI ({filteredData.length})</span>
+              <span>{tr('Buku Besar Rekapan Jurnal', 'Good Issue Journal Ledger')} ({filteredData.length})</span>
             </button>
             <button
               type="button"
@@ -661,7 +677,7 @@ export default function RekapanPage() {
               }`}
             >
               <Truck className="w-3.5 h-3.5" />
-              <span>Detail Received Order ({receivedOrders.length})</span>
+              <span>{tr('Detail Pesanan Masuk', 'Receiver Order Details')} ({receivedOrders.length})</span>
             </button>
           </div>
 
@@ -670,9 +686,9 @@ export default function RekapanPage() {
             variant="outline"
             icon={Printer}
             onClick={() => window.print()}
-            title="Cetak Laporan"
+            title={tr('Cetak Laporan', 'Print Report')}
           >
-            Cetak
+            {tr('Cetak', 'Print')}
           </Button>
         </div>
       </div>
@@ -691,13 +707,16 @@ export default function RekapanPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setSearchQuery('');
               }}
-              placeholder="Cari nomor RO, PO, customer, material, no. surat jalan, nopol armada, status..."
+              placeholder={tr(
+                'Cari nomor pesanan, PO, pelanggan, material, no. surat jalan, nopol armada, status...',
+                'Search order number, PO, customer, material, good issue no., fleet plate no., status...'
+              )}
               className="w-full bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-mono"
             />
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery.trim() && (
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#F4511E]/10 text-[#F4511E] border border-[#F4511E]/30 hidden sm:inline">
-                  {currentCount} ditemukan
+                  {currentCount} {tr('ditemukan', 'found')}
                 </span>
               )}
               {searchQuery && (
@@ -705,7 +724,7 @@ export default function RekapanPage() {
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="text-neutral-400 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Hapus pencarian (Esc)"
+                  title={tr('Hapus pencarian (Esc)', 'Clear search (Esc)')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -716,36 +735,36 @@ export default function RekapanPage() {
           {/* Quick Dropdowns & Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Customer Filter */}
-            <div className="relative">
-              <select
-                value={customerFilter}
-                onChange={(e) => setCustomerFilter(e.target.value)}
-                className="bg-[#1C1F24] border border-[#2B3037] rounded-xl pl-3 pr-7 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-[#F4511E] appearance-none cursor-pointer hover:border-neutral-500 transition-colors"
-              >
-                <option value="ALL">Semua Pelanggan</option>
-                {(customers || []).map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name} {c.alias ? `(${c.alias})` : ''}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <Select
+              value={customerFilter}
+              onChange={(e) => setCustomerFilter(e.target.value)}
+              size="sm"
+              containerClassName="min-w-[175px]"
+              searchPlaceholder={tr('Cari pelanggan...', 'Search customer...')}
+              className="rounded-xl font-mono"
+            >
+              <option value="ALL">{tr('Semua Pelanggan', 'All Customers')}</option>
+              {(customers || []).map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name} {c.alias ? `(${c.alias})` : ''}
+                </option>
+              ))}
+            </Select>
 
             {/* Material Filter */}
-            <div className="relative">
-              <select
-                value={materialFilter}
-                onChange={(e) => setMaterialFilter(e.target.value)}
-                className="bg-[#1C1F24] border border-[#2B3037] rounded-xl pl-3 pr-7 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-[#F4511E] appearance-none cursor-pointer hover:border-neutral-500 transition-colors"
-              >
-                <option value="ALL">Semua Material</option>
-                {availableMaterialOptions.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <Select
+              value={materialFilter}
+              onChange={(e) => setMaterialFilter(e.target.value)}
+              size="sm"
+              containerClassName="min-w-[165px]"
+              searchPlaceholder={tr('Cari material...', 'Search material...')}
+              className="rounded-xl font-mono"
+            >
+              <option value="ALL">{tr('Semua Material', 'All Materials')}</option>
+              {availableMaterialOptions.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </Select>
 
             {/* Filter Lanjutan Toggle (Status, PPN, Tanggal) */}
             <button
@@ -756,10 +775,10 @@ export default function RekapanPage() {
                   ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
                   : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
               }`}
-              title="Filter Status, PPN & Tanggal"
+              title={tr('Filter Status, PPN & Tanggal', 'Filter Status, VAT & Date')}
             >
               <Filter className="w-3.5 h-3.5" />
-              <span>Filter Detail</span>
+              <span>{tr('Filter Detail', 'Detail Filters')}</span>
               {filterPanelOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
 
@@ -767,10 +786,10 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => {
-                addToast('Data rekapan diperbarui', 'info');
+                addToast(tr('Data rekapan diperbarui', 'Recap data refreshed'), 'info');
               }}
               className="p-2 rounded-xl border border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24] transition-colors cursor-pointer"
-              title="Perbarui Data"
+              title={tr('Perbarui Data', 'Refresh Data')}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -784,15 +803,15 @@ export default function RekapanPage() {
             <div>
               <div className="text-[11px] text-neutral-400 mb-1.5 flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#F4511E]" />
-                <span>Status Pengiriman:</span>
+                <span>{tr('Status Pengiriman:', 'Delivery Status:')}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  { id: 'ALL', label: 'Semua Status' },
-                  { id: 'SIAP_KIRIM', label: 'Siap Kirim (0%)' },
-                  { id: 'DALAM_PENGIRIMAN', label: 'Dalam Pengiriman (1-99%)' },
-                  { id: 'SELESAI', label: 'Selesai Kirim (100%)' },
-                  { id: 'OVER', label: 'Over-Delivery' },
+                  { id: 'ALL', label: tr('Semua Status', 'All Statuses') },
+                  { id: 'SIAP_KIRIM', label: tr('Siap Kirim (0%)', 'Ready to Ship (0%)') },
+                  { id: 'DALAM_PENGIRIMAN', label: tr('Dalam Pengiriman (1-99%)', 'In Transit (1-99%)') },
+                  { id: 'SELESAI', label: tr('Selesai Kirim (100%)', 'Completed (100%)') },
+                  { id: 'OVER', label: tr('Over-Delivery', 'Over-Delivery') },
                 ].map((s) => (
                   <button
                     key={s.id}
@@ -815,13 +834,13 @@ export default function RekapanPage() {
               {/* PPN Segment */}
               <div>
                 <label className="block text-[11px] text-neutral-400 mb-1">
-                  Kategori Perpajakan
+                  {tr('Kategori Perpajakan', 'Tax Category')}
                 </label>
                 <div className="grid grid-cols-3 gap-1 bg-[#181B1E] p-1 rounded-lg border border-[#262B33]">
                   {[
-                    { id: 'all', label: 'Semua' },
-                    { id: 'non-ppn', label: 'Non-PPN' },
-                    { id: 'ppn', label: 'PPN 11%' },
+                    { id: 'all', label: tr('Semua', 'All') },
+                    { id: 'non-ppn', label: tr('Non-PPN', 'Non-VAT') },
+                    { id: 'ppn', label: tr('PPN 11%', 'VAT 11%') },
                   ].map((t) => (
                     <button
                       key={t.id}
@@ -842,7 +861,7 @@ export default function RekapanPage() {
               {/* Tanggal Mulai */}
               <div>
                 <label className="block text-[11px] text-neutral-400 mb-1">
-                  Tanggal Mulai Kirim
+                  {tr('Tanggal Mulai Kirim', 'Delivery Start Date')}
                 </label>
                 <input
                   type="date"
@@ -855,7 +874,7 @@ export default function RekapanPage() {
               {/* Tanggal Akhir */}
               <div>
                 <label className="block text-[11px] text-neutral-400 mb-1">
-                  Tanggal Akhir Kirim
+                  {tr('Tanggal Akhir Kirim', 'Delivery End Date')}
                 </label>
                 <input
                   type="date"
@@ -872,15 +891,15 @@ export default function RekapanPage() {
         {/* Active Filter Chips */}
         {hasActiveFilters && (
           <div className="flex items-center gap-2 flex-wrap text-xs pt-1 border-t border-[#1F2329]">
-            <span className="text-[11px] text-neutral-500 font-mono">Filter aktif:</span>
+            <span className="text-[11px] text-neutral-500 font-mono">{tr('Filter aktif:', 'Active filters:')}</span>
             {searchQuery.trim() && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#F4511E]/10 border border-[#F4511E]/30 text-[#F4511E] text-[11px] font-mono">
-                <span>Pencarian: &ldquo;{searchQuery}&rdquo;</span>
+                <span>{tr('Pencarian:', 'Search:')} &ldquo;{searchQuery}&rdquo;</span>
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="hover:text-white transition-colors cursor-pointer"
-                  title="Hapus filter pencarian"
+                  title={tr('Hapus filter pencarian', 'Clear search filter')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -890,9 +909,9 @@ export default function RekapanPage() {
               <span
                 className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg border border-[#F4511E]/30 bg-[#F4511E]/10 text-[#F4511E] cursor-pointer"
                 onClick={() => setCustomerFilter('ALL')}
-                title="Hapus filter pelanggan"
+                title={tr('Hapus filter pelanggan', 'Clear customer filter')}
               >
-                <span>Pelanggan: {customerFilter}</span>
+                <span>{tr('Pelanggan:', 'Customer:')} {customerFilter}</span>
                 <X className="w-3 h-3" />
               </span>
             )}
@@ -900,9 +919,9 @@ export default function RekapanPage() {
               <span
                 className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg border border-neutral-700 bg-neutral-800 text-neutral-300 cursor-pointer"
                 onClick={() => setMaterialFilter('ALL')}
-                title="Hapus filter material"
+                title={tr('Hapus filter material', 'Clear material filter')}
               >
-                <span>Material: {materialFilter}</span>
+                <span>{tr('Material:', 'Material:')} {materialFilter}</span>
                 <X className="w-3 h-3" />
               </span>
             )}
@@ -910,9 +929,9 @@ export default function RekapanPage() {
               <span
                 className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg border border-neutral-700 bg-neutral-800 text-neutral-300 cursor-pointer"
                 onClick={() => setStatusFilter('ALL')}
-                title="Hapus filter status"
+                title={tr('Hapus filter status', 'Clear status filter')}
               >
-                <span>Status: {statusFilter.replace('_', ' ')}</span>
+                <span>{tr('Status:', 'Status:')} {statusFilter.replace('_', ' ')}</span>
                 <X className="w-3 h-3" />
               </span>
             )}
@@ -920,9 +939,9 @@ export default function RekapanPage() {
               <span
                 className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg border border-neutral-700 bg-neutral-800 text-neutral-300 cursor-pointer"
                 onClick={() => setTaxFilter('all')}
-                title="Hapus filter pajak"
+                title={tr('Hapus filter pajak', 'Clear tax filter')}
               >
-                <span>Pajak: {taxFilter === 'ppn' ? 'PPN 11%' : 'Non-PPN'}</span>
+                <span>{tr('Pajak:', 'Tax:')} {taxFilter === 'ppn' ? tr('PPN 11%', 'VAT 11%') : tr('Non-PPN', 'Non-VAT')}</span>
                 <X className="w-3 h-3" />
               </span>
             )}
@@ -930,9 +949,9 @@ export default function RekapanPage() {
               <span
                 className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg border border-neutral-700 bg-neutral-800 text-neutral-300 cursor-pointer"
                 onClick={() => { setStartDate(''); setEndDate(''); }}
-                title="Hapus filter tanggal"
+                title={tr('Hapus filter tanggal', 'Clear date filter')}
               >
-                <span>Tanggal: {startDate || '...'} s/d {endDate || '...'}</span>
+                <span>{tr('Tanggal:', 'Date:')} {startDate || '...'} {tr('s/d', 'to')} {endDate || '...'}</span>
                 <X className="w-3 h-3" />
               </span>
             )}
@@ -941,7 +960,7 @@ export default function RekapanPage() {
               onClick={handleResetFilters}
               className="text-[10px] text-neutral-500 hover:text-neutral-300 underline font-mono ml-auto cursor-pointer"
             >
-              Reset semua
+              {tr('Reset semua', 'Reset all')}
             </button>
           </div>
         )}
@@ -956,53 +975,53 @@ export default function RekapanPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Received Order Aktif</span>
+                <span>{tr('Pesanan Masuk Aktif', 'Active Receiver Orders')}</span>
                 <PackageCheck className="w-3.5 h-3.5 text-[#F4511E]" />
               </div>
               <div className="text-base sm:text-lg font-bold text-white font-mono mt-0.5">
-                {roStats.totalRo} <span className="text-xs font-normal text-neutral-400">Order</span>
+                {roStats.totalRo} <span className="text-xs font-normal text-neutral-400">{tr('Pesanan', 'Orders')}</span>
               </div>
               <div className="text-[11px] text-neutral-500 mt-1">
-                {roStats.totalBerjalan} Pengiriman &bull; {roStats.totalSelesai} Selesai
+                {roStats.totalBerjalan} {tr('Pengiriman', 'In Transit')} &bull; {roStats.totalSelesai} {tr('Selesai', 'Completed')}
               </div>
             </div>
 
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Surat Jalan Diterbitkan</span>
+                <span>{tr('Surat Jalan Diterbitkan', 'Good Issues Issued')}</span>
                 <FileText className="w-3.5 h-3.5 text-blue-400" />
               </div>
               <div className="text-base sm:text-lg font-bold text-white font-mono mt-0.5">
-                {roStats.totalIssuedSj} <span className="text-xs font-normal text-neutral-400">Dokumen</span>
+                {roStats.totalIssuedSj} <span className="text-xs font-normal text-neutral-400">{tr('Dokumen', 'Documents')}</span>
               </div>
               <div className="text-[11px] text-neutral-500 mt-1">
-                Total Good Issue (GI) terbit
+                {tr('Total Surat Jalan terbit', 'Total Good Issues issued')}
               </div>
             </div>
 
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Total Kubikasi Terkirim</span>
+                <span>{tr('Total Kubikasi Terkirim', 'Total Volume Delivered')}</span>
                 <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
               </div>
               <div className="text-base sm:text-lg font-bold text-amber-400 font-mono mt-0.5">
                 {formatVolume(roStats.totalDeliveredVol)}
               </div>
               <div className="text-[11px] text-neutral-500 mt-1">
-                Target: {formatVolume(roStats.totalTargetVol)} ({roStats.progressPct}%)
+                {tr('Target:', 'Target:')} {formatVolume(roStats.totalTargetVol)} ({roStats.progressPct}%)
               </div>
             </div>
 
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Sisa Kuota Volume</span>
+                <span>{tr('Sisa Kuota Volume', 'Remaining Volume Quota')}</span>
                 <Clock className="w-3.5 h-3.5 text-emerald-400" />
               </div>
               <div className="text-base sm:text-lg font-bold text-emerald-400 font-mono mt-0.5">
                 {formatVolume(Math.max(0, Number((roStats.totalTargetVol - roStats.totalDeliveredVol).toFixed(2))))}
               </div>
               <div className="text-[11px] text-neutral-500 mt-1">
-                Belum terealisasi dari target
+                {tr('Belum terealisasi dari target', 'Unrealized from target')}
               </div>
             </div>
           </div>
@@ -1011,9 +1030,9 @@ export default function RekapanPage() {
           <div className="flex items-center justify-between text-xs font-mono text-neutral-400 px-1">
             <span className="flex items-center gap-1.5">
               <Truck className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Daftar Received Order &amp; Realisasi Pengiriman:</span>
+              <span>{tr('Daftar Pesanan Masuk & Realisasi Pengiriman:', 'Receiver Orders & Delivery Realization List:')}</span>
             </span>
-            <span>Menampilkan <strong className="text-white">{filteredReceivedOrders.length}</strong> dari {receivedOrders.length} order</span>
+            <span>{tr('Menampilkan', 'Showing')} <strong className="text-white">{filteredReceivedOrders.length}</strong> {tr('dari', 'of')} {receivedOrders.length} {tr('pesanan', 'orders')}</span>
           </div>
 
           {/* List of Received Orders (Compact, using Modal Dialog for Waybill list) */}
@@ -1022,17 +1041,17 @@ export default function RekapanPage() {
               <PackageCheck className="w-10 h-10 text-neutral-600 mx-auto" />
               <p className="text-sm font-semibold text-neutral-300">
                 {hasActiveFilters
-                  ? 'Tidak ada data Received Order yang cocok dengan filter pencarian.'
-                  : 'Tidak ada data Received Order aktif.'}
+                  ? tr('Tidak ada data Pesanan Masuk yang cocok dengan filter pencarian.', 'No Receiver Order data matches your search filters.')
+                  : tr('Tidak ada data Pesanan Masuk aktif.', 'No active Receiver Order data.')}
               </p>
               <p className="text-xs text-neutral-500 max-w-md mx-auto">
                 {hasActiveFilters
-                  ? 'Silakan coba ubah kata kunci atau hapus filter yang sedang aktif.'
-                  : 'Belum ada Received Order berstatus APPROVED untuk dimonitor.'}
+                  ? tr('Silakan coba ubah kata kunci atau hapus filter yang sedang aktif.', 'Please try changing your keywords or clearing active filters.')
+                  : tr('Belum ada Pesanan Masuk yang disetujui untuk dipantau.', 'No approved Receiver Orders available to monitor yet.')}
               </p>
               {hasActiveFilters && (
                 <Button size="sm" variant="ghost" icon={RotateCcw} onClick={handleResetFilters} className="mx-auto">
-                  Reset Filter
+                  {tr('Reset Filter', 'Reset Filters')}
                 </Button>
               )}
             </Card>
@@ -1070,10 +1089,10 @@ export default function RekapanPage() {
                             }
                             dot
                           >
-                            {ro.status}
+                            {getDeliveryStatusLabel(ro.status)}
                           </Badge>
                           <Badge size="xs" variant={ro.isPpn ? 'primary' : 'neutral'}>
-                            {ro.isPpn ? 'PKP (PPN 11%)' : 'Non-PPN'}
+                            {ro.isPpn ? tr('PKP (PPN 11%)', 'PKP (VAT 11%)') : tr('Non-PPN', 'Non-VAT')}
                           </Badge>
                         </div>
 
@@ -1093,9 +1112,11 @@ export default function RekapanPage() {
                       {/* Right Action: Create New Waybill Button & PO Info */}
                       <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between gap-2">
                         <div className="font-mono text-xs text-neutral-400">
-                          <span>No. PO: </span>
+                          <span>{tr('No. PO:', 'PO No.:')} </span>
                           <strong className="text-white font-semibold">
-                            {ro.poNumber || 'DRAFT (Menunggu SJ 1)'}
+                            {ro.poNumber === 'MENUNGGU SURAT JALAN PERTAMA'
+                              ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE')
+                              : (ro.poNumber || tr('DRAF (Menunggu Surat Jalan 1)', 'DRAFT (Awaiting Good Issue 1)'))}
                           </strong>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1115,11 +1136,11 @@ export default function RekapanPage() {
                                   materialName: ro.material,
                                 },
                               });
-                              addToast(`Membuka form Surat Jalan untuk ${ro.nomorRO}`, 'info');
+                              addToast(tr(`Membuka form Surat Jalan untuk ${ro.nomorRO}`, `Opening Good Issue form for ${ro.nomorRO}`), 'info');
                             }}
                             className="bg-[#F4511E] hover:bg-[#ff6b3d] text-white font-semibold shadow-sm cursor-pointer"
                           >
-                            Buat Surat Jalan
+                            {tr('Buat Surat Jalan', 'Create Good Issue')}
                           </Button>
                           <Button
                             size="xs"
@@ -1130,7 +1151,7 @@ export default function RekapanPage() {
                             }}
                             className="cursor-pointer"
                           >
-                            Buku Jurnal
+                            {tr('Buku Jurnal', 'Journal Ledger')}
                           </Button>
                         </div>
                       </div>
@@ -1142,7 +1163,7 @@ export default function RekapanPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
                         <div className="flex items-center gap-2 text-neutral-300 font-medium">
                           <TrendingUp className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span className="text-white font-semibold">Progress Kubikasi Terkirim:</span>
+                          <span className="text-white font-semibold">{tr('Progress Kubikasi Terkirim:', 'Delivered Volume Progress:')}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-amber-400 text-sm sm:text-base">
@@ -1169,10 +1190,12 @@ export default function RekapanPage() {
                       {/* Row 3: Subline Volume Detail */}
                       <div className="flex items-center justify-between text-[11px] text-neutral-400">
                         <span>
-                          Sisa volume: <strong className="text-neutral-200">{formatVolume(ro.sisaVolume, ro.satuan)}</strong>
+                          {tr('Sisa volume:', 'Remaining volume:')} <strong className="text-neutral-200">{formatVolume(ro.sisaVolume, ro.satuan)}</strong>
                         </span>
                         <span className={ro.status === 'Selesai Kirim' ? 'text-emerald-400 font-semibold' : 'text-neutral-400'}>
-                          {ro.status === 'Selesai Kirim' ? '✓ Kuota Volume Terpenuhi' : `${fulfillmentVolPct}% terealisasi`}
+                          {ro.status === 'Selesai Kirim'
+                            ? tr('✓ Kuota Volume Terpenuhi', '✓ Volume Quota Fulfilled')
+                            : tr(`${fulfillmentVolPct}% terealisasi`, `${fulfillmentVolPct}% realized`)}
                         </span>
                       </div>
 
@@ -1180,11 +1203,11 @@ export default function RekapanPage() {
                       <div className="flex items-center justify-between text-[11px] text-neutral-400 pt-2 border-t border-[#1C2024]">
                         <div className="flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                          <span className="text-neutral-400">Total Good Issue (GI):</span>
-                          <strong className="text-neutral-200 font-semibold">{ro.totalSj} dokumen terbit</strong>
+                          <span className="text-neutral-400">{tr('Total Surat Jalan:', 'Total Good Issues:')}</span>
+                          <strong className="text-neutral-200 font-semibold">{ro.totalSj} {tr('dokumen terbit', 'documents issued')}</strong>
                         </div>
                         <span className="text-[10px] text-neutral-500">
-                          {ro.totalSj > 0 ? 'Berdasarkan catatan riil pengiriman' : 'Belum ada pengiriman'}
+                          {ro.totalSj > 0 ? tr('Berdasarkan catatan riil pengiriman', 'Based on actual delivery records') : tr('Belum ada pengiriman', 'No deliveries yet')}
                         </span>
                       </div>
                     </div>
@@ -1193,9 +1216,9 @@ export default function RekapanPage() {
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2.5 border-t border-[#202428]">
                       <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
                         <FileText className="w-3.5 h-3.5 text-[#F4511E]" />
-                        <span>Dokumen Pengiriman: </span>
-                        <strong className="text-white font-bold">{ro.suratJalanDetails.length} Good Issue (GI) Terbit</strong>
-                        <span className="text-neutral-500">&bull; Realisasi: {formatVolume(ro.totalVolume, ro.satuan)}</span>
+                        <span>{tr('Dokumen Pengiriman:', 'Delivery Documents:')} </span>
+                        <strong className="text-white font-bold">{ro.suratJalanDetails.length} {tr('Surat Jalan Terbit', 'Good Issues Issued')}</strong>
+                        <span className="text-neutral-500">&bull; {tr('Realisasi:', 'Realization:')} {formatVolume(ro.totalVolume, ro.satuan)}</span>
                       </div>
 
                       <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -1206,7 +1229,7 @@ export default function RekapanPage() {
                           onClick={() => setSelectedOrderForModal(ro)}
                           className="border-[#2D3339] hover:border-[#F4511E] text-white font-medium cursor-pointer"
                         >
-                          Lihat Daftar Surat Jalan ({ro.suratJalanDetails.length})
+                          {tr('Lihat Daftar Surat Jalan', 'View Good Issues')} ({ro.suratJalanDetails.length})
                         </Button>
                       </div>
                     </div>
@@ -1227,16 +1250,16 @@ export default function RekapanPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
-                Total Surat Jalan
+                {tr('Total Surat Jalan', 'Total Good Issues')}
               </div>
               <div className="text-base sm:text-lg font-bold text-white font-mono mt-0.5">
-                {stats.totalSj} <span className="text-xs font-normal text-neutral-400">Dokumen</span>
+                {stats.totalSj} <span className="text-xs font-normal text-neutral-400">{tr('Dokumen', 'Documents')}</span>
               </div>
             </div>
 
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
-                Total Kubikasi
+                {tr('Total Kubikasi', 'Total Volume')}
               </div>
               <div className="text-base sm:text-lg font-bold text-amber-400 font-mono mt-0.5">
                 {formatVolume(stats.totalVol)}
@@ -1245,7 +1268,7 @@ export default function RekapanPage() {
 
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
-                Dasar Invoice (AR)
+                {tr('Dasar Faktur (Piutang)', 'Invoice Base (AR)')}
               </div>
               <div className="text-base sm:text-lg font-bold text-white font-mono mt-0.5">
                 {formatCurrency(stats.totalJual)}
@@ -1254,7 +1277,7 @@ export default function RekapanPage() {
 
             <div className="bg-[#131517] border border-[#24282C] rounded-lg p-3">
               <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
-                Estimasi Laba Kotor
+                {tr('Estimasi Laba Kotor', 'Estimated Gross Profit')}
               </div>
               <div className="text-base sm:text-lg font-bold text-emerald-400 font-mono mt-0.5">
                 {formatCurrency(stats.totalMargin)}
@@ -1266,9 +1289,9 @@ export default function RekapanPage() {
           <div className="flex items-center justify-between text-xs font-mono text-neutral-400 px-1">
             <span className="flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>Daftar Rekapan Siap Tagih / BKK:</span>
+              <span>{tr('Daftar Rekapan Siap Tagih & Bukti Kas Keluar:', 'Billable & Cash Out Ready Journal List:')}</span>
             </span>
-            <span>Menampilkan <strong className="text-white">{filteredData.length}</strong> dari {(rekapanList || []).length} berkas</span>
+            <span>{tr('Menampilkan', 'Showing')} <strong className="text-white">{filteredData.length}</strong> {tr('dari', 'of')} {(rekapanList || []).length} {tr('berkas', 'records')}</span>
           </div>
 
           {/* Rekapan Result List */}
@@ -1277,17 +1300,17 @@ export default function RekapanPage() {
               <Layers className="w-10 h-10 text-neutral-600 mx-auto" />
               <p className="text-sm font-semibold text-neutral-300">
                 {hasActiveFilters
-                  ? 'Tidak ada berkas rekapan yang cocok dengan filter pencarian.'
-                  : 'Belum ada data Buku Besar Rekapan.'}
+                  ? tr('Tidak ada berkas rekapan yang cocok dengan filter pencarian.', 'No journal records match your search filters.')
+                  : tr('Belum ada data Buku Besar Rekapan Jurnal.', 'No Good Issue Journal Ledger data yet.')}
               </p>
               <p className="text-xs text-neutral-500 max-w-md mx-auto">
                 {hasActiveFilters
-                  ? 'Silakan coba ubah kata kunci pencarian atau sesuaikan filter pelanggan/tanggal.'
-                  : 'Jurnal GI harian otomatis dibuat saat Surat Jalan (GI) pertama pada tanggal tersebut diterbitkan (bukan saat RO disetujui).'}
+                  ? tr('Silakan coba ubah kata kunci pencarian atau sesuaikan filter pelanggan/tanggal.', 'Please try changing your search keywords or adjusting customer/date filters.')
+                  : tr('Rekapan Jurnal harian otomatis dibuat saat Surat Jalan pertama pada tanggal tersebut diterbitkan (bukan saat Pesanan Masuk disetujui).', 'Daily Good Issue journals are automatically created when the first Good Issue on that date is issued (not when the Receiver Order is approved).')}
               </p>
               {hasActiveFilters && (
                 <Button size="sm" variant="ghost" icon={RotateCcw} onClick={handleResetFilters} className="mx-auto">
-                  Reset Filter
+                  {tr('Reset Filter', 'Reset Filters')}
                 </Button>
               )}
             </Card>
@@ -1307,11 +1330,11 @@ export default function RekapanPage() {
                     className={`w-full flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${
                       isGroupCollapsed ? '' : 'pb-2 border-b border-[#1E2226]'
                     }`}
-                    title={isGroupCollapsed ? 'Tampilkan daftar Jurnal RO ini' : 'Minimize / sembunyikan daftar Jurnal RO ini'}
+                    title={isGroupCollapsed ? tr('Tampilkan daftar jurnal pesanan ini', 'Show this order journal list') : tr('Sembunyikan daftar jurnal pesanan ini', 'Hide this order journal list')}
                   >
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
-                        RO: {group.nomorRO}
+                        {tr('Pesanan:', 'Order:')} {group.nomorRO}
                       </span>
                       <span className="text-white font-semibold">{group.customer}</span>
                       {group.material && group.material !== '-' && (
@@ -1323,10 +1346,10 @@ export default function RekapanPage() {
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-neutral-400">
                       <span className="px-2 py-0.5 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
-                        {group.journals.length} Jurnal
+                        {group.journals.length} {tr('Jurnal', 'Journals')}
                       </span>
                       <span>
-                        Total: <strong className="text-amber-400">{formatVolume(group.totalVolume, group.satuan)}</strong>
+                        {tr('Total:', 'Total:')} <strong className="text-amber-400">{formatVolume(group.totalVolume, group.satuan)}</strong>
                       </span>
                       <span className="p-1 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
                         {isGroupCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
@@ -1383,7 +1406,7 @@ export default function RekapanPage() {
                           <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
                             {rek.nomorRO && (
                               <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
-                                RO: {rek.nomorRO}
+                                {tr('Pesanan:', 'Order:')} {rek.nomorRO}
                               </span>
                             )}
                             <span className="text-neutral-400 flex items-center gap-1">
@@ -1391,7 +1414,7 @@ export default function RekapanPage() {
                               {rek.tanggal}
                             </span>
                             <Badge size="xs" variant={rek.isPpn ? 'primary' : 'neutral'}>
-                              {rek.isPpn ? 'PPN 11%' : 'Non-PPN'}
+                              {rek.isPpn ? tr('PPN 11%', 'VAT 11%') : tr('Non-PPN', 'Non-VAT')}
                             </Badge>
                             <Badge
                               size="xs"
@@ -1404,7 +1427,7 @@ export default function RekapanPage() {
                               }
                               dot
                             >
-                              {rek.status || 'Siap Kirim'}
+                              {getDeliveryStatusLabel(rek.status)}
                             </Badge>
                             {rek.statusLock === 'LOCKED' ? (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
@@ -1440,11 +1463,11 @@ export default function RekapanPage() {
                               return (
                                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                                   <span className="text-[10px] text-neutral-400 font-mono">
-                                    {rek.statusLock === 'LOCKED' ? 'Katalog Material:' : 'Material (Menunggu Lock):'}
+                                    {rek.statusLock === 'LOCKED' ? tr('Katalog Material:', 'Material Catalog:') : tr('Material (Menunggu Kunci):', 'Material (Awaiting Lock):')}
                                   </span>
                                   {displaySummary.map((sm, sIdx) => (
                                     <span key={sIdx} className="text-[10px] bg-neutral-900 border border-neutral-700 text-amber-300 px-2 py-0.5 rounded font-mono">
-                                      {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} GI)
+                                      {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} {tr('SJ', 'GI')})
                                     </span>
                                   ))}
                                 </div>
@@ -1455,17 +1478,19 @@ export default function RekapanPage() {
 
                           <div className="text-xs text-neutral-400 font-mono flex items-center gap-2 flex-wrap">
                             <span className="bg-[#1C1F22] px-1.5 py-0.5 rounded text-neutral-300">
-                              PO: {rek.poNumber || 'DRAFT (Menunggu SJ 1)'}
+                              PO: {rek.poNumber === 'MENUNGGU SURAT JALAN PERTAMA'
+                                ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE')
+                                : (rek.poNumber || tr('DRAF (Menunggu Surat Jalan 1)', 'DRAFT (Awaiting Good Issue 1)'))}
                             </span>
                             <span>&bull;</span>
                             <span className="text-white font-medium">
                               {rek.statusLock === 'LOCKED'
-                                ? `${details.length || rek.totalSj} Good Issue (Terkunci)`
-                                : `${pendingSjs.length} Good Issue (Menunggu Lock)`}
+                                ? tr(`${details.length || rek.totalSj} Surat Jalan (Terkunci)`, `${details.length || rek.totalSj} Good Issues (Locked)`)
+                                : tr(`${pendingSjs.length} Surat Jalan (Menunggu Kunci)`, `${pendingSjs.length} Good Issues (Awaiting Lock)`)}
                             </span>
                             <span>&bull;</span>
                             <span>
-                              Realisasi: <strong className="text-amber-400 font-bold">{formatVolume(currentVol, rek.satuan || 'm3')}</strong>
+                              {tr('Realisasi:', 'Realization:')} <strong className="text-amber-400 font-bold">{formatVolume(currentVol, rek.satuan || 'm3')}</strong>
                               {targetVol > 0 && (
                                 <span className="text-neutral-400 font-normal"> / {formatVolume(targetVol, rek.satuan || 'm3')} ({fulfillmentPct}%)</span>
                               )}
@@ -1486,13 +1511,13 @@ export default function RekapanPage() {
                         <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between sm:justify-end gap-2 font-mono text-xs border-t md:border-t-0 pt-2.5 md:pt-0 border-[#202326]">
                           <div className="space-y-0.5 text-right w-full sm:w-auto">
                             <div className="flex justify-between sm:justify-end gap-3">
-                              <span className="text-neutral-400">Dasar Invoice (AR):</span>
+                              <span className="text-neutral-400">{tr('Dasar Faktur (Piutang):', 'Invoice Base (AR):')}</span>
                               <strong className="text-white font-bold">
                                 {formatCurrency(rek.nominalJual)}
                               </strong>
                             </div>
                             <div className="flex justify-between sm:justify-end gap-3">
-                              <span className="text-neutral-500">Dasar BKK Vendor:</span>
+                              <span className="text-neutral-500">{tr('Dasar Bukti Kas Keluar:', 'Supplier Cash Out Base:')}</span>
                               <strong className="text-neutral-300">
                                 {formatCurrency(rek.nominalBeli)}
                               </strong>
@@ -1507,11 +1532,11 @@ export default function RekapanPage() {
                                 variant="warning"
                                 icon={Lock}
                                 isLoading={lockingId === rek.id}
-                                onClick={() => handleLockJurnal(rek.id)}
+                                onClick={() => handleOpenLockModal(rek)}
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                                title="Kunci Jurnal (Lock) dan segel seluruh Surat Jalan hari ini"
+                                title={tr('Kunci Jurnal dan segel seluruh Surat Jalan hari ini', 'Lock Journal and seal all Good Issues for today')}
                               >
-                                Kunci Jurnal (Lock)
+                                {tr('Kunci Jurnal', 'Lock Journal')}
                               </Button>
                             ) : (
                               <Button
@@ -1528,11 +1553,11 @@ export default function RekapanPage() {
                                 }
                                 title={
                                   rek.hasActiveBkk || rek.hasActiveInvoice
-                                    ? 'Jurnal tidak dapat di-unlock karena sudah terikat BKK atau Invoice aktif.'
-                                    : 'Buka Kunci (Unlock) Jurnal untuk menambah Surat Jalan (GI) yang terlewat'
+                                    ? tr('Jurnal tidak dapat dibuka kuncinya karena sudah terikat Bukti Kas Keluar atau Faktur aktif.', 'Journal cannot be unlocked because it is already linked to an active Cash Out or Invoice.')
+                                    : tr('Buka kunci Jurnal untuk menambah Surat Jalan yang terlewat', 'Unlock Journal to add missed Good Issues')
                                 }
                               >
-                                Unlock Jurnal
+                                {tr('Buka Kunci Jurnal', 'Unlock Journal')}
                               </Button>
                             )}
                             <Button
@@ -1541,9 +1566,9 @@ export default function RekapanPage() {
                               icon={Clock}
                               onClick={() => handleOpenAuditTrail(rek.id, rek.nomorRO || rek.id)}
                               className="border-[#2D3339] hover:border-amber-500 text-neutral-300 hover:text-white cursor-pointer"
-                              title="Lihat riwayat audit Lock/Unlock jurnal ini"
+                              title={tr('Lihat riwayat audit kunci dan buka kunci jurnal ini', 'View Lock/Unlock audit history for this journal')}
                             >
-                              Audit Log
+                              {tr('Riwayat Audit', 'Audit Log')}
                             </Button>
                             <Button
                               size="xs"
@@ -1564,7 +1589,7 @@ export default function RekapanPage() {
                               }}
                               className="border-[#2D3339] hover:border-[#F4511E] text-white cursor-pointer"
                             >
-                              Daftar SJ ({journalSjs.length})
+                              {tr('Daftar Surat Jalan', 'Good Issue List')} ({journalSjs.length})
                             </Button>
                             <Button
                               size="xs"
@@ -1573,13 +1598,16 @@ export default function RekapanPage() {
                               onClick={() => {
                                 if (!hasLockedJurnal) {
                                   addToast(
-                                    `Order ${rek.nomorRO || rek.id} belum memiliki Jurnal berstatus LOCKED. Kunci minimal 1 Jurnal harian sebelum membuat BKK.`,
+                                    tr(
+                                      `Pesanan ${rek.nomorRO || rek.id} belum memiliki Jurnal yang terkunci. Kunci minimal 1 Jurnal harian sebelum membuat Bukti Kas Keluar.`,
+                                      `Order ${rek.nomorRO || rek.id} has no locked Journal yet. Lock at least 1 daily Journal before creating a Cash Out.`
+                                    ),
                                     'error'
                                   );
                                   return;
                                 }
                                 navigate('/bkk', { state: { order: rek, fromRekapan: true, activeTab: 'create' } });
-                                addToast(`Beralih ke kas keluar BKK untuk ${rek.nomorRO || rek.id}`, 'info');
+                                addToast(tr(`Beralih ke Bukti Kas Keluar untuk ${rek.nomorRO || rek.id}`, `Switching to Cash Out for ${rek.nomorRO || rek.id}`), 'info');
                               }}
                               className={
                                 !hasLockedJurnal
@@ -1588,11 +1616,11 @@ export default function RekapanPage() {
                               }
                               title={
                                 !hasLockedJurnal
-                                  ? 'Minimal 1 Jurnal harus dikunci (LOCKED) sebelum BKK dapat dibuat.'
-                                  : 'Proses ke Bukti Kas Keluar'
+                                  ? tr('Minimal 1 Jurnal harus dikunci sebelum Bukti Kas Keluar dapat dibuat.', 'At least 1 Journal must be locked before creating a Cash Out.')
+                                  : tr('Proses ke Bukti Kas Keluar', 'Proceed to Cash Out')
                               }
                             >
-                              Ke BKK {!hasLockedJurnal && '(Terkunci)'}
+                              {tr('Buat Bukti Kas Keluar', 'To Cash Out')} {!hasLockedJurnal && tr('(Terkunci)', '(Locked)')}
                             </Button>
                           </div>
                         </div>
@@ -1619,13 +1647,16 @@ export default function RekapanPage() {
         onClose={() => setSelectedOrderForModal(null)}
         title={
           selectedOrderForModal?.isJournalScoped
-            ? `Daftar Surat Jalan Jurnal — ${selectedOrderForModal?.id || ''}`
-            : `Daftar Surat Jalan — ${selectedOrderForModal?.nomorRO || ''}`
+            ? tr(`Daftar Surat Jalan Jurnal — ${selectedOrderForModal?.id || ''}`, `Journal Good Issues — ${selectedOrderForModal?.id || ''}`)
+            : tr(`Daftar Surat Jalan — ${selectedOrderForModal?.nomorRO || ''}`, `Good Issues — ${selectedOrderForModal?.nomorRO || ''}`)
         }
         subtitle={
           selectedOrderForModal?.isJournalScoped
-            ? `RO: ${selectedOrderForModal?.nomorRO || ''} • Tanggal GI: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'OPEN'} • ${selectedOrderForModal?.customer || ''}`
-            : `${selectedOrderForModal?.customer || ''} • Material: ${selectedOrderForModal?.material || ''} • No. PO: ${selectedOrderForModal?.poNumber || 'DRAFT'}`
+            ? tr(
+                `Pesanan: ${selectedOrderForModal?.nomorRO || ''} • Tanggal Surat Jalan: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'TERBUKA'} • ${selectedOrderForModal?.customer || ''}`,
+                `Order: ${selectedOrderForModal?.nomorRO || ''} • Good Issue Date: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'OPEN'} • ${selectedOrderForModal?.customer || ''}`
+              )
+            : `${selectedOrderForModal?.customer || ''} • Material: ${selectedOrderForModal?.material || ''} • ${tr('No. PO:', 'PO No.:')} ${selectedOrderForModal?.poNumber === 'MENUNGGU SURAT JALAN PERTAMA' ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE') : (selectedOrderForModal?.poNumber || tr('DRAF', 'DRAFT'))}`
         }
         maxWidth="max-w-5xl"
       >
@@ -1634,41 +1665,41 @@ export default function RekapanPage() {
             {/* Quick Metrics Bar inside Modal */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#181B1E] p-3 rounded-lg border border-[#262A2E] font-mono">
               <div>
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Target Order</div>
+                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">{tr('Target Pesanan', 'Order Target')}</div>
                 <div className="text-sm font-bold text-white mt-0.5">
                   {formatVolume(selectedOrderForModal.targetVolume, selectedOrderForModal.satuan)}
                 </div>
                 <div className="text-[10px] text-neutral-500 mt-0.5">
-                  Total kuota volume order
+                  {tr('Total kuota volume pesanan', 'Total order volume quota')}
                 </div>
               </div>
 
               <div>
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Realisasi Terkirim</div>
+                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">{tr('Realisasi Terkirim', 'Delivered Realization')}</div>
                 <div className="text-sm font-bold text-amber-400 mt-0.5">
                   {formatVolume(selectedOrderForModal.totalVolume, selectedOrderForModal.satuan)}
                 </div>
                 <div className="text-[10px] text-neutral-500 mt-0.5">
                   {selectedOrderForModal.targetVolume > 0
-                    ? `${Math.min(100, Math.round((selectedOrderForModal.totalVolume / selectedOrderForModal.targetVolume) * 100))}% target terpenuhi`
+                    ? `${Math.min(100, Math.round((selectedOrderForModal.totalVolume / selectedOrderForModal.targetVolume) * 100))}% ${tr('target terpenuhi', 'target fulfilled')}`
                     : '-'}
                 </div>
               </div>
 
               <div>
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Surat Jalan Terbit</div>
+                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">{tr('Surat Jalan Terbit', 'Good Issues Issued')}</div>
                 <div className="text-sm font-bold text-white mt-0.5">
-                  {selectedOrderForModal.suratJalanDetails.length} <span className="text-xs font-normal text-neutral-400">Good Issue (GI)</span>
+                  {selectedOrderForModal.suratJalanDetails.length} <span className="text-xs font-normal text-neutral-400">{tr('Surat Jalan', 'Good Issues')}</span>
                 </div>
                 <div className="text-[10px] text-neutral-500 mt-0.5">
                   {selectedOrderForModal.suratJalanDetails.length > 0
-                    ? `${selectedOrderForModal.suratJalanDetails.length} dokumen riil tercatat`
-                    : 'Belum ada GI terbit'}
+                    ? `${selectedOrderForModal.suratJalanDetails.length} ${tr('dokumen riil tercatat', 'actual documents recorded')}`
+                    : tr('Belum ada Surat Jalan terbit', 'No Good Issue issued yet')}
                 </div>
               </div>
 
               <div>
-                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">Status Pengiriman</div>
+                <div className="text-[10px] text-neutral-400 uppercase tracking-wider">{tr('Status Pengiriman', 'Delivery Status')}</div>
                 <div className="mt-1">
                   <Badge
                     size="xs"
@@ -1681,11 +1712,11 @@ export default function RekapanPage() {
                     }
                     dot
                   >
-                    {selectedOrderForModal.status}
+                    {getDeliveryStatusLabel(selectedOrderForModal.status)}
                   </Badge>
                 </div>
                 <div className="text-[10px] text-neutral-500 mt-1">
-                  {selectedOrderForModal.isPpn ? 'PKP (PPN 11%)' : 'Non-PPN'}
+                  {selectedOrderForModal.isPpn ? tr('PKP (PPN 11%)', 'PKP (VAT 11%)') : tr('Non-PPN', 'Non-VAT')}
                 </div>
               </div>
             </div>
@@ -1694,9 +1725,12 @@ export default function RekapanPage() {
             {selectedOrderForModal.suratJalanDetails.length === 0 ? (
               <div className="p-8 rounded-lg bg-[#111315] border border-dashed border-[#2B3037] text-center text-xs text-neutral-400 font-mono space-y-2">
                 <Truck className="w-8 h-8 text-neutral-600 mx-auto" />
-                <p className="font-semibold text-neutral-300">Belum ada Surat Jalan (Good Issue) yang diterbitkan untuk order ini.</p>
+                <p className="font-semibold text-neutral-300">{tr('Belum ada Surat Jalan yang diterbitkan untuk pesanan ini.', 'No Good Issues have been issued for this order yet.')}</p>
                 <p className="text-neutral-500">
-                  Klik tombol <strong>"+ Buat Surat Jalan Baru"</strong> di bawah untuk menerbitkan dokumen pengiriman armada pertama.
+                  {tr(
+                    'Klik tombol "+ Buat Surat Jalan Baru" di bawah untuk menerbitkan dokumen pengiriman armada pertama.',
+                    'Click the "+ Create New Good Issue" button below to issue the first fleet delivery document.'
+                  )}
                 </p>
               </div>
             ) : (
@@ -1704,15 +1738,15 @@ export default function RekapanPage() {
                 <table className="w-full text-left border-collapse text-xs font-mono">
                   <thead>
                     <tr className="bg-[#181B1E] text-[11px] text-neutral-400 uppercase tracking-wider border-b border-[#22262A]">
-                      <th className="py-2.5 px-3">No. PO Customer</th>
-                      <th className="py-2.5 px-3">Material</th>
-                      <th className="py-2.5 px-3">Nopol Armada</th>
-                      <th className="py-2.5 px-3">Tgl GI (Dibuat) &amp; Waktu</th>
-                      <th className="py-2.5 px-3">Jadwal Kirim</th>
-                      <th className="py-2.5 px-3">No. Nota Timbangan</th>
-                      <th className="py-2.5 px-3">Dimensi Bak (P&times;L&times;T)</th>
-                      <th className="py-2.5 px-3 text-right">Volume Riil</th>
-                      <th className="py-2.5 px-3 text-center">Status Kirim</th>
+                      <th className="py-2.5 px-3">{tr('No. PO Pelanggan', 'Customer PO No.')}</th>
+                      <th className="py-2.5 px-3">{tr('Material', 'Material')}</th>
+                      <th className="py-2.5 px-3">{tr('Nopol Armada', 'Fleet Plate No.')}</th>
+                      <th className="py-2.5 px-3">{tr('Tgl Surat Jalan & Waktu', 'Good Issue Date & Time')}</th>
+                      <th className="py-2.5 px-3">{tr('Jadwal Kirim', 'Delivery Schedule')}</th>
+                      <th className="py-2.5 px-3">{tr('No. Nota Timbangan', 'Weighbridge Ticket No.')}</th>
+                      <th className="py-2.5 px-3">{tr('Dimensi Bak (P×L×T)', 'Bed Dimensions (L×W×H)')}</th>
+                      <th className="py-2.5 px-3 text-right">{tr('Volume Riil', 'Actual Volume')}</th>
+                      <th className="py-2.5 px-3 text-center">{tr('Status Kirim', 'Delivery Status')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#22262A]">
@@ -1766,7 +1800,7 @@ export default function RekapanPage() {
                                     handleCancelEditNota();
                                   }
                                 }}
-                                placeholder="Input No. Nota..."
+                                placeholder={tr('Input No. Nota...', 'Enter Ticket No...')}
                                 autoFocus
                                 disabled={savingNotaSjId === sj.id}
                                 className="w-28 bg-[#0E1012] border border-[#F4511E]/60 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-[#F4511E]"
@@ -1776,7 +1810,7 @@ export default function RekapanPage() {
                                 onClick={() => handleSaveNota(sj)}
                                 disabled={savingNotaSjId === sj.id}
                                 className="p-1 rounded bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/40 transition-colors cursor-pointer disabled:opacity-50"
-                                title="Simpan No. Nota"
+                                title={tr('Simpan No. Nota', 'Save Ticket No.')}
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
@@ -1785,7 +1819,7 @@ export default function RekapanPage() {
                                 onClick={handleCancelEditNota}
                                 disabled={savingNotaSjId === sj.id}
                                 className="p-1 rounded bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                                title="Batal"
+                                title={tr('Batal', 'Cancel')}
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -1793,14 +1827,14 @@ export default function RekapanPage() {
                           ) : (
                             <div className="flex items-center gap-1.5 group">
                               <span className={sj.nomorNota ? 'text-white font-medium' : 'text-neutral-500 italic'}>
-                                {sj.nomorNota || 'Belum diisi'}
+                                {sj.nomorNota || tr('Belum diisi', 'Not filled')}
                               </span>
                               {sj.status !== 'DIBATALKAN' && (
                                 <button
                                   type="button"
                                   onClick={() => handleStartEditNota(sj)}
                                   className="p-1 rounded text-neutral-500 hover:text-[#F4511E] hover:bg-[#F4511E]/10 transition-colors cursor-pointer"
-                                  title="Isi / Edit No. Nota Timbangan"
+                                  title={tr('Isi / Edit No. Nota Timbangan', 'Enter / Edit Weighbridge Ticket No.')}
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
@@ -1819,7 +1853,7 @@ export default function RekapanPage() {
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-950/40 text-emerald-400 border border-emerald-500/20 font-semibold">
-                            {sj.status || 'Selesai'}
+                            {(!sj.status || sj.status === 'Selesai') ? tr('Selesai', 'Completed') : sj.status}
                           </span>
                         </td>
                       </tr>
@@ -1839,10 +1873,10 @@ export default function RekapanPage() {
                   onClick={() => setSelectedOrderForModal(null)}
                   className="h-9 px-4 text-xs font-medium border-[#2A2E33] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer"
                 >
-                  Tutup
+                  {tr('Tutup', 'Close')}
                 </Button>
                 <div className="text-xs text-neutral-400 font-mono hidden md:block">
-                  Total: <strong className="text-white">{selectedOrderForModal.suratJalanDetails.length} Good Issue</strong> &bull; Terkirim: <strong className="text-amber-400">{formatVolume(selectedOrderForModal.totalVolume, selectedOrderForModal.satuan)}</strong>
+                  {tr('Total:', 'Total:')} <strong className="text-white">{selectedOrderForModal.suratJalanDetails.length} {tr('Surat Jalan', 'Good Issues')}</strong> &bull; {tr('Terkirim:', 'Delivered:')} <strong className="text-amber-400">{formatVolume(selectedOrderForModal.totalVolume, selectedOrderForModal.satuan)}</strong>
                 </div>
               </div>
 
@@ -1862,12 +1896,12 @@ export default function RekapanPage() {
                         activeTab: 'list',
                       },
                     });
-                    addToast(`Membuka daftar Invoice untuk ${ro.nomorRO}`, 'info');
+                    addToast(tr(`Membuka daftar Faktur untuk ${ro.nomorRO}`, `Opening Invoice list for ${ro.nomorRO}`), 'info');
                   }}
                   className="h-9 px-3.5 text-xs border-[#2D3339] hover:border-[#F4511E] text-neutral-200 hover:text-white font-medium cursor-pointer flex-1 sm:flex-none justify-center whitespace-nowrap"
-                  title="Lihat modul Invoice terkait order ini"
+                  title={tr('Lihat modul Faktur terkait pesanan ini', 'View Invoice module for this order')}
                 >
-                  Invoice
+                  {tr('Faktur', 'Invoice')}
                 </Button>
 
                 <Button
@@ -1886,12 +1920,12 @@ export default function RekapanPage() {
                         materialName: ro.material,
                       },
                     });
-                    addToast(`Membuka form Surat Jalan untuk ${ro.nomorRO}`, 'info');
+                    addToast(tr(`Membuka form Surat Jalan untuk ${ro.nomorRO}`, `Opening Good Issue form for ${ro.nomorRO}`), 'info');
                   }}
                   className="h-9 px-4 text-xs bg-[#F4511E] hover:bg-[#D84315] text-white font-semibold cursor-pointer shadow-sm flex-1 sm:flex-none justify-center whitespace-nowrap"
-                  title="Terbitkan Surat Jalan (Good Issue) baru"
+                  title={tr('Terbitkan Surat Jalan baru', 'Issue a new Good Issue')}
                 >
-                  Buat Surat Jalan Baru
+                  {tr('Buat Surat Jalan Baru', 'Create New Good Issue')}
                 </Button>
               </div>
             </div>
@@ -1905,17 +1939,20 @@ export default function RekapanPage() {
       <Modal
         isOpen={auditModalOpen}
         onClose={() => setAuditModalOpen(false)}
-        title={`Audit Trail Jurnal - ${selectedJurnalForAudit?.label || selectedJurnalForAudit?.id}`}
-        subtitle="Riwayat aktivitas Kunci (Lock) dan Buka Kunci (Unlock) Jurnal"
+        title={tr(
+          `Jejak Audit Jurnal - ${selectedJurnalForAudit?.label || selectedJurnalForAudit?.id}`,
+          `Journal Audit Trail - ${selectedJurnalForAudit?.label || selectedJurnalForAudit?.id}`
+        )}
+        subtitle={tr('Riwayat aktivitas kunci dan buka kunci Jurnal', 'History of Journal Lock and Unlock activities')}
       >
         <div className="p-4 space-y-4">
           {loadingAudit ? (
             <div className="py-8 text-center text-neutral-400 font-mono text-xs">
-              Memuat log audit Jurnal...
+              {tr('Memuat log audit Jurnal...', 'Loading Journal audit logs...')}
             </div>
           ) : auditLogs.length === 0 ? (
             <div className="py-8 text-center text-neutral-500 font-mono text-xs">
-              Belum ada catatan aktivitas audit pada Jurnal ini.
+              {tr('Belum ada catatan aktivitas audit pada Jurnal ini.', 'No audit activity logs recorded for this Journal yet.')}
             </div>
           ) : (
             <div className="max-h-[60vh] overflow-y-auto space-y-2.5 font-mono text-xs">
@@ -1938,7 +1975,7 @@ export default function RekapanPage() {
                   </div>
 
                   <div className="text-neutral-300">
-                    Oleh: <strong className="text-white">{log.actorName || log.actor || 'System'}</strong>
+                    {tr('Oleh:', 'By:')} <strong className="text-white">{log.actorName || log.actor || 'System'}</strong>
                     {log.actorRole && (
                       <span className="ml-1.5 text-[10px] text-neutral-400">({log.actorRole})</span>
                     )}
@@ -1946,13 +1983,13 @@ export default function RekapanPage() {
 
                   {log.reason && (
                     <div className="text-neutral-400 text-[11px]">
-                      Alasan: <span className="italic text-neutral-300">{log.reason}</span>
+                      {tr('Alasan:', 'Reason:')} <span className="italic text-neutral-300">{log.reason}</span>
                     </div>
                   )}
 
                   {(log.details || log.changesSummary) && (
                     <div className="text-[10px] text-neutral-400 bg-neutral-900/50 p-1.5 rounded break-all">
-                      Detail: {typeof (log.details || log.changesSummary) === 'string'
+                      {tr('Detail:', 'Details:')} {typeof (log.details || log.changesSummary) === 'string'
                         ? (log.details || log.changesSummary)
                         : JSON.stringify(log.details || log.changesSummary)}
                     </div>
@@ -1968,10 +2005,73 @@ export default function RekapanPage() {
               size="sm"
               onClick={() => setAuditModalOpen(false)}
             >
-              Tutup
+              {tr('Tutup', 'Close')}
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* ======================================================== */}
+      {/* MODAL: LOCK JURNAL */}
+      {/* ======================================================== */}
+      <Modal
+        isOpen={Boolean(lockModalJurnal)}
+        onClose={() => {
+          if (lockingId) return;
+          setLockModalJurnal(null);
+        }}
+        title={tr('Konfirmasi Kunci Jurnal Harian', 'Confirm Daily Journal Lock')}
+        subtitle={
+          lockModalJurnal
+            ? tr(
+                `Pesanan: ${lockModalJurnal.nomorRO || '-'} • Tanggal: ${lockModalJurnal.tanggal || '-'}`,
+                `Order: ${lockModalJurnal.nomorRO || '-'} • Date: ${lockModalJurnal.tanggal || '-'}`
+              )
+            : ''
+        }
+        maxWidth="max-w-md"
+      >
+        {lockModalJurnal && (
+          <div className="p-4 space-y-4 font-mono text-xs">
+            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 leading-relaxed flex items-start gap-2.5">
+              <Lock className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-emerald-300">
+                  {tr('Kunci & Segel Jurnal Harian Ini?', 'Lock & Seal This Daily Journal?')}
+                </p>
+                <p className="text-neutral-300">
+                  {tr(
+                    `Semua Surat Jalan pada tanggal ${lockModalJurnal.tanggal || '-'} akan disegel dan terkunci. Setelah dikunci, Surat Jalan baru pada tanggal yang sama ditolak kecuali Surat Jalan terjadwal masa depan.`,
+                    `All Good Issues on ${lockModalJurnal.tanggal || '-'} will be sealed and locked. Once locked, new Good Issues on the same date will be rejected except scheduled future Good Issues.`
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={Boolean(lockingId)}
+                onClick={() => setLockModalJurnal(null)}
+              >
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                icon={Lock}
+                isLoading={Boolean(lockingId)}
+                onClick={handleConfirmLockJurnal}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+              >
+                {tr('Ya, Kunci Jurnal', 'Yes, Lock Journal')}
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* ======================================================== */}
@@ -1984,10 +2084,13 @@ export default function RekapanPage() {
           setUnlockModalJurnal(null);
           setUnlockReason('');
         }}
-        title="Buka Kunci (Unlock) Jurnal Harian"
+        title={tr('Buka Kunci Jurnal Harian', 'Unlock Daily Journal')}
         subtitle={
           unlockModalJurnal
-            ? `RO: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`
+            ? tr(
+                `Pesanan: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`,
+                `Order: ${unlockModalJurnal.nomorRO || '-'} • Date: ${unlockModalJurnal.tanggal || '-'}`
+              )
             : ''
         }
         maxWidth="max-w-md"
@@ -1995,19 +2098,28 @@ export default function RekapanPage() {
         {unlockModalJurnal && (
           <form onSubmit={handleConfirmUnlock} className="p-4 space-y-4 font-mono text-xs">
             <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 leading-relaxed">
-              Membuka kunci Jurnal akan mengubah status Jurnal menjadi <strong>OPEN</strong> sehingga Anda dapat menambahkan Surat Jalan (GI) yang terlewat pada tanggal <strong>{unlockModalJurnal.tanggal}</strong>.
-              GI baru tidak akan tercatat resmi ke tabel Jurnal sebelum Anda mengunci (Lock) Jurnal ini kembali.
+              {language === 'en' ? (
+                <>
+                  Unlocking the Journal will change its status to <strong>OPEN</strong> so you can add missed Good Issues on <strong>{unlockModalJurnal.tanggal}</strong>.
+                  New Good Issues will not be officially recorded into the Journal table until you lock this Journal again.
+                </>
+              ) : (
+                <>
+                  Membuka kunci Jurnal akan mengubah status Jurnal menjadi <strong>TERBUKA</strong> sehingga Anda dapat menambahkan Surat Jalan yang terlewat pada tanggal <strong>{unlockModalJurnal.tanggal}</strong>.
+                  Surat Jalan baru tidak akan tercatat resmi ke tabel Jurnal sebelum Anda mengunci Jurnal ini kembali.
+                </>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <label className="block text-[11px] font-semibold text-neutral-300">
-                Alasan Unlock Jurnal <span className="text-rose-400">*</span>
+                {tr('Alasan Buka Kunci Jurnal', 'Reason for Unlocking Journal')} <span className="text-rose-400">*</span>
               </label>
               <textarea
                 rows={3}
                 value={unlockReason}
                 onChange={(e) => setUnlockReason(e.target.value)}
-                placeholder="Contoh: Menambahkan GI yang terlewat pada tanggal tersebut..."
+                placeholder={tr('Contoh: Menambahkan Surat Jalan yang terlewat pada tanggal tersebut...', 'Example: Adding missed Good Issues on that date...')}
                 required
                 disabled={Boolean(unlockingId)}
                 className="w-full rounded-lg bg-[#0E1012] border border-[#2D3339] px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-500"
@@ -2025,7 +2137,7 @@ export default function RekapanPage() {
                   setUnlockReason('');
                 }}
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </Button>
               <Button
                 type="submit"
@@ -2035,7 +2147,7 @@ export default function RekapanPage() {
                 isLoading={Boolean(unlockingId)}
                 className="bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
               >
-                Ya, Unlock Jurnal
+                {tr('Ya, Buka Kunci Jurnal', 'Yes, Unlock Journal')}
               </Button>
             </div>
           </form>

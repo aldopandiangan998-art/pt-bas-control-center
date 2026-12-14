@@ -35,6 +35,7 @@ import { Button, Badge, Card, Modal, ViewToggle, SearchBar, Checkbox, Indetermin
 export default function ApprovalUserPage() {
   const navigate = useNavigate();
   const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const { users, currentUser, isSuperAdmin, approveUser, deleteUser, toggleUserStatus, refreshUsers } = useAuth();
   const { addToast } = useToast();
 
@@ -73,6 +74,10 @@ export default function ApprovalUserPage() {
 
   const [approveConfirmData, setApproveConfirmData] = useState(null); // { id, name }
   const [isApproving, setIsApproving] = useState(false);
+  const [batchApproveModalOpen, setBatchApproveModalOpen] = useState(false);
+  const [isBatchApproving, setIsBatchApproving] = useState(false);
+  const [deactivateConfirmUser, setDeactivateConfirmUser] = useState(null);
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false);
 
   // Non-superadmin accounts (registrations to be approved/managed)
   const nonSuperAdminUsers = useMemo(() => {
@@ -206,18 +211,43 @@ export default function ApprovalUserPage() {
   };
 
   // Handle batch approve
-  const handleBatchApprove = async () => {
+  const handleBatchApprove = () => {
+    if (selectedIds.size === 0) return;
+    setBatchApproveModalOpen(true);
+  };
+
+  const handleConfirmBatchApprove = async () => {
     const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
+    if (ids.length === 0 || isBatchApproving) return;
+    setIsBatchApproving(true);
+    try {
+      let successCount = 0;
+      for (const id of ids) {
+        const res = await approveUser(id);
+        if (res?.success) successCount++;
+      }
 
-    let successCount = 0;
-    for (const id of ids) {
-      const res = await approveUser(id);
-      if (res?.success) successCount++;
+      setSelectedIds(new Set());
+      setBatchApproveModalOpen(false);
+      addToast(language === 'en' ? `${successCount} Admin accounts approved at once!` : `${successCount} akun Admin berhasil disetujui sekaligus!`, 'success');
+    } finally {
+      setIsBatchApproving(false);
     }
+  };
 
-    setSelectedIds(new Set());
-    addToast(language === 'en' ? `${successCount} Admin accounts approved at once!` : `${successCount} akun Admin berhasil disetujui sekaligus!`, 'success');
+  // Handle deactivate confirmation
+  const handleConfirmDeactivate = async () => {
+    if (!deactivateConfirmUser || isTogglingStatus) return;
+    setIsTogglingStatus(true);
+    try {
+      const res = await toggleUserStatus(deactivateConfirmUser.id);
+      if (res?.success) {
+        addToast(language === 'en' ? `Account status for ${deactivateConfirmUser.name} changed.` : `Status akun ${deactivateConfirmUser.name} berhasil diubah.`, 'info');
+        setDeactivateConfirmUser(null);
+      }
+    } finally {
+      setIsTogglingStatus(false);
+    }
   };
 
   // Handle batch reject
@@ -264,8 +294,8 @@ export default function ApprovalUserPage() {
             size="sm"
             variant="ghost"
             icon={ArrowLeft}
-            onClick={() => navigate('/master-data?tab=pengguna')}
-            title={language === 'en' ? 'Back to User Data' : 'Kembali ke Data Pengguna'}
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            title={tr('Kembali', 'Back')}
           />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -296,15 +326,7 @@ export default function ApprovalUserPage() {
             className={isRefreshing ? 'animate-spin' : ''}
             title={language === 'en' ? 'Refresh Data' : 'Perbarui Data'}
           >
-            {language === 'en' ? 'Refresh' : 'Refresh'}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={Users}
-            onClick={() => navigate('/master-data?tab=pengguna')}
-          >
-            {language === 'en' ? 'User Data →' : 'Data Pengguna →'}
+            {tr('Segarkan', 'Refresh')}
           </Button>
         </div>
       </div>
@@ -615,7 +637,7 @@ export default function ApprovalUserPage() {
                       <div className="space-y-1.5 text-xs text-neutral-300 bg-black/25 rounded-xl p-3 border border-white/5 font-mono">
                         <div className="flex items-center justify-between">
                           <span className="text-neutral-500 text-[11px] flex items-center gap-1.5">
-                            <User className="w-3.5 h-3.5" /> {language === 'en' ? 'Role:' : 'Role:'}
+                            <User className="w-3.5 h-3.5" /> {tr('Peran:', 'Role:')}
                           </span>
                           <span className="font-bold text-white">{user.roleLabel || user.role}</span>
                         </div>
@@ -624,7 +646,7 @@ export default function ApprovalUserPage() {
                           <span className="text-neutral-500 text-[11px] flex items-center gap-1.5">
                             <MapPin className="w-3.5 h-3.5" /> {language === 'en' ? 'Assignment:' : 'Penempatan:'}
                           </span>
-                          <span>{user.branch || 'Hub Gresik'}</span>
+                          <span>{user.branch || tr('Hub Gresik', 'Gresik Hub')}</span>
                         </div>
 
                         <div className="flex items-center justify-between">
@@ -640,7 +662,10 @@ export default function ApprovalUserPage() {
                               <Calendar className="w-3.5 h-3.5" /> {language === 'en' ? 'Profile:' : 'Profil:'}
                             </span>
                             <span>
-                              {[user.gender, user.birth_date ? `${language === 'en' ? 'DOB' : 'Lahir'}: ${user.birth_date}` : null]
+                              {[
+                                user.gender === 'Laki-laki' ? tr('Laki-laki', 'Male') : user.gender === 'Perempuan' ? tr('Perempuan', 'Female') : user.gender,
+                                user.birth_date ? `${language === 'en' ? 'DOB' : 'Lahir'}: ${user.birth_date}` : null
+                              ]
                                 .filter(Boolean)
                                 .join(' • ')}
                             </span>
@@ -680,7 +705,7 @@ export default function ApprovalUserPage() {
                             size="xs"
                             variant="primary"
                             icon={CheckCircle2}
-                            onClick={() => handleApprove(user)}
+                            onClick={() => setApproveConfirmData(user)}
                             className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                           >
                             {language === 'en' ? 'Approve Account' : 'Setujui Akun'}
@@ -694,12 +719,7 @@ export default function ApprovalUserPage() {
                           <Button
                             size="xs"
                             variant="ghost"
-                            onClick={async () => {
-                              const res = await toggleUserStatus(user.id);
-                              if (res?.success) {
-                                addToast(language === 'en' ? `Account status for ${user.name} changed.` : `Status akun ${user.name} berhasil diubah.`, 'info');
-                              }
-                            }}
+                            onClick={() => setDeactivateConfirmUser(user)}
                             className="text-xs text-neutral-400 hover:text-white"
                           >
                             {language === 'en' ? 'Deactivate' : 'Nonaktifkan'}
@@ -798,7 +818,7 @@ export default function ApprovalUserPage() {
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-1.5 text-neutral-300">
                             <MapPin className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                            <span className="truncate">{user.branch || 'Hub Gresik'}</span>
+                            <span className="truncate">{user.branch || tr('Hub Gresik', 'Gresik Hub')}</span>
                           </div>
                         </td>
 
@@ -816,7 +836,10 @@ export default function ApprovalUserPage() {
 
                         {/* Profil */}
                         <td className="py-3 px-3 text-neutral-300 text-[11px]">
-                          {[user.gender, user.birth_date ? `${language === 'en' ? 'DOB' : 'Lahir'}: ${user.birth_date}` : null]
+                          {[
+                            user.gender === 'Laki-laki' ? tr('Laki-laki', 'Male') : user.gender === 'Perempuan' ? tr('Perempuan', 'Female') : user.gender,
+                            user.birth_date ? `${language === 'en' ? 'DOB' : 'Lahir'}: ${user.birth_date}` : null
+                          ]
                             .filter(Boolean)
                             .join(' • ') || '-'}
                         </td>
@@ -847,7 +870,7 @@ export default function ApprovalUserPage() {
                                   size="xs"
                                   variant="primary"
                                   icon={CheckCircle2}
-                                  onClick={() => handleApprove(user)}
+                                  onClick={() => setApproveConfirmData(user)}
                                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                                   title={language === 'en' ? 'Approve account registration' : 'Setujui pendaftaran akun'}
                                 >
@@ -868,12 +891,7 @@ export default function ApprovalUserPage() {
                               <Button
                                 size="xs"
                                 variant="ghost"
-                                onClick={async () => {
-                                  const res = await toggleUserStatus(user.id);
-                                  if (res?.success) {
-                                    addToast(language === 'en' ? `Account status for ${user.name} changed.` : `Status akun ${user.name} berhasil diubah.`, 'info');
-                                  }
-                                }}
+                                onClick={() => setDeactivateConfirmUser(user)}
                                 className="text-xs text-neutral-400 hover:text-white"
                                 title={language === 'en' ? 'Change active status' : 'Ubah status aktif akun'}
                               >
@@ -998,17 +1016,17 @@ export default function ApprovalUserPage() {
               {/* Alasan Penolakan Massal (Wajib Ditulis Manual - Tanpa Pilihan Opsi) */}
               <div className="space-y-1.5 mb-4">
                 <label className="block text-xs font-semibold text-neutral-300">
-                  Alasan Penolakan Massal <span className="text-rose-400 font-bold">*</span>
+                  {tr('Alasan Penolakan Massal', 'Bulk Rejection Reason')} <span className="text-rose-400 font-bold">*</span>
                 </label>
                 <textarea
                   rows={3}
                   value={batchRejectionReason}
                   onChange={(e) => setBatchRejectionReason(e.target.value)}
-                  placeholder="Tuliskan alasan penolakan seluruh pendaftaran terpilih di sini..."
+                  placeholder={tr('Tuliskan alasan penolakan seluruh pendaftaran terpilih di sini...', 'Write the rejection reason for all selected registrations here...')}
                   className="w-full text-xs font-mono p-3 rounded-xl bg-[#181B1E] border border-[#2B3138] text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 resize-none transition-colors"
                 />
                 <p className="text-[10px] text-neutral-400 font-mono">
-                  Wajib menuliskan alasan penolakan untuk seluruh akun terpilih.
+                  {tr('Wajib menuliskan alasan penolakan untuk seluruh akun terpilih.', 'Mandatory to write a rejection reason for all selected accounts.')}
                 </p>
               </div>
 
@@ -1037,6 +1055,117 @@ export default function ApprovalUserPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ══════════ MODAL: KONFIRMASI SETUJUI AKUN ══════════ */}
+      <Modal
+        isOpen={Boolean(approveConfirmData)}
+        onClose={() => !isApproving && setApproveConfirmData(null)}
+        title={tr('Konfirmasi Persetujuan Akun Admin', 'Confirm Admin Account Approval')}
+        subtitle={approveConfirmData ? `${approveConfirmData.name} • ${approveConfirmData.email || '-'}` : ''}
+        maxWidth="max-w-md"
+      >
+        {approveConfirmData && (
+          <div className="p-4 space-y-4 font-sans text-xs">
+            <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/30 text-emerald-300 flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+              <p className="text-neutral-200 leading-relaxed">
+                {language === 'en' ? (
+                  <>Are you sure you want to approve and activate the Admin account for <strong className="text-white">{approveConfirmData.name}</strong>?</>
+                ) : (
+                  <>Apakah Anda yakin ingin menyetujui dan mengaktifkan akun Admin untuk <strong className="text-white">{approveConfirmData.name}</strong>?</>
+                )}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#23272D]">
+              <Button size="sm" variant="ghost" disabled={isApproving} onClick={() => setApproveConfirmData(null)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                icon={CheckCircle2}
+                isLoading={isApproving}
+                onClick={() => handleApprove(approveConfirmData)}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+              >
+                {tr('Ya, Setujui Akun', 'Yes, Approve Account')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ══════════ MODAL: KONFIRMASI SETUJUI MASSAL ══════════ */}
+      <Modal
+        isOpen={batchApproveModalOpen}
+        onClose={() => !isBatchApproving && setBatchApproveModalOpen(false)}
+        title={tr('Persetujuan Massal Akun Admin', 'Bulk Admin Account Approval')}
+        subtitle={tr(`${selectedIds.size} akun terpilih`, `${selectedIds.size} accounts selected`)}
+        maxWidth="max-w-md"
+      >
+        <div className="p-4 space-y-4 font-sans text-xs">
+          <div className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/30 text-emerald-300 flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+            <p className="text-neutral-200 leading-relaxed">
+              {language === 'en'
+                ? `Are you sure you want to approve and activate ${selectedIds.size} Admin registration requests at once?`
+                : `Apakah Anda yakin ingin menyetujui dan mengaktifkan ${selectedIds.size} permohonan pendaftaran Admin sekaligus?`}
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#23272D]">
+            <Button size="sm" variant="ghost" disabled={isBatchApproving} onClick={() => setBatchApproveModalOpen(false)}>
+              {tr('Batal', 'Cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={CheckCircle2}
+              isLoading={isBatchApproving}
+              onClick={handleConfirmBatchApprove}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+            >
+              {tr(`Ya, Setujui ${selectedIds.size} Akun`, `Yes, Approve ${selectedIds.size} Accounts`)}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ══════════ MODAL: KONFIRMASI NONAKTIFKAN AKUN ══════════ */}
+      <Modal
+        isOpen={Boolean(deactivateConfirmUser)}
+        onClose={() => !isTogglingStatus && setDeactivateConfirmUser(null)}
+        title={tr('Konfirmasi Nonaktifkan Akun', 'Confirm Account Deactivation')}
+        subtitle={deactivateConfirmUser ? `${deactivateConfirmUser.name} • ${deactivateConfirmUser.email || '-'}` : ''}
+        maxWidth="max-w-md"
+      >
+        {deactivateConfirmUser && (
+          <div className="p-4 space-y-4 font-sans text-xs">
+            <div className="p-3 rounded-lg bg-amber-950/25 border border-amber-800/40 text-amber-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+              <p className="text-neutral-200 leading-relaxed">
+                {language === 'en' ? (
+                  <>Are you sure you want to change the active status for <strong className="text-white">{deactivateConfirmUser.name}</strong>?</>
+                ) : (
+                  <>Apakah Anda yakin ingin mengubah status aktif akun <strong className="text-white">{deactivateConfirmUser.name}</strong>?</>
+                )}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#23272D]">
+              <Button size="sm" variant="ghost" disabled={isTogglingStatus} onClick={() => setDeactivateConfirmUser(null)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                isLoading={isTogglingStatus}
+                onClick={handleConfirmDeactivate}
+              >
+                {tr('Ya, Ubah Status', 'Yes, Change Status')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

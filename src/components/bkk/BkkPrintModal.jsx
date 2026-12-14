@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { Printer, X, Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
+import { useApp } from '../../context/AppContext';
 import { terbilangRupiah } from '../../utils/formatters';
 
 function buildInitialPrintData(bkkItem) {
@@ -45,6 +46,8 @@ function buildInitialPrintData(bkkItem) {
 export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
   const { currentUser } = useAuth();
   const { fetchBkkPrintData, recordBkkPrint } = useData();
+  const { language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
   const [printData, setPrintData] = useState(() => buildInitialPrintData(bkkItem));
 
   // Business Rule: Printing only allowed after Superadmin approval
@@ -183,7 +186,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-white leading-tight">
-                  Dokumen Cash-Out (Keperluan Internal)
+                  {tr('Dokumen Cash-Out (Keperluan Internal)', 'Cash-Out Document (Internal Use)')}
                 </h2>
                 <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-[#202428] text-neutral-300 border border-[#2E3339]">
                   A4 &bull; 210 &times; 297 mm
@@ -199,7 +202,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
             {!isApprovedForPrint && (
               <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-medium">
                 <Lock className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden md:inline">Menunggu Approval Superadmin</span>
+                <span className="hidden md:inline">{tr('Menunggu Approval Superadmin', 'Pending Super Admin Approval')}</span>
               </div>
             )}
             <button
@@ -211,20 +214,20 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                   ? 'bg-[#F4511E] hover:bg-[#E04418] shadow-[#F4511E]/20 cursor-pointer'
                   : 'bg-neutral-800 text-neutral-400 border border-neutral-700 opacity-50 cursor-not-allowed shadow-none'
               }`}
-              title={isApprovedForPrint ? 'Cetak Dokumen' : 'Pencetakan tidak diizinkan sebelum BKK disetujui Superadmin'}
+              title={isApprovedForPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan tidak diizinkan sebelum Bukti Kas Keluar disetujui Super Admin', 'Printing is locked until Cash Out is approved by Super Admin')}
             >
               {isApprovedForPrint ? (
                 <Printer className="w-3.5 h-3.5" />
               ) : (
                 <Lock className="w-3.5 h-3.5 text-amber-400" />
               )}
-              <span>{isApprovedForPrint ? 'Cetak Dokumen' : 'Pencetakan Terkunci'}</span>
+              <span>{isApprovedForPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan Terkunci', 'Printing Locked')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="w-8 h-8 rounded-xl bg-[#202428] hover:bg-[#2A2E34] text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-              title="Tutup"
+              title={tr('Tutup', 'Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -236,7 +239,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
           {loading && !printData ? (
             <div className="py-24 text-center font-mono text-xs text-neutral-400 space-y-2">
               <div className="w-6 h-6 border-2 border-[#F4511E] border-t-transparent rounded-full animate-spin mx-auto" />
-              <div>Memuat data transaksi dan rincian Cash-Out...</div>
+              <div>{tr('Memuat data transaksi dan rincian Bukti Kas Keluar...', 'Loading transaction data and Cash Out details...')}</div>
             </div>
           ) : (
             /* ══════════════════════════════════════════════════════════════════
@@ -260,7 +263,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
             >
               {/* 1. DOCUMENT TITLE (Left-aligned, Heavy Bold Sans-Serif) */}
               <h1 className="text-xl sm:text-[22px] font-black tracking-tight text-black uppercase mb-6 leading-none">
-                CASH-OUT (KEPERLUAN INTERNAL)
+                {tr('BUKTI KAS KELUAR (KEPERLUAN INTERNAL)', 'CASH OUT (INTERNAL USE)')}
               </h1>
 
               {/* 2. TOP INFORMATION SECTION (Two Columns with Slanted Badges) */}
@@ -272,25 +275,25 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                     className="inline-block bg-[#545A64] text-white font-extrabold text-[11px] px-4 py-0.5 tracking-wider uppercase mb-2"
                     style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)' }}
                   >
-                    PEMBAYARAN
+                    {tr('PEMBAYARAN', 'PAYMENT')}
                   </div>
 
                   <table className="w-full text-xs text-black border-collapse mt-1">
                     <tbody>
                       <tr>
-                        <td className="w-24 py-0.5 text-black font-semibold whitespace-nowrap">Supplier</td>
+                        <td className="w-24 py-0.5 text-black font-semibold whitespace-nowrap">{tr('Pemasok', 'Supplier')}</td>
                         <td className="w-3 text-center py-0.5 font-semibold">:</td>
                         <td className="py-0.5 text-black font-semibold uppercase">{supplierName}</td>
                       </tr>
                       <tr>
-                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">Ke Rekening</td>
+                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">{tr('Ke Rekening', 'To Account')}</td>
                         <td className="text-center py-0.5 font-semibold">:</td>
                         <td className="py-0.5 text-black font-semibold font-mono">{supplierBank} - {supplierNoRek}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5 text-black font-semibold align-top leading-tight whitespace-nowrap">
-                          <div>Rek. A/N -</div>
-                          <div>Dibayar ke</div>
+                          <div>{tr('Rek. A/N -', 'Acct. Name -')}</div>
+                          <div>{tr('Dibayar ke', 'Paid To')}</div>
                         </td>
                         <td className="text-center py-0.5 font-semibold align-top">:</td>
                         <td className="py-0.5 text-black font-semibold uppercase align-top leading-tight">
@@ -307,28 +310,28 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                     className="inline-block bg-[#545A64] text-white font-extrabold text-[11px] px-4 py-0.5 tracking-wider uppercase mb-2"
                     style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)' }}
                   >
-                    DETAIL CO
+                    {tr('DETAIL TRANSAKSI', 'TRANSACTION DETAILS')}
                   </div>
 
                   <table className="w-full text-xs text-black border-collapse mt-1">
                     <tbody>
                       <tr>
-                        <td className="w-20 py-0.5 text-black font-semibold whitespace-nowrap">No. CO</td>
+                        <td className="w-20 py-0.5 text-black font-semibold whitespace-nowrap">{tr('No. Bukti', 'Cash Out No.')}</td>
                         <td className="w-3 text-center py-0.5 font-semibold">:</td>
                         <td className="py-0.5 text-black font-semibold font-mono">{coNumber}</td>
                       </tr>
                       <tr>
-                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">Customer</td>
+                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">{tr('Pelanggan', 'Customer')}</td>
                         <td className="text-center py-0.5 font-semibold">:</td>
                         <td className="py-0.5 text-black font-semibold uppercase">{customerName}</td>
                       </tr>
                       <tr>
-                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">No. PO</td>
+                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">{tr('No. PO', 'PO No.')}</td>
                         <td className="text-center py-0.5 font-semibold">:</td>
                         <td className="py-0.5 text-black font-semibold font-mono">{poNumber}</td>
                       </tr>
                       <tr>
-                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">Jenis PO</td>
+                        <td className="py-0.5 text-black font-semibold whitespace-nowrap">{tr('Jenis PO', 'PO Type')}</td>
                         <td className="text-center py-0.5 font-semibold">:</td>
                         <td className="py-0.5 text-black font-semibold uppercase">{poType}</td>
                       </tr>
@@ -343,10 +346,10 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-t-2 border-b-2 border-black font-black text-black">
-                      <th className="py-1.5 px-1 text-left w-[36%] font-extrabold">Item# / Deskripsi</th>
-                      <th className="py-1.5 px-1 text-right w-[22%] font-extrabold">Harga Satuan</th>
-                      <th className="py-1.5 px-1 text-right w-[18%] font-extrabold">Jumlah (CBM)</th>
-                      <th className="py-1.5 px-1 text-right w-[24%] font-extrabold">Jumlah</th>
+                      <th className="py-1.5 px-1 text-left w-[36%] font-extrabold">{tr('Item# / Deskripsi', 'Item# / Description')}</th>
+                      <th className="py-1.5 px-1 text-right w-[22%] font-extrabold">{tr('Harga Satuan', 'Unit Price')}</th>
+                      <th className="py-1.5 px-1 text-right w-[18%] font-extrabold">{tr('Jumlah (CBM)', 'Qty (CBM)')}</th>
+                      <th className="py-1.5 px-1 text-right w-[24%] font-extrabold">{tr('Jumlah', 'Amount')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -378,8 +381,8 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                     {/* Total Summary Row with Gray Shading */}
                     <tr className="bg-[#EAECEF] border-t border-neutral-300 font-extrabold text-black">
                       <td colSpan={3} className="py-2 px-2 text-right uppercase text-[11px] leading-tight">
-                        <div>JUMLAH PEMBAYARAN</div>
-                        <div>(PEMBULATAN)</div>
+                        <div>{tr('JUMLAH PEMBAYARAN', 'PAYMENT AMOUNT')}</div>
+                        <div>{tr('(PEMBULATAN)', '(ROUNDED)')}</div>
                       </td>
                       <td className="py-2 px-1 text-right font-mono font-black text-xs text-black">
                         {formatIdr(grandTotalAmount)}
@@ -395,7 +398,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                   className="inline-block bg-[#545A64] text-white font-extrabold text-[11px] px-4 py-0.5 tracking-wider uppercase mb-1.5"
                   style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)' }}
                 >
-                  TERBILANG
+                  {tr('TERBILANG', 'AMOUNT IN WORDS')}
                 </div>
                 <div className="font-bold text-xs sm:text-[13px] text-black mt-1">
                   {amountInWords}
@@ -407,11 +410,11 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                 <table className="w-full border border-black border-collapse text-center">
                   <thead>
                     <tr className="border-b border-black font-extrabold text-[11px] uppercase">
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">PEMBUKUAN</th>
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">MENGETAHUI</th>
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">MENYETUJUI</th>
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">KASIR</th>
-                      <th className="py-1 font-black w-[20%] text-center">PENERIMA</th>
+                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('PEMBUKUAN', 'ACCOUNTING')}</th>
+                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('MENGETAHUI', 'ACKNOWLEDGED')}</th>
+                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('MENYETUJUI', 'APPROVED BY')}</th>
+                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('KASIR', 'CASHIER')}</th>
+                      <th className="py-1 font-black w-[20%] text-center">{tr('PENERIMA', 'RECIPIENT')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -428,7 +431,9 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
 
               {/* 6. AUDIT PRINTING METADATA */}
               <div className="text-right text-[10px] text-neutral-800 italic pt-1 font-sans">
-                Dicetak oleh: {printerName}. Dibuat tanggal: {createdTimestampFormatted} WIB, oleh {creatorName}.
+                {language === 'en'
+                  ? `Printed by: ${printerName}. Created on: ${createdTimestampFormatted} WIB, by ${creatorName}.`
+                  : `Dicetak oleh: ${printerName}. Dibuat tanggal: ${createdTimestampFormatted} WIB, oleh ${creatorName}.`}
               </div>
 
             </div>

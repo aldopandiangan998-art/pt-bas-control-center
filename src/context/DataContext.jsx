@@ -1,5 +1,7 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useToast } from './ToastContext';
+import { useApp } from './AppContext';
+import { useAuth } from './AuthContext';
 import { calculateKubikasi, getWibDateString } from '../utils/formatters';
 
 const STORAGE_KEYS = {
@@ -28,11 +30,24 @@ function loadStorage(key, fallback) {
   }
 }
 
+const trStatic = (id, en) => {
+  try {
+    return localStorage.getItem('ptbas_language') === 'en' ? en : id;
+  } catch {
+    return id;
+  }
+};
+
 async function parseJsonSafe(res) {
   const text = await res.text();
   if (!text) {
     if (!res.ok) {
-      throw new Error(`Koneksi ke server backend gagal (${res.status} ${res.statusText || 'Empty Response'}). Pastikan backend server (port 5000) aktif.`);
+      throw new Error(
+        trStatic(
+          `Koneksi ke server backend gagal (${res.status} ${res.statusText || 'Empty Response'}). Pastikan backend server (port 5000) aktif.`,
+          `Backend server connection failed (${res.status} ${res.statusText || 'Empty Response'}). Please ensure the backend server (port 5000) is running.`
+        )
+      );
     }
     return {};
   }
@@ -40,9 +55,14 @@ async function parseJsonSafe(res) {
     return JSON.parse(text);
   } catch (e) {
     if (!res.ok) {
-      throw new Error(`Server mengembalikan respons non-JSON (${res.status}). Pastikan backend server aktif.`);
+      throw new Error(
+        trStatic(
+          `Server mengembalikan respons non-JSON (${res.status}). Pastikan backend server aktif.`,
+          `Server returned a non-JSON response (${res.status}). Please ensure the backend server is running.`
+        )
+      );
     }
-    throw new Error('Respons server bukan format JSON yang valid.');
+    throw new Error(trStatic('Respons server bukan format JSON yang valid.', 'Server response is not valid JSON.'));
   }
 }
 
@@ -325,6 +345,9 @@ const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
   const { addToast } = useToast();
+  const { language } = useApp();
+  const { currentUser } = useAuth();
+  const tr = useCallback((id, en) => (language === 'en' ? en : id), [language]);
 
   // ==========================================
   // 1. DATA TRANSAKSI OPERASIONAL (STRICTLY SYNCHRONIZED WITH DATABASE)
@@ -344,6 +367,11 @@ export function DataProvider({ children }) {
 
   // Jurnal GI / Rekapan list (starts clean/empty, synced with SQLite)
   const [rekapanList, setRekapanList] = useState([]);
+
+  // Per-user computed notifications (stored without a separate DB table)
+  const [notifications, setNotifications] = useState([]);
+  const [readNotificationIds, setReadNotificationIds] = useState([]);
+  const [calendarBadge, setCalendarBadge] = useState({ totalActiveDeadlines: 0, criticalCount: 0 });
 
   // ==========================================
   // 2. DATA MASTER (FAITHFUL TO SCREENSHOTS)
@@ -1003,6 +1031,72 @@ export function DataProvider({ children }) {
     } catch (err) {}
   }, []);
 
+  const fetchNotifications = useCallback(async () => {
+    if (!currentUser?.id) {
+      setNotifications([]);
+      setCalendarBadge({ totalActiveDeadlines: 0, criticalCount: 0 });
+      return [];
+    }
+    try {
+      const res = await fetch('/api/notifications', { headers: getAuthHeaders() });
+      if (res.ok) {
+        const payload = await parseJsonSafe(res);
+        const items = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+        setNotifications(items);
+        if (payload?.calendarBadge) {
+          setCalendarBadge({
+            totalActiveDeadlines: Number(payload.calendarBadge.totalActiveDeadlines || 0),
+            criticalCount: Number(payload.calendarBadge.criticalCount || 0),
+          });
+        }
+        return items;
+      }
+    } catch (err) {}
+    return [];
+  }, [currentUser?.id]);
+
+  const markNotificationRead = useCallback((notifId) => {
+    if (!currentUser?.id || !notifId) return;
+    setReadNotificationIds((prev) => {
+      if (prev.includes(notifId)) return prev;
+      const next = [...prev, notifId];
+      try {
+        localStorage.setItem(`ptbas_notif_read_v1_${currentUser.id}`, JSON.stringify(next));
+      } catch (e) {}
+      return next;
+    });
+  }, [currentUser?.id]);
+
+  const markAllNotificationsRead = useCallback(() => {
+    if (!currentUser?.id) return;
+    setReadNotificationIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
+      try {
+        localStorage.setItem(`ptbas_notif_read_v1_${currentUser.id}`, JSON.stringify(merged));
+      } catch (e) {}
+      return merged;
+    });
+  }, [currentUser?.id, notifications]);
+
+  const unreadNotificationCount = useMemo(() => {
+    const readSet = new Set(readNotificationIds);
+    return notifications.reduce((acc, item) => (readSet.has(item.id) ? acc : acc + 1), 0);
+  }, [notifications, readNotificationIds]);
+
+  const fetchCalendarData = useCallback(async ({ startDate, endDate, scope } = {}) => {
+    const params = new URLSearchParams();
+    if (startDate) params.set('startDate', startDate);
+    if (endDate) params.set('endDate', endDate);
+    if (scope) params.set('scope', scope);
+    const qs = params.toString();
+    const res = await fetch(`/api/calendar${qs ? `?${qs}` : ''}`, { headers: getAuthHeaders() });
+    const payload = await parseJsonSafe(res);
+    if (!res.ok) {
+      throw new Error(payload?.error || tr('Gagal memuat data kalender.', 'Failed to load calendar data.'));
+    }
+    return payload?.data || payload;
+  }, [tr]);
+
   const fetchMasterData = async () => {
     try {
       const [matRes, supRes, custRes, armRes, bnkRes, accRes, currRes] = await Promise.allSettled([
@@ -1080,6 +1174,9 @@ export function DataProvider({ children }) {
         if (event.data?.type === 'SYNC_REKAPAN' || event.data?.type === 'SYNC_ALL') {
           fetchRekapan();
         }
+        if (event.data?.type) {
+          fetchNotifications();
+        }
       };
     } catch (e) {}
 
@@ -1147,6 +1244,117 @@ export function DataProvider({ children }) {
     };
   }, []);
 
+  // Sync per-user notifications and client-side read state
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!uid) {
+      setNotifications([]);
+      setReadNotificationIds([]);
+      return undefined;
+    }
+
+    const storageKey = `ptbas_notif_read_v1_${uid}`;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      const parsed = saved ? JSON.parse(saved) : [];
+      setReadNotificationIds(Array.isArray(parsed) ? parsed : []);
+    } catch (e) {
+      setReadNotificationIds([]);
+    }
+
+    fetchNotifications();
+
+    let isDisposed = false;
+    let streamController = null;
+    let reconnectTimer = null;
+
+    const connectStream = async () => {
+      if (isDisposed) return;
+      if (streamController) streamController.abort();
+      streamController = new AbortController();
+
+      try {
+        const res = await fetch('/api/notifications/stream', {
+          headers: { ...getAuthHeaders(), Accept: 'text/event-stream' },
+          signal: streamController.signal,
+        });
+        if (!res.ok || !res.body) {
+          throw new Error('SSE unavailable');
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (!isDisposed) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+
+          let boundaryIdx;
+          while ((boundaryIdx = buffer.indexOf('\n\n')) !== -1) {
+            const rawEvent = buffer.slice(0, boundaryIdx);
+            buffer = buffer.slice(boundaryIdx + 2);
+            const dataLines = rawEvent
+              .split('\n')
+              .filter((line) => line.startsWith('data:'))
+              .map((line) => line.slice(5).trim());
+            if (dataLines.length > 0) {
+              try {
+                const payload = JSON.parse(dataLines.join('\n'));
+                const items = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : null;
+                if (items && !isDisposed) {
+                  setNotifications(items);
+                }
+                if (payload?.calendarBadge && !isDisposed) {
+                  setCalendarBadge({
+                    totalActiveDeadlines: Number(payload.calendarBadge.totalActiveDeadlines || 0),
+                    criticalCount: Number(payload.calendarBadge.criticalCount || 0),
+                  });
+                }
+              } catch (err) {}
+            }
+          }
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError' || isDisposed) return;
+      }
+
+      if (!isDisposed) {
+        reconnectTimer = setTimeout(connectStream, 3000);
+      }
+    };
+
+    connectStream();
+
+    const handleNotifFocus = () => {
+      fetchNotifications();
+    };
+    const handleNotifStorage = (e) => {
+      if (e.key === storageKey && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) setReadNotificationIds(parsed);
+        } catch (err) {}
+      }
+    };
+
+    window.addEventListener('focus', handleNotifFocus);
+    window.addEventListener('storage', handleNotifStorage);
+    const notifInterval = setInterval(() => {
+      fetchNotifications();
+    }, 10000);
+
+    return () => {
+      isDisposed = true;
+      if (streamController) streamController.abort();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      window.removeEventListener('focus', handleNotifFocus);
+      window.removeEventListener('storage', handleNotifStorage);
+      clearInterval(notifInterval);
+    };
+  }, [currentUser?.id, fetchNotifications]);
+
   // ==========================================
   // 3. ACTION DISPATCHERS
   // ==========================================
@@ -1178,7 +1386,7 @@ export function DataProvider({ children }) {
     const result = await res.json().catch(() => null);
     if (!res.ok || result?.success === false) {
       await fetchPreOrders();
-      throw new Error(result?.message || 'Gagal menyimpan Received Order ke database');
+      throw new Error(result?.message || tr('Gagal menyimpan Pesanan Masuk ke database', 'Failed to save Receiver Order to database'));
     }
 
     const savedPo = result?.po || result?.data || newPo;
@@ -1196,15 +1404,15 @@ export function DataProvider({ children }) {
       ch.close();
     } catch (e) {}
 
-    addToast('Received Order berhasil diajukan! Menunggu persetujuan Super Admin.', 'success');
+    addToast(tr('Pesanan Masuk berhasil diajukan! Menunggu persetujuan Super Admin.', 'Receiver Order submitted! Waiting for Super Admin approval.'), 'success');
     return savedPo;
   };
 
   const approvePreOrder = async (id, approverName = 'David Rusiah (Direktur)') => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang dapat menyetujui Received Order.', 'error');
-      return { success: false, message: 'Akses ditolak' };
+      addToast(tr('Akses ditolak: Hanya Super Admin yang dapat menyetujui Pesanan Masuk.', 'Access denied: Only Super Admin can approve Receiver Orders.'), 'error');
+      return { success: false, message: tr('Akses ditolak', 'Access denied') };
     }
 
     const res = await fetch(`/api/pre-orders/${encodeURIComponent(id)}/approve`, {
@@ -1214,8 +1422,8 @@ export function DataProvider({ children }) {
     });
     const resJson = await res.json().catch(() => null);
     if (!res.ok || resJson?.success === false) {
-      addToast(resJson?.message || 'Gagal menyetujui Received Order.', 'error');
-      throw new Error(resJson?.message || 'Gagal menyetujui Received Order');
+      addToast(resJson?.message || tr('Gagal menyetujui Pesanan Masuk.', 'Failed to approve Receiver Order.'), 'error');
+      throw new Error(resJson?.message || tr('Gagal menyetujui Pesanan Masuk', 'Failed to approve Receiver Order'));
     }
 
     if (resJson?.jurnal) {
@@ -1241,15 +1449,15 @@ export function DataProvider({ children }) {
       ch.close();
     } catch (e) {}
 
-    addToast('Received Order resmi DISETUJUI! Surat Jalan (GI) kini dapat dibuat.', 'success');
+    addToast(tr('Pesanan Masuk resmi DISETUJUI! Surat Jalan kini dapat dibuat.', 'Receiver Order officially APPROVED! Good Issue can now be created.'), 'success');
     return resJson;
   };
 
   const rejectPreOrder = async (id, reason) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang dapat menolak Received Order.', 'error');
-      return { success: false, message: 'Akses ditolak' };
+      addToast(tr('Akses ditolak: Hanya Super Admin yang dapat menolak Pesanan Masuk.', 'Access denied: Only Super Admin can reject Receiver Orders.'), 'error');
+      return { success: false, message: tr('Akses ditolak', 'Access denied') };
     }
 
     const res = await fetch(`/api/pre-orders/${encodeURIComponent(id)}/reject`, {
@@ -1259,8 +1467,8 @@ export function DataProvider({ children }) {
     });
     const resJson = await res.json().catch(() => null);
     if (!res.ok || resJson?.success === false) {
-      addToast(resJson?.message || 'Gagal menolak Received Order.', 'error');
-      throw new Error(resJson?.message || 'Gagal menolak Received Order');
+      addToast(resJson?.message || tr('Gagal menolak Pesanan Masuk.', 'Failed to reject Receiver Order.'), 'error');
+      throw new Error(resJson?.message || tr('Gagal menolak Pesanan Masuk', 'Failed to reject Receiver Order'));
     }
 
     await fetchPreOrders();
@@ -1271,7 +1479,7 @@ export function DataProvider({ children }) {
       ch.close();
     } catch (e) {}
 
-    addToast('Received Order ditolak dan dikembalikan untuk revisi.', 'info');
+    addToast(tr('Pesanan Masuk ditolak dan dikembalikan untuk revisi.', 'Receiver Order rejected and returned for revision.'), 'info');
     return resJson;
   };
 
@@ -1355,7 +1563,10 @@ export function DataProvider({ children }) {
       if (res.ok) {
         const result = await res.json().catch(() => null);
         addToast(
-          result?.message || (cleanPo ? `Nomor PO ${cleanPo} berhasil disimpan!` : 'Nomor PO berhasil dikosongkan.'),
+          result?.message ||
+            (cleanPo
+              ? tr(`Nomor PO ${cleanPo} berhasil disimpan!`, `PO Number ${cleanPo} saved!`)
+              : tr('Nomor PO berhasil dikosongkan.', 'PO Number cleared.')),
           'success'
         );
         return result?.data;
@@ -1363,8 +1574,8 @@ export function DataProvider({ children }) {
         const errJson = await res.json().catch(() => ({}));
         console.warn('Backend update customer PO failed:', res.status, errJson);
         await fetchPreOrders();
-        addToast(errJson.message || 'Gagal menyimpan Nomor PO ke database', 'error');
-        throw new Error(errJson.message || 'Gagal menyimpan Nomor PO ke database');
+        addToast(errJson.message || tr('Gagal menyimpan Nomor PO ke database', 'Failed to save PO Number to database'), 'error');
+        throw new Error(errJson.message || tr('Gagal menyimpan Nomor PO ke database', 'Failed to save PO Number to database'));
       }
     } catch (err) {
       console.warn('Backend update customer PO error:', err);
@@ -1375,8 +1586,9 @@ export function DataProvider({ children }) {
   const deletePreOrder = async (id) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Received Order.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Received Order.' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Pesanan Masuk.', 'Access denied: Only Super Admin is authorized to delete Receiver Orders.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -1386,7 +1598,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok && res.status !== 404 && data.success === false) {
-        addToast(data.message || 'Gagal menghapus Received Order: Akses ditolak.', 'error');
+        addToast(data.message || tr('Gagal menghapus Pesanan Masuk: Akses ditolak.', 'Failed to delete Receiver Order: Access denied.'), 'error');
         await fetchPreOrders();
         return { success: false, message: data.message };
       }
@@ -1416,11 +1628,11 @@ export function DataProvider({ children }) {
       ch.close();
     } catch (e) {}
 
-    addToast('Data Received Order berhasil dihapus.', 'info');
+    addToast(tr('Data Pesanan Masuk berhasil dihapus.', 'Receiver Order deleted.'), 'info');
     return { success: true };
   };
 
-  // Surat Jalan Actions
+  // Surat Jalan / Good Issue Actions
   const createSuratJalan = async (sjData) => {
     // Strict enforcement: Validate RO exists and is APPROVED
     const targetPo = preOrders.find(
@@ -1432,13 +1644,19 @@ export function DataProvider({ children }) {
     );
 
     if (!targetPo) {
-      addToast('Surat Jalan ditolak: Referensi Received Order (RO) yang valid tidak ditemukan!', 'error');
-      throw new Error('Received Order tidak ditemukan');
+      addToast(tr('Surat Jalan ditolak: Referensi Pesanan Masuk yang valid tidak ditemukan!', 'Good Issue rejected: Valid Receiver Order reference not found!'), 'error');
+      throw new Error(tr('Pesanan Masuk tidak ditemukan', 'Receiver Order not found'));
     }
 
     if (!['APPROVED', 'SELESAI', 'SELESAI_KIRIM', 'COMPLETED'].includes(String(targetPo.status || '').toUpperCase())) {
-      addToast(`Surat Jalan ditolak: Received Order berstatus ${targetPo.status} (wajib APPROVED oleh Super Admin)!`, 'error');
-      throw new Error('Received Order belum disetujui');
+      addToast(
+        tr(
+          `Surat Jalan ditolak: Pesanan Masuk berstatus ${targetPo.status} (wajib disetujui oleh Super Admin)!`,
+          `Good Issue rejected: Receiver Order status is ${targetPo.status} (must be approved by Super Admin)!`
+        ),
+        'error'
+      );
+      throw new Error(tr('Pesanan Masuk belum disetujui', 'Receiver Order not yet approved'));
     }
 
     const nextId = (suratJalanList.length > 0 ? Math.max(...suratJalanList.map((s) => Number(s.id) || 0)) : 0) + 1;
@@ -1516,7 +1734,7 @@ export function DataProvider({ children }) {
 
     const resJson = await res.json().catch(() => ({}));
     if (!res.ok || resJson?.success === false) {
-      const errMsg = resJson?.message || 'Gagal menyimpan Surat Jalan ke database.';
+      const errMsg = resJson?.message || tr('Gagal menyimpan Surat Jalan ke database.', 'Failed to save Good Issue to database.');
       addToast(errMsg, 'error');
       throw new Error(errMsg);
     }
@@ -1549,8 +1767,14 @@ export function DataProvider({ children }) {
     const isRelocked = resJson?.jurnal?.statusLock === 'LOCKED';
     addToast(
       isRelocked
-        ? `Surat Jalan Terjadwal GI #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & Jurnal dikunci kembali.`
-        : `Surat Jalan GI #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & ditautkan ke Jurnal tanggal ${savedSj.tanggalDibuat || tglDibuat} (OPEN).`,
+        ? tr(
+            `Surat Jalan Terjadwal #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & Jurnal dikunci kembali.`,
+            `Scheduled Good Issue #${savedSj.id} saved (${calc.volumeAkhir} m³) & Journal re-locked.`
+          )
+        : tr(
+            `Surat Jalan #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & ditautkan ke Jurnal tanggal ${savedSj.tanggalDibuat || tglDibuat} (TERBUKA).`,
+            `Good Issue #${savedSj.id} saved (${calc.volumeAkhir} m³) & linked to Journal dated ${savedSj.tanggalDibuat || tglDibuat} (OPEN).`
+          ),
       'success'
     );
     return { success: true, data: savedSj };
@@ -1565,7 +1789,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        const msg = data.message || 'Gagal memperbarui No. Nota Timbangan.';
+        const msg = data.message || tr('Gagal memperbarui No. Nota Timbangan.', 'Failed to update Weighbridge Ticket No.');
         addToast(msg, 'error');
         return { success: false, message: msg };
       }
@@ -1573,13 +1797,13 @@ export function DataProvider({ children }) {
       await Promise.allSettled([fetchSuratJalan(), fetchRekapan()]);
       addToast(
         updatedSj?.nomorNota
-          ? `No. Nota Timbangan berhasil disimpan: ${updatedSj.nomorNota}`
-          : 'No. Nota Timbangan berhasil dikosongkan.',
+          ? tr(`No. Nota Timbangan berhasil disimpan: ${updatedSj.nomorNota}`, `Weighbridge Ticket No. saved: ${updatedSj.nomorNota}`)
+          : tr('No. Nota Timbangan berhasil dikosongkan.', 'Weighbridge Ticket No. cleared.'),
         'success'
       );
       return { success: true, data: updatedSj };
     } catch (err) {
-      const msg = err?.message || 'Gagal memperbarui No. Nota Timbangan.';
+      const msg = err?.message || tr('Gagal memperbarui No. Nota Timbangan.', 'Failed to update Weighbridge Ticket No.');
       addToast(msg, 'error');
       return { success: false, message: msg };
     }
@@ -1612,7 +1836,7 @@ export function DataProvider({ children }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        const errorMsg = data.message || 'Gagal mengajukan BKK ke server.';
+        const errorMsg = data.message || tr('Gagal mengajukan Bukti Kas Keluar ke server.', 'Failed to submit Cash Out to server.');
         addToast(errorMsg, 'error');
         return { success: false, message: errorMsg };
       }
@@ -1640,14 +1864,20 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await Promise.allSettled([fetchBkk(), fetchInvoices()]);
-      const autoInvMsg = data.invoice?.nomorInvoice ? ` & Invoice ${data.invoice.nomorInvoice} otomatis dibuat` : '';
+      const autoInvMsg = data.invoice?.nomorInvoice
+        ? tr(` & Faktur ${data.invoice.nomorInvoice} otomatis dibuat`, ` & Invoice ${data.invoice.nomorInvoice} auto-created`)
+        : '';
       addToast(
-        data.message || `BKK Cash Out ${normalized.kodeTransaksi} berhasil diajukan${autoInvMsg}! (Status: Menunggu Approval)`,
+        data.message ||
+          tr(
+            `Bukti Kas Keluar ${normalized.kodeTransaksi} berhasil diajukan${autoInvMsg}! (Status: Menunggu Persetujuan)`,
+            `Cash Out ${normalized.kodeTransaksi} submitted${autoInvMsg}! (Status: Pending Approval)`
+          ),
         'success'
       );
       return { success: true, data: normalized, invoice: data.invoice || null };
     } catch (err) {
-      const msg = err.message || 'Koneksi ke backend gagal saat membuat BKK.';
+      const msg = err.message || tr('Koneksi ke server gagal saat membuat Bukti Kas Keluar.', 'Backend connection failed while creating Cash Out.');
       addToast(msg, 'error');
       return { success: false, message: msg };
     }
@@ -1656,8 +1886,9 @@ export function DataProvider({ children }) {
   const approveBkk = async (bkkId, approverName = 'David Rusiah (Direktur)') => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menyetujui BKK.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menyetujui BKK.' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menyetujui Bukti Kas Keluar.', 'Access denied: Only Super Admin is authorized to approve Cash Out.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -1672,7 +1903,7 @@ export function DataProvider({ children }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menyetujui BKK.', 'error');
+        addToast(data.message || tr('Gagal menyetujui Bukti Kas Keluar.', 'Failed to approve Cash Out.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -1702,20 +1933,21 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchBkk();
-      addToast(data.message || 'BKK resmi disetujui & difinalisasi oleh Super Admin!', 'success');
+      addToast(data.message || tr('Bukti Kas Keluar resmi disetujui & difinalisasi oleh Super Admin!', 'Cash Out officially approved & finalized by Super Admin!'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.warn('Approve BKK error:', err);
-      addToast(err.message || 'Gagal menyetujui BKK.', 'error');
+      addToast(err.message || tr('Gagal menyetujui Bukti Kas Keluar.', 'Failed to approve Cash Out.'), 'error');
       return { success: false, message: err.message };
     }
   };
 
-  const rejectBkk = async (bkkId, reason = 'Ditolak oleh Super Admin', rejecterName = 'David Rusiah (Direktur)') => {
+  const rejectBkk = async (bkkId, reason = tr('Ditolak oleh Super Admin', 'Rejected by Super Admin'), rejecterName = 'David Rusiah (Direktur)') => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menolak BKK.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menolak BKK.' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menolak Bukti Kas Keluar.', 'Access denied: Only Super Admin is authorized to reject Cash Out.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -1730,7 +1962,7 @@ export function DataProvider({ children }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menolak BKK.', 'error');
+        addToast(data.message || tr('Gagal menolak Bukti Kas Keluar.', 'Failed to reject Cash Out.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -1760,11 +1992,11 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchBkk();
-      addToast(data.message || 'BKK telah ditolak.', 'info');
+      addToast(data.message || tr('Bukti Kas Keluar telah ditolak.', 'Cash Out rejected.'), 'info');
       return { success: true, data: data.data };
     } catch (err) {
       console.warn('Reject BKK error:', err);
-      addToast(err.message || 'Gagal menolak BKK.', 'error');
+      addToast(err.message || tr('Gagal menolak Bukti Kas Keluar.', 'Failed to reject Cash Out.'), 'error');
       return { success: false, message: err.message };
     }
   };
@@ -1777,10 +2009,13 @@ export function DataProvider({ children }) {
     });
     if (unapprovedItems.length > 0) {
       addToast(
-        `Akses ditolak: Terdapat ${unapprovedItems.length} BKK yang belum disetujui oleh Super Admin. BKK harus berstatus Disetujui (Approved) sebelum dapat dicairkan/dibayar.`,
+        tr(
+          `Akses ditolak: Terdapat ${unapprovedItems.length} Bukti Kas Keluar yang belum disetujui oleh Super Admin. Status harus Disetujui sebelum dapat dicairkan/dibayar.`,
+          `Access denied: ${unapprovedItems.length} Cash Out item(s) have not been approved by Super Admin. Cash Out must be Approved before disbursement/payment.`
+        ),
         'error'
       );
-      return { success: false, message: 'BKK belum disetujui Super Admin' };
+      return { success: false, message: tr('Bukti Kas Keluar belum disetujui Super Admin', 'Cash Out not yet approved by Super Admin') };
     }
 
     const tgl = paymentDetails?.tanggalBayar || new Date().toISOString().split('T')[0];
@@ -1816,7 +2051,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal mencatat pelunasan BKK.', 'error');
+        addToast(data.message || tr('Gagal mencatat pelunasan Bukti Kas Keluar.', 'Failed to record Cash Out payment.'), 'error');
         await fetchBkk();
         return;
       }
@@ -1825,7 +2060,7 @@ export function DataProvider({ children }) {
       ch.close();
       await fetchBkk();
     } catch (e) {}
-    addToast(`${bkkIds.length} BKK berhasil dicatat LUNAS! Hutang supplier diperbarui.`, 'success');
+    addToast(tr(`${bkkIds.length} Bukti Kas Keluar berhasil dicatat LUNAS! Hutang pemasok diperbarui.`, `${bkkIds.length} Cash Out marked PAID! Supplier payable updated.`), 'success');
   };
 
   // Fetch available orders for BKK (Live from backend database)
@@ -1878,18 +2113,18 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal mengunggah berkas dokumen.', 'error');
+        addToast(data.message || tr('Gagal mengunggah berkas dokumen.', 'Failed to upload document file.'), 'error');
         return { success: false, message: data.message };
       }
       await fetchBkk();
-      addToast(data.message || 'Dokumen fisik berhasil diunggah.', 'success');
+      addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
       return { success: true, data: data.data, document: data.data };
     } catch (err) {
       console.error('Upload document error:', err);
-      addToast(err.message || 'Gagal mengunggah dokumen.', 'error');
+      addToast(err.message || tr('Gagal mengunggah dokumen.', 'Failed to upload document.'), 'error');
       return { success: false, message: err.message };
     }
-  }, [fetchBkk]);
+  }, [fetchBkk, tr]);
 
   // Submit signed document for Superadmin verification
   const submitBkkDocumentForVerification = async (bkkId) => {
@@ -1900,15 +2135,15 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal mengajukan verifikasi dokumen.', 'error');
+        addToast(data.message || tr('Gagal mengajukan verifikasi dokumen.', 'Failed to submit document verification.'), 'error');
         return { success: false, message: data.message };
       }
       await fetchBkk();
-      addToast(data.message || 'Dokumen berhasil diajukan untuk verifikasi Superadmin!', 'success');
+      addToast(data.message || tr('Dokumen berhasil diajukan untuk verifikasi Superadmin!', 'Document submitted for Super Admin verification!'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Submit verification error:', err);
-      addToast(err.message || 'Gagal mengajukan verifikasi.', 'error');
+      addToast(err.message || tr('Gagal mengajukan verifikasi.', 'Failed to submit verification.'), 'error');
       return { success: false, message: err.message };
     }
   };
@@ -1918,8 +2153,8 @@ export function DataProvider({ children }) {
     const user = getAuthUser();
     const isSA = user ? isUserSuperAdmin(user) : true;
     if (!isSA) {
-      addToast('Akses ditolak: Hanya Super Admin yang berwenang memverifikasi dokumen fisik BKK.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang.' };
+      addToast(tr('Akses ditolak: Hanya Super Admin yang berwenang memverifikasi dokumen fisik Bukti Kas Keluar.', 'Access denied: Only Super Admin is authorized to verify physical Cash Out documents.'), 'error');
+      return { success: false, message: tr('Akses ditolak: Hanya Super Admin yang berwenang.', 'Access denied: Only Super Admin is authorized.') };
     }
 
     const bodyPayload = typeof payload === 'string'
@@ -1938,7 +2173,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal memverifikasi dokumen BKK.', 'error');
+        addToast(data.message || tr('Gagal memverifikasi dokumen Bukti Kas Keluar.', 'Failed to verify Cash Out document.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -1974,21 +2209,21 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchBkk();
-      addToast(data.message || 'Dokumen BKK resmi diverifikasi & transaksi difinalisasi LUNAS!', 'success');
+      addToast(data.message || tr('Dokumen Bukti Kas Keluar resmi diverifikasi & transaksi difinalisasi LUNAS!', 'Cash Out document verified & transaction finalized as PAID!'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Approve verification error:', err);
-      addToast(err.message || 'Gagal memverifikasi dokumen.', 'error');
+      addToast(err.message || tr('Gagal memverifikasi dokumen.', 'Failed to verify document.'), 'error');
       return { success: false, message: err.message };
     }
-  }, [fetchBkk, addToast]);
+  }, [fetchBkk, addToast, tr]);
 
   // Superadmin rejects signed document verification and requests revision
   const rejectBkkVerification = useCallback(async (bkkId, payload, verifierArg) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang berwenang menolak verifikasi dokumen BKK.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang.' };
+      addToast(tr('Akses ditolak: Hanya Super Admin yang berwenang menolak verifikasi dokumen Bukti Kas Keluar.', 'Access denied: Only Super Admin is authorized to reject Cash Out document verification.'), 'error');
+      return { success: false, message: tr('Akses ditolak: Hanya Super Admin yang berwenang.', 'Access denied: Only Super Admin is authorized.') };
     }
 
     let reason = '';
@@ -2001,8 +2236,8 @@ export function DataProvider({ children }) {
     }
 
     if (!reason || !reason.trim()) {
-      addToast('Alasan penolakan / revisi dokumen wajib diisi.', 'error');
-      return { success: false, message: 'Alasan penolakan wajib diisi' };
+      addToast(tr('Alasan penolakan / revisi dokumen wajib diisi.', 'Document rejection / revision reason is required.'), 'error');
+      return { success: false, message: tr('Alasan penolakan wajib diisi', 'Rejection reason is required') };
     }
 
     try {
@@ -2013,7 +2248,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menolak verifikasi dokumen.', 'error');
+        addToast(data.message || tr('Gagal menolak verifikasi dokumen.', 'Failed to reject document verification.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -2045,14 +2280,14 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchBkk();
-      addToast(data.message || 'Verifikasi dokumen ditolak dan permintaan revisi diteruskan ke Admin.', 'info');
+      addToast(data.message || tr('Verifikasi dokumen ditolak dan permintaan revisi diteruskan ke Admin.', 'Document verification rejected and revision request forwarded to Admin.'), 'info');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Reject verification error:', err);
-      addToast(err.message || 'Gagal menolak verifikasi.', 'error');
+      addToast(err.message || tr('Gagal menolak verifikasi.', 'Failed to reject verification.'), 'error');
       return { success: false, message: err.message };
     }
-  }, [fetchBkk, addToast]);
+  }, [fetchBkk, addToast, tr]);
 
   // Fetch document history & versions for a BKK
   const fetchBkkDocuments = useCallback(async (bkkId) => {
@@ -2085,8 +2320,9 @@ export function DataProvider({ children }) {
   const deleteBkk = async (bkkId) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus BKK (Cash Out).', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus BKK (Cash Out).' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Bukti Kas Keluar.', 'Access denied: Only Super Admin is authorized to delete Cash Out.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -2096,7 +2332,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menghapus BKK: Akses ditolak.', 'error');
+        addToast(data.message || tr('Gagal menghapus Bukti Kas Keluar: Akses ditolak.', 'Failed to delete Cash Out: Access denied.'), 'error');
         await fetchBkk();
         return { success: false, message: data.message };
       }
@@ -2118,7 +2354,7 @@ export function DataProvider({ children }) {
       ch.close();
     } catch (e) {}
 
-    addToast('BKK kas keluar berhasil dihapus', 'info');
+    addToast(tr('Bukti Kas Keluar berhasil dihapus', 'Cash Out deleted successfully'), 'info');
     return { success: true };
   };
 
@@ -2182,7 +2418,7 @@ export function DataProvider({ children }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        const errorMsg = data.message || 'Gagal membuat Invoice di server.';
+        const errorMsg = data.message || tr('Gagal membuat Faktur di server.', 'Failed to create Invoice on server.');
         addToast(errorMsg, 'error');
         return { success: false, message: errorMsg };
       }
@@ -2208,10 +2444,17 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchInvoices();
-      addToast(data.message || `Faktur Invoice ${normalized.kodeTransaksi} berhasil diajukan! (Status: Menunggu Approval)`, 'success');
+      addToast(
+        data.message ||
+          tr(
+            `Faktur ${normalized.kodeTransaksi} berhasil diajukan! (Status: Menunggu Persetujuan)`,
+            `Invoice ${normalized.kodeTransaksi} submitted! (Status: Pending Approval)`
+          ),
+        'success'
+      );
       return { success: true, data: normalized };
     } catch (err) {
-      const msg = err.message || 'Koneksi ke backend gagal saat membuat Invoice.';
+      const msg = err.message || tr('Koneksi ke server gagal saat membuat Faktur.', 'Backend connection failed while creating Invoice.');
       addToast(msg, 'error');
       return { success: false, message: msg };
     }
@@ -2220,8 +2463,9 @@ export function DataProvider({ children }) {
   const approveInvoice = async (invoiceId, approverName = 'David Rusiah (Direktur)') => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menyetujui Faktur Invoice.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menyetujui Faktur Invoice.' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menyetujui Faktur.', 'Access denied: Only Super Admin is authorized to approve Invoices.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -2236,7 +2480,7 @@ export function DataProvider({ children }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menyetujui Invoice.', 'error');
+        addToast(data.message || tr('Gagal menyetujui Faktur.', 'Failed to approve Invoice.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -2266,20 +2510,21 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchInvoices();
-      addToast(data.message || 'Invoice resmi disetujui & siap cetak!', 'success');
+      addToast(data.message || tr('Faktur resmi disetujui & siap cetak!', 'Invoice officially approved & ready to print!'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.warn('Approve Invoice error:', err);
-      addToast(err.message || 'Gagal menyetujui Invoice.', 'error');
+      addToast(err.message || tr('Gagal menyetujui Faktur.', 'Failed to approve Invoice.'), 'error');
       return { success: false, message: err.message };
     }
   };
 
-  const rejectInvoice = async (invoiceId, reason = 'Ditolak oleh Super Admin') => {
+  const rejectInvoice = async (invoiceId, reason = tr('Ditolak oleh Super Admin', 'Rejected by Super Admin')) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menolak Faktur Invoice.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menolak Faktur Invoice.' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menolak Faktur.', 'Access denied: Only Super Admin is authorized to reject Invoices.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -2295,7 +2540,7 @@ export function DataProvider({ children }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menolak Invoice.', 'error');
+        addToast(data.message || tr('Gagal menolak Faktur.', 'Failed to reject Invoice.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -2322,11 +2567,11 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchInvoices();
-      addToast(data.message || 'Invoice telah ditolak oleh Super Admin.', 'info');
+      addToast(data.message || tr('Faktur telah ditolak oleh Super Admin.', 'Invoice rejected by Super Admin.'), 'info');
       return { success: true, data: data.data };
     } catch (err) {
       console.warn('Reject Invoice error:', err);
-      addToast(err.message || 'Gagal menolak Invoice.', 'error');
+      addToast(err.message || tr('Gagal menolak Faktur.', 'Failed to reject Invoice.'), 'error');
       return { success: false, message: err.message };
     }
   };
@@ -2373,15 +2618,15 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal mengunggah dokumen fisik Invoice.', 'error');
+        addToast(data.message || tr('Gagal mengunggah dokumen fisik Faktur.', 'Failed to upload physical Invoice document.'), 'error');
         return { success: false, message: data.message };
       }
       await fetchInvoices();
-      addToast(data.message || 'Dokumen fisik berhasil diunggah.', 'success');
+      addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Upload Invoice document error:', err);
-      addToast(err.message || 'Gagal mengunggah berkas dokumen.', 'error');
+      addToast(err.message || tr('Gagal mengunggah berkas dokumen.', 'Failed to upload document file.'), 'error');
       return { success: false, message: err.message };
     }
   };
@@ -2397,15 +2642,15 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal mengajukan verifikasi dokumen Invoice.', 'error');
+        addToast(data.message || tr('Gagal mengajukan verifikasi dokumen Faktur.', 'Failed to submit Invoice document verification.'), 'error');
         return { success: false, message: data.message };
       }
       await fetchInvoices();
-      addToast(data.message || 'Dokumen berhasil diajukan untuk verifikasi Superadmin!', 'success');
+      addToast(data.message || tr('Dokumen berhasil diajukan untuk verifikasi Super Admin!', 'Document submitted for Super Admin verification!'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Submit Invoice verification error:', err);
-      addToast(err.message || 'Gagal mengajukan verifikasi.', 'error');
+      addToast(err.message || tr('Gagal mengajukan verifikasi.', 'Failed to submit verification.'), 'error');
       return { success: false, message: err.message };
     }
   };
@@ -2414,8 +2659,8 @@ export function DataProvider({ children }) {
     const user = getAuthUser();
     const isSA = user ? isUserSuperAdmin(user) : true;
     if (!isSA) {
-      addToast('Akses ditolak: Hanya Super Admin yang berwenang memverifikasi dokumen fisik Invoice.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang.' };
+      addToast(tr('Akses ditolak: Hanya Super Admin yang berwenang memverifikasi dokumen fisik Faktur.', 'Access denied: Only Super Admin is authorized to verify physical Invoice documents.'), 'error');
+      return { success: false, message: tr('Akses ditolak: Hanya Super Admin yang berwenang.', 'Access denied: Only Super Admin is authorized.') };
     }
 
     const bodyPayload = typeof payload === 'string'
@@ -2434,7 +2679,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal memverifikasi dokumen Invoice.', 'error');
+        addToast(data.message || tr('Gagal memverifikasi dokumen Faktur.', 'Failed to verify Invoice document.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -2469,20 +2714,20 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchInvoices();
-      addToast(data.message || 'Dokumen Invoice resmi diverifikasi & status berubah menjadi LUNAS!', 'success');
+      addToast(data.message || tr('Dokumen Faktur resmi diverifikasi & status berubah menjadi LUNAS!', 'Invoice document verified & status updated to PAID!'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Approve Invoice verification error:', err);
-      addToast(err.message || 'Gagal memverifikasi dokumen.', 'error');
+      addToast(err.message || tr('Gagal memverifikasi dokumen.', 'Failed to verify document.'), 'error');
       return { success: false, message: err.message };
     }
-  }, [fetchInvoices, addToast]);
+  }, [fetchInvoices, addToast, tr]);
 
   const rejectInvoiceVerification = useCallback(async (invoiceId, payload, verifierArg) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang berwenang menolak verifikasi dokumen Invoice.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang.' };
+      addToast(tr('Akses ditolak: Hanya Super Admin yang berwenang menolak verifikasi dokumen Faktur.', 'Access denied: Only Super Admin is authorized to reject Invoice document verification.'), 'error');
+      return { success: false, message: tr('Akses ditolak: Hanya Super Admin yang berwenang.', 'Access denied: Only Super Admin is authorized.') };
     }
 
     let reason = '';
@@ -2495,8 +2740,8 @@ export function DataProvider({ children }) {
     }
 
     if (!reason || !reason.trim()) {
-      addToast('Alasan penolakan / revisi dokumen wajib diisi.', 'error');
-      return { success: false, message: 'Alasan penolakan wajib diisi' };
+      addToast(tr('Alasan penolakan / revisi dokumen wajib diisi.', 'Document rejection / revision reason is required.'), 'error');
+      return { success: false, message: tr('Alasan penolakan wajib diisi', 'Rejection reason is required') };
     }
 
     try {
@@ -2507,7 +2752,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menolak verifikasi dokumen Invoice.', 'error');
+        addToast(data.message || tr('Gagal menolak verifikasi dokumen Faktur.', 'Failed to reject Invoice document verification.'), 'error');
         return { success: false, message: data.message };
       }
 
@@ -2537,14 +2782,14 @@ export function DataProvider({ children }) {
       } catch (e) {}
 
       await fetchInvoices();
-      addToast(data.message || 'Verifikasi dokumen ditolak dan permintaan revisi diteruskan ke Admin.', 'info');
+      addToast(data.message || tr('Verifikasi dokumen ditolak dan permintaan revisi diteruskan ke Admin.', 'Document verification rejected and revision request forwarded to Admin.'), 'info');
       return { success: true, data: data.data };
     } catch (err) {
       console.error('Reject Invoice verification error:', err);
-      addToast(err.message || 'Gagal menolak verifikasi.', 'error');
+      addToast(err.message || tr('Gagal menolak verifikasi.', 'Failed to reject verification.'), 'error');
       return { success: false, message: err.message };
     }
-  }, [fetchInvoices, addToast]);
+  }, [fetchInvoices, addToast, tr]);
 
   const fetchInvoiceDocuments = useCallback(async (invoiceId) => {
     try {
@@ -2596,14 +2841,15 @@ export function DataProvider({ children }) {
       await fetchInvoices();
     } catch (e) {}
 
-    addToast(`${invIds.length} Invoice berhasil dicatat LUNAS!`, 'success');
+    addToast(tr(`${invIds.length} Faktur berhasil dicatat LUNAS!`, `${invIds.length} Invoice(s) marked PAID!`), 'success');
   };
 
   const deleteInvoice = async (invId) => {
     const user = getAuthUser();
     if (!isUserSuperAdmin(user)) {
-      addToast('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Invoice.', 'error');
-      return { success: false, message: 'Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Invoice.' };
+      const msg = tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Faktur.', 'Access denied: Only Super Admin is authorized to delete Invoices.');
+      addToast(msg, 'error');
+      return { success: false, message: msg };
     }
 
     try {
@@ -2613,7 +2859,7 @@ export function DataProvider({ children }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        addToast(data.message || 'Gagal menghapus Invoice: Akses ditolak.', 'error');
+        addToast(data.message || tr('Gagal menghapus Faktur: Akses ditolak.', 'Failed to delete Invoice: Access denied.'), 'error');
         await fetchInvoices();
         return { success: false, message: data.message };
       }
@@ -2636,7 +2882,7 @@ export function DataProvider({ children }) {
       await fetchInvoices();
     } catch (e) {}
 
-    addToast('Invoice berhasil dihapus', 'info');
+    addToast(tr('Faktur berhasil dihapus', 'Invoice deleted successfully'), 'info');
     return { success: true };
   };
 
@@ -2664,7 +2910,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error toggling material:', e);
     }
-    addToast('Status material berhasil diubah', 'info');
+    addToast(tr('Status material berhasil diubah', 'Material status updated'), 'info');
   };
 
   const addMaterial = async (newMat) => {
@@ -2689,7 +2935,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error adding material:', e);
     }
-    addToast(`Material "${item.name}" berhasil ditambahkan!`, 'success');
+    addToast(tr(`Material "${item.name}" berhasil ditambahkan!`, `Material "${item.name}" added!`), 'success');
   };
 
   const deleteMaterial = async (id) => {
@@ -2701,7 +2947,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error deleting material:', e);
     }
-    addToast('Material berhasil dihapus', 'info');
+    addToast(tr('Material berhasil dihapus', 'Material deleted'), 'info');
   };
 
   const updateMaterial = async (id, updatedData) => {
@@ -2728,7 +2974,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error updating material:', e);
     }
-    addToast('Data material berhasil diperbarui!', 'success');
+    addToast(tr('Data material berhasil diperbarui!', 'Material data updated!'), 'success');
   };
 
   // Supplier CRUD
@@ -2743,7 +2989,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error toggling supplier:', e);
     }
-    addToast('Status supplier berhasil diubah', 'info');
+    addToast(tr('Status pemasok berhasil diubah', 'Supplier status updated'), 'info');
   };
 
   const addSupplier = async (newSup) => {
@@ -2770,7 +3016,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error adding supplier:', e);
     }
-    addToast(`Supplier "${item.name}" berhasil disimpan!`, 'success');
+    addToast(tr(`Pemasok "${item.name}" berhasil disimpan!`, `Supplier "${item.name}" saved!`), 'success');
   };
 
   const deleteSupplier = async (id) => {
@@ -2788,7 +3034,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error deleting supplier:', e);
     }
-    addToast('Supplier berhasil dihapus', 'info');
+    addToast(tr('Pemasok berhasil dihapus', 'Supplier deleted'), 'info');
   };
 
   const updateSupplier = async (id, updatedData) => {
@@ -2810,7 +3056,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error updating supplier:', e);
     }
-    addToast('Data supplier berhasil diperbarui!', 'success');
+    addToast(tr('Data pemasok berhasil diperbarui!', 'Supplier data updated!'), 'success');
   };
 
   // Customer CRUD
@@ -2821,7 +3067,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/customers/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
       console.error('Error toggling customer:', e)
     );
-    addToast('Status customer berhasil diubah', 'info');
+    addToast(tr('Status pelanggan berhasil diubah', 'Customer status updated'), 'info');
   };
 
   const addCustomer = async (newCust) => {
@@ -2850,7 +3096,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error adding customer:', e);
     }
-    addToast(`Customer "${item.name}" berhasil disimpan!`, 'success');
+    addToast(tr(`Pelanggan "${item.name}" berhasil disimpan!`, `Customer "${item.name}" saved!`), 'success');
   };
 
   const updateCustomer = async (id, updatedData) => {
@@ -2872,7 +3118,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error updating customer:', e);
     }
-    addToast('Data customer berhasil diperbarui!', 'success');
+    addToast(tr('Data pelanggan berhasil diperbarui!', 'Customer data updated!'), 'success');
   };
 
   const deleteCustomer = async (id) => {
@@ -2890,7 +3136,7 @@ export function DataProvider({ children }) {
     } catch (e) {
       console.error('Error deleting customer:', e);
     }
-    addToast('Customer berhasil dihapus', 'info');
+    addToast(tr('Pelanggan berhasil dihapus', 'Customer deleted'), 'info');
   };
 
   // Armada CRUD
@@ -2901,7 +3147,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/armada/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
       console.error('Error toggling armada:', e)
     );
-    addToast('Status armada berhasil diubah', 'info');
+    addToast(tr('Status armada berhasil diubah', 'Fleet status updated'), 'info');
   };
 
   const addArmada = (newArmada) => {
@@ -2922,7 +3168,7 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
     }).catch((e) => console.error('Error adding armada:', e));
-    addToast(`Armada "${item.nopol}" (${kapasitas} m³) berhasil ditambahkan!`, 'success');
+    addToast(tr(`Armada "${item.nopol}" (${kapasitas} m³) berhasil ditambahkan!`, `Fleet "${item.nopol}" (${kapasitas} m³) added!`), 'success');
   };
 
   const deleteArmada = (id) => {
@@ -2930,7 +3176,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/armada/${id}`, { method: 'DELETE' }).catch((e) =>
       console.error('Error deleting armada:', e)
     );
-    addToast('Armada berhasil dihapus', 'info');
+    addToast(tr('Armada berhasil dihapus', 'Fleet deleted'), 'info');
   };
 
   const updateArmada = (id, updatedData) => {
@@ -2956,7 +3202,7 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedData),
     }).catch((e) => console.error('Error updating armada:', e));
-    addToast('Data armada berhasil diperbarui!', 'success');
+    addToast(tr('Data armada berhasil diperbarui!', 'Fleet data updated!'), 'success');
   };
 
   // Bank CRUD
@@ -2967,7 +3213,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/banks/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
       console.error('Error toggling bank:', e)
     );
-    addToast('Status bank berhasil diubah', 'info');
+    addToast(tr('Status bank berhasil diubah', 'Bank status updated'), 'info');
   };
 
   const addBank = (newBank) => {
@@ -2982,7 +3228,7 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
     }).catch((e) => console.error('Error adding bank:', e));
-    addToast(`Bank "${item.namaBank}" berhasil ditambahkan!`, 'success');
+    addToast(tr(`Bank "${item.namaBank}" berhasil ditambahkan!`, `Bank "${item.namaBank}" added!`), 'success');
   };
 
   const deleteBank = (id) => {
@@ -2990,7 +3236,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/banks/${id}`, { method: 'DELETE' }).catch((e) =>
       console.error('Error deleting bank:', e)
     );
-    addToast('Bank berhasil dihapus', 'info');
+    addToast(tr('Bank berhasil dihapus', 'Bank deleted'), 'info');
   };
 
   const updateBank = (id, updatedData) => {
@@ -3009,7 +3255,7 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedData),
     }).catch((e) => console.error('Error updating bank:', e));
-    addToast('Data bank berhasil diperbarui!', 'success');
+    addToast(tr('Data bank berhasil diperbarui!', 'Bank data updated!'), 'success');
   };
 
   // Bank Account CRUD
@@ -3020,7 +3266,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/bank-accounts/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
       console.error('Error toggling bank account:', e)
     );
-    addToast('Status rekening berhasil diubah', 'info');
+    addToast(tr('Status rekening berhasil diubah', 'Account status updated'), 'info');
   };
 
   const addBankAccount = (newAcc) => {
@@ -3035,7 +3281,7 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
     }).catch((e) => console.error('Error adding bank account:', e));
-    addToast(`Rekening "${item.nomorRekening}" berhasil ditambahkan!`, 'success');
+    addToast(tr(`Rekening "${item.nomorRekening}" berhasil ditambahkan!`, `Account "${item.nomorRekening}" added!`), 'success');
   };
 
   const updateBankAccount = (id, updatedData) => {
@@ -3054,7 +3300,7 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedData),
     }).catch((e) => console.error('Error updating bank account:', e));
-    addToast('Data rekening berhasil diperbarui!', 'success');
+    addToast(tr('Data rekening berhasil diperbarui!', 'Account data updated!'), 'success');
   };
 
   const deleteBankAccount = (id) => {
@@ -3062,7 +3308,7 @@ export function DataProvider({ children }) {
     fetch(`/api/master/bank-accounts/${id}`, { method: 'DELETE' }).catch((e) =>
       console.error('Error deleting bank account:', e)
     );
-    addToast('Rekening bank berhasil dihapus', 'info');
+    addToast(tr('Rekening bank berhasil dihapus', 'Bank account deleted'), 'info');
   };
 
   // Currency CRUD
@@ -3071,7 +3317,7 @@ export function DataProvider({ children }) {
     if (!target) return;
 
     if (target.isBase || target.code === 'IDR') {
-      addToast('Mata uang basis (IDR) merupakan acuan pembukuan dan tidak dapat dinonaktifkan.', 'warning');
+      addToast(tr('Mata uang basis (IDR) merupakan acuan pembukuan dan tidak dapat dinonaktifkan.', 'Base currency (IDR) is the ledger reference and cannot be deactivated.'), 'warning');
       return;
     }
 
@@ -3084,7 +3330,13 @@ export function DataProvider({ children }) {
       method: 'PATCH',
     }).catch((err) => console.error('Error toggling currency:', err));
 
-    addToast(`Status mata uang ${target.code} berhasil ${nextAktif ? 'diaktifkan' : 'dinonaktifkan'}`, 'info');
+    addToast(
+      tr(
+        `Status mata uang ${target.code} berhasil ${nextAktif ? 'diaktifkan' : 'dinonaktifkan'}`,
+        `Currency ${target.code} ${nextAktif ? 'activated' : 'deactivated'}`
+      ),
+      'info'
+    );
   };
 
   const addCurrency = (newCurr) => {
@@ -3110,7 +3362,7 @@ export function DataProvider({ children }) {
       body: JSON.stringify(item),
     }).catch((err) => console.error('Error adding currency:', err));
 
-    addToast(`Mata uang "${item.code} (${item.name})" berhasil ditambahkan!`, 'success');
+    addToast(tr(`Mata uang "${item.code} (${item.name})" berhasil ditambahkan!`, `Currency "${item.code} (${item.name})" added!`), 'success');
   };
 
   const updateCurrency = (id, updatedData) => {
@@ -3124,13 +3376,13 @@ export function DataProvider({ children }) {
       body: JSON.stringify(updatedData),
     }).catch((err) => console.error('Error updating currency:', err));
 
-    addToast('Data mata uang berhasil diperbarui!', 'success');
+    addToast(tr('Data mata uang berhasil diperbarui!', 'Currency data updated!'), 'success');
   };
 
   const deleteCurrency = (id) => {
     const target = currencies.find((c) => c.id === id);
     if (target?.isBase || target?.code === 'IDR') {
-      addToast('Mata uang basis (IDR) tidak dapat dihapus!', 'warning');
+      addToast(tr('Mata uang basis (IDR) tidak dapat dihapus!', 'Base currency (IDR) cannot be deleted!'), 'warning');
       return;
     }
 
@@ -3140,7 +3392,7 @@ export function DataProvider({ children }) {
       method: 'DELETE',
     }).catch((err) => console.error('Error deleting currency:', err));
 
-    addToast('Mata uang berhasil dihapus', 'info');
+    addToast(tr('Mata uang berhasil dihapus', 'Currency deleted'), 'info');
   };
 
   // ==========================================
@@ -3153,8 +3405,8 @@ export function DataProvider({ children }) {
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       });
       const data = await parseJsonSafe(res);
-      if (!res.ok) throw new Error(data.message || 'Gagal mengunci Jurnal');
-      addToast(data.message || 'Jurnal berhasil dikunci (LOCKED)', 'success');
+      if (!res.ok) throw new Error(data.message || tr('Gagal mengunci Jurnal', 'Failed to lock Journal'));
+      addToast(data.message || tr('Jurnal berhasil dikunci (LOCKED)', 'Journal locked (LOCKED)'), 'success');
       await Promise.allSettled([fetchRekapan(), fetchSuratJalan(), fetchPreOrders()]);
       return data;
     } catch (err) {
@@ -3171,8 +3423,8 @@ export function DataProvider({ children }) {
         body: JSON.stringify({ reason, scheduledGiDate }),
       });
       const data = await parseJsonSafe(res);
-      if (!res.ok) throw new Error(data.message || 'Gagal membuka kunci Jurnal');
-      addToast(data.message || 'Jurnal berhasil dibuka (OPEN)', 'success');
+      if (!res.ok) throw new Error(data.message || tr('Gagal membuka kunci Jurnal', 'Failed to unlock Journal'));
+      addToast(data.message || tr('Jurnal berhasil dibuka (OPEN)', 'Journal unlocked (OPEN)'), 'success');
       await Promise.allSettled([fetchRekapan(), fetchSuratJalan(), fetchPreOrders()]);
       return data;
     } catch (err) {
@@ -3205,8 +3457,8 @@ export function DataProvider({ children }) {
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       });
       const data = await parseJsonSafe(res);
-      if (!res.ok) throw new Error(data.message || 'Gagal menutup Pre Order');
-      addToast(data.message || 'Pre Order berhasil ditutup (SELESAI KIRIM)', 'success');
+      if (!res.ok) throw new Error(data.message || tr('Gagal menutup Pesanan Masuk', 'Failed to close Receiver Order'));
+      addToast(data.message || tr('Pesanan Masuk berhasil ditutup (SELESAI KIRIM)', 'Receiver Order closed (COMPLETED)'), 'success');
       await Promise.all([fetchPreOrders(), fetchRekapan(), fetchInvoices(), fetchBkk()]);
       return data;
     } catch (err) {
@@ -3241,14 +3493,14 @@ export function DataProvider({ children }) {
       });
       const data = await parseJsonSafe(res);
       if (!res.ok || data?.success === false) {
-        throw new Error(data?.message || 'Gagal menyimpan katalog material supplier');
+        throw new Error(data?.message || tr('Gagal menyimpan katalog material pemasok', 'Failed to save supplier material catalog'));
       }
       broadcastMasterSync();
       await fetchMasterData();
-      addToast('Katalog material supplier berhasil disimpan', 'success');
+      addToast(tr('Katalog material pemasok berhasil disimpan', 'Supplier material catalog saved'), 'success');
       return data;
     } catch (err) {
-      addToast(err.message || 'Gagal menyimpan katalog material supplier', 'error');
+      addToast(err.message || tr('Gagal menyimpan katalog material pemasok', 'Failed to save supplier material catalog'), 'error');
       throw err;
     }
   };
@@ -3353,6 +3605,16 @@ export function DataProvider({ children }) {
         getCustomerPrefix: (c) => getCustomerPrefix(c, customers),
         generateNomorRO: (c, d) => generateNomorRO(c, [...preOrders, ...suratJalanList, ...rekapanList], d, customers),
         generatePoNumber: (c, d) => generatePoNumber(c, [...preOrders, ...suratJalanList, ...rekapanList, ...invoiceList], d, customers),
+
+        // Notifications & Activity Calendar
+        notifications,
+        readNotificationIds,
+        unreadNotificationCount,
+        calendarBadge,
+        fetchNotifications,
+        markNotificationRead,
+        markAllNotificationsRead,
+        fetchCalendarData,
       }}
     >
       {children}

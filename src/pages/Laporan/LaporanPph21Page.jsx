@@ -23,6 +23,7 @@ import { Badge, Button, SearchBar, ViewToggle, IndeterminateCheckbox } from '../
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
+import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import DateRangeFilter from '../../components/laporan/DateRangeFilter';
 import ReportFilterCard from '../../components/laporan/ReportFilterCard';
 import ReportEmptyState from '../../components/laporan/ReportEmptyState';
@@ -39,17 +40,16 @@ export const getDefaultDateRange = () => {
 };
 
 // Card view component for PPh 21 Grid Mode
-function Pph21GridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
+function Pph21GridCard({ row, idx, isDark, isSelected, onToggleSelect, tr }) {
   return (
     <div
       onClick={onToggleSelect}
-      className={`rounded-xl border p-4 transition-all duration-150 flex flex-col justify-between gap-3.5 hover:shadow-md cursor-pointer ${
-        isSelected
-          ? 'border-[#F4511E] ring-1 ring-[#F4511E] bg-[#F4511E]/5'
-          : isDark
-            ? 'bg-[#181B1E] border-[#22262A] hover:border-[#383E46]'
-            : 'bg-white border-slate-200 hover:border-slate-300'
-      }`}
+      className={`rounded-xl border p-4 transition-all duration-150 flex flex-col justify-between gap-3.5 hover:shadow-md cursor-pointer ${isSelected
+        ? 'border-[#F4511E] ring-1 ring-[#F4511E] bg-[#F4511E]/5'
+        : isDark
+          ? 'bg-[#181B1E] border-[#22262A] hover:border-[#383E46]'
+          : 'bg-white border-slate-200 hover:border-slate-300'
+        }`}
     >
       {/* Top Header */}
       <div>
@@ -59,14 +59,14 @@ function Pph21GridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
               <IndeterminateCheckbox
                 checked={isSelected}
                 onChange={onToggleSelect}
-                title={isSelected ? 'Batal pilih bukti potong' : 'Pilih bukti potong'}
+                title={isSelected ? tr('Batal pilih bukti potong', 'Deselect withholding slip') : tr('Pilih bukti potong', 'Select withholding slip')}
               />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
                 <span>#{idx + 1}</span>
                 <span>•</span>
-                <span>Bukti Potong PPh 21</span>
+                <span>{tr('Bukti Potong PPh 21', 'PPh 21 Withholding Slip')}</span>
               </div>
               <div className="text-sm font-mono font-bold text-amber-400 truncate mt-0.5" title={row.noBuktiPotong}>
                 {row.noBuktiPotong || '-'}
@@ -75,7 +75,7 @@ function Pph21GridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
             <Badge size="xs" variant="success" dot>
-              {row.statusBupot || 'TERBIT'}
+              {row.statusBupot === 'TERBIT' || !row.statusBupot ? tr('TERBIT', 'ISSUED') : row.statusBupot}
             </Badge>
           </div>
         </div>
@@ -110,10 +110,10 @@ function Pph21GridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
           <Briefcase className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
             <div className={`text-[11px] leading-relaxed line-clamp-1 ${isDark ? 'text-neutral-300' : 'text-slate-700'}`} title={row.objekPajak}>
-              {row.objekPajak || 'Upah Driver / Jasa Lepas'}
+              {row.objekPajak || tr('Upah Driver / Jasa Lepas', 'Driver Wages / Casual Labor')}
             </div>
             <div className="text-[10px] text-neutral-500 truncate">
-              {row.kategori || 'Pegawai Tidak Tetap'}
+              {row.kategori || tr('Pegawai Tidak Tetap', 'Non-Permanent Employee')}
             </div>
           </div>
         </div>
@@ -121,26 +121,25 @@ function Pph21GridCard({ row, idx, isDark, isSelected, onToggleSelect }) {
 
       {/* Financial Breakdown Box */}
       <div
-        className={`p-3 rounded-lg border space-y-1.5 font-mono text-xs ${
-          isDark ? 'bg-[#141619] border-[#22262A]' : 'bg-slate-50 border-slate-200/80'
-        }`}
+        className={`p-3 rounded-lg border space-y-1.5 font-mono text-xs ${isDark ? 'bg-[#141619] border-[#22262A]' : 'bg-slate-50 border-slate-200/80'
+          }`}
       >
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-neutral-400">DPP / Bruto:</span>
+          <span className="text-neutral-400">{tr('DPP / Bruto:', 'Tax Base / Gross:')}</span>
           <span className="font-semibold">{formatCurrency(row.dpp || 0)}</span>
         </div>
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-neutral-400">Tarif PPh 21:</span>
+          <span className="text-neutral-400">{tr('Tarif PPh 21:', 'PPh 21 Rate:')}</span>
           <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-bold text-[10px]">
             {row.tarif || 2.5}%
           </span>
         </div>
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-amber-400 font-medium">Potongan PPh 21:</span>
+          <span className="text-amber-400 font-medium">{tr('Potongan PPh 21:', 'PPh 21 Deduction:')}</span>
           <span className="font-bold text-amber-400">{formatCurrency(row.potonganPph || 0)}</span>
         </div>
         <div className="pt-1.5 border-t border-neutral-700/30 flex items-center justify-between text-xs font-bold">
-          <span className={isDark ? 'text-neutral-300' : 'text-slate-700'}>Netto BKK:</span>
+          <span className={isDark ? 'text-neutral-300' : 'text-slate-700'}>{tr('Netto BKK:', 'Net BKK:')}</span>
           <span className="text-emerald-400">
             {formatCurrency(row.nettoBkk || ((Number(row.dpp) || 0) - (Number(row.potonganPph) || 0)))}
           </span>
@@ -156,7 +155,8 @@ export default function LaporanPph21Page() {
   const location = useLocation();
   const { addToast } = useToast();
   const { isSuperAdmin } = useAuth();
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
+  const tr = (id, en) => (language === 'en' ? en : id);
 
   // View mode state (List vs Grid), persisted in localStorage
   const [viewMode, setViewMode] = useState(() => {
@@ -241,7 +241,7 @@ export default function LaporanPph21Page() {
     const activeEnd = end || def.endDate;
 
     if (activeEnd < activeStart) {
-      addToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'error');
+      addToast(tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.'), 'error');
       return;
     }
 
@@ -282,11 +282,11 @@ export default function LaporanPph21Page() {
 
   const handleApply = () => {
     if (isInvalidDateRange) {
-      addToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'error');
+      addToast(tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.'), 'error');
       return;
     }
     fetchReport(startDate, endDate);
-    addToast(`Filter PPh 21 berhasil diterapkan (${startDate} s/d ${endDate})`, 'success');
+    addToast(tr(`Filter PPh 21 berhasil diterapkan (${startDate} s/d ${endDate})`, `PPh 21 filter applied (${startDate} to ${endDate})`), 'success');
   };
 
   const handleReset = () => {
@@ -296,7 +296,7 @@ export default function LaporanPph21Page() {
     setSearchQuery('');
     setSelectedIds(new Set());
     fetchReport(def.startDate, def.endDate);
-    addToast('Filter berhasil direset ke bulan berjalan.', 'info');
+    addToast(tr('Filter berhasil direset ke bulan berjalan.', 'Filter reset to current month.'), 'info');
   };
 
   // Filtered rows for client search
@@ -328,24 +328,40 @@ export default function LaporanPph21Page() {
       : filteredRows;
 
     if (rowsToExport.length === 0) {
-      addToast('Tidak ada data untuk diekspor.', 'info');
+      addToast(tr('Tidak ada data untuk diekspor.', 'No data available to export.'), 'info');
       return;
     }
-    const headers = [
-      'No',
-      'Tanggal',
-      'No. Bukti Potong',
-      'No. BKK',
-      'Penerima Penghasilan (Driver/Karyawan)',
-      'NPWP / NIK',
-      'Objek Pemotongan Pajak',
-      'Kategori Subjek',
-      'Tarif PPh 21 (%)',
-      'DPP / Bruto (Rp)',
-      'Potongan PPh 21 (Rp)',
-      'Netto Kas Keluar (Rp)',
-      'Status Bupot',
-    ];
+    const headers = language === 'en'
+      ? [
+        'No',
+        'Date',
+        'Withholding Slip No.',
+        'BKK No.',
+        'Income Recipient (Driver/Employee)',
+        'NPWP / NIK',
+        'Tax Withholding Object',
+        'Subject Category',
+        'PPh 21 Rate (%)',
+        'Tax Base / Gross (Rp)',
+        'PPh 21 Deduction (Rp)',
+        'Net Cash Out (Rp)',
+        'Slip Status',
+      ]
+      : [
+        'No',
+        'Tanggal',
+        'No. Bukti Potong',
+        'No. BKK',
+        'Penerima Penghasilan (Driver/Karyawan)',
+        'NPWP / NIK',
+        'Objek Pemotongan Pajak',
+        'Kategori Subjek',
+        'Tarif PPh 21 (%)',
+        'DPP / Bruto (Rp)',
+        'Potongan PPh 21 (Rp)',
+        'Netto Kas Keluar (Rp)',
+        'Status Bupot',
+      ];
     const rows = rowsToExport.map((r, i) => [
       i + 1,
       r.tanggal,
@@ -359,7 +375,7 @@ export default function LaporanPph21Page() {
       r.dpp,
       r.potonganPph,
       r.nettoBkk,
-      r.statusBupot,
+      r.statusBupot === 'TERBIT' || !r.statusBupot ? tr('TERBIT', 'ISSUED') : r.statusBupot,
     ]);
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -371,8 +387,8 @@ export default function LaporanPph21Page() {
     link.click();
     addToast(
       selectedIds.size > 0
-        ? `${selectedIds.size} bukti potong PPh 21 terpilih berhasil diekspor.`
-        : 'File CSV Laporan PPh 21 berhasil diunduh.',
+        ? tr(`${selectedIds.size} bukti potong PPh 21 terpilih berhasil diekspor.`, `${selectedIds.size} selected PPh 21 withholding slips exported successfully.`)
+        : tr('File CSV Laporan PPh 21 berhasil diunduh.', 'PPh 21 Report CSV file downloaded successfully.'),
       'success'
     );
   };
@@ -388,14 +404,14 @@ export default function LaporanPph21Page() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Laporan Pajak Penghasilan Pasal 21 (PPh 21)
+                {tr('Laporan Pajak Penghasilan Pasal 21 (PPh 21)', 'Income Tax Article 21 (PPh 21) Report')}
               </h1>
               <Badge variant="warning" className="text-[10px] font-mono uppercase">
                 PPh 21
               </Badge>
             </div>
             <p className="text-xs text-neutral-400 mt-0.5">
-              Rekapitulasi Bukti Pemotongan PPh 21 atas Upah Driver Armada, Mekanik, & Tenaga Kerja Lepas
+              {tr('Rekapitulasi Bukti Pemotongan PPh 21 atas Upah Driver Armada, Mekanik, & Tenaga Kerja Lepas', 'Recapitulation of PPh 21 Withholding Slips on Fleet Drivers, Mechanics, & Casual Labor Wages')}
             </p>
           </div>
         </div>
@@ -408,7 +424,7 @@ export default function LaporanPph21Page() {
             className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Ekspor CSV</span>
+            <span>{tr('Ekspor CSV', 'Export CSV')}</span>
           </Button>
           <Button
             type="button"
@@ -417,19 +433,21 @@ export default function LaporanPph21Page() {
             className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5 text-neutral-400" />
-            <span>Cetak</span>
+            <span>{tr('Cetak', 'Print')}</span>
           </Button>
         </div>
       </div>
 
+      <Breadcrumbs className="mb-0" />
+
       {/* Filter Panel with auto-population on calendar open */}
       <ReportFilterCard
-        title="Filter Rentang Tanggal PPh 21"
+        title={tr('Filter Rentang Tanggal PPh 21', 'PPh 21 Date Range Filter')}
         onApply={handleApply}
         onReset={handleReset}
         loading={loading}
         applyDisabled={isInvalidDateRange || !startDate || !endDate}
-        applyLabel="Terapkan Filter"
+        applyLabel={tr('Terapkan Filter', 'Apply Filter')}
         onToggleCollapse={(isOpen) => {
           if (isOpen && (!reportData || reportData.length === 0)) {
             fetchReport(startDate, endDate);
@@ -452,18 +470,17 @@ export default function LaporanPph21Page() {
             }
           }}
           disabled={loading}
-          error={isInvalidDateRange ? 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.' : ''}
+          error={isInvalidDateRange ? tr('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', 'End date cannot be earlier than start date.') : ''}
         />
       </ReportFilterCard>
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className={`p-4 rounded-xl border ${
-          isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
-        }`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+          }`}>
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
-              Total DPP / Bruto
+              {tr('Total DPP / Bruto', 'Total Tax Base / Gross')}
             </span>
             <Users className="w-4 h-4 text-neutral-400" />
           </div>
@@ -471,16 +488,15 @@ export default function LaporanPph21Page() {
             {formatCurrency(totalDpp)}
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
-            Dasar pengenaan pajak upah
+            {tr('Dasar pengenaan pajak upah', 'Wage tax base')}
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border ${
-          isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
-        }`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+          }`}>
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider">
-              Potongan PPh 21
+              {tr('Potongan PPh 21', 'PPh 21 Deduction')}
             </span>
             <Banknote className="w-4 h-4 text-amber-400" />
           </div>
@@ -488,16 +504,15 @@ export default function LaporanPph21Page() {
             {formatCurrency(totalPotonganPph)}
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
-            Pajak dipotong (2.5% - 5%)
+            {tr('Pajak dipotong (2.5% - 5%)', 'Tax withheld (2.5% - 5%)')}
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border ${
-          isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
-        }`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+          }`}>
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono text-emerald-400 uppercase tracking-wider">
-              Netto Diterima Driver
+              {tr('Netto Diterima Driver', 'Net Paid to Driver')}
             </span>
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
@@ -505,35 +520,32 @@ export default function LaporanPph21Page() {
             {formatCurrency(totalNettoBkk)}
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
-            Netto kas keluar BKK
+            {tr('Netto kas keluar BKK', 'Net BKK cash out')}
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border ${
-          isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
-        }`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+          }`}>
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
-              Total Berkas Bupot
+              {tr('Total Berkas Bupot', 'Total Withholding Slips')}
             </span>
             <FileText className="w-4 h-4 text-[#F4511E]" />
           </div>
           <div className={`text-base sm:text-lg font-bold font-mono mt-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            {filteredRows.length} Bukti
+            {filteredRows.length} {tr('Bukti', 'Slips')}
           </div>
           <div className="text-[11px] text-neutral-500 mt-0.5">
-            Periode: {startDate} s/d {endDate}
+            {tr('Periode:', 'Period:')} {startDate} {tr('s/d', 'to')} {endDate}
           </div>
         </div>
       </div>
 
       {/* Search Bar & Table Card */}
-      <div className={`rounded-2xl border overflow-hidden ${
-        isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
-      }`}>
-        <div className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-          isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+      <div className={`rounded-2xl border overflow-hidden ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
         }`}>
+        <div className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDark ? 'border-[#22262A] bg-[#181B1E]' : 'border-slate-100 bg-slate-50/70'
+          }`}>
           <div className="flex items-center gap-3">
             {filteredRows.length > 0 && (
               <div className="flex items-center gap-2 pr-2 border-r border-neutral-700/50">
@@ -541,18 +553,17 @@ export default function LaporanPph21Page() {
                   checked={filteredRows.length > 0 && selectedIds.size === filteredRows.length}
                   indeterminate={selectedIds.size > 0 && selectedIds.size < filteredRows.length}
                   onChange={handleSelectAll}
-                  title={selectedIds.size === filteredRows.length ? 'Batal pilih semua' : 'Pilih semua'}
+                  title={selectedIds.size === filteredRows.length ? tr('Batal pilih semua', 'Deselect all') : tr('Pilih semua', 'Select all')}
                 />
               </div>
             )}
             <div>
-              <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${
-                isDark ? 'text-neutral-200' : 'text-slate-800'
-              }`}>
-                Daftar Bukti Potong PPh 21 Driver & Pekerja Lepas
+              <h3 className={`text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-neutral-200' : 'text-slate-800'
+                }`}>
+                {tr('Daftar Bukti Potong PPh 21 Driver & Pekerja Lepas', 'Driver & Casual Worker PPh 21 Withholding Slips')}
               </h3>
               <p className="text-[11px] text-neutral-400 mt-0.5">
-                Menampilkan {filteredRows.length} dari {reportData.length} bukti potong terdaftar {selectedIds.size > 0 && `• ${selectedIds.size} dipilih`}
+                {tr(`Menampilkan ${filteredRows.length} dari ${reportData.length} bukti potong terdaftar`, `Showing ${filteredRows.length} of ${reportData.length} registered withholding slips`)} {selectedIds.size > 0 && `• ${selectedIds.size} ${tr('dipilih', 'selected')}`}
               </p>
             </div>
           </div>
@@ -563,7 +574,7 @@ export default function LaporanPph21Page() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onClear={() => setSearchQuery('')}
-              placeholder="Cari driver, NIK, BKK, atau bupot..."
+              placeholder={tr('Cari driver, NIK, BKK, atau bupot...', 'Search driver, NIK, BKK, or slip...')}
               size="sm"
             />
             <ViewToggle viewMode={viewMode} onChange={handleSetViewMode} />
@@ -572,40 +583,38 @@ export default function LaporanPph21Page() {
 
         {filteredRows.length === 0 ? (
           <ReportEmptyState
-            title="Tidak ada bukti potong PPh 21"
-            description={`Tidak ada transaksi bukti potong PPh 21 pada periode ${startDate} s/d ${endDate}. Silakan ubah rentang tanggal.`}
+            title={tr('Tidak ada bukti potong PPh 21', 'No PPh 21 withholding slips')}
+            message={tr(`Tidak ada transaksi bukti potong PPh 21 pada periode ${startDate} s/d ${endDate}. Silakan ubah rentang tanggal.`, `No PPh 21 withholding slip transactions found in period ${startDate} to ${endDate}. Please change the date range.`)}
             onReset={handleReset}
           />
         ) : viewMode === 'list' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs" data-testid="pph21-table">
-              <thead className={`font-mono text-[11px] uppercase border-b ${
-                isDark ? 'bg-[#101214] border-[#22262A] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-500'
-              }`}>
+              <thead className={`font-mono text-[11px] uppercase border-b ${isDark ? 'bg-[#101214] border-[#22262A] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-500'
+                }`}>
                 <tr>
                   <th className="py-3 px-3.5 w-10 text-center">
                     <IndeterminateCheckbox
                       checked={filteredRows.length > 0 && selectedIds.size === filteredRows.length}
                       indeterminate={selectedIds.size > 0 && selectedIds.size < filteredRows.length}
                       onChange={handleSelectAll}
-                      title={selectedIds.size === filteredRows.length ? 'Batal pilih semua' : 'Pilih semua'}
+                      title={selectedIds.size === filteredRows.length ? tr('Batal pilih semua', 'Deselect all') : tr('Pilih semua', 'Select all')}
                     />
                   </th>
                   <th className="py-3 px-3.5 text-center">No</th>
-                  <th className="py-3 px-3.5">Tanggal</th>
-                  <th className="py-3 px-3.5">No. Bupot & BKK</th>
-                  <th className="py-3 px-3.5">Penerima Penghasilan</th>
-                  <th className="py-3 px-3.5">Objek & Kategori</th>
-                  <th className="py-3 px-3.5 text-center">Tarif</th>
-                  <th className="py-3 px-3.5 text-right">DPP / Bruto</th>
+                  <th className="py-3 px-3.5">{tr('Tanggal', 'Date')}</th>
+                  <th className="py-3 px-3.5">{tr('No. Bupot & BKK', 'Slip & BKK No.')}</th>
+                  <th className="py-3 px-3.5">{tr('Penerima Penghasilan', 'Income Recipient')}</th>
+                  <th className="py-3 px-3.5">{tr('Objek & Kategori', 'Object & Category')}</th>
+                  <th className="py-3 px-3.5 text-center">{tr('Tarif', 'Rate')}</th>
+                  <th className="py-3 px-3.5 text-right">{tr('DPP / Bruto', 'Tax Base / Gross')}</th>
                   <th className="py-3 px-3.5 text-right">PPh 21</th>
-                  <th className="py-3 px-3.5 text-right">Netto BKK</th>
+                  <th className="py-3 px-3.5 text-right">{tr('Netto BKK', 'Net BKK')}</th>
                   <th className="py-3 px-3.5 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className={`divide-y font-mono ${
-                isDark ? 'divide-[#20242A] text-neutral-200' : 'divide-slate-100 text-slate-800'
-              }`}>
+              <tbody className={`divide-y font-mono ${isDark ? 'divide-[#20242A] text-neutral-200' : 'divide-slate-100 text-slate-800'
+                }`}>
                 {filteredRows.map((row, idx) => {
                   const rowId = row.id || row.noBuktiPotong || `row-${idx}`;
                   const isSelected = selectedIds.has(rowId);
@@ -614,17 +623,16 @@ export default function LaporanPph21Page() {
                       key={rowId}
                       data-testid="pph21-row"
                       onClick={() => toggleSelect(rowId)}
-                      className={`transition-colors cursor-pointer ${
-                        isSelected
-                          ? isDark ? 'bg-[#F4511E]/10 hover:bg-[#F4511E]/15' : 'bg-orange-50 hover:bg-orange-100/80'
-                          : isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'
-                      }`}
+                      className={`transition-colors cursor-pointer ${isSelected
+                        ? isDark ? 'bg-[#F4511E]/10 hover:bg-[#F4511E]/15' : 'bg-orange-50 hover:bg-orange-100/80'
+                        : isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'
+                        }`}
                     >
                       <td className="py-3 px-3.5 text-center" onClick={(e) => e.stopPropagation()}>
                         <IndeterminateCheckbox
                           checked={isSelected}
                           onChange={() => toggleSelect(rowId)}
-                          title={isSelected ? 'Batal pilih' : 'Pilih'}
+                          title={isSelected ? tr('Batal pilih', 'Deselect') : tr('Pilih', 'Select')}
                         />
                       </td>
                       <td className="py-3 px-3.5 text-center text-neutral-500">
@@ -646,13 +654,12 @@ export default function LaporanPph21Page() {
                         </div>
                       </td>
                       <td className="py-3 px-3.5">
-                        <div>{row.objekPajak || 'Upah Pengemudi / Jasa Lepas'}</div>
-                        <div className="text-[10px] text-neutral-500">{row.kategori || 'Pegawai Tidak Tetap'}</div>
+                        <div>{row.objekPajak || tr('Upah Pengemudi / Jasa Lepas', 'Driver Wages / Casual Labor')}</div>
+                        <div className="text-[10px] text-neutral-500">{row.kategori || tr('Pegawai Tidak Tetap', 'Non-Permanent Employee')}</div>
                       </td>
                       <td className="py-3 px-3.5 text-center">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}>
                           {row.tarif || 2.5}%
                         </span>
                       </td>
@@ -667,19 +674,18 @@ export default function LaporanPph21Page() {
                       </td>
                       <td className="py-3 px-3.5 text-center">
                         <Badge size="xs" variant="success" dot>
-                          {row.statusBupot || 'TERBIT'}
+                          {row.statusBupot === 'TERBIT' || !row.statusBupot ? tr('TERBIT', 'ISSUED') : row.statusBupot}
                         </Badge>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot className={`font-mono text-xs border-t font-bold ${
-                isDark ? 'bg-[#101214] border-[#22262A] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-              }`}>
+              <tfoot className={`font-mono text-xs border-t font-bold ${isDark ? 'bg-[#101214] border-[#22262A] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                }`}>
                 <tr>
                   <td colSpan={7} className="py-3 px-3.5 uppercase tracking-wider text-right">
-                    Total Periode ({startDate} s/d {endDate}):
+                    {tr(`Total Periode (${startDate} s/d ${endDate}):`, `Period Total (${startDate} to ${endDate}):`)}
                   </td>
                   <td className="py-3 px-3.5 text-right">
                     {formatCurrency(totalDpp)}
@@ -709,6 +715,7 @@ export default function LaporanPph21Page() {
                     isDark={isDark}
                     isSelected={selectedIds.has(rowId)}
                     onToggleSelect={() => toggleSelect(rowId)}
+                    tr={tr}
                   />
                 );
               })}
@@ -716,26 +723,25 @@ export default function LaporanPph21Page() {
 
             {/* Grid Summary Footer Banner */}
             <div
-              className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono ${
-                isDark ? 'bg-[#181B1E] border-[#262A30] text-neutral-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
+              className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono ${isDark ? 'bg-[#181B1E] border-[#262A30] text-neutral-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+                }`}
             >
               <div className="flex items-center gap-2 text-xs">
                 <span className="w-2 h-2 rounded-full bg-amber-400" />
-                <span className="font-bold">Total Periode:</span>
-                <span className="text-neutral-400">({filteredRows.length} Bukti Potong PPh 21)</span>
+                <span className="font-bold">{tr('Total Periode:', 'Period Total:')}</span>
+                <span className="text-neutral-400">({filteredRows.length} {tr('Bukti Potong PPh 21', 'PPh 21 Withholding Slips')})</span>
               </div>
               <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs">
                 <div>
-                  <span className="text-neutral-400 block text-[10px] uppercase">Total DPP / Bruto</span>
+                  <span className="text-neutral-400 block text-[10px] uppercase">{tr('Total DPP / Bruto', 'Total Tax Base / Gross')}</span>
                   <span className="font-bold">{formatCurrency(totalDpp)}</span>
                 </div>
                 <div>
-                  <span className="text-amber-400 block text-[10px] uppercase font-bold">Total PPh 21</span>
+                  <span className="text-amber-400 block text-[10px] uppercase font-bold">{tr('Total PPh 21', 'Total PPh 21')}</span>
                   <span className="font-bold text-amber-400">{formatCurrency(totalPotonganPph)}</span>
                 </div>
                 <div>
-                  <span className="text-emerald-400 block text-[10px] uppercase font-bold">Total Netto BKK</span>
+                  <span className="text-emerald-400 block text-[10px] uppercase font-bold">{tr('Total Netto BKK', 'Total Net BKK')}</span>
                   <span className="font-bold text-sm text-emerald-400">{formatCurrency(totalNettoBkk)}</span>
                 </div>
               </div>
@@ -749,24 +755,24 @@ export default function LaporanPph21Page() {
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#16191D] border border-[#2B313C] rounded-full px-5 py-2.5 shadow-2xl flex items-center gap-4 font-mono text-xs text-white">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            <span><strong className="text-amber-400">{selectedIds.size}</strong> bukti potong dipilih</span>
+            <span><strong className="text-amber-400">{selectedIds.size}</strong> {tr('bukti potong dipilih', 'withholding slips selected')}</span>
           </div>
           <div className="h-4 w-px bg-neutral-700" />
           <button
             type="button"
             onClick={handleExportCsv}
             className="flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-bold cursor-pointer"
-            title="Ekspor bukti potong terpilih ke CSV"
+            title={tr('Ekspor bukti potong terpilih ke CSV', 'Export selected slips to CSV')}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Ekspor Terpilih</span>
+            <span>{tr('Ekspor Terpilih', 'Export Selected')}</span>
           </button>
           <button
             type="button"
             onClick={() => setSelectedIds(new Set())}
             className="text-neutral-400 hover:text-white text-[11px] cursor-pointer"
           >
-            Batal
+            {tr('Batal', 'Cancel')}
           </button>
         </div>
       )}

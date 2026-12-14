@@ -13,7 +13,7 @@ export default function Modal({
   maxWidth = 'max-w-lg',
   showClose = true,
 }) {
-  const { isDark } = useApp();
+  const { isDark, language } = useApp();
 
   // Listen for Escape key
   useEffect(() => {
@@ -111,7 +111,7 @@ export default function Modal({
                         ? 'text-neutral-400 hover:text-white hover:bg-[#22272C]'
                         : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
                     )}
-                    aria-label="Tutup"
+                    aria-label={language === 'en' ? 'Close' : 'Tutup'}
                   >
                     <X className="w-4 h-4" />
                   </button>

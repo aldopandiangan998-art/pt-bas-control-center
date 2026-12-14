@@ -210,8 +210,9 @@ export function AuthProvider({ children }) {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        setCurrentUser(data.user);
-        return { success: true, user: data.user };
+        const sessionUser = data.token ? { ...data.user, token: data.token } : data.user;
+        setCurrentUser(sessionUser);
+        return { success: true, user: sessionUser };
       }
 
       return {

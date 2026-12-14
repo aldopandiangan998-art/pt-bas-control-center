@@ -52,14 +52,15 @@ function invokeApp(app, { method = 'GET', url = '/', token = null, body = null, 
       resolved = true;
       res.detachSocket(resSocket);
       resSocket.destroy();
-      const raw = Buffer.concat(bodyChunks).toString('utf8');
+      const buffer = Buffer.concat(bodyChunks);
+      const raw = buffer.toString('utf8');
       let data = {};
       try {
         data = raw ? JSON.parse(raw) : {};
       } catch {
         data = { raw };
       }
-      resolve({ status: res.statusCode, data });
+      resolve({ status: res.statusCode, data, headers: res.getHeaders(), buffer });
     };
 
     res.on('finish', finishResponse);
@@ -350,8 +351,15 @@ test('T-01 & Section 14.1 End-to-End Scenario: Numbers CO/INV, Withdraw, Unlock,
     assert.equal(bkk2Res.data.data.nomorBKK, 'CO/2026/11/0002');
     assert.equal(bkk2Res.data.data.totalBruto, 7681227);
 
-    // Print in PENDING & APPROVED -> CETAK audit log
+    // Print in PENDING & upload signed doc -> approve -> CETAK & UPLOAD_ARCHIVE audit logs
     await h.req(`/api/bkk/${bkk2Res.data.data.id}/print`, { method: 'POST', token: adm.token });
+    assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+    const upBkk2 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk2-signed.pdf', originalName: 'bkk2-signed.pdf', fileType: 'application/pdf' },
+    });
+    assert.equal(upBkk2.status, 201);
     const appBkk2 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk2.status, 200);
     assert.equal(appBkk2.data.data.status, 'APPROVED');
@@ -585,7 +593,15 @@ test('T-18, T-09, T-11, T-12, T-13, T-15: Option C (JASA_ANGKUT_MATERIAL), Whole
     const nonCreator = await h.login('admin2@ptbas.co.id', 'password123');
     assert.equal((await h.req(`/api/bkk/${bkk2.id}/withdraw`, { method: 'POST', token: nonCreator.token })).status, 403);
 
-    // Approve BKK2 (self-approved by sa!) -> emits consolidated BP21 + BP23
+    // Upload signed doc then approve BKK2 (self-approved by sa!) -> emits consolidated BP21 + BP23
+    assert.equal(
+      (await h.req(`/api/bkk/${bkk2.id}/documents`, {
+        method: 'POST',
+        token: sa.token,
+        body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk2-signed.pdf', originalName: 'bkk2-signed.pdf', fileType: 'application/pdf' },
+      })).status,
+      201
+    );
     const appBkk2 = await h.req(`/api/bkk/${bkk2.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk2.status, 200);
     assert.equal(appBkk2.data.data.bupotRecords.length, 2);
@@ -616,7 +632,16 @@ test('T-18, T-09, T-11, T-12, T-13, T-15: Option C (JASA_ANGKUT_MATERIAL), Whole
     assert.equal(inv.totalTagihan, 2955000);
     assert.equal(inv.statusBayar, 'BELUM_DIBAYAR');
 
-    // Single-step SUPERADMIN approval automatically marks Invoice as APPROVED & LUNAS
+    // Single-step SUPERADMIN approval requires signed doc first, then marks Invoice as APPROVED & LUNAS
+    assert.equal((await h.req(`/api/invoice/${inv.id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+    assert.equal(
+      (await h.req(`/api/invoices/${inv.id}/documents`, {
+        method: 'POST',
+        token: adm.token,
+        body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'inv-signed.pdf', originalName: 'inv-signed.pdf', fileType: 'application/pdf' },
+      })).status,
+      201
+    );
     const appInvRes = await h.req(`/api/invoice/${inv.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appInvRes.status, 200);
     assert.equal(appInvRes.data.data.status, 'APPROVED');
@@ -1475,12 +1500,22 @@ test('Multi-BKK per RO: split LOCKED Journals across two separate Cash-Out (BKK)
     assert.equal(bkk1.data.invoice.status, 'pending');
     assert.equal(bkk1.data.invoice.statusBayar, 'BELUM_DIBAYAR');
 
-    // Approve BKK #1 and Invoice #1 separately (single approval -> LUNAS), and verify journals cannot be unlocked
+    // Upload signed docs then approve BKK #1 and Invoice #1 separately (single approval -> LUNAS), and verify journals cannot be unlocked
+    await h.req(`/api/bkk/${bkk1.data.data.id}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk1-signed.pdf', originalName: 'bkk1-signed.pdf', fileType: 'application/pdf' },
+    });
     const appBkk1 = await h.req(`/api/bkk/${bkk1.data.data.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk1.status, 200);
     assert.equal(appBkk1.data.data.status, 'APPROVED');
     assert.ok(appBkk1.data.data.tanggalLunas);
 
+    await h.req(`/api/invoices/${bkk1.data.invoice.id}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'inv1-signed.pdf', originalName: 'inv1-signed.pdf', fileType: 'application/pdf' },
+    });
     const appInv1 = await h.req(`/api/invoice/${bkk1.data.invoice.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appInv1.status, 200);
     assert.equal(appInv1.data.data.status, 'APPROVED');
@@ -1604,6 +1639,448 @@ test('Allow GIs after RO target volume is fulfilled (SELESAI RO) and calculate B
     assert.equal(bkkRes.data.bkk.amount, 3250000); // 65 * 50,000
     assert.equal(bkkRes.data.bkk.subDetail, 'Pembayaran material tambahan 65 m3');
     assert.equal(bkkRes.data.invoice.totalDpp, 4550000); // 65 * 70,000
+  } finally {
+    await h.close();
+  }
+});
+
+test('BKK DITARIK excluded from GET /api/bkk by default & Super Admin hard-deletes PENDING/DITOLAK/DITARIK only', async () => {
+  const h = createTempHarness();
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'superadmin123');
+    const adm = await h.login('admin@ptbas.co.id', 'admin123');
+
+    await h.req('/api/master/suppliers/1/materials', {
+      method: 'POST',
+      token: sa.token,
+      body: { items: [{ materialId: 'mat-8', hargaBeliDefault: 50000 }], replaceFull: false },
+    });
+
+    const roRes = await h.req('/api/pre-orders', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: '2026-11-10',
+        tanggalMulaiKontrak: '2026-11-10',
+        jenisRO: 'MATERIAL SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-8', kuantitas: 100, hargaBeli: 50000, hargaJual: 70000 }],
+      },
+    });
+    assert.equal(roRes.status, 201);
+    const roId = roRes.data.data.id;
+    await h.req(`/api/pre-orders/${roId}/approve`, { method: 'PATCH', token: sa.token });
+
+    const giRes = await h.req('/api/surat-jalan', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        preOrderId: roId,
+        materialId: 'mat-8',
+        tanggalJadwal: '2026-11-12',
+        waktu: '08:00',
+        nopol: 'W 9821 UB',
+        panjangCm: 650,
+        lebarCm: 250,
+        tinggiCm: 200,
+      },
+    });
+    assert.equal(giRes.status, 201);
+    const jurnalId = giRes.data.data.jurnalId;
+    await h.req(`/api/jurnal-gi/${jurnalId}/lock`, { method: 'PUT', token: adm.token });
+
+    // 1. Create PENDING BKK -> withdraw -> DITARIK stays in DB, excluded from GET /api/bkk
+    const bkk1Res = await h.req('/api/bkk', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId, jurnalIds: [jurnalId], tanggal: '2026-11-12' },
+    });
+    assert.equal(bkk1Res.status, 201);
+    const bkk1Id = bkk1Res.data.id;
+
+    const wdRes = await h.req(`/api/bkk/${bkk1Id}/withdraw`, {
+      method: 'POST',
+      token: adm.token,
+      body: { reason: 'Tarik sebelum approval' },
+    });
+    assert.equal(wdRes.status, 200);
+    assert.equal(wdRes.data.data.status, 'DITARIK');
+
+    const listDefault = await h.req('/api/bkk', { token: adm.token });
+    assert.equal(listDefault.status, 200);
+    assert.equal(listDefault.data.some((b) => b.id === bkk1Id), false, 'DITARIK must be excluded from GET /api/bkk by default');
+
+    const listWithdrawn = await h.req('/api/bkk?status=DITARIK', { token: adm.token });
+    assert.equal(listWithdrawn.status, 200);
+    assert.equal(listWithdrawn.data.some((b) => b.id === bkk1Id), true, 'DITARIK must still exist when explicitly queried');
+
+    // Non-superadmin cannot hard-delete
+    const admDel = await h.req(`/api/bkk/${bkk1Id}`, { method: 'DELETE', token: adm.token });
+    assert.equal(admDel.status, 403);
+
+    // Superadmin can hard-delete DITARIK BKK
+    const saDelWithdrawn = await h.req(`/api/bkk/${bkk1Id}`, { method: 'DELETE', token: sa.token });
+    assert.equal(saDelWithdrawn.status, 200);
+    assert.equal(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk1Id), undefined);
+
+    // 2. Create PENDING BKK -> auto-generates PENDING Invoice -> Superadmin hard-deletes PENDING BKK -> both BKK & PENDING Invoice deleted
+    const bkk2Res = await h.req('/api/bkk', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId, jurnalIds: [jurnalId], tanggal: '2026-11-12' },
+    });
+    assert.equal(bkk2Res.status, 201);
+    const bkk2Id = bkk2Res.data.id;
+    assert.ok(bkk2Res.data.invoice?.id, 'Creating BKK must auto-generate an Invoice');
+    const inv2Id = bkk2Res.data.invoice.id;
+
+    const saDelPending = await h.req(`/api/bkk/${bkk2Id}`, { method: 'DELETE', token: sa.token });
+    assert.equal(saDelPending.status, 200);
+    assert.equal(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk2Id), undefined);
+    assert.equal(h.db.prepare('SELECT id FROM invoice WHERE id = ?').get(inv2Id), undefined, 'Linked PENDING Invoice should be deleted with BKK');
+
+    // 3. Re-create BKK on same Jurnal -> MUST auto-generate a new Invoice -> Reject BKK -> hard-delete DITOLAK BKK
+    const bkk3Res = await h.req('/api/bkk', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId, jurnalIds: [jurnalId], tanggal: '2026-11-12' },
+    });
+    assert.equal(bkk3Res.status, 201);
+    const bkk3Id = bkk3Res.data.id;
+    assert.ok(bkk3Res.data.invoice?.id, 'Re-creating BKK after deletion must auto-generate a fresh Invoice');
+    const inv3Id = bkk3Res.data.invoice.id;
+
+    const rejRes = await h.req(`/api/bkk/${bkk3Id}/reject`, {
+      method: 'POST',
+      token: sa.token,
+      body: { reason: 'Nominal salah' },
+    });
+    assert.equal(rejRes.status, 200);
+
+    const saDelRejected = await h.req(`/api/bkk/${bkk3Id}`, { method: 'DELETE', token: sa.token });
+    assert.equal(saDelRejected.status, 200);
+    assert.equal(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk3Id), undefined);
+    assert.equal(h.db.prepare('SELECT id FROM invoice WHERE id = ?').get(inv3Id), undefined);
+
+    // 4. Create BKK -> Approve its linked Invoice -> Superadmin is blocked (400) from hard-deleting the PENDING BKK
+    // 4. Create BKK -> verify hasSignedDocument is false before upload, 400 on approve without doc, true after upload -> Approve Invoice -> block hard-delete of BKK
+    const bkk4Res = await h.req('/api/bkk', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId, jurnalIds: [jurnalId], tanggal: '2026-11-12' },
+    });
+    assert.equal(bkk4Res.status, 201);
+    const bkk4Id = bkk4Res.data.id;
+    const inv4Id = bkk4Res.data.invoice.id;
+    assert.equal(bkk4Res.data.bkk.hasSignedDocument, false);
+    assert.equal(bkk4Res.data.invoice.hasSignedDocument, false);
+    assert.equal((await h.req(`/api/bkk/${bkk4Id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+    assert.equal((await h.req(`/api/invoice/${inv4Id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+
+    await h.req(`/api/invoices/${inv4Id}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'inv4-signed.pdf', originalName: 'inv4-signed.pdf', fileType: 'application/pdf' },
+    });
+    const inv4AfterDoc = await h.req(`/api/invoices/${inv4Id}`, { token: adm.token });
+    assert.equal(inv4AfterDoc.data.hasSignedDocument, true);
+    assert.equal(inv4AfterDoc.data.latestDocument.originalName, 'inv4-signed.pdf');
+
+    const appInv4 = await h.req(`/api/invoice/${inv4Id}/approve`, { method: 'POST', token: sa.token });
+    assert.equal(appInv4.status, 200);
+
+    const saDelWithApprovedInv = await h.req(`/api/bkk/${bkk4Id}`, { method: 'DELETE', token: sa.token });
+    assert.equal(saDelWithApprovedInv.status, 400, 'Should block hard-deleting BKK when linked Invoice is APPROVED');
+    assert.ok(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk4Id));
+
+    // 5. Upload signed doc for BKK -> Approve BKK -> Superadmin is blocked (400) from hard-deleting APPROVED BKK
+    await h.req(`/api/bkk/${bkk4Id}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk4-signed.pdf', originalName: 'bkk4-signed.pdf', fileType: 'application/pdf' },
+    });
+    const appRes = await h.req(`/api/bkk/${bkk4Id}/approve`, { method: 'POST', token: sa.token });
+    assert.equal(appRes.status, 200);
+
+    const saDelApproved = await h.req(`/api/bkk/${bkk4Id}`, { method: 'DELETE', token: sa.token });
+    assert.equal(saDelApproved.status, 400);
+    assert.ok(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk4Id), 'APPROVED BKK must remain in DB');
+
+    // 6. Verify trg_no_delete_bkk & trg_no_delete_invoice triggers are restored
+    const trgBkk = h.db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_no_delete_bkk'").get();
+    const trgInv = h.db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_no_delete_invoice'").get();
+    assert.ok(trgBkk, 'trg_no_delete_bkk should be restored');
+    assert.ok(trgInv, 'trg_no_delete_invoice should be restored');
+  } finally {
+    await h.close();
+  }
+});
+
+test('BKK & Invoice document upload lock after submission and authenticated file preview', async () => {
+  const h = createTempHarness();
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'admin123');
+    const adm = await h.login('admin@ptbas.co.id', 'admin123');
+
+    // Create & approve RO, record GI, lock Jurnal, submit BKK (auto-generates Invoice)
+    const roRes = await h.req('/api/ro', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        tanggalRO: '2026-11-15',
+        tanggalMulaiKontrak: '2026-11-15',
+        jenisRO: 'MATERIAL_SAJA',
+        bentukMuatan: 'CURAH',
+        jenisWajibPajak: 'PKP',
+        items: [{ materialId: 'mat-4', targetVolume: 100, hargaBeli: 38991, hargaJual: 45000, kenaPpn: true }],
+      },
+    });
+    assert.equal(roRes.status, 201);
+    const ro = roRes.data.data;
+    await h.req(`/api/ro/${ro.id}/approve`, { method: 'POST', token: sa.token });
+
+    const giRes = await h.req('/api/gi', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId: ro.id, roMaterialId: ro.items[0].id, tanggalGi: '2026-11-16', nopol: 'W 9821 UB', volume: 25 },
+    });
+    assert.equal(giRes.status, 201);
+
+    const jurnals = (await h.req(`/api/jurnal?roId=${ro.id}`, { token: adm.token })).data;
+    await h.req(`/api/jurnal/${jurnals[0].id}/lock`, { method: 'POST', token: adm.token });
+
+    const bkkRes = await h.req('/api/bkk', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId: ro.id, jurnalIds: [jurnals[0].id], tanggal: '2026-11-16' },
+    });
+    assert.equal(bkkRes.status, 201);
+    const bkkId = bkkRes.data.id;
+    const invId = bkkRes.data.invoice.id;
+
+    // 1. Upload first BKK document (PDF) -> succeeds and returns fileUrl
+    const pdfPayload = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF').toString('base64');
+    const bkkUpload1 = await h.req(`/api/bkk/${bkkId}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        fileBase64: `data:application/pdf;base64,${pdfPayload}`,
+        fileName: 'bkk-signed.pdf',
+        originalName: 'bkk-signed.pdf',
+        fileType: 'application/pdf',
+      },
+    });
+    assert.equal(bkkUpload1.status, 201);
+    const bkkDoc = bkkUpload1.data.data;
+    assert.equal(bkkDoc.fileUrl, `/api/bkk/documents/file/${bkkDoc.id}`);
+
+    // 2. Second BKK upload by admin while PENDING (already submitted) -> blocked (409)
+    const bkkUpload2 = await h.req(`/api/bkk/${bkkId}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        fileBase64: `data:application/pdf;base64,${pdfPayload}`,
+        fileName: 'bkk-second.pdf',
+        originalName: 'bkk-second.pdf',
+        fileType: 'application/pdf',
+      },
+    });
+    assert.equal(bkkUpload2.status, 409);
+    assert.equal(bkkUpload2.data.code, 'BKK_DOCUMENT_ALREADY_UPLOADED');
+    assert.equal((await h.req(`/api/bkk/${bkkId}/documents`, { token: adm.token })).data.length, 1);
+
+    // 3. BKK file preview endpoint requires auth and returns PDF bytes inline
+    assert.equal((await h.req(bkkDoc.fileUrl)).status, 401);
+    const bkkPreview = await h.req(bkkDoc.fileUrl, { token: adm.token });
+    assert.equal(bkkPreview.status, 200);
+    assert.equal(bkkPreview.headers['content-type'], 'application/pdf');
+    assert.ok(String(bkkPreview.headers['content-disposition']).includes('inline'));
+    assert.ok(bkkPreview.buffer.toString('utf8').startsWith('%PDF-1.4'));
+
+    // 4. Approve BKK -> further upload blocked with 400
+    assert.equal((await h.req(`/api/bkk/${bkkId}/approve`, { method: 'POST', token: sa.token })).status, 200);
+    const bkkUploadAfterApprove = await h.req(`/api/bkk/${bkkId}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        fileBase64: `data:application/pdf;base64,${pdfPayload}`,
+        fileName: 'bkk-after-approve.pdf',
+        originalName: 'bkk-after-approve.pdf',
+        fileType: 'application/pdf',
+      },
+    });
+    assert.equal(bkkUploadAfterApprove.status, 400);
+    assert.equal(bkkUploadAfterApprove.data.code, 'BKK_DOCUMENT_UPLOAD_LOCKED');
+
+    // 5. Upload first Invoice document (PNG) -> succeeds and returns fileUrl
+    const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const invUpload1 = await h.req(`/api/invoices/${invId}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        fileBase64: `data:image/png;base64,${pngBase64}`,
+        fileName: 'inv-signed.png',
+        originalName: 'inv-signed.png',
+        fileType: 'image/png',
+      },
+    });
+    assert.equal(invUpload1.status, 201);
+    const invDoc = invUpload1.data.data;
+    assert.equal(invDoc.fileUrl, `/api/invoices/documents/file/${invDoc.id}`);
+
+    // 6. Second Invoice upload by admin while PENDING (already submitted) -> blocked (409)
+    const invUpload2 = await h.req(`/api/invoices/${invId}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        fileBase64: `data:image/png;base64,${pngBase64}`,
+        fileName: 'inv-second.png',
+        originalName: 'inv-second.png',
+        fileType: 'image/png',
+      },
+    });
+    assert.equal(invUpload2.status, 409);
+    assert.equal(invUpload2.data.code, 'INVOICE_DOCUMENT_ALREADY_UPLOADED');
+    assert.equal((await h.req(`/api/invoices/${invId}/documents`, { token: adm.token })).data.length, 1);
+
+    // 7. Invoice file preview endpoint requires auth and returns PNG bytes inline
+    assert.equal((await h.req(invDoc.fileUrl)).status, 401);
+    const invPreview = await h.req(invDoc.fileUrl, { token: adm.token });
+    assert.equal(invPreview.status, 200);
+    assert.equal(invPreview.headers['content-type'], 'image/png');
+    assert.ok(String(invPreview.headers['content-disposition']).includes('inline'));
+    assert.deepEqual(invPreview.buffer, Buffer.from(pngBase64, 'base64'));
+
+    // 8. Approve Invoice -> further upload blocked with 400
+    assert.equal((await h.req(`/api/invoice/${invId}/approve`, { method: 'POST', token: sa.token })).status, 200);
+    const invUploadAfterApprove = await h.req(`/api/invoices/${invId}/documents`, {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        fileBase64: `data:image/png;base64,${pngBase64}`,
+        fileName: 'inv-after-approve.png',
+        originalName: 'inv-after-approve.png',
+        fileType: 'image/png',
+      },
+    });
+    assert.equal(invUploadAfterApprove.status, 400);
+    assert.equal(invUploadAfterApprove.data.code, 'INVOICE_DOCUMENT_UPLOAD_LOCKED');
+  } finally {
+    await h.close();
+  }
+});
+
+test('Invoice print-data returns full RO, Customer, Bank, Jurnal Surat Jalan, and Rekapitulasi breakdown', async () => {
+  const h = createTempHarness();
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'admin123');
+    const adm = await h.login('admin@ptbas.co.id', 'admin123');
+
+    const roRes = await h.req('/api/ro', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        customerId: 1,
+        supplierId: 1,
+        nomorPoCustomer: '4590011130',
+        tanggalRO: '2026-11-04',
+        tanggalMulaiKontrak: '2026-11-04',
+        jenisRO: 'JASA_ANGKUT_MATERIAL',
+        bentukMuatan: 'CURAH',
+        top: '14 hari',
+        jenisWajibPajak: 'PKP',
+        items: [
+          {
+            materialId: 'mat-8',
+            targetVolume: 100,
+            hargaBeli: 50000,
+            hargaJual: 78000,
+            kenaPpn: true,
+            pairedJasaAngkut: { materialId: 'mat-3', harga: 44388, kenaPpn: true },
+          },
+        ],
+      },
+    });
+    assert.equal(roRes.status, 201);
+    const ro = roRes.data.data;
+    await h.req(`/api/ro/${ro.id}/approve`, { method: 'POST', token: sa.token });
+
+    const rootItem = ro.items.find((it) => it.parentRoMaterialId == null);
+    await h.req('/api/gi', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        roId: ro.id,
+        roMaterialId: rootItem.id,
+        tanggalGi: '2026-11-04',
+        nopol: 'L8986UV',
+        panjangCm: 620,
+        lebarCm: 240,
+        tinggiCm: 200,
+        koreksiTinggiCm: -25,
+        nomorNota: 'PPN007001',
+      },
+    });
+    await h.req('/api/gi', {
+      method: 'POST',
+      token: adm.token,
+      body: {
+        roId: ro.id,
+        roMaterialId: rootItem.id,
+        tanggalGi: '2026-11-05',
+        nopol: 'L9041UI',
+        panjangCm: 620,
+        lebarCm: 240,
+        tinggiCm: 210,
+        koreksiTinggiCm: -30,
+        nomorNota: 'PPN007051',
+      },
+    });
+
+    const jurnals = (await h.req(`/api/jurnal?roId=${ro.id}`, { token: adm.token })).data;
+    for (const j of jurnals) {
+      await h.req(`/api/jurnal/${j.id}/lock`, { method: 'POST', token: adm.token });
+    }
+
+    const invRes = await h.req('/api/invoices', {
+      method: 'POST',
+      token: adm.token,
+      body: { roId: ro.id, jurnalIds: jurnals.map((j) => j.id), tanggal: '2026-11-16' },
+    });
+    assert.equal(invRes.status, 201);
+    const invId = invRes.data.id;
+
+    const printRes = await h.req(`/api/invoices/${invId}/print-data`, { token: adm.token });
+    assert.equal(printRes.status, 200);
+    const pd = printRes.data.data;
+
+    assert.equal(pd.poNumber, '4590011130');
+    assert.equal(pd.jenisPO, 'MATERIAL + JASA ANGKUT');
+    assert.equal(pd.bentukMuatan, 'CURAH');
+    assert.equal(pd.jatuhTempo, '2026-11-30 (14 hari)');
+    assert.equal(pd.customer.name, 'PT LION WINGS');
+    assert.ok(pd.customer.address.includes('Gresik'));
+    assert.equal(pd.payment.kodeSwift, 'CENAIDJA');
+    assert.equal(pd.payment.kodeBank, '014');
+    assert.equal(pd.payment.nomorRekening, '0188920199');
+    assert.deepEqual(pd.deliveryDates, ['2026-11-04', '2026-11-05']);
+    assert.equal(pd.aggregatedItems.length, 2);
+    assert.equal(pd.jurnalGroups.length, 2);
+    assert.equal(pd.jurnalGroups[0].tanggal, '2026-11-04');
+    assert.equal(pd.jurnalGroups[0].items[0].displayId, 'PPN007001');
+    assert.equal(pd.jurnalGroups[0].items[0].tk, 175);
+    assert.equal(pd.jurnalGroups[0].items[0].volume, 26.04);
+    assert.equal(pd.jurnalGroups[1].tanggal, '2026-11-05');
+    assert.equal(pd.jurnalGroups[1].items[0].volume, 26.78);
+    assert.equal(pd.rekapitulasiRows.length, 2);
+    assert.equal(pd.rekapitulasiRows[0].rit, 1);
+    assert.equal(pd.rekapitulasiRows[0].hargaMaterialPerCbm, 78000);
+    assert.equal(pd.rekapitulasiRows[0].hargaJasaPerCbm, 44388);
   } finally {
     await h.close();
   }

@@ -6,6 +6,7 @@ import {
   Info,
   RotateCw,
   CheckCircle2,
+  Clock,
   Search,
   X,
   FileText,
@@ -82,11 +83,23 @@ function getBkkStatusBadge(item) {
           <Printer className="w-3 h-3 text-blue-400" />
           <span>SIAP CETAK</span>
         </span>
-      ) : s === 'rejected' ? (
+      ) : s === 'rejected' || s === 'ditolak' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <X className="w-3 h-3 text-rose-400" />
           <span>DITOLAK</span>
         </span>
+      ) : ['pending', 'pending_approval', 'menunggu_approval'].includes(s) ? (
+        item.hasSignedDocument || item.latestDocument || (item.documents && item.documents.length > 0) ? (
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
+            <Clock className="w-3 h-3 text-amber-400" />
+            <span>MENUNGGU APPROVAL</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shrink-0">
+            <Printer className="w-3 h-3 text-cyan-400" />
+            <span>SIAP CETAK &amp; UPLOAD</span>
+          </span>
+        )
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
           <Lock className="w-3 h-3 text-amber-400" />
@@ -100,7 +113,11 @@ function getBkkStatusBadge(item) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CashOutCard (Balanced, Symmetrical Medium-Sized Layout)
 // ─────────────────────────────────────────────────────────────────────────────
-function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'list' }) {
+function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMode = 'list' }) {
+  const statusStr = String(item.status || '').toLowerCase();
+  const canPrint =
+    ['pending', 'pending_approval', 'menunggu_approval', 'approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) ||
+    String(item.statusBayar || '').toLowerCase() === 'lunas';
   const volumeNum = Number(item.volume ?? item.kubikasi) || 0;
   const formattedVolume = volumeNum.toFixed(2);
   const rawSatuan = item.satuan || 'm3';
@@ -291,6 +308,24 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                if (canPrint && onPrint) onPrint();
+              }}
+              disabled={!canPrint}
+              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                canPrint
+                  ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer'
+                  : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
+              }`}
+              title={canPrint ? 'Cetak Dokumen Cash Out' : 'Cash Out ditolak atau ditarik tidak dapat dicetak'}
+            >
+              <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
+              <span className="hidden sm:inline">Cetak</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
                 onInfo();
               }}
               className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -467,6 +502,24 @@ function CashOutCard({ item, onDelete, onInfo, canDelete = true, viewMode = 'lis
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (canPrint && onPrint) onPrint();
+              }}
+              disabled={!canPrint}
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                canPrint
+                  ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer'
+                  : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
+              }`}
+              title={canPrint ? 'Cetak Dokumen Cash Out' : 'Cash Out ditolak atau ditarik tidak dapat dicetak'}
+            >
+              <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
+              <span>Cetak</span>
+            </button>
+
             <button
               type="button"
               onClick={(e) => {
@@ -1012,6 +1065,19 @@ export default function BkkPage() {
     }
   };
 
+  const canDeleteBkkItem = (item) => {
+    if (!isSuperAdmin || !item) return false;
+    const s = String(item.status || '').toLowerCase();
+    const isApprovedOrLunas =
+      s === 'approved' ||
+      s === 'paid' ||
+      s === 'lunas' ||
+      s === 'pending_verification' ||
+      s === 'revision_required' ||
+      item.statusBayar === 'Lunas';
+    return !isApprovedOrLunas;
+  };
+
   // ── Filtered BKK items
   const filteredBkk = useMemo(() => {
     return bkkList.filter((item) => {
@@ -1301,7 +1367,8 @@ export default function BkkPage() {
                   viewMode="grid"
                   onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
-                  canDelete={isSuperAdmin}
+                  onPrint={() => setPrintModalItem(item)}
+                  canDelete={canDeleteBkkItem(item)}
                 />
               ))}
             </div>
@@ -1314,7 +1381,8 @@ export default function BkkPage() {
                   viewMode="list"
                   onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
-                  canDelete={isSuperAdmin}
+                  onPrint={() => setPrintModalItem(item)}
+                  canDelete={canDeleteBkkItem(item)}
                 />
               ))}
             </div>
@@ -1649,9 +1717,11 @@ export default function BkkPage() {
         bkkItem={workflowModalItem}
         onOpenPrintModal={(item) => {
           const s = String(item?.status || '').toLowerCase();
-          const canPrint = ['approved', 'pending_verification', 'revision_required', 'paid'].includes(s) || item?.statusBayar === 'Lunas';
+          const canPrint =
+            ['pending', 'pending_approval', 'menunggu_approval', 'approved', 'pending_verification', 'revision_required', 'paid'].includes(s) ||
+            item?.statusBayar === 'Lunas';
           if (!canPrint) {
-            addToast('Dokumen Cash-Out (BKK) belum dapat dicetak. Menunggu persetujuan Superadmin terlebih dahulu.', 'warning');
+            addToast('Dokumen Cash-Out (BKK) berstatus ditolak atau ditarik tidak dapat dicetak.', 'warning');
             return;
           }
           setPrintModalItem(item);

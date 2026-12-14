@@ -34,6 +34,7 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatVolume, formatDate } from '../../utils/formatters';
+import { openAuthenticatedDocument } from '../../utils/documentPreview';
 import { Button, Badge, Card, Modal } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
 import BkkDetailWorkflowModal from '../../components/bkk/BkkDetailWorkflowModal';
@@ -81,7 +82,8 @@ export default function ApprovalBkkPage() {
   // Status helper functions
   const isPendingStatus = (b) => {
     const s = String(b?.status || '').toLowerCase().trim();
-    return s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending';
+    const hasDoc = Boolean(b?.hasSignedDocument || b?.latestDocument || (Array.isArray(b?.documents) && b.documents.length > 0));
+    return (s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending') && hasDoc;
   };
   const isVerificationStatus = (b) => {
     const s = String(b?.status || '').toLowerCase().trim();
@@ -871,15 +873,14 @@ export default function ApprovalBkkPage() {
 
                             {/* View / Download Link */}
                             {item.latestDocument?.id && (
-                              <a
-                                href={`/api/bkk/documents/file/${item.latestDocument.id}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => openAuthenticatedDocument(item.latestDocument, 'bkk')}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#F4511E]/20 hover:bg-[#F4511E]/30 text-orange-200 hover:text-white border border-[#F4511E]/40 transition-colors w-fit shrink-0 cursor-pointer"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
-                                <span>Lihat Berkas PDF</span>
-                              </a>
+                                <span>Lihat Berkas</span>
+                              </button>
                             )}
                           </div>
                         </div>

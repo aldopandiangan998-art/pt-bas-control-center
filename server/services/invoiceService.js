@@ -545,6 +545,11 @@ export function approveInvoice(db, actor, invoiceId) {
       throw new HttpError(400, `Invoice berstatus ${inv.status} tidak dapat disetujui.`);
     }
 
+    const docRow = db.prepare('SELECT COUNT(*) AS cnt FROM invoice_documents WHERE invoiceId = ?').get(inv.id);
+    if (!docRow || Number(docRow.cnt) === 0) {
+      throw new HttpError(400, 'Dokumen faktur bertanda tangan wajib diunggah sebelum Invoice dapat disetujui.');
+    }
+
     const now = getWibDateTime();
     const todayWib = getWibDate();
     db.prepare(`
@@ -686,8 +691,25 @@ export function recordInvoicePrint(db, actor, invoiceId) {
 export function addInvoiceDocument(db, actor, invoiceId, docPayload) {
   if (!actor) throw new HttpError(401, 'Otentikasi diperlukan.');
   return runInTx(db, () => {
-    const inv = db.prepare('SELECT id FROM invoice WHERE id = ?').get(Number(invoiceId));
+    const inv = db.prepare('SELECT id, status FROM invoice WHERE id = ?').get(Number(invoiceId));
     if (!inv) throw new HttpError(404, 'Invoice tidak ditemukan.');
+    if (inv.status !== 'PENDING') {
+      throw new HttpError(
+        400,
+        `Dokumen fisik hanya dapat diunggah saat Invoice berstatus PENDING (saat ini: ${inv.status}).`,
+        'INVOICE_DOCUMENT_UPLOAD_LOCKED'
+      );
+    }
+    const existingDoc = db
+      .prepare("SELECT id FROM invoice_documents WHERE invoiceId = ? AND status <> 'REJECTED' LIMIT 1")
+      .get(inv.id);
+    if (existingDoc) {
+      throw new HttpError(
+        409,
+        'Berkas fisik bertanda tangan sudah diunggah dan diajukan untuk approval. Admin tidak dapat mengunggah berkas lagi.',
+        'INVOICE_DOCUMENT_ALREADY_UPLOADED'
+      );
+    }
     const verRow = db
       .prepare('SELECT COALESCE(MAX(version), 0) AS maxVer FROM invoice_documents WHERE invoiceId = ?')
       .get(inv.id);
@@ -726,4 +748,239 @@ export function addInvoiceDocument(db, actor, invoiceId, docPayload) {
 
     return db.prepare('SELECT * FROM invoice_documents WHERE id = ?').get(Number(res.lastInsertRowid));
   });
+}
+
+function addDaysToDateStr(dateStr, days) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !Number.isFinite(days)) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+export function getInvoicePrintData(db, invoiceId) {
+  const inv = getInvoiceDetail(db, invoiceId);
+  const ro = db.prepare('SELECT * FROM ro WHERE id = ?').get(inv.roId);
+  const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(inv.customerId);
+
+  const companyAccounts = db
+    .prepare('SELECT * FROM bank_accounts WHERE supplierId IS NULL AND aktif = 1 ORDER BY id ASC')
+    .all();
+  const matchedAccount =
+    companyAccounts.find((a) => inv.kirimKeRekening && String(inv.kirimKeRekening).includes(a.nomorRekening)) ||
+    companyAccounts[0] ||
+    null;
+
+  const bankRow = matchedAccount
+    ? db
+        .prepare('SELECT * FROM banks WHERE LOWER(namaAlias) = LOWER(?) OR LOWER(namaBank) = LOWER(?) LIMIT 1')
+        .get(matchedAccount.bank, matchedAccount.bank)
+    : null;
+
+  const bankAlias = bankRow?.namaAlias || matchedAccount?.bank || 'BCA';
+  const bankFullName = bankRow?.namaBank || matchedAccount?.bank || 'BANK CENTRAL ASIA';
+  const transferMelalui =
+    bankAlias.toUpperCase() === bankFullName.toUpperCase()
+      ? bankFullName.toUpperCase()
+      : `${bankAlias.toUpperCase()} - ${bankFullName.toUpperCase()}`;
+
+  const topStr = String(ro?.top || '').trim();
+  const topMatch = topStr.match(/(\d+)/);
+  const topDays = topMatch ? Number(topMatch[1]) : null;
+  const dueDate = topDays ? addDaysToDateStr(inv.tanggal, topDays) : null;
+  const jatuhTempoText = dueDate ? `${dueDate} (${topDays} hari)` : (topStr || '-');
+
+  const activeLines = (inv.lines || []).filter((l) => l.aktif === 1);
+  const groupedMap = new Map();
+  for (const l of activeLines) {
+    const key = `${l.itemType}::${l.materialNama}`;
+    if (!groupedMap.has(key)) {
+      groupedMap.set(key, {
+        itemType: l.itemType,
+        materialNama: l.materialNama,
+        hargaSatuan: Number(l.hargaSatuan || 0),
+        volume: 0,
+        dpp: 0,
+        ppnNominal: 0,
+        pphNominal: 0,
+      });
+    }
+    const grp = groupedMap.get(key);
+    grp.volume += Number(l.volume || 0);
+    grp.dpp += Number(l.dpp || 0);
+    grp.ppnNominal += Number(l.ppnNominal || 0);
+    grp.pphNominal += Number(l.pphNominal || 0);
+  }
+  const aggregatedItems = Array.from(groupedMap.values()).sort((a, b) => {
+    if (a.itemType === b.itemType) return 0;
+    return a.itemType === 'MATERIAL' ? -1 : 1;
+  });
+
+  const jurnalRows = db
+    .prepare(`
+      SELECT DISTINCT j.id AS jurnalId, j.tanggal
+      FROM invoice_line il
+      JOIN jurnal_material jm ON jm.id = il.jurnalMaterialId
+      JOIN jurnal j ON j.id = jm.jurnalId
+      WHERE il.invoiceId = ? AND il.aktif = 1
+      ORDER BY j.tanggal ASC, j.id ASC
+    `)
+    .all(inv.id);
+  const jurnalIds = jurnalRows.map((r) => r.jurnalId);
+
+  const suratJalanByDate = new Map();
+  if (jurnalIds.length > 0) {
+    const ph = jurnalIds.map(() => '?').join(',');
+    const sjRows = db
+      .prepare(`
+        SELECT sj.*, j.tanggal AS tanggalJurnal
+        FROM surat_jalan sj
+        JOIN jurnal j ON j.id = sj.jurnalId
+        WHERE sj.jurnalId IN (${ph})
+          AND sj.status IN ('SEMENTARA', 'RESMI')
+        ORDER BY j.tanggal ASC, sj.id ASC
+      `)
+      .all(...jurnalIds);
+
+    for (const sj of sjRows) {
+      const tgl = sj.tanggalJurnal || sj.tanggalGi;
+      if (!suratJalanByDate.has(tgl)) {
+        suratJalanByDate.set(tgl, []);
+      }
+      const p = Number(sj.panjangCm ?? 0);
+      const l = Number(sj.lebarCm ?? 0);
+      const t = Number(sj.tinggiCm ?? 0);
+      const k = Number(sj.koreksiTinggiCm ?? 0);
+      suratJalanByDate.get(tgl).push({
+        id: sj.id,
+        displayId: sj.nomorNota || `SJ-${sj.id}`,
+        tanggal: tgl,
+        nopol: sj.nopol || '-',
+        p,
+        l,
+        t,
+        k,
+        tk: t + k,
+        volume: fromX100(sj.volumeX100),
+      });
+    }
+  }
+
+  const jurnalGroups = jurnalRows.map((jr) => {
+    const items = suratJalanByDate.get(jr.tanggal) || [];
+    const totalCbm = items.reduce((s, it) => s + Number(it.volume || 0), 0);
+    return {
+      jurnalId: jr.jurnalId,
+      tanggal: jr.tanggal,
+      items,
+      totalCbm: Number(totalCbm.toFixed(2)),
+    };
+  });
+
+  const recapByDate = new Map();
+  for (const l of activeLines) {
+    const tgl = l.tanggalJurnal;
+    if (!recapByDate.has(tgl)) {
+      recapByDate.set(tgl, {
+        tanggal: tgl,
+        rit: (suratJalanByDate.get(tgl) || []).length,
+        cbm: 0,
+        hargaMaterialPerCbm: 0,
+        hargaJasaPerCbm: 0,
+        totalMaterial: 0,
+        totalJasa: 0,
+        ppnNominal: 0,
+        pph23JasaNominal: 0,
+      });
+    }
+    const rec = recapByDate.get(tgl);
+    if (l.itemType === 'MATERIAL') {
+      rec.cbm += Number(l.volume || 0);
+      rec.hargaMaterialPerCbm = Number(l.hargaSatuan || 0);
+      rec.totalMaterial += Number(l.dpp || 0);
+    } else if (l.itemType === 'JASA_ANGKUT') {
+      if (rec.cbm === 0) rec.cbm = Number(l.volume || 0);
+      rec.hargaJasaPerCbm = Number(l.hargaSatuan || 0);
+      rec.totalJasa += Number(l.dpp || 0);
+    }
+    rec.ppnNominal += Number(l.ppnNominal || 0);
+    rec.pph23JasaNominal += Number(l.pphNominal || 0);
+  }
+
+  const rekapitulasiRows = Array.from(recapByDate.values())
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
+    .map((r) => ({
+      ...r,
+      cbm: Number(r.cbm.toFixed(2)),
+      diterima: r.totalMaterial + r.totalJasa + r.ppnNominal - r.pph23JasaNominal,
+    }));
+
+  const deliveryDates = [...new Set(activeLines.map((l) => l.tanggalJurnal))].sort();
+  const rootMaterialNames = [
+    ...new Set(activeLines.filter((l) => l.itemType === 'MATERIAL').map((l) => l.materialNama)),
+  ];
+  const materialLabel =
+    rootMaterialNames.join(' + ') ||
+    [...new Set(activeLines.map((l) => l.materialNama))].join(' + ') ||
+    'SIRTU';
+
+  const jenisRoLabel =
+    ro?.jenisRO === 'JASA_ANGKUT_MATERIAL'
+      ? 'MATERIAL + JASA ANGKUT'
+      : String(ro?.jenisRO || 'MATERIAL + JASA ANGKUT').replace(/_/g, ' ');
+
+  const totalVolumeCbm = Number(
+    aggregatedItems
+      .filter((it) => it.itemType === 'MATERIAL')
+      .reduce((s, it) => s + it.volume, 0)
+      .toFixed(2) ||
+      Number(inv.totalVolume || 0).toFixed(2)
+  );
+
+  return {
+    invoiceId: inv.id,
+    invoiceNumber: inv.nomorInvoice,
+    nomorInvoice: inv.nomorInvoice,
+    tanggal: inv.tanggal,
+    createdAt: inv.createdAt,
+    timestamp: inv.createdAt,
+    createdBy: inv.createdBy,
+    approvedBy: inv.approvedBy,
+    approvedAt: inv.approvedAt,
+    status: String(inv.status || 'PENDING').toLowerCase(),
+    statusBayar: inv.statusBayar,
+    nomorFakturPajak: inv.nomorFakturPajak || '-',
+    nomorRO: ro?.nomorRO || inv.nomorRO || '-',
+    poNumber: ro?.nomorPoCustomer || inv.nomorPoCustomer || '-',
+    jenisPO: jenisRoLabel,
+    bentukMuatan: ro?.bentukMuatan || 'CURAH',
+    material: materialLabel,
+    jatuhTempo: jatuhTempoText,
+    company: {
+      name: matchedAccount?.rekeningAtasNama || inv.rekeningAtasNama || 'PT BERKAH ALAM SEMESTA',
+    },
+    customer: {
+      id: customer?.id || inv.customerId,
+      name: customer?.name || inv.customerNama || '-',
+      alias: customer?.alias || customer?.name || inv.customerNama || '-',
+      address: customer?.alamat || inv.customerAlamat || '-',
+      npwp: customer?.npwp || inv.npwp || '-',
+      phone: customer?.telepon || '-',
+    },
+    payment: {
+      transferMelalui,
+      atasNama: matchedAccount?.rekeningAtasNama || inv.rekeningAtasNama || 'PT Berkah Alam Semesta',
+      kodeSwift: bankRow?.kodeSwift || '-',
+      kodeBank: bankRow?.kodeBank || '-',
+      nomorRekening: matchedAccount?.nomorRekening || '-',
+    },
+    deliveryDates,
+    totalVolume: totalVolumeCbm,
+    aggregatedItems,
+    dpp: inv.totalDpp,
+    ppnNominal: inv.totalPpn,
+    pphNominal: inv.totalPph,
+    amount: inv.totalTagihan,
+    jurnalGroups,
+    rekapitulasiRows,
+  };
 }

@@ -77,16 +77,23 @@ function getInvoiceStatusBadge(item) {
           <Printer className="w-3 h-3 text-blue-400" />
           <span>SIAP CETAK</span>
         </span>
-      ) : s === 'rejected' ? (
+      ) : s === 'rejected' || s === 'ditolak' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <X className="w-3 h-3 text-rose-400" />
           <span>DITOLAK</span>
         </span>
-      ) : s === 'pending_approval' || s === 'menunggu_approval' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
-          <Clock className="w-3 h-3 text-amber-400" />
-          <span>APPROVAL</span>
-        </span>
+      ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
+        item.hasSignedDocument || item.latestDocument || (item.documents && item.documents.length > 0) ? (
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
+            <Clock className="w-3 h-3 text-amber-400" />
+            <span>MENUNGGU APPROVAL</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shrink-0">
+            <Printer className="w-3 h-3 text-cyan-400" />
+            <span>SIAP CETAK &amp; UPLOAD</span>
+          </span>
+        )
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 border border-neutral-700 text-[10px] font-mono font-bold shrink-0">
           <Clock className="w-3 h-3 text-neutral-400" />
@@ -103,6 +110,10 @@ function getInvoiceStatusBadge(item) {
 function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
   const normalizedStatus = (inv.status || 'draft').toLowerCase();
   const isApprovedOrBeyond = ['approved', 'pending_verification', 'revision_required', 'paid'].includes(normalizedStatus);
+  const canPrintInvoice =
+    ['pending', 'pending_approval', 'menunggu_approval'].includes(normalizedStatus) ||
+    isApprovedOrBeyond ||
+    inv.statusBayar === 'Lunas';
   const isPaid = normalizedStatus === 'paid' || inv.statusBayar === 'Lunas';
   const statusBadge = getInvoiceStatusBadge(inv);
 
@@ -243,15 +254,15 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (isApprovedOrBeyond) onPrint();
+                if (canPrintInvoice) onPrint();
               }}
-              disabled={!isApprovedOrBeyond}
+              disabled={!canPrintInvoice}
               className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                isApprovedOrBeyond
+                canPrintInvoice
                   ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
                   : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
               }`}
-              title={isApprovedOrBeyond ? 'Cetak Faktur' : 'Perlu Approval Superadmin'}
+              title={canPrintInvoice ? 'Cetak Faktur' : 'Invoice ditolak atau ditarik tidak dapat dicetak'}
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
               <span className="hidden sm:inline">Cetak</span>
@@ -386,15 +397,15 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list' }) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (isApprovedOrBeyond) onPrint();
+                if (canPrintInvoice) onPrint();
               }}
-              disabled={!isApprovedOrBeyond}
+              disabled={!canPrintInvoice}
               className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                isApprovedOrBeyond
+                canPrintInvoice
                   ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
                   : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
               }`}
-              title={isApprovedOrBeyond ? 'Cetak Faktur Invoice Resmi' : 'Perlu Approval Superadmin sebelum cetak'}
+              title={canPrintInvoice ? 'Cetak Faktur Invoice Resmi' : 'Invoice ditolak atau ditarik tidak dapat dicetak'}
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
               <span>Cetak</span>
@@ -538,7 +549,7 @@ export default function InvoicePage() {
       else if (s === 'pending_verification') verification++;
       else if (s === 'revision_required') revision++;
       else if (s === 'approved') approved++;
-      else if (s === 'pending_approval' || s === 'menunggu_approval') pending++;
+      else if (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') pending++;
     });
 
     return {
@@ -564,7 +575,7 @@ export default function InvoicePage() {
           (inv.customer && inv.customer.toLowerCase().includes(q)) ||
           (inv.nomorRO && inv.nomorRO.toLowerCase().includes(q)) ||
           (inv.poNumber && inv.poNumber.toLowerCase().includes(q)) ||
-          (inv.id && inv.id.toLowerCase().includes(q)) ||
+          (inv.id && String(inv.id).toLowerCase().includes(q)) ||
           (inv.material && inv.material.toLowerCase().includes(q));
 
         // Status filter
@@ -573,7 +584,7 @@ export default function InvoicePage() {
 
         const matchStatus =
           statusFilter === 'ALL' ||
-          (statusFilter === 'PENDING' && (s === 'pending_approval' || s === 'menunggu_approval')) ||
+          (statusFilter === 'PENDING' && (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval')) ||
           (statusFilter === 'APPROVED' && s === 'approved') ||
           (statusFilter === 'VERIFIKASI' && s === 'pending_verification') ||
           (statusFilter === 'REVISI' && s === 'revision_required') ||
@@ -1327,7 +1338,7 @@ export default function InvoicePage() {
             fetchInvoices();
           }}
           onOpenPrintModal={(inv) => {
-            const target = inv || selectedInvoiceForModal;
+            const target = inv && inv.id ? inv : selectedInvoiceForModal;
             setIsDetailModalOpen(false);
             setSelectedInvoiceForPrint(target);
             setIsPrintModalOpen(true);

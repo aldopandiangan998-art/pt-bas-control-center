@@ -78,21 +78,23 @@ export default function Sidebar() {
     return preOrders ? preOrders.filter((po) => po.status === 'MENUNGGU_APPROVAL').length : 0;
   }, [preOrders]);
 
-  // Pending BKK counter for notification badge
+  // Pending BKK counter for notification badge (only items with signed document uploaded)
   const pendingBkkCount = useMemo(() => {
     if (!isSuperAdmin || !bkkList) return 0;
     return bkkList.filter((b) => {
       const s = String(b.status || '').toLowerCase();
-      return s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
+      const hasDoc = Boolean(b?.hasSignedDocument || b?.latestDocument || (Array.isArray(b?.documents) && b.documents.length > 0));
+      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
     }).length;
   }, [bkkList, isSuperAdmin]);
 
-  // Pending Invoice counter for Super Admin badge (Awaiting Approval or Document Verification)
+  // Pending Invoice counter for Super Admin badge (only items with signed document uploaded)
   const pendingInvoiceCount = useMemo(() => {
     if (!isSuperAdmin || !invoiceList) return 0;
     return invoiceList.filter((inv) => {
       const s = (inv.status || '').toLowerCase();
-      return s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending_verification';
+      const hasDoc = Boolean(inv?.hasSignedDocument || inv?.latestDocument || (Array.isArray(inv?.documents) && inv.documents.length > 0));
+      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
     }).length;
   }, [invoiceList, isSuperAdmin]);
 

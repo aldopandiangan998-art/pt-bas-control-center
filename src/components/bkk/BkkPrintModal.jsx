@@ -47,9 +47,13 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
   const { fetchBkkPrintData, recordBkkPrint } = useData();
   const [printData, setPrintData] = useState(() => buildInitialPrintData(bkkItem));
 
-  // Business Rule: Printing only allowed after Superadmin approval
+  // Business Rule: Printing allowed for PENDING and APPROVED/LUNAS (blocked for DITOLAK/DITARIK)
   const statusStr = String(bkkItem?.status || printData?.status || '').toLowerCase();
-  const isApprovedForPrint = ['approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) || bkkItem?.statusBayar === 'Lunas';
+  const isPendingApproval = ['pending', 'pending_approval', 'menunggu_approval'].includes(statusStr);
+  const canPrint =
+    isPendingApproval ||
+    ['approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) ||
+    bkkItem?.statusBayar === 'Lunas';
   const [loading, setLoading] = useState(false);
   const printAreaRef = useRef(null);
   const lastFetchedIdRef = useRef(null);
@@ -124,7 +128,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
   const createdTimestampFormatted = formatTimestamp(printData?.timestamp || bkkItem.timestamp || bkkItem.created_at);
 
   const handlePrint = () => {
-    if (!isApprovedForPrint) {
+    if (!canPrint) {
       return;
     }
     if (bkkItem?.id && recordBkkPrint) {
@@ -196,29 +200,34 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {!isApprovedForPrint && (
-              <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-medium">
-                <Lock className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden md:inline">Menunggu Approval Superadmin</span>
+            {!canPrint && (
+              <div className="px-2.5 py-1 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-1.5 font-medium">
+                <Lock className="w-3.5 h-3.5 text-rose-400" />
+                <span className="hidden md:inline">Dokumen Ditolak / Ditarik</span>
+              </div>
+            )}
+            {canPrint && isPendingApproval && (
+              <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-mono font-bold">
+                <span>MENUNGGU APPROVAL</span>
               </div>
             )}
             <button
               type="button"
               onClick={handlePrint}
-              disabled={loading || !isApprovedForPrint}
+              disabled={loading || !canPrint}
               className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 ${
-                isApprovedForPrint
+                canPrint
                   ? 'bg-[#F4511E] hover:bg-[#E04418] shadow-[#F4511E]/20 cursor-pointer'
                   : 'bg-neutral-800 text-neutral-400 border border-neutral-700 opacity-50 cursor-not-allowed shadow-none'
               }`}
-              title={isApprovedForPrint ? 'Cetak Dokumen' : 'Pencetakan tidak diizinkan sebelum BKK disetujui Superadmin'}
+              title={canPrint ? 'Cetak Dokumen' : 'Pencetakan tidak diizinkan untuk BKK ditolak/ditarik'}
             >
-              {isApprovedForPrint ? (
+              {canPrint ? (
                 <Printer className="w-3.5 h-3.5" />
               ) : (
-                <Lock className="w-3.5 h-3.5 text-amber-400" />
+                <Lock className="w-3.5 h-3.5 text-rose-400" />
               )}
-              <span>{isApprovedForPrint ? 'Cetak Dokumen' : 'Pencetakan Terkunci'}</span>
+              <span>{canPrint ? 'Cetak Dokumen' : 'Pencetakan Terkunci'}</span>
             </button>
             <button
               type="button"
@@ -259,9 +268,16 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
               }}
             >
               {/* 1. DOCUMENT TITLE (Left-aligned, Heavy Bold Sans-Serif) */}
-              <h1 className="text-xl sm:text-[22px] font-black tracking-tight text-black uppercase mb-6 leading-none">
-                CASH-OUT (KEPERLUAN INTERNAL)
-              </h1>
+              <div className="flex items-center justify-between gap-4 mb-6">
+                <h1 className="text-xl sm:text-[22px] font-black tracking-tight text-black uppercase leading-none">
+                  CASH-OUT (KEPERLUAN INTERNAL)
+                </h1>
+                {isPendingApproval && (
+                  <span className="px-2.5 py-1 border border-black text-[10px] font-bold uppercase tracking-wider text-black">
+                    MENUNGGU APPROVAL
+                  </span>
+                )}
+              </div>
 
               {/* 2. TOP INFORMATION SECTION (Two Columns with Slanted Badges) */}
               <div className="grid grid-cols-2 gap-8 mb-6">

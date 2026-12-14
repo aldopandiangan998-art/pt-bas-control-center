@@ -54,7 +54,7 @@ function getAuthUser() {
   return null;
 }
 
-function getAuthHeaders() {
+export function getAuthHeaders() {
   const user = getAuthUser();
   if (user) {
     const isSA = isUserSuperAdmin(user);
@@ -207,6 +207,13 @@ export function normalizeBkkItem(item) {
     kodeTransaksi: item.kodeTransaksi || '-',
     perusahaan: item.perusahaan || '-',
     material: item.material || '-',
+    latestDocument: item.latestDocument || (Array.isArray(item.documents) && item.documents[0]) || null,
+    documentCount: Number(item.documentCount ?? (Array.isArray(item.documents) ? item.documents.length : 0)) || 0,
+    hasSignedDocument: Boolean(
+      item.hasSignedDocument ||
+        item.latestDocument ||
+        (Array.isArray(item.documents) && item.documents.length > 0)
+    ),
   };
 }
 
@@ -937,6 +944,7 @@ export function DataProvider({ children }) {
           const cleaned = data
             .filter(
               (b) =>
+                String(b?.status || '').toUpperCase() !== 'DITARIK' &&
                 !['co-1', 'co-2', 'co-3', 'co-4', 'co-5', 'bkk-0', 'bkk-1', 'bkk-2', 'bkk-3'].includes(b.id) &&
                 !String(b.id || '').startsWith('dummy') &&
                 !String(b.kodeTransaksi || '').includes('POS-2608') &&
@@ -1100,7 +1108,13 @@ export function DataProvider({ children }) {
       if (e.key === STORAGE_KEYS.bkk && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) setBkkList(parsed.map(normalizeBkkItem));
+          if (Array.isArray(parsed)) {
+            setBkkList(
+              parsed
+                .filter((b) => String(b?.status || '').toUpperCase() !== 'DITARIK')
+                .map(normalizeBkkItem)
+            );
+          }
         } catch (err) {}
       }
       if (e.key === STORAGE_KEYS.invoices && e.newValue) {
@@ -1882,6 +1896,11 @@ export function DataProvider({ children }) {
         return { success: false, message: data.message };
       }
       await fetchBkk();
+      try {
+        const ch = new BroadcastChannel('ptbas_sync_channel');
+        ch.postMessage({ type: 'SYNC_BKK' });
+        ch.close();
+      } catch (e) {}
       addToast(data.message || 'Dokumen fisik berhasil diunggah.', 'success');
       return { success: true, data: data.data, document: data.data };
     } catch (err) {
@@ -2060,7 +2079,7 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/documents`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data || [];
+        return Array.isArray(json) ? json : (json?.data || []);
       }
     } catch (e) {
       console.error('Error fetching BKK documents:', e);
@@ -2074,7 +2093,7 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/audit-trail`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data || [];
+        return Array.isArray(json) ? json : (json?.data || []);
       }
     } catch (e) {
       console.error('Error fetching BKK audit trail:', e);
@@ -2102,6 +2121,8 @@ export function DataProvider({ children }) {
       }
     } catch (err) {
       console.warn('Backend delete BKK failed:', err);
+      addToast('Gagal menghapus BKK: koneksi ke server bermasalah.', 'error');
+      return { success: false, message: err?.message || 'Network error' };
     }
 
     setBkkList((prev) => {
@@ -2115,9 +2136,11 @@ export function DataProvider({ children }) {
     try {
       const ch = new BroadcastChannel('ptbas_sync_channel');
       ch.postMessage({ type: 'SYNC_BKK' });
+      ch.postMessage({ type: 'SYNC_INVOICES' });
       ch.close();
     } catch (e) {}
 
+    await fetchInvoices();
     addToast('BKK kas keluar berhasil dihapus', 'info');
     return { success: true };
   };
@@ -2336,7 +2359,7 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/print-data`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data;
+        return json.data || json.invoice || null;
       }
     } catch (err) {
       console.error('Error fetching Invoice print data:', err);
@@ -2377,6 +2400,11 @@ export function DataProvider({ children }) {
         return { success: false, message: data.message };
       }
       await fetchInvoices();
+      try {
+        const ch = new BroadcastChannel('ptbas_sync_channel');
+        ch.postMessage({ type: 'SYNC_INVOICES' });
+        ch.close();
+      } catch (e) {}
       addToast(data.message || 'Dokumen fisik berhasil diunggah.', 'success');
       return { success: true, data: data.data };
     } catch (err) {
@@ -2551,7 +2579,7 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/documents`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data || [];
+        return Array.isArray(json) ? json : (json?.data || []);
       }
     } catch (e) {
       console.error('Error fetching Invoice documents:', e);
@@ -2564,7 +2592,7 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/audit-trail`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data || [];
+        return Array.isArray(json) ? json : (json?.data || []);
       }
     } catch (e) {
       console.error('Error fetching Invoice audit trail:', e);

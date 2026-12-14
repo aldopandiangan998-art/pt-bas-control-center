@@ -22,6 +22,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { openAuthenticatedDocument } from '../../utils/documentPreview';
+import DocumentPreviewPanel from '../common/DocumentPreviewPanel';
 import { Modal, Button, Badge } from '../../components/ui';
 
 export default function InvoiceDetailWorkflowModal({
@@ -36,14 +38,9 @@ export default function InvoiceDetailWorkflowModal({
   initialTab,
 }) {
   const effectiveIsOpen = isOpen !== undefined ? isOpen : (open !== undefined ? open : true);
-  const invoiceItem = propInvoiceItem || propInvoice;
-  const notifyUpdated = () => {
-    if (onInvoiceUpdated) onInvoiceUpdated();
-    if (onUpdated) onUpdated();
-  };
-
   const { isSuperAdmin, currentUser } = useAuth();
   const {
+    invoiceList,
     uploadInvoiceDocument,
     submitInvoiceDocumentForVerification,
     approveInvoiceVerification,
@@ -51,6 +48,15 @@ export default function InvoiceDetailWorkflowModal({
     fetchInvoiceDocuments,
     fetchInvoiceAuditTrail,
   } = useData();
+  const invoiceItem = useMemo(() => {
+    const raw = propInvoiceItem || propInvoice;
+    if (!raw) return null;
+    return (Array.isArray(invoiceList) ? invoiceList.find((inv) => inv.id === raw.id) : null) || raw;
+  }, [propInvoiceItem, propInvoice, invoiceList]);
+  const notifyUpdated = () => {
+    if (onInvoiceUpdated) onInvoiceUpdated();
+    if (onUpdated) onUpdated();
+  };
   const { addToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'document' | 'history' | 'audit'
@@ -118,32 +124,46 @@ export default function InvoiceDetailWorkflowModal({
 
   // Normalized Status
   const statusStr = String(invoiceItem.status || '').toLowerCase();
-  const isPaid = statusStr === 'paid' || invoiceItem.statusBayar === 'Lunas';
+  const isPaid =
+    statusStr === 'paid' ||
+    String(invoiceItem.statusBayar || '').toLowerCase() === 'lunas';
   const isPendingVerification = statusStr === 'pending_verification';
   const isRevisionRequired = statusStr === 'revision_required';
-  const isApproved = statusStr === 'approved';
-  const isPendingApproval = statusStr === 'pending_approval' || statusStr === 'menunggu_approval';
-  const isRejected = statusStr === 'rejected';
+  const isApproved = statusStr === 'approved' || isPaid;
+  const isPendingApproval = statusStr === 'pending' || statusStr === 'pending_approval' || statusStr === 'menunggu_approval';
+  const isRejected = statusStr === 'rejected' || statusStr === 'ditolak';
+  const isWithdrawn = statusStr === 'ditarik';
+  const canPrintInvoice = !isRejected && !isWithdrawn;
 
-  const latestDocument = documents.length > 0 ? documents[documents.length - 1] : null;
+  const latestDocument = documents.length > 0 ? documents[0] : (invoiceItem.latestDocument || null);
+  const hasSignedDoc = documents.length > 0 || Boolean(invoiceItem.hasSignedDocument || invoiceItem.latestDocument);
 
-  // Stepper Current Step (1 - 6)
+  // Once uploaded & submitted for approval (or no longer PENDING), uploading another file is disabled
+  const isUploadLocked = hasSignedDoc || isApproved || isPaid || isPendingVerification || isRejected || isWithdrawn;
+  const canUploadDocument = !loadingDocs && isPendingApproval && !isUploadLocked;
+
+  // Stepper Current Step (1 - 4):
+  // 1. Pembuatan -> 2. Cetak & TTD -> 3. Unggah Berkas -> 4. Approval & Lunas
   let currentStep = 1;
   if (isRejected) {
     currentStep = 1;
+  } else if (isApproved || isPaid) {
+    currentStep = 4;
+  } else if (isPendingApproval && hasSignedDoc) {
+    currentStep = 4;
   } else if (isPendingApproval) {
-    currentStep = 1;
-  } else if (isApproved && documents.length === 0) {
-    currentStep = 3;
-  } else if (isApproved && documents.length > 0) {
-    currentStep = 4;
-  } else if (isRevisionRequired) {
-    currentStep = 4;
-  } else if (isPendingVerification) {
-    currentStep = 5;
-  } else if (isPaid) {
-    currentStep = 6;
+    currentStep = 2;
   }
+
+  const getDocumentFileUrl = (docId, hash = '') => {
+    let token = '';
+    try {
+      const raw = sessionStorage.getItem('ptbas_auth_session_v1') || localStorage.getItem('ptbas_auth_session_v1');
+      token = raw ? JSON.parse(raw)?.token || '' : '';
+    } catch { }
+    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `/api/invoices/documents/file/${docId}${qs}${hash}`;
+  };
 
   const readFileAsDataUrl = (file) => {
     return new Promise((resolve, reject) => {
@@ -155,11 +175,25 @@ export default function InvoiceDetailWorkflowModal({
   };
 
   const handleFileChange = async (e) => {
+    if (!canUploadDocument) {
+      addToast('Pengunggahan berkas dinonaktifkan karena berkas sudah diajukan untuk approval.', 'error');
+      return;
+    }
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 15 * 1024 * 1024) {
       addToast('Ukuran berkas melebihi batas 15 MB.', 'error');
+      return;
+    }
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isImage =
+      ['image/png', 'image/jpeg', 'image/jpg'].includes(file.type) ||
+      /\.(png|jpe?g)$/i.test(file.name);
+
+    if (!isPdf && !isImage) {
+      addToast('Format berkas harus PDF, PNG, atau JPG.', 'error');
       return;
     }
 
@@ -173,6 +207,10 @@ export default function InvoiceDetailWorkflowModal({
   };
 
   const handleUploadDocument = async (autoSubmit = true) => {
+    if (!canUploadDocument) {
+      addToast('Pengunggahan berkas dinonaktifkan karena berkas sudah diajukan untuk approval.', 'error');
+      return;
+    }
     if (!selectedFile || !fileBase64) {
       addToast('Pilih berkas tanda tangan fisik terlebih dahulu.', 'error');
       return;
@@ -194,14 +232,7 @@ export default function InvoiceDetailWorkflowModal({
         throw new Error(uploadRes?.message || 'Gagal mengunggah dokumen.');
       }
 
-      if (autoSubmit) {
-        const submitRes = await submitInvoiceDocumentForVerification(invoiceItem.id);
-        if (submitRes?.success) {
-          addToast('Dokumen fisik berhasil diunggah & diajukan ke Superadmin!', 'success');
-        }
-      } else {
-        addToast('Dokumen berhasil disimpan sebagai draf.', 'success');
-      }
+      addToast('Dokumen fisik bertanda tangan berhasil diunggah & diajukan untuk Approval Super Admin!', 'success');
 
       setSelectedFile(null);
       setFileBase64('');
@@ -282,35 +313,21 @@ export default function InvoiceDetailWorkflowModal({
               Alur Bisnis Faktur Invoice PT BAS
             </span>
             <span className="text-[#F4511E] font-bold">
-              {isPaid
-                ? 'Tahap 6/6: LUNAS'
-                : isPendingVerification
-                ? 'Tahap 5/6: Menunggu Verifikasi'
-                : isRevisionRequired
-                ? 'Tahap 4/6: Perlu Revisi TTD'
-                : isApproved
-                ? documents.length > 0
-                  ? 'Tahap 4/6: Siap Diajukan'
-                  : 'Tahap 3/6: Cetak & TTD Fisik'
-                : isRejected
+              {isRejected
                 ? 'Pengajuan Ditolak'
-                : 'Tahap 1/6: Menunggu Approval'}
+                : isApproved || isPaid
+                  ? 'Tahap 4/4: Disetujui & LUNAS'
+                  : hasSignedDoc
+                    ? 'Tahap 4/4: Menunggu Approval Super Admin'
+                    : 'Tahap 2-3/4: Cetak & Unggah Berkas TTD'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {/* Step 1: Dibuat Admin */}
-            <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                currentStep === 1
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : currentStep > 1
-                  ? 'bg-[#181B1E] border-neutral-700/60 text-neutral-200'
-                  : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
-            >
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            {/* Step 1: Pembuatan */}
+            <div className="p-2.5 rounded-xl border transition-all text-xs bg-[#181B1E] border-emerald-500/40 text-emerald-300">
               <div className="flex items-center gap-1.5 font-bold mb-1">
-                <CheckCircle2 className={`w-3.5 h-3.5 ${currentStep > 1 ? 'text-[#F4511E]' : 'text-[#F4511E]'} shrink-0`} />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>1. Pembuatan</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
@@ -318,122 +335,75 @@ export default function InvoiceDetailWorkflowModal({
               </p>
             </div>
 
-            {/* Step 2: Approval Superadmin */}
+            {/* Step 2: Cetak & TTD */}
             <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                isRejected
-                  ? 'bg-rose-950/20 border-rose-500/40 text-rose-300'
-                  : currentStep === 2
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : currentStep > 2
-                  ? 'bg-[#181B1E] border-neutral-700/60 text-neutral-200'
-                  : isPendingApproval
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white ring-1 ring-[#F4511E]/30'
+              className={`p-2.5 rounded-xl border transition-all text-xs ${currentStep === 2
+                ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
+                : currentStep > 2
+                  ? 'bg-[#181B1E] border-emerald-500/40 text-emerald-300'
                   : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
-                {isRejected ? (
-                  <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                ) : currentStep > 2 ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F4511E]" />
-                ) : (
-                  <Lock className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
-                )}
-                <span>2. Approval</span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-sans">
-                Otorisasi oleh Direksi
-              </p>
-            </div>
-
-            {/* Step 3: Cetak Dokumen A4 */}
-            <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                currentStep === 3
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : currentStep > 3
-                  ? 'bg-[#181B1E] border-neutral-700/60 text-neutral-200'
-                  : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold mb-1">
-                {currentStep > 3 ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F4511E]" />
+                {currentStep > 2 ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
                   <Printer className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>3. Cetak &amp; TTD</span>
+                <span>2. Cetak &amp; TTD</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
                 Cetak fisik &amp; tanda tangan
               </p>
             </div>
 
-            {/* Step 4: Upload Scan Dokumen */}
+            {/* Step 3: Unggah Berkas */}
             <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                isRevisionRequired
-                  ? 'bg-rose-950/30 border-rose-500/60 text-rose-300 ring-1 ring-rose-500/40'
-                  : currentStep === 4
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : currentStep > 4
-                  ? 'bg-[#181B1E] border-neutral-700/60 text-neutral-200'
+              className={`p-2.5 rounded-xl border transition-all text-xs ${currentStep === 2
+                ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white ring-1 ring-[#F4511E]/30'
+                : hasSignedDoc || isApproved || isPaid
+                  ? 'bg-[#181B1E] border-emerald-500/40 text-emerald-300'
                   : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
-                {isRevisionRequired ? (
-                  <RotateCw className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                ) : currentStep > 4 ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F4511E]" />
+                {hasSignedDoc || isApproved || isPaid ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
                   <Upload className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
                 )}
-                <span>4. Unggah</span>
+                <span>3. Unggah Berkas</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                {isRevisionRequired ? 'Revisi scan bertanda tangan' : 'Unggah berkas bertanda tangan'}
+                Unggah berkas bertanda tangan
               </p>
             </div>
 
-            {/* Step 5: Verifikasi Dokumen */}
+            {/* Step 4: Approval & Lunas */}
             <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                currentStep === 5
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : currentStep > 5
-                  ? 'bg-[#181B1E] border-neutral-700/60 text-neutral-200'
-                  : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
+              className={`p-2.5 rounded-xl border transition-all text-xs ${isRejected
+                ? 'bg-rose-950/20 border-rose-500/40 text-rose-300'
+                : isApproved || isPaid
+                  ? 'bg-emerald-950/30 border-emerald-500/70 text-emerald-300 ring-1 ring-emerald-500/50'
+                  : hasSignedDoc
+                    ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
+                    : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
+                }`}
             >
               <div className="flex items-center gap-1.5 font-bold mb-1">
-                {currentStep > 5 ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F4511E]" />
-                ) : (
+                {isRejected ? (
+                  <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                ) : isApproved || isPaid ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : hasSignedDoc ? (
                   <ShieldCheck className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
                 )}
-                <span>5. Verifikasi</span>
+                <span>4. Approval &amp; Lunas</span>
               </div>
               <p className="text-[10px] text-neutral-400 font-sans">
-                Super Admin audit keabsahan
-              </p>
-            </div>
-
-            {/* Step 6: LUNAS */}
-            <div
-              className={`p-2.5 rounded-xl border transition-all text-xs ${
-                isPaid
-                  ? 'bg-[#F4511E]/10 border-[#F4511E]/60 text-white ring-1 ring-[#F4511E]/30'
-                  : 'bg-[#181B1E] border-[#262A30] text-neutral-400'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold mb-1">
-                <CheckCircle2 className={`w-3.5 h-3.5 ${isPaid ? 'text-[#F4511E]' : 'text-neutral-500'} shrink-0`} />
-                <span>6. Lunas</span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-sans">
-                {isPaid ? 'Status Sah & Selesai' : 'Menunggu Pelunasan'}
+                Otorisasi Super Admin &amp; pelunasan
               </p>
             </div>
           </div>
@@ -474,11 +444,10 @@ export default function InvoiceDetailWorkflowModal({
           <button
             type="button"
             onClick={() => setActiveTab('summary')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'summary'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'summary'
+              ? 'bg-[#F4511E] text-white shadow-sm'
+              : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+              }`}
           >
             <Info className="w-3.5 h-3.5 text-[#F4511E]" />
             <span>Rincian Finansial</span>
@@ -487,17 +456,16 @@ export default function InvoiceDetailWorkflowModal({
           <button
             type="button"
             onClick={() => setActiveTab('document')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'document'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'document'
+              ? 'bg-[#F4511E] text-white shadow-sm'
+              : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+              }`}
           >
             <FileText className="w-3.5 h-3.5" />
             <span>Berkas &amp; Tanda Tangan</span>
             {documents.length > 0 && (
               <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] bg-white/20 text-white">
-                v{documents[documents.length - 1].version}
+                v{documents[0].version}
               </span>
             )}
           </button>
@@ -505,11 +473,10 @@ export default function InvoiceDetailWorkflowModal({
           <button
             type="button"
             onClick={() => setActiveTab('history')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'history'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'history'
+              ? 'bg-[#F4511E] text-white shadow-sm'
+              : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+              }`}
           >
             <FileCheck className="w-3.5 h-3.5" />
             <span>Riwayat Versi Dokumen ({documents.length})</span>
@@ -518,11 +485,10 @@ export default function InvoiceDetailWorkflowModal({
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'audit'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'audit'
+              ? 'bg-[#F4511E] text-white shadow-sm'
+              : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+              }`}
           >
             <History className="w-3.5 h-3.5" />
             <span>Jejak Audit ({auditLogs.length})</span>
@@ -682,27 +648,26 @@ export default function InvoiceDetailWorkflowModal({
                   Status &amp; Otorisasi
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                    isPaid
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : isPendingVerification
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${isPaid
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : isPendingVerification
                       ? 'bg-[#F4511E]/20 text-[#F4511E] border border-[#F4511E]/40'
                       : isRevisionRequired
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                      : isApproved
-                      ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                  }`}
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : isApproved
+                          ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    }`}
                 >
                   {isPaid
                     ? 'LUNAS (TERVERIFIKASI SAH)'
                     : isPendingVerification
-                    ? 'MENUNGGU VERIFIKASI SUPERADMIN'
-                    : isRevisionRequired
-                    ? 'PERLU REVISI DOKUMEN TTD'
-                    : isApproved
-                    ? 'DISETUJUI (SIAP CETAK & TTD)'
-                    : 'MENUNGGU APPROVAL'}
+                      ? 'MENUNGGU VERIFIKASI SUPERADMIN'
+                      : isRevisionRequired
+                        ? 'PERLU REVISI DOKUMEN TTD'
+                        : isApproved
+                          ? 'DISETUJUI (SIAP CETAK & TTD)'
+                          : 'MENUNGGU APPROVAL'}
                 </span>
               </div>
 
@@ -745,13 +710,55 @@ export default function InvoiceDetailWorkflowModal({
                 size="sm"
                 variant="primary"
                 icon={Printer}
-                onClick={onOpenPrintModal}
-                disabled={isPendingApproval}
-                title={isPendingApproval ? 'Invoice harus disetujui Superadmin terlebih dahulu' : 'Buka dialog cetak'}
+                onClick={() => onOpenPrintModal && onOpenPrintModal(invoiceItem)}
+                disabled={!canPrintInvoice}
+                title={canPrintInvoice ? 'Buka dialog cetak' : 'Invoice ditolak atau ditarik tidak dapat dicetak'}
               >
                 Cetak Faktur
               </Button>
             </div>
+
+            {/* Uploaded Document Preview in Summary Detail View */}
+            {latestDocument && (
+              <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#262A2F] pb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileCheck className="w-4 h-4 text-[#F4511E] shrink-0" />
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider block">
+                        Pratinjau Berkas Fisik Bertanda Tangan (v{latestDocument.version})
+                      </span>
+                      <span className="text-xs text-white font-bold truncate block">
+                        {latestDocument.originalName || latestDocument.fileName}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('document')}
+                      className="px-2.5 py-1 rounded-lg bg-[#202428] hover:bg-neutral-700 text-neutral-200 text-[11px] font-mono cursor-pointer transition-colors"
+                    >
+                      Tab Dokumen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuthenticatedDocument(latestDocument, 'invoice')}
+                      className="px-2.5 py-1 rounded-lg bg-[#F4511E]/20 hover:bg-[#F4511E]/30 text-orange-200 border border-[#F4511E]/40 text-[11px] font-mono inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Buka</span>
+                    </button>
+                  </div>
+                </div>
+                <DocumentPreviewPanel
+                  doc={latestDocument}
+                  moduleType="invoice"
+                  heightClass="h-[340px]"
+                  maxImageHeightClass="max-h-[320px]"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -760,6 +767,19 @@ export default function InvoiceDetailWorkflowModal({
            ══════════════════════════════════════════════════════════════════════ */}
         {activeTab === 'document' && (
           <div className="space-y-4">
+            {/* Notice Banner when already uploaded and pending approval */}
+            {isPendingApproval && hasSignedDoc && (
+              <div className="p-3.5 rounded-xl bg-blue-950/30 border border-blue-500/40 text-blue-300 text-xs flex items-start gap-3">
+                <Clock className="w-5 h-5 shrink-0 text-blue-400 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-bold">Menunggu Approval &amp; Pelunasan Super Admin</div>
+                  <p className="text-neutral-300">
+                    Berkas fisik bertanda tangan telah diunggah dan masuk ke antrean Approval Super Admin.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Active Document Preview */}
             {latestDocument ? (
               <div className="bg-[#181B1E] border border-[#262A2F] p-4 rounded-xl space-y-3">
@@ -778,59 +798,36 @@ export default function InvoiceDetailWorkflowModal({
 
                   <div className="flex items-center gap-2">
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                        latestDocument.status === 'VERIFIED'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : latestDocument.status === 'SUBMITTED'
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${latestDocument.status === 'VERIFIED'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : latestDocument.status === 'SUBMITTED'
                           ? 'bg-[#F4511E]/20 text-orange-300 border border-[#F4511E]/40'
                           : latestDocument.status === 'REJECTED'
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                          : 'bg-neutral-800 text-neutral-300'
-                      }`}
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                            : 'bg-neutral-800 text-neutral-300'
+                        }`}
                     >
                       {latestDocument.status}
                     </span>
 
-                    <a
-                      href={latestDocument.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => openAuthenticatedDocument(latestDocument, 'invoice')}
                       className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-300 hover:text-white transition-colors cursor-pointer"
                       title="Buka berkas di tab baru"
                     >
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </button>
                   </div>
                 </div>
 
-                {/* Inline Preview if Image */}
-                {latestDocument.fileType?.startsWith('image/') && (
-                  <div className="rounded-lg overflow-hidden border border-[#2A2E34] bg-black/50 max-h-96 flex items-center justify-center p-2">
-                    <img
-                      src={latestDocument.fileUrl}
-                      alt="Pratinjau Dokumen Bertanda Tangan"
-                      className="max-h-80 object-contain rounded"
-                    />
-                  </div>
-                )}
-
-                {/* PDF Notice */}
-                {latestDocument.fileType?.includes('pdf') && (
-                  <div className="p-3 bg-[#16191D] rounded-lg border border-[#24282E] flex items-center justify-between text-xs font-mono text-neutral-300">
-                    <span className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-neutral-400" />
-                      Berkas PDF Terverifikasi ({((latestDocument.fileSize || 0) / 1024).toFixed(1)} KB)
-                    </span>
-                    <a
-                      href={latestDocument.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#F4511E] hover:underline font-bold"
-                    >
-                      Buka Dokumen PDF &rarr;
-                    </a>
-                  </div>
-                )}
+                {/* Inline Preview (PDF & Image) */}
+                <DocumentPreviewPanel
+                  doc={latestDocument}
+                  moduleType="invoice"
+                  heightClass="h-[450px]"
+                  maxImageHeightClass="max-h-[420px]"
+                />
 
                 {/* Superadmin Decision Actions */}
                 {isSuperAdmin && isPendingVerification && (
@@ -904,15 +901,13 @@ export default function InvoiceDetailWorkflowModal({
                 <FileText className="w-8 h-8 text-neutral-600 mx-auto mb-2" />
                 <div>Belum ada dokumen fisik bertanda tangan yang diunggah.</div>
                 <div className="text-[11px] text-neutral-500">
-                  {isApproved
-                    ? 'Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini.'
-                    : 'Faktur harus disetujui Superadmin terlebih dahulu sebelum proses penandatanganan fisik.'}
+                  Silakan cetak faktur, kumpulkan tanda tangan fisik, lalu unggah di bawah ini untuk mengajukan Approval Super Admin.
                 </div>
               </div>
             )}
 
-            {/* Upload Section (Active when Approved or Revision Required) */}
-            {(isApproved || isRevisionRequired || isPendingVerification) && !isPaid && (
+            {/* Upload Section (Only when PENDING and no signed document has been uploaded yet) */}
+            {canUploadDocument && (
               <div className="bg-[#181B1E] border border-[#262A2F] p-4 rounded-xl space-y-3">
                 <div className="text-xs font-bold text-white uppercase font-mono flex items-center gap-2">
                   <Upload className="w-4 h-4 text-[#F4511E]" />
@@ -945,25 +940,48 @@ export default function InvoiceDetailWorkflowModal({
                       <div className="flex items-center gap-2 justify-end pt-1">
                         <Button
                           size="sm"
-                          variant="ghost"
-                          onClick={() => handleUploadDocument(false)}
-                          disabled={isUploading}
-                        >
-                          Simpan Draf Dokumen
-                        </Button>
-                        <Button
-                          size="sm"
                           variant="primary"
-                          icon={ShieldCheck}
+                          icon={Upload}
                           onClick={() => handleUploadDocument(true)}
                           disabled={isUploading}
                         >
-                          Unggah &amp; Ajukan ke Superadmin
+                          {isUploading ? 'Mengunggah...' : 'Unggah & Ajukan Approval'}
                         </Button>
                       </div>
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* Locked Upload Notice once document has been uploaded and submitted for approval */}
+            {hasSignedDoc && !canUploadDocument && (
+              <div
+                data-testid="invoice-upload-disabled"
+                className="bg-[#14171A] border border-[#262A30] rounded-xl p-3.5 flex items-center justify-between gap-3 opacity-85"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-[#1C2026] border border-[#2B3038] flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4 text-neutral-400" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-neutral-200 font-mono">
+                      Unggah Berkas Dinonaktifkan
+                    </div>
+                    <p className="text-[11px] text-neutral-400">
+                      Dokumen fisik bertanda tangan telah diunggah dan diajukan untuk approval. Admin tidak dapat mengunggah berkas lain.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  icon={Lock}
+                  disabled
+                  className="shrink-0 opacity-60 cursor-not-allowed"
+                >
+                  Terkunci
+                </Button>
               </div>
             )}
           </div>
@@ -1002,27 +1020,25 @@ export default function InvoiceDetailWorkflowModal({
 
                     <div className="flex items-center gap-2">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                          doc.status === 'VERIFIED'
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : doc.status === 'SUBMITTED'
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${doc.status === 'VERIFIED'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : doc.status === 'SUBMITTED'
                             ? 'bg-[#F4511E]/20 text-orange-300 border border-[#F4511E]/40'
                             : doc.status === 'REJECTED'
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                            : 'bg-neutral-800 text-neutral-300'
-                        }`}
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                              : 'bg-neutral-800 text-neutral-300'
+                          }`}
                       >
                         {doc.status}
                       </span>
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-400 hover:text-white transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => openAuthenticatedDocument(doc, 'invoice')}
+                        className="p-1.5 rounded-lg bg-[#24282F] hover:bg-[#2F343E] text-neutral-400 hover:text-white transition-colors cursor-pointer"
                         title="Unduh / Lihat Berkas"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </button>
                     </div>
                   </div>
                 ))}

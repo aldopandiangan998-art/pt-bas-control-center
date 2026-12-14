@@ -222,6 +222,8 @@ export function listBkks(db, filters = {}) {
   if (filters.status) {
     clauses.push('b.status = ?');
     params.push(String(filters.status).toUpperCase());
+  } else if (!filters.includeWithdrawn || filters.includeWithdrawn === 'false') {
+    clauses.push("b.status <> 'DITARIK'");
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -627,6 +629,11 @@ export function approveBkk(db, actor, bkkId) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat disetujui.`);
     }
 
+    const docRow = db.prepare('SELECT COUNT(*) AS cnt FROM bkk_documents WHERE bkkId = ?').get(bkk.id);
+    if (!docRow || Number(docRow.cnt) === 0) {
+      throw new HttpError(400, 'Dokumen fisik bertanda tangan wajib diunggah sebelum BKK dapat disetujui.');
+    }
+
     const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(bkk.supplierId);
     const now = getWibDateTime();
     const todayWib = getWibDate();
@@ -724,8 +731,25 @@ export function recordBkkPrint(db, actor, bkkId) {
 export function addBkkDocument(db, actor, bkkId, docPayload) {
   if (!actor) throw new HttpError(401, 'Otentikasi diperlukan.');
   return runInTx(db, () => {
-    const bkk = db.prepare('SELECT id FROM bkk WHERE id = ?').get(Number(bkkId));
+    const bkk = db.prepare('SELECT id, status FROM bkk WHERE id = ?').get(Number(bkkId));
     if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    if (bkk.status !== 'PENDING') {
+      throw new HttpError(
+        400,
+        `Dokumen fisik hanya dapat diunggah saat BKK berstatus PENDING (saat ini: ${bkk.status}).`,
+        'BKK_DOCUMENT_UPLOAD_LOCKED'
+      );
+    }
+    const existingDoc = db
+      .prepare("SELECT id FROM bkk_documents WHERE bkkId = ? AND status <> 'REJECTED' LIMIT 1")
+      .get(bkk.id);
+    if (existingDoc) {
+      throw new HttpError(
+        409,
+        'Berkas fisik bertanda tangan sudah diunggah dan diajukan untuk approval. Admin tidak dapat mengunggah berkas lagi.',
+        'BKK_DOCUMENT_ALREADY_UPLOADED'
+      );
+    }
     const verRow = db.prepare('SELECT COALESCE(MAX(version), 0) AS maxVer FROM bkk_documents WHERE bkkId = ?').get(bkk.id);
     const nextVersion = Number(verRow?.maxVer || 0) + 1;
     const now = getWibDateTime();
@@ -761,5 +785,90 @@ export function addBkkDocument(db, actor, bkkId, docPayload) {
     });
 
     return db.prepare('SELECT * FROM bkk_documents WHERE id = ?').get(Number(res.lastInsertRowid));
+  });
+}
+
+export function hardDeleteBkk(db, actor, bkkId) {
+  if (!actor || String(actor.role).toUpperCase() !== 'SUPERADMIN') {
+    throw new HttpError(403, 'Hanya Super Admin yang dapat menghapus BKK.');
+  }
+
+  return runInTx(db, () => {
+    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
+    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    if (bkk.status === 'APPROVED') {
+      throw new HttpError(400, 'BKK LUNAS/APPROVED tidak dapat dihapus.');
+    }
+
+    const linkedInvoices = db
+      .prepare(`
+        SELECT DISTINCT i.id, i.nomorInvoice, i.status, i.parentInvoiceId
+        FROM invoice i
+        JOIN invoice_line il ON il.invoiceId = i.id
+        WHERE il.jurnalMaterialId IN (SELECT jurnalMaterialId FROM bkk_line WHERE bkkId = ?)
+          AND il.aktif = 1
+      `)
+      .all(bkk.id);
+
+    const approvedLinkedInv = linkedInvoices.find((inv) => inv.status === 'APPROVED');
+    if (approvedLinkedInv) {
+      throw new HttpError(
+        400,
+        `BKK tidak dapat dihapus karena Invoice terkait (${approvedLinkedInv.nomorInvoice}) sudah berstatus APPROVED/LUNAS.`
+      );
+    }
+
+    const deleteGuards = db
+      .prepare(`
+        SELECT name, sql FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name IN (
+            'trg_no_delete_bkk',
+            'trg_no_delete_bkk_line',
+            'trg_no_delete_pph21',
+            'trg_no_delete_pph23',
+            'trg_bkk_audit_no_delete',
+            'trg_no_delete_invoice',
+            'trg_no_delete_invoice_line',
+            'trg_invoice_audit_no_delete'
+          )
+      `)
+      .all();
+
+    for (const trg of deleteGuards) {
+      db.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
+    }
+
+    try {
+      for (const inv of linkedInvoices) {
+        db.prepare('UPDATE invoice SET parentInvoiceId = ? WHERE parentInvoiceId = ?').run(
+          inv.parentInvoiceId ?? null,
+          inv.id
+        );
+        db.prepare('DELETE FROM invoice_documents WHERE invoiceId = ?').run(inv.id);
+        db.prepare('DELETE FROM invoice_audit_logs WHERE invoiceId = ?').run(inv.id);
+        db.prepare('DELETE FROM invoice_line WHERE invoiceId = ?').run(inv.id);
+        db.prepare('DELETE FROM invoice WHERE id = ?').run(inv.id);
+      }
+
+      db.prepare('UPDATE bkk SET parentBkkId = ? WHERE parentBkkId = ?').run(bkk.parentBkkId ?? null, bkk.id);
+      db.prepare('DELETE FROM pph21_records WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM pph23_records WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM bkk_documents WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM bkk_audit_logs WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM bkk_line WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM bkk WHERE id = ?').run(bkk.id);
+    } finally {
+      for (const trg of deleteGuards) {
+        if (trg.sql) db.exec(trg.sql);
+      }
+    }
+
+    return {
+      id: bkk.id,
+      nomorBKK: bkk.nomorBKK,
+      status: bkk.status,
+      deletedInvoiceIds: linkedInvoices.map((inv) => inv.id),
+    };
   });
 }

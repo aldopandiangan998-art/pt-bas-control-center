@@ -612,9 +612,14 @@ export function createApp({
 
   app.put('/api/users/:id', requireSuperAdmin, (req, res) => {
     const { id } = req.params;
-    const { name, email, role, branch, phone, birth_date, gender, aktif } = req.body || {};
+    const { name, email, role, branch, phone, birth_date, gender, aktif, password, newPassword } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Nama lengkap wajib diisi.' });
+    }
+    const rawNewPassword = password !== undefined ? password : newPassword;
+    const hasNewPassword = rawNewPassword !== undefined && rawNewPassword !== null && String(rawNewPassword) !== '';
+    if (hasNewPassword && String(rawNewPassword).length < 6) {
+      return res.status(400).json({ success: false, message: 'Kata sandi baru minimal 6 karakter.' });
     }
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
@@ -628,6 +633,7 @@ export function createApp({
     const finalRoleLabel = finalRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin';
     const finalAktif = isRoot ? 1 : (aktif !== undefined ? (aktif ? 1 : 0) : user.aktif);
     const finalEmail = email ? String(email).trim().toLowerCase() : user.email;
+    const finalPassword = hasNewPassword ? hashPassword(String(rawNewPassword)) : user.password;
 
     if (finalEmail !== user.email.toLowerCase()) {
       if (db.prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?').get(finalEmail, id)) {
@@ -637,7 +643,7 @@ export function createApp({
 
     db.prepare(`
       UPDATE users
-      SET name = ?, email = ?, role = ?, roleLabel = ?, branch = ?, phone = ?, birth_date = ?, gender = ?, aktif = ?
+      SET name = ?, email = ?, role = ?, roleLabel = ?, branch = ?, phone = ?, birth_date = ?, gender = ?, aktif = ?, password = ?
       WHERE id = ?
     `).run(
       String(name).trim(),
@@ -649,6 +655,7 @@ export function createApp({
       birth_date ?? user.birth_date,
       gender || user.gender || 'Laki-laki',
       finalAktif,
+      finalPassword,
       id
     );
     res.json({ success: true, user: sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) });

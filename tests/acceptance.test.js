@@ -2465,3 +2465,83 @@ test('Invoice print-data returns full RO, Customer, Bank, Jurnal Surat Jalan, an
     await h.close();
   }
 });
+
+test('Superadmin creates new ADMIN & SUPERADMIN users via /api/users and both log in immediately', async () => {
+  const h = createTempHarness();
+  try {
+    const sa = await h.login('superadmin@ptbas.co.id', 'superadmin123');
+
+    const createAdm = await h.req('/api/users', {
+      method: 'POST',
+      token: sa.token,
+      body: {
+        name: 'Budi Operasional',
+        email: 'budi.ops@ptbas.co.id',
+        password: 'Password123',
+        role: 'admin',
+        roleLabel: 'Admin',
+        branch: 'Hub Gresik',
+        phone: '08123456789',
+        gender: 'Laki-laki',
+      },
+    });
+    assert.equal(createAdm.status, 201);
+    assert.equal(createAdm.data.success, true);
+    assert.equal(createAdm.data.user.role, 'ADMIN');
+    assert.equal(createAdm.data.user.status, 'APPROVED');
+    assert.equal(createAdm.data.user.aktif, 1);
+
+    const loginAdm = await h.req('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'budi.ops@ptbas.co.id', password: 'Password123' },
+    });
+    assert.equal(loginAdm.status, 200);
+    assert.equal(loginAdm.data.success, true);
+    assert.ok(loginAdm.data.token);
+    assert.equal(loginAdm.data.user.role, 'ADMIN');
+
+    // Update user without password -> keeps old password
+    const updNoPwd = await h.req(`/api/users/${createAdm.data.user.id}`, {
+      method: 'PUT',
+      token: sa.token,
+      body: { name: 'Budi Ops Updated', email: 'budi.ops@ptbas.co.id', role: 'admin', aktif: 1 },
+    });
+    assert.equal(updNoPwd.status, 200);
+    assert.equal((await h.req('/api/auth/login', { method: 'POST', body: { email: 'budi.ops@ptbas.co.id', password: 'Password123' } })).status, 200);
+
+    // Update user with new password -> new password works and old fails
+    const updWithPwd = await h.req(`/api/users/${createAdm.data.user.id}`, {
+      method: 'PUT',
+      token: sa.token,
+      body: { name: 'Budi Ops Updated', email: 'budi.ops@ptbas.co.id', role: 'admin', aktif: 1, password: 'NewPassword456' },
+    });
+    assert.equal(updWithPwd.status, 200);
+    assert.equal((await h.req('/api/auth/login', { method: 'POST', body: { email: 'budi.ops@ptbas.co.id', password: 'Password123' } })).status, 401);
+    assert.equal((await h.req('/api/auth/login', { method: 'POST', body: { email: 'budi.ops@ptbas.co.id', password: 'NewPassword456' } })).status, 200);
+
+    const createSa = await h.req('/api/users', {
+      method: 'POST',
+      token: sa.token,
+      body: {
+        name: 'Direktur Baru',
+        email: 'direktur.baru@ptbas.co.id',
+        password: 'SecretPass99',
+        role: 'superadmin',
+        roleLabel: 'Super Admin',
+      },
+    });
+    assert.equal(createSa.status, 201);
+    assert.equal(createSa.data.user.role, 'SUPERADMIN');
+
+    const loginSa = await h.req('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'direktur.baru@ptbas.co.id', password: 'SecretPass99' },
+    });
+    assert.equal(loginSa.status, 200);
+    assert.equal(loginSa.data.success, true);
+    assert.ok(loginSa.data.token);
+    assert.equal(loginSa.data.user.role, 'SUPERADMIN');
+  } finally {
+    await h.close();
+  }
+});

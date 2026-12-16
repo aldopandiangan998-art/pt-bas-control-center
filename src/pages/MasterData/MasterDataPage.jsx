@@ -448,6 +448,7 @@ export default function MasterDataPage() {
   const [userEditForm, setUserEditForm] = useState({
     name: '',
     email: '',
+    password: '',
     role: 'admin',
     branch: 'Hub Gresik',
     phone: '',
@@ -530,6 +531,7 @@ export default function MasterDataPage() {
     setUserEditForm({
       name: targetUser.name || '',
       email: targetUser.email || '',
+      password: '',
       role: targetUser.role === 'superadmin' ? 'superadmin' : 'admin',
       branch: cleanBranch,
       phone: targetUser.phone && targetUser.phone !== '-' ? targetUser.phone : '',
@@ -552,6 +554,10 @@ export default function MasterDataPage() {
       addToast(tr('Email wajib diisi.', 'Email is required.'), 'warning');
       return;
     }
+    if (userEditForm.password && userEditForm.password.length < 6) {
+      addToast(tr('Kata sandi baru minimal 6 karakter.', 'New password must be at least 6 characters.'), 'warning');
+      return;
+    }
 
     try {
       const roleLabel = userEditForm.role === 'superadmin' ? 'Super Admin' : 'Admin';
@@ -565,6 +571,7 @@ export default function MasterDataPage() {
         birth_date: userEditForm.birth_date || null,
         gender: userEditForm.gender || 'Laki-laki',
         aktif: userEditForm.aktif,
+        ...(userEditForm.password ? { password: userEditForm.password } : {}),
       });
 
       if (res?.success) {
@@ -7260,6 +7267,22 @@ export default function MasterDataPage() {
                   value={userEditForm.birth_date}
                   onChange={(e) => setUserEditForm((prev) => ({ ...prev, birth_date: e.target.value }))}
                   className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none font-mono"
+                />
+              </div>
+
+              {/* Perbarui Kata Sandi (Opsional) */}
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs font-semibold text-neutral-300">
+                  {tr('Perbarui Kata Sandi (Opsional)', 'Update Password (Optional)')}
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder={tr('Kosongkan jika tidak ingin mengubah kata sandi (Min. 6 karakter)', 'Leave blank to keep current password (Min. 6 chars)')}
+                  value={userEditForm.password}
+                  onChange={(e) => setUserEditForm((prev) => ({ ...prev, password: e.target.value }))}
+                  className="w-full text-xs font-mono px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none"
                 />
               </div>
 

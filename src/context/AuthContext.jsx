@@ -182,6 +182,26 @@ export function AuthProvider({ children }) {
   const isSuperAdmin = normalizedRole === 'superadmin';
   const isAdmin = normalizedRole === 'admin';
 
+  const getAuthRequestHeaders = (extraHeaders = {}) => {
+    let activeUser = currentUser;
+    if (!activeUser) {
+      try {
+        const raw = sessionStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(AUTH_STORAGE_KEY);
+        if (raw) activeUser = JSON.parse(raw);
+      } catch (e) {}
+    }
+    const headers = { ...extraHeaders };
+    if (activeUser) {
+      const roleNorm = String(activeUser.role || '').toLowerCase().replace(/[\s_-]+/g, '');
+      headers['x-user-role'] = roleNorm === 'superadmin' ? 'superadmin' : (activeUser.role || 'admin');
+      if (activeUser.email) headers['x-user-email'] = activeUser.email;
+      if (activeUser.id) headers['x-user-id'] = activeUser.id;
+      if (activeUser.name) headers['x-user-name'] = activeUser.name;
+      if (activeUser.token) headers['authorization'] = `Bearer ${activeUser.token}`;
+    }
+    return headers;
+  };
+
   // Role permissions: Strictly Admin and Super Admin
   const permissions = {
     canApprovePreOrder: isSuperAdmin, // Superadmin only (Direktur approval)
@@ -364,7 +384,10 @@ export function AuthProvider({ children }) {
    */
   const approveUser = async (userId) => {
     try {
-      const res = await fetch(`/api/users/${userId}/approve`, { method: 'PUT' });
+      const res = await fetch(`/api/users/${userId}/approve`, {
+        method: 'PUT',
+        headers: getAuthRequestHeaders(),
+      });
       const data = await res.json();
       if (res.ok && data.success) {
         setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, aktif: 1 } : u)));
@@ -382,7 +405,10 @@ export function AuthProvider({ children }) {
    */
   const toggleUserStatus = async (userId) => {
     try {
-      const res = await fetch(`/api/users/${userId}/toggle-status`, { method: 'PUT' });
+      const res = await fetch(`/api/users/${userId}/toggle-status`, {
+        method: 'PUT',
+        headers: getAuthRequestHeaders(),
+      });
       const data = await res.json();
       if (res.ok && data.success) {
         setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, aktif: data.aktif } : u)));
@@ -402,7 +428,10 @@ export function AuthProvider({ children }) {
    */
   const deleteUser = async (userId) => {
     try {
-      const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/users/${userId}`, {
+        method: 'DELETE',
+        headers: getAuthRequestHeaders(),
+      });
       const data = await res.json();
       if (res.ok && data.success) {
         setUsers((prev) => {
@@ -434,7 +463,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await fetch(`/api/users/${userId}/admin-password`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthRequestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ newPassword }),
       });
       const data = await res.json();
@@ -460,7 +489,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await fetch(`/api/users/${userId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthRequestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(userData),
       });
       const data = await res.json();
@@ -492,7 +521,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await fetch('/api/users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthRequestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(userData),
       });
       const data = await res.json();
@@ -531,12 +560,12 @@ export function AuthProvider({ children }) {
     try {
       const res = await fetch(`/api/users/profile/${currentUser.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthRequestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ name, phone, birth_date, gender, avatar }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setCurrentUser(data.user);
+        setCurrentUser((prev) => ({ ...prev, ...data.user }));
         setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, ...data.user } : u)));
         return { success: true, message: data.message, user: data.user };
       }
@@ -566,12 +595,12 @@ export function AuthProvider({ children }) {
     try {
       const res = await fetch(`/api/users/avatar/${currentUser.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthRequestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ avatar: avatarDataUrl || null }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setCurrentUser(data.user);
+        setCurrentUser((prev) => ({ ...prev, ...data.user }));
         setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, ...data.user } : u)));
         return { success: true, message: data.message, user: data.user };
       }
@@ -603,7 +632,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await fetch(`/api/users/change-password/${currentUser.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthRequestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ oldPassword, newPassword }),
       });
       const data = await res.json();

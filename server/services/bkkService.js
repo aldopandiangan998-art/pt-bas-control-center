@@ -18,6 +18,7 @@ import {
 import { writeBkkAudit } from './auditService.js';
 import { nextSequenceNumber } from './numberingService.js';
 import { createInvoiceTx } from './invoiceService.js';
+import { runUploadToJournalCommand, runUploadToFinanceCommand } from './bkkCommandService.js';
 
 const PPH_RATES_BP = {
   NONE: 0,
@@ -629,9 +630,11 @@ export function approveBkk(db, actor, bkkId) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat disetujui.`);
     }
 
-    const docRow = db.prepare('SELECT COUNT(*) AS cnt FROM bkk_documents WHERE bkkId = ?').get(bkk.id);
-    if (!docRow || Number(docRow.cnt) === 0) {
-      throw new HttpError(400, 'Dokumen fisik bertanda tangan wajib diunggah sebelum BKK dapat disetujui.');
+    if (!bkk.journalUploaded || !bkk.financeUploaded) {
+      throw new HttpError(
+        400,
+        'Validasi Upload ke Program Jurnal dan Program Manajemen Keuangan wajib diselesaikan sebelum BKK dapat disetujui.'
+      );
     }
 
     const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(bkk.supplierId);
@@ -706,6 +709,96 @@ export function approveBkk(db, actor, bkkId) {
         tanggalLunas: todayWib,
         bupotNumbers,
         selfApproved: Boolean(bkk.createdById && actor.id && bkk.createdById === actor.id),
+      },
+    });
+
+    return getBkkDetail(db, bkk.id);
+  });
+}
+
+export function uploadBkkToJournal(db, actor, bkkId) {
+  if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
+    throw new HttpError(403, 'Hanya Admin atau Super Admin yang dapat melakukan upload ke Program Jurnal.');
+  }
+
+  return runInTx(db, () => {
+    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
+    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    if (bkk.status !== 'PENDING') {
+      throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diupload ke Program Jurnal.`);
+    }
+    if (bkk.journalUploaded) {
+      throw new HttpError(400, 'BKK sudah diupload ke Program Jurnal.');
+    }
+
+    const cmdResult = runUploadToJournalCommand({ bkk, actor });
+
+    db.prepare(`
+      UPDATE bkk
+      SET journalUploaded = 1,
+          journalUploadedAt = ?,
+          journalUploadedBy = ?,
+          journalCommandRef = ?
+      WHERE id = ?
+    `).run(cmdResult.executedAt, cmdResult.executedBy, cmdResult.externalRef, bkk.id);
+
+    writeBkkAudit(db, {
+      bkkId: bkk.id,
+      action: 'UPLOAD_JOURNAL_PROGRAM',
+      actor,
+      details: {
+        command: cmdResult.command,
+        mode: cmdResult.mode,
+        externalRef: cmdResult.externalRef,
+        executedAt: cmdResult.executedAt,
+      },
+    });
+
+    return getBkkDetail(db, bkk.id);
+  });
+}
+
+export function uploadBkkToFinance(db, actor, bkkId) {
+  if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
+    throw new HttpError(403, 'Hanya Admin atau Super Admin yang dapat melakukan upload ke Program Manajemen Keuangan.');
+  }
+
+  return runInTx(db, () => {
+    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
+    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    if (bkk.status !== 'PENDING') {
+      throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diupload ke Program Manajemen Keuangan.`);
+    }
+    if (!bkk.journalUploaded) {
+      throw new HttpError(
+        400,
+        'Upload ke Program Jurnal harus diselesaikan terlebih dahulu sebelum upload ke Program Manajemen Keuangan.'
+      );
+    }
+    if (bkk.financeUploaded) {
+      throw new HttpError(400, 'BKK sudah diupload ke Program Manajemen Keuangan.');
+    }
+
+    const cmdResult = runUploadToFinanceCommand({ bkk, actor });
+
+    db.prepare(`
+      UPDATE bkk
+      SET financeUploaded = 1,
+          financeUploadedAt = ?,
+          financeUploadedBy = ?,
+          financeCommandRef = ?
+      WHERE id = ?
+    `).run(cmdResult.executedAt, cmdResult.executedBy, cmdResult.externalRef, bkk.id);
+
+    writeBkkAudit(db, {
+      bkkId: bkk.id,
+      action: 'UPLOAD_FINANCIAL_MANAGEMENT',
+      actor,
+      details: {
+        command: cmdResult.command,
+        mode: cmdResult.mode,
+        externalRef: cmdResult.externalRef,
+        executedAt: cmdResult.executedAt,
       },
     });
 

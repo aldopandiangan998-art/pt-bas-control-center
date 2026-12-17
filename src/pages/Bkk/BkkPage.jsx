@@ -57,7 +57,11 @@ function BinaryIcon({ className = 'text-neutral-500' }) {
 function getBkkStatusBadge(item, tr) {
   const isV2 = item.version === 2 || item.isRevision === 1;
   const s = String(item.status || '').toLowerCase();
-  const isPaid = s === 'paid' || item.statusBayar === 'Lunas';
+  const isPaid = s === 'paid' || s === 'approved' || item.statusBayar === 'Lunas';
+  const isPending = s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval';
+  const journalUploaded = Boolean(item.journalUploaded);
+  const financeUploaded = Boolean(item.financeUploaded);
+
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {isV2 && (
@@ -70,43 +74,31 @@ function getBkkStatusBadge(item, tr) {
           <CheckCircle2 className="w-3 h-3 text-emerald-400" />
           <span>{tr('LUNAS', 'PAID')}</span>
         </span>
-      ) : s === 'pending_verification' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F4511E]/15 text-orange-400 border border-[#F4511E]/30 text-[10px] font-mono font-bold shrink-0">
-          <ShieldCheck className="w-3 h-3 text-orange-400" />
-          <span>{tr('VERIFIKASI', 'VERIFICATION')}</span>
-        </span>
-      ) : s === 'revision_required' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
-          <RotateCw className="w-3 h-3 text-rose-400" />
-          <span>{tr('REVISI TTD', 'SIGN REVISION')}</span>
-        </span>
-      ) : s === 'approved' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-mono font-bold shrink-0">
-          <Printer className="w-3 h-3 text-blue-400" />
-          <span>{tr('SIAP CETAK', 'READY TO PRINT')}</span>
-        </span>
       ) : s === 'rejected' || s === 'ditolak' ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
           <X className="w-3 h-3 text-rose-400" />
           <span>{tr('DITOLAK', 'REJECTED')}</span>
         </span>
-      ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
+      ) : s === 'ditarik' ? (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-500/15 text-neutral-400 border border-neutral-500/30 text-[10px] font-mono font-bold shrink-0">
+          <RotateCw className="w-3 h-3 text-neutral-400" />
+          <span>{tr('DITARIK', 'WITHDRAWN')}</span>
+        </span>
+      ) : isPending && journalUploaded && financeUploaded ? (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-mono font-bold shrink-0">
+          <ShieldCheck className="w-3 h-3 text-blue-400" />
+          <span>{tr('SIAP APPROVAL', 'READY FOR APPROVAL')}</span>
+        </span>
+      ) : isPending && journalUploaded ? (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
           <Clock className="w-3 h-3 text-amber-400" />
-          <span>{tr('APPROVAL', 'APPROVAL')}</span>
+          <span>{tr('UPLOAD KEUANGAN', 'FINANCE UPLOAD')}</span>
         </span>
-      ) : ['pending', 'pending_approval', 'menunggu_approval'].includes(s) ? (
-        item.hasSignedDocument || item.latestDocument || (item.documents && item.documents.length > 0) ? (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
-            <Clock className="w-3 h-3 text-amber-400" />
-            <span>MENUNGGU APPROVAL</span>
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shrink-0">
-            <Printer className="w-3 h-3 text-cyan-400" />
-            <span>SIAP CETAK &amp; UPLOAD</span>
-          </span>
-        )
+      ) : isPending ? (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F4511E]/15 text-orange-400 border border-[#F4511E]/30 text-[10px] font-mono font-bold shrink-0">
+          <Upload className="w-3 h-3 text-orange-400" />
+          <span>{tr('UPLOAD JURNAL', 'JOURNAL UPLOAD')}</span>
+        </span>
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
           <Lock className="w-3 h-3 text-amber-400" />

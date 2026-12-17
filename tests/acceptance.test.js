@@ -358,21 +358,31 @@ test('T-01 & Section 14.1 End-to-End Scenario: Numbers CO/INV, Withdraw, Unlock,
     assert.equal(bkk2Res.data.data.nomorBKK, 'CO/BAS/2026/11/002');
     assert.equal(bkk2Res.data.data.totalBruto, 7681227);
 
-    // Print in PENDING & upload signed doc -> approve -> CETAK & UPLOAD_ARCHIVE audit logs
+    // Print in PENDING & sequential validation commands (1. Journal Program, 2. Financial Management) -> approve -> CETAK & UPLOAD_* audit logs
     await h.req(`/api/bkk/${bkk2Res.data.data.id}/print`, { method: 'POST', token: adm.token });
+    assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/upload-finance`, { method: 'POST', token: adm.token })).status, 400);
     assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token })).status, 400);
-    const upBkk2 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/documents`, {
-      method: 'POST',
-      token: adm.token,
-      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk2-signed.pdf', originalName: 'bkk2-signed.pdf', fileType: 'application/pdf' },
-    });
-    assert.equal(upBkk2.status, 201);
+
+    const upJournal = await h.req(`/api/bkk/${bkk2Res.data.data.id}/upload-journal`, { method: 'POST', token: adm.token });
+    assert.equal(upJournal.status, 200);
+    assert.equal(upJournal.data.bkk.journalUploaded, true);
+    assert.equal(upJournal.data.bkk.financeUploaded, false);
+    assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/upload-journal`, { method: 'POST', token: adm.token })).status, 400);
+    assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+
+    const upFinance = await h.req(`/api/bkk/${bkk2Res.data.data.id}/upload-finance`, { method: 'POST', token: adm.token });
+    assert.equal(upFinance.status, 200);
+    assert.equal(upFinance.data.bkk.journalUploaded, true);
+    assert.equal(upFinance.data.bkk.financeUploaded, true);
+
     const appBkk2 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk2.status, 200);
     assert.equal(appBkk2.data.data.status, 'APPROVED');
     assert.ok(appBkk2.data.data.tanggalLunas);
     assert.equal(appBkk2.data.data.bupotRecords.length, 0); // NONE tax -> 0 bupot rows!
     assert.ok(appBkk2.data.data.auditLogs.some((l) => l.action === 'CETAK'));
+    assert.ok(appBkk2.data.data.auditLogs.some((l) => l.action === 'UPLOAD_JOURNAL_PROGRAM'));
+    assert.ok(appBkk2.data.data.auditLogs.some((l) => l.action === 'UPLOAD_FINANCIAL_MANAGEMENT'));
 
     // Step 13: Locked & APPROVED -> cannot unlock or re-submit into another BKK
     assert.equal(
@@ -600,15 +610,9 @@ test('T-18, T-09, T-11, T-12, T-13, T-15: Option C (JASA_ANGKUT_MATERIAL), Whole
     const nonCreator = await h.login('admin2@ptbas.co.id', 'password123');
     assert.equal((await h.req(`/api/bkk/${bkk2.id}/withdraw`, { method: 'POST', token: nonCreator.token })).status, 403);
 
-    // Upload signed doc then approve BKK2 (self-approved by sa!) -> emits consolidated BP21 + BP23
-    assert.equal(
-      (await h.req(`/api/bkk/${bkk2.id}/documents`, {
-        method: 'POST',
-        token: sa.token,
-        body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk2-signed.pdf', originalName: 'bkk2-signed.pdf', fileType: 'application/pdf' },
-      })).status,
-      201
-    );
+    // Complete sequential Journal & Finance uploads then approve BKK2 (self-approved by sa!) -> emits consolidated BP21 + BP23
+    assert.equal((await h.req(`/api/bkk/${bkk2.id}/upload-journal`, { method: 'POST', token: sa.token })).status, 200);
+    assert.equal((await h.req(`/api/bkk/${bkk2.id}/upload-finance`, { method: 'POST', token: sa.token })).status, 200);
     const appBkk2 = await h.req(`/api/bkk/${bkk2.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk2.status, 200);
     assert.equal(appBkk2.data.data.bupotRecords.length, 2);
@@ -1511,12 +1515,9 @@ test('Multi-BKK per RO: split LOCKED Journals across two separate Cash-Out (BKK)
     assert.equal(bkk1.data.invoice.status, 'pending');
     assert.equal(bkk1.data.invoice.statusBayar, 'BELUM_DIBAYAR');
 
-    // Upload signed docs then approve BKK #1 and Invoice #1 separately (single approval -> LUNAS), and verify journals cannot be unlocked
-    await h.req(`/api/bkk/${bkk1.data.data.id}/documents`, {
-      method: 'POST',
-      token: adm.token,
-      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk1-signed.pdf', originalName: 'bkk1-signed.pdf', fileType: 'application/pdf' },
-    });
+    // Complete sequential Journal & Finance uploads then approve BKK #1 and Invoice #1 separately (single approval -> LUNAS), and verify journals cannot be unlocked
+    await h.req(`/api/bkk/${bkk1.data.data.id}/upload-journal`, { method: 'POST', token: adm.token });
+    await h.req(`/api/bkk/${bkk1.data.data.id}/upload-finance`, { method: 'POST', token: adm.token });
     const appBkk1 = await h.req(`/api/bkk/${bkk1.data.data.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk1.status, 200);
     assert.equal(appBkk1.data.data.status, 'APPROVED');
@@ -2078,12 +2079,9 @@ test('BKK DITARIK excluded from GET /api/bkk by default & Super Admin hard-delet
     assert.equal(saDelWithApprovedInv.status, 400, 'Should block hard-deleting BKK when linked Invoice is APPROVED');
     assert.ok(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk4Id));
 
-    // 5. Upload signed doc for BKK -> Approve BKK -> Superadmin is blocked (400) from hard-deleting APPROVED BKK
-    await h.req(`/api/bkk/${bkk4Id}/documents`, {
-      method: 'POST',
-      token: adm.token,
-      body: { fileBase64: 'data:application/pdf;base64,JVBERi0xLjQK', fileName: 'bkk4-signed.pdf', originalName: 'bkk4-signed.pdf', fileType: 'application/pdf' },
-    });
+    // 5. Complete sequential uploads for BKK -> Approve BKK -> Superadmin is blocked (400) from hard-deleting APPROVED BKK
+    await h.req(`/api/bkk/${bkk4Id}/upload-journal`, { method: 'POST', token: adm.token });
+    await h.req(`/api/bkk/${bkk4Id}/upload-finance`, { method: 'POST', token: adm.token });
     const appRes = await h.req(`/api/bkk/${bkk4Id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appRes.status, 200);
 
@@ -2286,7 +2284,9 @@ test('BKK & Invoice document upload lock after submission and authenticated file
     assert.ok(String(bkkPreview.headers['content-disposition']).includes('inline'));
     assert.ok(bkkPreview.buffer.toString('utf8').startsWith('%PDF-1.4'));
 
-    // 4. Approve BKK -> further upload blocked with 400
+    // 4. Complete sequential uploads & Approve BKK -> further upload blocked with 400
+    assert.equal((await h.req(`/api/bkk/${bkkId}/upload-journal`, { method: 'POST', token: adm.token })).status, 200);
+    assert.equal((await h.req(`/api/bkk/${bkkId}/upload-finance`, { method: 'POST', token: adm.token })).status, 200);
     assert.equal((await h.req(`/api/bkk/${bkkId}/approve`, { method: 'POST', token: sa.token })).status, 200);
     const bkkUploadAfterApprove = await h.req(`/api/bkk/${bkkId}/documents`, {
       method: 'POST',

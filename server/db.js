@@ -394,6 +394,26 @@ function ensureSchemaUpgrades(conn) {
   );
   const bkkCols = conn.prepare('PRAGMA table_info(bkk)').all();
   const needsBkkSubDetail = !bkkCols.some((c) => c.name === 'subDetail');
+  const bkkValidationColDefs = [
+    { name: 'journalUploaded', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'journalUploadedAt', ddl: 'TEXT' },
+    { name: 'journalUploadedBy', ddl: 'TEXT' },
+    { name: 'journalCommandRef', ddl: 'TEXT' },
+    { name: 'financeUploaded', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'financeUploadedAt', ddl: 'TEXT' },
+    { name: 'financeUploadedBy', ddl: 'TEXT' },
+    { name: 'financeCommandRef', ddl: 'TEXT' },
+  ];
+  const missingBkkValidationCols = bkkValidationColDefs.filter(
+    (col) => !bkkCols.some((c) => c.name === col.name)
+  );
+  const invoiceCols = conn.prepare('PRAGMA table_info(invoice)').all();
+  const missingInvoiceValidationCols = bkkValidationColDefs.filter(
+    (col) => !invoiceCols.some((c) => c.name === col.name)
+  );
+  const hasLegacyInvoicesTable = Boolean(
+    conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='invoices'").get()
+  );
   const sjInsTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_sj_before_insert'").get();
   const needsSjQuotaTriggerDrop = Boolean(sjInsTrg?.sql && sjInsTrg.sql.includes('quota already reached'));
   const sjIdCol = sjCols.find((c) => c.name === 'id');
@@ -406,7 +426,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -627,10 +647,23 @@ function ensureSchemaUpgrades(conn) {
         'tanggal', 'INV', 'INV', 'invoice', 'nomorInvoice'
       );
 
-      const bp21Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak = 'PPH_21' ORDER BY periode ASC, id ASC").all();
-      const bp23Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak != 'PPH_21' ORDER BY periode ASC, id ASC").all();
-      migrateSeries(bp21Rows, 'periode', 'BP21', 'BUPOT-21', 'pph23_records', 'noBuktiPotong');
-      migrateSeries(bp23Rows, 'periode', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
+      const pph23Cols = conn.prepare('PRAGMA table_info(pph23_records)').all().map((c) => c.name);
+      if (pph23Cols.includes('periode') && pph23Cols.includes('jenisPajak')) {
+        const bp21Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak = 'PPH_21' ORDER BY periode ASC, id ASC").all();
+        const bp23Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak != 'PPH_21' ORDER BY periode ASC, id ASC").all();
+        migrateSeries(bp21Rows, 'periode', 'BP21', 'BUPOT-21', 'pph23_records', 'noBuktiPotong');
+        migrateSeries(bp23Rows, 'periode', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
+      } else {
+        const pph21Cols = conn.prepare('PRAGMA table_info(pph21_records)').all().map((c) => c.name);
+        if (pph21Cols.includes('tanggal')) {
+          const bp21Rows = conn.prepare('SELECT id, tanggal FROM pph21_records WHERE noBuktiPotong IS NOT NULL ORDER BY tanggal ASC, id ASC').all();
+          migrateSeries(bp21Rows, 'tanggal', 'BP21', 'BUPOT-21', 'pph21_records', 'noBuktiPotong');
+        }
+        if (pph23Cols.includes('tanggal')) {
+          const bp23Rows = conn.prepare('SELECT id, tanggal FROM pph23_records WHERE noBuktiPotong IS NOT NULL ORDER BY tanggal ASC, id ASC').all();
+          migrateSeries(bp23Rows, 'tanggal', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
+        }
+      }
     }
 
     if (needsRoBigint || needsRoNullableSupplier) {
@@ -748,6 +781,15 @@ function ensureSchemaUpgrades(conn) {
     }
     if (needsBkkSubDetail) {
       conn.exec('ALTER TABLE bkk ADD COLUMN subDetail TEXT;');
+    }
+    for (const col of missingBkkValidationCols) {
+      conn.exec(`ALTER TABLE bkk ADD COLUMN ${col.name} ${col.ddl};`);
+    }
+    for (const col of missingInvoiceValidationCols) {
+      conn.exec(`ALTER TABLE invoice ADD COLUMN ${col.name} ${col.ddl};`);
+    }
+    if (hasLegacyInvoicesTable) {
+      conn.exec('DROP TABLE IF EXISTS invoices;');
     }
     if (needsSjQuotaTriggerDrop) {
       conn.exec('DROP TRIGGER IF EXISTS trg_sj_before_insert;');

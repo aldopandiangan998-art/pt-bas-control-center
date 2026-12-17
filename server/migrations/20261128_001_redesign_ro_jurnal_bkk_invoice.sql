@@ -177,6 +177,14 @@ CREATE TABLE bkk (
   withdrawnBy        TEXT,
   withdrawnAt        TEXT,
   parentBkkId        INTEGER REFERENCES bkk(id) ON DELETE RESTRICT,
+  journalUploaded    INTEGER NOT NULL DEFAULT 0 CHECK (journalUploaded IN (0,1)),
+  journalUploadedAt  TEXT,
+  journalUploadedBy  TEXT,
+  journalCommandRef  TEXT,
+  financeUploaded    INTEGER NOT NULL DEFAULT 0 CHECK (financeUploaded IN (0,1)),
+  financeUploadedAt  TEXT,
+  financeUploadedBy  TEXT,
+  financeCommandRef  TEXT,
   CHECK (totalNetto = totalBruto - totalPotonganPph)
 );
 

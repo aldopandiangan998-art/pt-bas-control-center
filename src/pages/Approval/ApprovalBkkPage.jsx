@@ -84,29 +84,16 @@ export default function ApprovalBkkPage() {
   // Status helper functions
   const isPendingStatus = (b) => {
     const s = String(b?.status || '').toLowerCase().trim();
-    const hasDoc = Boolean(b?.hasSignedDocument || b?.latestDocument || (Array.isArray(b?.documents) && b.documents.length > 0));
-    return (s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending') && hasDoc;
+    const hasValidated = Boolean(b?.journalUploaded && b?.financeUploaded);
+    return (s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending') && hasValidated;
   };
-  const isVerificationStatus = (b) => {
-    const s = String(b?.status || '').toLowerCase().trim();
-    return (
-      s === 'pending_verification' ||
-      s === 'menunggu_verifikasi' ||
-      (s === 'approved' && b?.latestDocument?.status === 'SUBMITTED')
-    );
-  };
-  const isRevisionStatus = (b) => {
-    const s = String(b?.status || '').toLowerCase().trim();
-    return s === 'revision_required' || (b?.latestDocument?.status === 'REJECTED' && s !== 'paid');
-  };
+  const isVerificationStatus = () => false;
+  const isRevisionStatus = () => false;
   const isPaidStatus = (b) => {
     const s = String(b?.status || '').toLowerCase().trim();
-    return s === 'paid' || b?.statusBayar === 'Lunas';
+    return s === 'paid' || s === 'approved' || b?.statusBayar === 'Lunas';
   };
-  const isApprovedStatus = (b) => {
-    const s = String(b?.status || '').toLowerCase().trim();
-    return s === 'approved' && !isPaidStatus(b) && !isVerificationStatus(b) && !isRevisionStatus(b);
-  };
+  const isApprovedStatus = () => false;
   const isRejectedStatus = (b) => {
     const s = String(b?.status || '').toLowerCase().trim();
     return s === 'rejected' || s === 'ditolak';
@@ -402,7 +389,7 @@ export default function ApprovalBkkPage() {
       <Breadcrumbs className="mb-0" />
 
       {/* ── KPI EXECUTIVE SUMMARY ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div className="p-4 rounded-2xl bg-[#14171A] border border-[#24282E] relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 text-xs">
             <span className="font-medium">{tr('Menunggu Approval BKK', 'Pending BKK Approval')}</span>
@@ -417,59 +404,7 @@ export default function ApprovalBkkPage() {
             <span className="text-xs text-neutral-400 font-medium">{tr('berkas', 'files')}</span>
           </div>
           <p className="text-[11px] text-neutral-500 mt-1">
-            {tr('Pengajuan BKK baru dari Admin menunggu persetujuan', 'New BKK submissions from Admin awaiting approval')}
-          </p>
-        </div>
-
-        <div
-          onClick={() => setActiveTab('verification')}
-          className={`p-4 rounded-2xl bg-[#14171A] border relative overflow-hidden transition-all cursor-pointer ${
-            counts.verification > 0
-              ? 'border-[#F4511E]/60 shadow-lg shadow-[#F4511E]/10 ring-1 ring-[#F4511E]/30'
-              : 'border-[#24282E]'
-          }`}
-        >
-          <div className="flex items-center justify-between text-neutral-400 text-xs">
-            <span className="font-medium">{tr('Verifikasi Dokumen Fisik', 'Physical Document Verification')}</span>
-            <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-              counts.verification > 0 ? 'bg-[#F4511E] text-white animate-pulse' : 'bg-[#F4511E]/10 text-[#F4511E]'
-            }`}>
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-[#F4511E] font-mono">
-              {counts.verification}
-            </span>
-            <span className="text-xs text-neutral-400 font-medium">{tr('dokumen fisik', 'physical documents')}</span>
-          </div>
-          {counts.verification > 0 ? (
-            <p className="text-[11px] text-amber-300 font-semibold mt-1 flex items-center gap-1.5">
-              <AlertCircle className="w-3 h-3 text-amber-400 shrink-0 animate-bounce" />
-              {tr('Menunggu verifikasi Direksi untuk pelunasan', 'Awaiting Director verification for settlement')}
-            </p>
-          ) : (
-            <p className="text-[11px] text-neutral-500 mt-1">
-              {tr('Scan 5 tanda tangan fisik siap diverifikasi Direksi', '5-signature physical scans ready for Director verification')}
-            </p>
-          )}
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#14171A] border border-[#24282E] relative overflow-hidden">
-          <div className="flex items-center justify-between text-neutral-400 text-xs">
-            <span className="font-medium">{tr('Dokumen Perlu Revisi', 'Documents Needing Revision')}</span>
-            <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
-              <RotateCcw className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-rose-400 font-mono">
-              {counts.revision}
-            </span>
-            <span className="text-xs text-neutral-400 font-medium">{tr('berkas', 'files')}</span>
-          </div>
-          <p className="text-[11px] text-neutral-500 mt-1">
-            {tr('Dokumen tanda tangan fisik yang dikembalikan ke Admin', 'Signed physical documents returned to Admin')}
+            {tr('BKK yang telah selesai upload Jurnal & Keuangan menunggu persetujuan', 'BKKs with completed Journal & Finance uploads awaiting approval')}
           </p>
         </div>
 
@@ -507,52 +442,6 @@ export default function ApprovalBkkPage() {
           >
             <Clock className="w-3.5 h-3.5" />
             <span>{tr('Approval BKK', 'BKK Approval')} ({counts.pending})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('verification')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap relative ${
-              activeTab === 'verification'
-                ? 'bg-[#F4511E] text-white shadow-sm ring-1 ring-[#F4511E]'
-                : counts.verification > 0
-                ? 'text-[#F4511E] bg-[#F4511E]/10 border border-[#F4511E]/30 hover:bg-[#F4511E]/20'
-                : 'text-neutral-400 hover:text-white hover:bg-[#1D2126]'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>{tr('Verifikasi Dokumen Fisik', 'Physical Doc Verification')} ({counts.verification})</span>
-            {counts.verification > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-400 text-neutral-950 font-black animate-pulse">
-                {tr('Aksi', 'Action')}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('revision')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'revision'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'text-neutral-400 hover:text-white hover:bg-[#1D2126]'
-            }`}
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>{tr('Perlu Revisi', 'Needs Revision')} ({counts.revision})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('approved')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'approved'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'text-neutral-400 hover:text-white hover:bg-[#1D2126]'
-            }`}
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>{tr('Siap Cetak & TTD', 'Ready to Print & Sign')} ({counts.approved})</span>
           </button>
 
           <button

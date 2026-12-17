@@ -372,6 +372,26 @@ function ensureSchemaUpgrades(conn) {
   const sjCols = conn.prepare('PRAGMA table_info(surat_jalan)').all();
   const bkkCols = conn.prepare('PRAGMA table_info(bkk)').all();
   const needsBkkSubDetail = !bkkCols.some((c) => c.name === 'subDetail');
+  const bkkValidationColDefs = [
+    { name: 'journalUploaded', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'journalUploadedAt', ddl: 'TEXT' },
+    { name: 'journalUploadedBy', ddl: 'TEXT' },
+    { name: 'journalCommandRef', ddl: 'TEXT' },
+    { name: 'financeUploaded', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'financeUploadedAt', ddl: 'TEXT' },
+    { name: 'financeUploadedBy', ddl: 'TEXT' },
+    { name: 'financeCommandRef', ddl: 'TEXT' },
+  ];
+  const missingBkkValidationCols = bkkValidationColDefs.filter(
+    (col) => !bkkCols.some((c) => c.name === col.name)
+  );
+  const invoiceCols = conn.prepare('PRAGMA table_info(invoice)').all();
+  const missingInvoiceValidationCols = bkkValidationColDefs.filter(
+    (col) => !invoiceCols.some((c) => c.name === col.name)
+  );
+  const hasLegacyInvoicesTable = Boolean(
+    conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='invoices'").get()
+  );
   const sjInsTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_sj_before_insert'").get();
   const needsSjQuotaTriggerDrop = Boolean(sjInsTrg?.sql && sjInsTrg.sql.includes('quota already reached'));
   const sjIdCol = sjCols.find((c) => c.name === 'id');
@@ -384,7 +404,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsJurnalBigint && !needsSjUpgrade && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsJurnalBigint && !needsSjUpgrade && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -646,6 +666,15 @@ function ensureSchemaUpgrades(conn) {
     }
     if (needsBkkSubDetail) {
       conn.exec('ALTER TABLE bkk ADD COLUMN subDetail TEXT;');
+    }
+    for (const col of missingBkkValidationCols) {
+      conn.exec(`ALTER TABLE bkk ADD COLUMN ${col.name} ${col.ddl};`);
+    }
+    for (const col of missingInvoiceValidationCols) {
+      conn.exec(`ALTER TABLE invoice ADD COLUMN ${col.name} ${col.ddl};`);
+    }
+    if (hasLegacyInvoicesTable) {
+      conn.exec('DROP TABLE IF EXISTS invoices;');
     }
     if (needsSjQuotaTriggerDrop) {
       conn.exec('DROP TRIGGER IF EXISTS trg_sj_before_insert;');

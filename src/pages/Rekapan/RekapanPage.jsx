@@ -694,9 +694,9 @@ export default function RekapanPage() {
       </div>
 
       {/* ── UNIFIED FILTER & SEARCH TOOLBAR ── */}
-      <div className="bg-[#14171A] border border-[#22262A] rounded-2xl p-3 sm:p-4 space-y-3 font-mono">
-        {/* Row 1: Search Bar (prominent) + Quick Dropdown Filters */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+      <div className="bg-[#14171A] border border-[#22262A] rounded-2xl p-3.5 sm:p-4 space-y-3 font-mono">
+        {/* Row 1: Search Bar + Detail Filters Toggle + Refresh (Uniform Height) */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
           {/* Free Text Search Box */}
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
@@ -711,7 +711,7 @@ export default function RekapanPage() {
                 'Cari nomor pesanan, PO, pelanggan, material, no. surat jalan, nopol armada, status...',
                 'Search order number, PO, customer, material, good issue no., fleet plate no., status...'
               )}
-              className="w-full bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-mono"
+              className="w-full h-10 bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-mono"
             />
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery.trim() && (
@@ -732,80 +732,99 @@ export default function RekapanPage() {
             </div>
           </div>
 
-          {/* Quick Dropdowns & Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Customer Filter */}
-            <Select
-              value={customerFilter}
-              onChange={(e) => setCustomerFilter(e.target.value)}
-              size="sm"
-              containerClassName="min-w-[175px]"
-              searchPlaceholder={tr('Cari pelanggan...', 'Search customer...')}
-              className="rounded-xl font-mono"
-            >
-              <option value="ALL">{tr('Semua Pelanggan', 'All Customers')}</option>
-              {(customers || []).map((c) => (
-                <option key={c.id} value={c.name}>
-                  {c.name} {c.alias ? `(${c.alias})` : ''}
-                </option>
-              ))}
-            </Select>
-
-            {/* Material Filter */}
-            <Select
-              value={materialFilter}
-              onChange={(e) => setMaterialFilter(e.target.value)}
-              size="sm"
-              containerClassName="min-w-[165px]"
-              searchPlaceholder={tr('Cari material...', 'Search material...')}
-              className="rounded-xl font-mono"
-            >
-              <option value="ALL">{tr('Semua Material', 'All Materials')}</option>
-              {availableMaterialOptions.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </Select>
-
-            {/* Filter Lanjutan Toggle (Status, PPN, Tanggal) */}
+          {/* Symmetrical Action Controls */}
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setFilterPanelOpen(!filterPanelOpen)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-mono transition-colors cursor-pointer ${
-                filterPanelOpen || (hasActiveFilters && (statusFilter !== 'ALL' || taxFilter !== 'all' || startDate || endDate))
+              className={`h-10 flex items-center justify-center gap-2 px-3.5 rounded-xl border text-xs font-mono transition-colors cursor-pointer ${
+                filterPanelOpen || (hasActiveFilters && (statusFilter !== 'ALL' || startDate || endDate))
                   ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
                   : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
               }`}
-              title={tr('Filter Status, PPN & Tanggal', 'Filter Status, VAT & Date')}
+              title={tr('Filter Status & Tanggal', 'Filter Status & Date')}
             >
-              <Filter className="w-3.5 h-3.5" />
+              <Filter className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Filter Detail', 'Detail Filters')}</span>
-              {filterPanelOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              {filterPanelOpen ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
             </button>
 
-            {/* Refresh Button */}
             <button
               type="button"
               onClick={() => {
                 addToast(tr('Data rekapan diperbarui', 'Recap data refreshed'), 'info');
               }}
-              className="p-2 rounded-xl border border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24] transition-colors cursor-pointer"
+              className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#2B3037] text-neutral-300 hover:text-white hover:border-neutral-500 bg-[#1C1F24] text-xs font-mono transition-colors cursor-pointer"
               title={tr('Perbarui Data', 'Refresh Data')}
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">{tr('Segarkan', 'Refresh')}</span>
             </button>
           </div>
         </div>
 
-        {/* Collapsible Panel for Status, PPN, and Date Range */}
+        {/* Row 2: Symmetrical 3-Column Filter Grid (Customer, Material, Tax Category) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-center">
+          <Select
+            value={customerFilter}
+            onChange={(e) => setCustomerFilter(e.target.value)}
+            searchPlaceholder={tr('Cari pelanggan...', 'Search customer...')}
+            className="h-9.5 rounded-xl font-mono"
+          >
+            <option value="ALL">{tr('Semua Pelanggan', 'All Customers')}</option>
+            {(customers || []).map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name} {c.alias ? `(${c.alias})` : ''}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            value={materialFilter}
+            onChange={(e) => setMaterialFilter(e.target.value)}
+            searchPlaceholder={tr('Cari material...', 'Search material...')}
+            className="h-9.5 rounded-xl font-mono"
+          >
+            <option value="ALL">{tr('Semua Material', 'All Materials')}</option>
+            {availableMaterialOptions.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </Select>
+
+          <div className="sm:col-span-2 lg:col-span-1">
+            <div className="grid grid-cols-3 gap-1 bg-[#1C1F24] p-1 rounded-xl border border-[#2B3037] h-9.5 items-center">
+              {[
+                { id: 'all', label: tr('Semua Pajak', 'All Tax') },
+                { id: 'non-ppn', label: tr('Non-PPN', 'Non-VAT') },
+                { id: 'ppn', label: tr('PPN 11%', 'VAT 11%') },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTaxFilter(t.id)}
+                  className={`h-full px-2 text-[11px] rounded-lg transition-all cursor-pointer truncate ${
+                    taxFilter === t.id
+                      ? 'bg-[#F4511E] text-white font-semibold shadow-sm'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible Panel for Status & Date Range */}
         {filterPanelOpen && (
           <div className="bg-[#101214] border border-[#202429] rounded-xl p-3.5 space-y-3 font-mono text-xs">
-            {/* Status Pills */}
+            {/* Status Pills in Equal-Width Grid */}
             <div>
-              <div className="text-[11px] text-neutral-400 mb-1.5 flex items-center gap-1.5">
+              <div className="text-[11px] text-neutral-400 mb-2 flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#F4511E]" />
                 <span>{tr('Status Pengiriman:', 'Delivery Status:')}</span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
                 {[
                   { id: 'ALL', label: tr('Semua Status', 'All Statuses') },
                   { id: 'SIAP_KIRIM', label: tr('Siap Kirim (0%)', 'Ready to Ship (0%)') },
@@ -817,7 +836,7 @@ export default function RekapanPage() {
                     key={s.id}
                     type="button"
                     onClick={() => setStatusFilter(s.id)}
-                    className={`px-3 py-1 rounded-lg text-xs transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] text-center transition-colors cursor-pointer ${
                       statusFilter === s.id
                         ? 'bg-[#F4511E] text-white font-bold'
                         : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262B33]'
@@ -829,36 +848,8 @@ export default function RekapanPage() {
               </div>
             </div>
 
-            {/* PPN & Date Range Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#1C2025]">
-              {/* PPN Segment */}
-              <div>
-                <label className="block text-[11px] text-neutral-400 mb-1">
-                  {tr('Kategori Perpajakan', 'Tax Category')}
-                </label>
-                <div className="grid grid-cols-3 gap-1 bg-[#181B1E] p-1 rounded-lg border border-[#262B33]">
-                  {[
-                    { id: 'all', label: tr('Semua', 'All') },
-                    { id: 'non-ppn', label: tr('Non-PPN', 'Non-VAT') },
-                    { id: 'ppn', label: tr('PPN 11%', 'VAT 11%') },
-                  ].map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTaxFilter(t.id)}
-                      className={`py-1 text-[11px] rounded transition-all cursor-pointer ${
-                        taxFilter === t.id
-                          ? 'bg-[#F4511E] text-white font-semibold'
-                          : 'text-neutral-400 hover:text-white'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tanggal Mulai */}
+            {/* Symmetrical 2-Column Date Range Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-[#1C2025]">
               <div>
                 <label className="block text-[11px] text-neutral-400 mb-1">
                   {tr('Tanggal Mulai Kirim', 'Delivery Start Date')}
@@ -867,11 +858,10 @@ export default function RekapanPage() {
                   type="date"
                   value={startDate}
                   onChange={(e) => handleMulaiChange(e.target.value)}
-                  className="w-full bg-[#181B1E] border border-[#262B33] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#F4511E]"
+                  className="w-full h-9 bg-[#181B1E] border border-[#262B33] rounded-lg px-3 text-xs text-white focus:outline-none focus:border-[#F4511E]"
                 />
               </div>
 
-              {/* Tanggal Akhir */}
               <div>
                 <label className="block text-[11px] text-neutral-400 mb-1">
                   {tr('Tanggal Akhir Kirim', 'Delivery End Date')}
@@ -881,7 +871,7 @@ export default function RekapanPage() {
                   value={endDate}
                   min={startDate || undefined}
                   onChange={(e) => handleAkhirChange(e.target.value)}
-                  className="w-full bg-[#181B1E] border border-[#262B33] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#F4511E]"
+                  className="w-full h-9 bg-[#181B1E] border border-[#262B33] rounded-lg px-3 text-xs text-white focus:outline-none focus:border-[#F4511E]"
                 />
               </div>
             </div>
@@ -1398,24 +1388,27 @@ export default function RekapanPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.15 }}
                   >
-                    <Card
-                      className="p-3.5 sm:p-4 space-y-3 border-[#24282C] bg-[#14171A]"
-                    >
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-                        <div className="space-y-1.5 flex-1">
+                    <Card className="p-0 overflow-hidden border-[#24282C] bg-[#14171A]">
+                      {/* Zone 1: Card Header — Journal Identity & Financial Summary */}
+                      <div className="p-3.5 sm:p-4 border-b border-[#1E2226] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        {/* Left: Date, Lock & Delivery Status Badges, and Compact RO/Customer/Material Subline */}
+                        <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
-                            {rek.nomorRO && (
-                              <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
-                                {tr('Pesanan:', 'Order:')} {rek.nomorRO}
+                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
+                              <Calendar className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+                              <span>{rek.tanggal}</span>
+                            </span>
+                            {rek.statusLock === 'LOCKED' ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
+                                <Lock className="w-3 h-3" />
+                                <span>LOCKED</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono">
+                                <AlertCircle className="w-3 h-3" />
+                                <span>OPEN</span>
                               </span>
                             )}
-                            <span className="text-neutral-400 flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-neutral-500" />
-                              {rek.tanggal}
-                            </span>
-                            <Badge size="xs" variant={rek.isPpn ? 'primary' : 'neutral'}>
-                              {rek.isPpn ? tr('PPN 11%', 'VAT 11%') : tr('Non-PPN', 'Non-VAT')}
-                            </Badge>
                             <Badge
                               size="xs"
                               variant={
@@ -1429,103 +1422,122 @@ export default function RekapanPage() {
                             >
                               {getDeliveryStatusLabel(rek.status)}
                             </Badge>
-                            {rek.statusLock === 'LOCKED' ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
-                                <Lock className="w-3 h-3" />
-                                <span>LOCKED</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono">
-                                <AlertCircle className="w-3 h-3" />
-                                <span>OPEN</span>
+                            <Badge size="xs" variant={rek.isPpn ? 'primary' : 'neutral'}>
+                              {rek.isPpn ? tr('PPN 11%', 'VAT 11%') : tr('Non-PPN', 'Non-VAT')}
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap text-xs font-mono text-neutral-400">
+                            {rek.nomorRO && (
+                              <span className="text-[#F4511E] font-semibold">
+                                {rek.nomorRO}
                               </span>
                             )}
+                            {rek.nomorRO && <span className="text-neutral-600">&bull;</span>}
+                            <span className="text-neutral-200 font-medium truncate">{rek.customer}</span>
+                            {rek.material && (
+                              <>
+                                <span className="text-neutral-600">&bull;</span>
+                                <span className="text-amber-400 font-medium">{rek.material}</span>
+                              </>
+                            )}
                           </div>
+                        </div>
 
-                          <div className="text-sm font-bold text-white flex items-center gap-2">
-                            <span>{rek.customer}</span>
-                            <span className="text-neutral-600">&bull;</span>
-                            <span className="text-amber-400 font-semibold">{rek.material}</span>
+                        {/* Right: Symmetrical Financial Summary */}
+                        <div className="grid grid-cols-2 lg:flex lg:items-center gap-2.5 lg:gap-5 shrink-0 font-mono">
+                          <div className="bg-[#111315] lg:bg-transparent border border-[#1E2226] lg:border-0 rounded-lg px-2.5 py-1.5 lg:p-0 lg:text-right">
+                            <span className="block text-[10px] uppercase tracking-wider text-neutral-500">
+                              {tr('Dasar Faktur (Piutang)', 'Invoice Base (AR)')}
+                            </span>
+                            <strong className="text-xs sm:text-sm font-bold text-white">
+                              {formatCurrency(rek.nominalJual)}
+                            </strong>
                           </div>
+                          <div className="hidden lg:block w-px h-7 bg-[#24282C]" />
+                          <div className="bg-[#111315] lg:bg-transparent border border-[#1E2226] lg:border-0 rounded-lg px-2.5 py-1.5 lg:p-0 lg:text-right">
+                            <span className="block text-[10px] uppercase tracking-wider text-neutral-500">
+                              {tr('Dasar Bukti Kas Keluar', 'Cash Out Base')}
+                            </span>
+                            <strong className="text-xs sm:text-sm font-semibold text-neutral-300">
+                              {formatCurrency(rek.nominalBeli)}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
 
-                          {(() => {
-                            let summaryItems = [];
-                            if (typeof rek.itemsSummary === 'string') {
-                              try { summaryItems = JSON.parse(rek.itemsSummary); } catch (e) { summaryItems = []; }
-                            } else if (Array.isArray(rek.itemsSummary)) {
-                              summaryItems = rek.itemsSummary;
-                            }
-                            const rootSummaryItems = summaryItems.filter(
-                              (sm) => sm && (sm.parentRoMaterialId === null || sm.parentRoMaterialId === undefined)
-                            );
-                            const displaySummary = rootSummaryItems.length > 0 ? rootSummaryItems : pendingMatSummary;
-                            if (displaySummary.length > 0) {
-                              return (
-                                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                  <span className="text-[10px] text-neutral-400 font-mono">
-                                    {rek.statusLock === 'LOCKED' ? tr('Katalog Material:', 'Material Catalog:') : tr('Material (Menunggu Kunci):', 'Material (Awaiting Lock):')}
-                                  </span>
-                                  {displaySummary.map((sm, sIdx) => (
-                                    <span key={sIdx} className="text-[10px] bg-neutral-900 border border-neutral-700 text-amber-300 px-2 py-0.5 rounded font-mono">
-                                      {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} {tr('SJ', 'GI')})
-                                    </span>
-                                  ))}
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-
-                          <div className="text-xs text-neutral-400 font-mono flex items-center gap-2 flex-wrap">
-                            <span className="bg-[#1C1F22] px-1.5 py-0.5 rounded text-neutral-300">
+                      {/* Zone 2: Card Body — Delivery Progress, PO & Material Summary */}
+                      <div className="px-3.5 sm:px-4 py-3 space-y-2.5 bg-[#111315]/50 font-mono">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 flex-wrap text-neutral-400">
+                            <span className="bg-[#1C1F22] border border-[#262A2F] px-2 py-0.5 rounded text-neutral-300 text-[11px]">
                               PO: {rek.poNumber === 'MENUNGGU SURAT JALAN PERTAMA'
                                 ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE')
                                 : (rek.poNumber || tr('DRAF (Menunggu Surat Jalan 1)', 'DRAFT (Awaiting Good Issue 1)'))}
                             </span>
-                            <span>&bull;</span>
-                            <span className="text-white font-medium">
+                            <span className="text-neutral-600">&bull;</span>
+                            <span className="text-neutral-200 font-medium">
                               {rek.statusLock === 'LOCKED'
                                 ? tr(`${details.length || rek.totalSj} Surat Jalan (Terkunci)`, `${details.length || rek.totalSj} Good Issues (Locked)`)
                                 : tr(`${pendingSjs.length} Surat Jalan (Menunggu Kunci)`, `${pendingSjs.length} Good Issues (Awaiting Lock)`)}
                             </span>
-                            <span>&bull;</span>
-                            <span>
-                              {tr('Realisasi:', 'Realization:')} <strong className="text-amber-400 font-bold">{formatVolume(currentVol, rek.satuan || 'm3')}</strong>
-                              {targetVol > 0 && (
-                                <span className="text-neutral-400 font-normal"> / {formatVolume(targetVol, rek.satuan || 'm3')} ({fulfillmentPct}%)</span>
-                              )}
-                            </span>
                           </div>
 
-                          {/* Delivery Progress Bar */}
-                          {targetVol > 0 && (
-                            <div className="w-full max-w-md h-1.5 rounded-full bg-[#1C1F23] overflow-hidden mt-1">
-                              <div
-                                className="h-full bg-[#F4511E] transition-all duration-300"
-                                style={{ width: `${fulfillmentPct}%` }}
-                              />
-                            </div>
-                          )}
+                          <div className="flex items-center gap-1.5 text-xs shrink-0">
+                            <span className="text-neutral-400">{tr('Realisasi:', 'Realization:')}</span>
+                            <strong className="text-amber-400 font-bold">{formatVolume(currentVol, rek.satuan || 'm3')}</strong>
+                            {targetVol > 0 && (
+                              <span className="text-neutral-400">
+                                / {formatVolume(targetVol, rek.satuan || 'm3')} ({fulfillmentPct}%)
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between sm:justify-end gap-2 font-mono text-xs border-t md:border-t-0 pt-2.5 md:pt-0 border-[#202326]">
-                          <div className="space-y-0.5 text-right w-full sm:w-auto">
-                            <div className="flex justify-between sm:justify-end gap-3">
-                              <span className="text-neutral-400">{tr('Dasar Faktur (Piutang):', 'Invoice Base (AR):')}</span>
-                              <strong className="text-white font-bold">
-                                {formatCurrency(rek.nominalJual)}
-                              </strong>
-                            </div>
-                            <div className="flex justify-between sm:justify-end gap-3">
-                              <span className="text-neutral-500">{tr('Dasar Bukti Kas Keluar:', 'Supplier Cash Out Base:')}</span>
-                              <strong className="text-neutral-300">
-                                {formatCurrency(rek.nominalBeli)}
-                              </strong>
-                            </div>
+                        {targetVol > 0 && (
+                          <div className="w-full h-1.5 rounded-full bg-[#1C1F23] overflow-hidden">
+                            <div
+                              className="h-full bg-[#F4511E] transition-all duration-300"
+                              style={{ width: `${fulfillmentPct}%` }}
+                            />
+                          </div>
+                        )}
+
+                        {/* Material Catalog & Horizontal Action Buttons Row */}
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-[#1C2024]">
+                          {/* Left: Material Catalog / Awaiting Lock */}
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                            {(() => {
+                              let summaryItems = [];
+                              if (typeof rek.itemsSummary === 'string') {
+                                try { summaryItems = JSON.parse(rek.itemsSummary); } catch (e) { summaryItems = []; }
+                              } else if (Array.isArray(rek.itemsSummary)) {
+                                summaryItems = rek.itemsSummary;
+                              }
+                              const rootSummaryItems = summaryItems.filter(
+                                (sm) => sm && (sm.parentRoMaterialId === null || sm.parentRoMaterialId === undefined)
+                              );
+                              const displaySummary = rootSummaryItems.length > 0 ? rootSummaryItems : pendingMatSummary;
+                              if (displaySummary.length > 0) {
+                                return (
+                                  <>
+                                    <span className="text-[10px] text-neutral-400">
+                                      {rek.statusLock === 'LOCKED' ? tr('Katalog Material:', 'Material Catalog:') : tr('Material (Menunggu Kunci):', 'Material (Awaiting Lock):')}
+                                    </span>
+                                    {displaySummary.map((sm, sIdx) => (
+                                      <span key={sIdx} className="text-[10px] bg-neutral-900 border border-neutral-700 text-amber-300 px-2 py-0.5 rounded">
+                                        {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} {tr('SJ', 'GI')})
+                                      </span>
+                                    ))}
+                                  </>
+                                );
+                              }
+                              return null;
+                            })()}
                           </div>
 
-                          {/* Operational Shortcuts & Modal Button */}
-                          <div className="flex items-center gap-1.5 mt-1 pt-1.5 border-t border-[#22262A] w-full sm:w-auto justify-end flex-wrap">
+                          {/* Right: All Action Buttons Arranged Horizontally */}
+                          <div className="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap lg:flex-nowrap justify-end gap-1.5 shrink-0">
                             {rek.statusLock !== 'LOCKED' ? (
                               <Button
                                 size="xs"
@@ -1533,7 +1545,7 @@ export default function RekapanPage() {
                                 icon={Lock}
                                 isLoading={lockingId === rek.id}
                                 onClick={() => handleOpenLockModal(rek)}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                                className="h-8 justify-center bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer whitespace-nowrap"
                                 title={tr('Kunci Jurnal dan segel seluruh Surat Jalan hari ini', 'Lock Journal and seal all Good Issues for today')}
                               >
                                 {tr('Kunci Jurnal', 'Lock Journal')}
@@ -1546,11 +1558,11 @@ export default function RekapanPage() {
                                 isLoading={unlockingId === rek.id}
                                 disabled={Boolean(rek.hasActiveBkk || rek.hasActiveInvoice)}
                                 onClick={() => handleOpenUnlockModal(rek)}
-                                className={
+                                className={`h-8 justify-center whitespace-nowrap ${
                                   rek.hasActiveBkk || rek.hasActiveInvoice
                                     ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500'
                                     : 'border-amber-500/40 hover:border-amber-400 text-amber-400 hover:bg-amber-500/10 cursor-pointer'
-                                }
+                                }`}
                                 title={
                                   rek.hasActiveBkk || rek.hasActiveInvoice
                                     ? tr('Jurnal tidak dapat dibuka kuncinya karena sudah terikat Bukti Kas Keluar atau Faktur aktif.', 'Journal cannot be unlocked because it is already linked to an active Cash Out or Invoice.')
@@ -1565,7 +1577,7 @@ export default function RekapanPage() {
                               variant="outline"
                               icon={Clock}
                               onClick={() => handleOpenAuditTrail(rek.id, rek.nomorRO || rek.id)}
-                              className="border-[#2D3339] hover:border-amber-500 text-neutral-300 hover:text-white cursor-pointer"
+                              className="h-8 justify-center border-[#2D3339] hover:border-amber-500 text-neutral-300 hover:text-white cursor-pointer whitespace-nowrap"
                               title={tr('Lihat riwayat audit kunci dan buka kunci jurnal ini', 'View Lock/Unlock audit history for this journal')}
                             >
                               {tr('Riwayat Audit', 'Audit Log')}
@@ -1587,7 +1599,7 @@ export default function RekapanPage() {
                                   totalVolume: journalTotalVol,
                                 });
                               }}
-                              className="border-[#2D3339] hover:border-[#F4511E] text-white cursor-pointer"
+                              className="h-8 justify-center border-[#2D3339] hover:border-[#F4511E] text-white cursor-pointer whitespace-nowrap"
                             >
                               {tr('Daftar Surat Jalan', 'Good Issue List')} ({journalSjs.length})
                             </Button>
@@ -1609,11 +1621,11 @@ export default function RekapanPage() {
                                 navigate('/bkk', { state: { order: rek, fromRekapan: true, activeTab: 'create' } });
                                 addToast(tr(`Beralih ke Bukti Kas Keluar untuk ${rek.nomorRO || rek.id}`, `Switching to Cash Out for ${rek.nomorRO || rek.id}`), 'info');
                               }}
-                              className={
+                              className={`h-8 justify-center whitespace-nowrap ${
                                 !hasLockedJurnal
                                   ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500 hover:border-neutral-800 hover:text-neutral-500'
                                   : 'cursor-pointer'
-                              }
+                              }`}
                               title={
                                 !hasLockedJurnal
                                   ? tr('Minimal 1 Jurnal harus dikunci sebelum Bukti Kas Keluar dapat dibuat.', 'At least 1 Journal must be locked before creating a Cash Out.')

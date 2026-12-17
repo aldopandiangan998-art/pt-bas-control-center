@@ -19,6 +19,7 @@ import {
 } from '../timeUtils.js';
 import { writeInvoiceAudit } from './auditService.js';
 import { nextSequenceNumber } from './numberingService.js';
+import { runUploadInvoiceToJournalCommand, runUploadInvoiceToFinanceCommand } from './bkkCommandService.js';
 
 function formatInvoiceRow(db, row) {
   if (!row) return null;
@@ -56,14 +57,18 @@ function formatInvoiceRow(db, row) {
     (Boolean(row.createdBy && row.approvedBy && row.createdBy === row.approvedBy) ||
       auditLogs.some((l) => l.action === 'APPROVE' && l.actorId && l.actorId === row.createdById));
 
+  const rootLines = lines.filter((l) => l.parentRoMaterialId === null || l.parentRoMaterialId === undefined);
+  const volumeLines = rootLines.length > 0 ? rootLines : lines;
+  const totalVolumeX100 = volumeLines.reduce((sum, l) => sum + Number(l.volumeX100 || 0), 0);
+
   return {
     ...row,
     lines,
     auditLogs,
     documents,
     selfApproved,
-    totalVolumeX100: lines.reduce((sum, l) => sum + Number(l.volumeX100 || 0), 0),
-    totalVolume: fromX100(lines.reduce((sum, l) => sum + Number(l.volumeX100 || 0), 0)),
+    totalVolumeX100,
+    totalVolume: fromX100(totalVolumeX100),
   };
 }
 
@@ -545,9 +550,11 @@ export function approveInvoice(db, actor, invoiceId) {
       throw new HttpError(400, `Invoice berstatus ${inv.status} tidak dapat disetujui.`);
     }
 
-    const docRow = db.prepare('SELECT COUNT(*) AS cnt FROM invoice_documents WHERE invoiceId = ?').get(inv.id);
-    if (!docRow || Number(docRow.cnt) === 0) {
-      throw new HttpError(400, 'Dokumen faktur bertanda tangan wajib diunggah sebelum Invoice dapat disetujui.');
+    if (!inv.journalUploaded || !inv.financeUploaded) {
+      throw new HttpError(
+        400,
+        'Validasi Upload ke Program Jurnal dan Program Manajemen Keuangan wajib diselesaikan sebelum Invoice dapat disetujui.'
+      );
     }
 
     const now = getWibDateTime();
@@ -572,6 +579,96 @@ export function approveInvoice(db, actor, invoiceId) {
         selfApproved: Boolean(inv.createdById && actor.id && inv.createdById === actor.id),
         statusBayar: 'LUNAS',
         tanggalBayar: todayWib,
+      },
+    });
+
+    return getInvoiceDetail(db, inv.id);
+  });
+}
+
+export function uploadInvoiceToJournal(db, actor, invoiceId) {
+  if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
+    throw new HttpError(403, 'Hanya Admin atau Super Admin yang dapat melakukan upload ke Program Jurnal.');
+  }
+
+  return runInTx(db, () => {
+    const inv = db.prepare('SELECT * FROM invoice WHERE id = ?').get(Number(invoiceId));
+    if (!inv) throw new HttpError(404, 'Invoice tidak ditemukan.');
+    if (inv.status !== 'PENDING') {
+      throw new HttpError(400, `Invoice berstatus ${inv.status} tidak dapat diupload ke Program Jurnal.`);
+    }
+    if (inv.journalUploaded) {
+      throw new HttpError(400, 'Invoice sudah diupload ke Program Jurnal.');
+    }
+
+    const cmdResult = runUploadInvoiceToJournalCommand({ invoice: inv, actor });
+
+    db.prepare(`
+      UPDATE invoice
+      SET journalUploaded = 1,
+          journalUploadedAt = ?,
+          journalUploadedBy = ?,
+          journalCommandRef = ?
+      WHERE id = ?
+    `).run(cmdResult.executedAt, cmdResult.executedBy, cmdResult.externalRef, inv.id);
+
+    writeInvoiceAudit(db, {
+      invoiceId: inv.id,
+      action: 'UPLOAD_JOURNAL_PROGRAM',
+      actor,
+      details: {
+        command: cmdResult.command,
+        mode: cmdResult.mode,
+        externalRef: cmdResult.externalRef,
+        executedAt: cmdResult.executedAt,
+      },
+    });
+
+    return getInvoiceDetail(db, inv.id);
+  });
+}
+
+export function uploadInvoiceToFinance(db, actor, invoiceId) {
+  if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
+    throw new HttpError(403, 'Hanya Admin atau Super Admin yang dapat melakukan upload ke Program Manajemen Keuangan.');
+  }
+
+  return runInTx(db, () => {
+    const inv = db.prepare('SELECT * FROM invoice WHERE id = ?').get(Number(invoiceId));
+    if (!inv) throw new HttpError(404, 'Invoice tidak ditemukan.');
+    if (inv.status !== 'PENDING') {
+      throw new HttpError(400, `Invoice berstatus ${inv.status} tidak dapat diupload ke Program Manajemen Keuangan.`);
+    }
+    if (!inv.journalUploaded) {
+      throw new HttpError(
+        400,
+        'Upload ke Program Jurnal harus diselesaikan terlebih dahulu sebelum upload ke Program Manajemen Keuangan.'
+      );
+    }
+    if (inv.financeUploaded) {
+      throw new HttpError(400, 'Invoice sudah diupload ke Program Manajemen Keuangan.');
+    }
+
+    const cmdResult = runUploadInvoiceToFinanceCommand({ invoice: inv, actor });
+
+    db.prepare(`
+      UPDATE invoice
+      SET financeUploaded = 1,
+          financeUploadedAt = ?,
+          financeUploadedBy = ?,
+          financeCommandRef = ?
+      WHERE id = ?
+    `).run(cmdResult.executedAt, cmdResult.executedBy, cmdResult.externalRef, inv.id);
+
+    writeInvoiceAudit(db, {
+      invoiceId: inv.id,
+      action: 'UPLOAD_FINANCIAL_MANAGEMENT',
+      actor,
+      details: {
+        command: cmdResult.command,
+        mode: cmdResult.mode,
+        externalRef: cmdResult.externalRef,
+        executedAt: cmdResult.executedAt,
       },
     });
 

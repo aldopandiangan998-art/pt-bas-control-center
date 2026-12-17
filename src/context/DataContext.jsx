@@ -234,6 +234,14 @@ export function normalizeBkkItem(item) {
         item.latestDocument ||
         (Array.isArray(item.documents) && item.documents.length > 0)
     ),
+    journalUploaded: Boolean(item.journalUploaded),
+    journalUploadedAt: item.journalUploadedAt || null,
+    journalUploadedBy: item.journalUploadedBy || null,
+    journalCommandRef: item.journalCommandRef || null,
+    financeUploaded: Boolean(item.financeUploaded),
+    financeUploadedAt: item.financeUploadedAt || null,
+    financeUploadedBy: item.financeUploadedBy || null,
+    financeCommandRef: item.financeCommandRef || null,
   };
 }
 
@@ -276,6 +284,14 @@ export function normalizeInvoiceItem(item) {
     latestDocument: item.latestDocument || null,
     documentCount: item.documentCount || 0,
     hasSignedDocument: Boolean(item.latestDocument || item.hasSignedDocument),
+    journalUploaded: Boolean(item.journalUploaded),
+    journalUploadedAt: item.journalUploadedAt || null,
+    journalUploadedBy: item.journalUploadedBy || null,
+    journalCommandRef: item.journalCommandRef || null,
+    financeUploaded: Boolean(item.financeUploaded),
+    financeUploadedAt: item.financeUploadedAt || null,
+    financeUploadedBy: item.financeUploadedBy || null,
+    financeCommandRef: item.financeCommandRef || null,
   };
 }
 
@@ -2308,6 +2324,66 @@ export function DataProvider({ children }) {
     }
   }, [fetchBkk, addToast, tr]);
 
+  // Execute sequential Cashout validation commands (1. Journal Program, 2. Financial Management Program)
+  const runBkkValidationUpload = useCallback(
+    async (bkkId, endpoint, fallbackError) => {
+      try {
+        const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/${endpoint}`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json?.error || json?.message || fallbackError);
+        }
+        const updatedBkk = normalizeBkkItem(json.bkk || json.data);
+        if (updatedBkk?.id) {
+          setBkkList((prev) => {
+            const updated = prev.map((item) => (item.id === updatedBkk.id ? updatedBkk : item));
+            try {
+              localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
+            } catch (e) {}
+            return updated;
+          });
+        }
+        try {
+          const ch = new BroadcastChannel('pt_bas_sync_channel');
+          ch.postMessage({ type: 'SYNC_BKK' });
+          ch.close();
+        } catch (e) {}
+        await fetchBkk();
+        return { success: true, data: updatedBkk, message: json.message };
+      } catch (err) {
+        addToast(err.message || fallbackError, 'error');
+        return { success: false, message: err.message || fallbackError };
+      }
+    },
+    [fetchBkk, addToast]
+  );
+
+  const uploadBkkToJournal = useCallback(
+    (bkkId) =>
+      runBkkValidationUpload(
+        bkkId,
+        'upload-journal',
+        tr('Gagal mengupload Cashout ke Program Jurnal.', 'Failed to upload Cashout to Journal Program.')
+      ),
+    [runBkkValidationUpload, tr]
+  );
+
+  const uploadBkkToFinance = useCallback(
+    (bkkId) =>
+      runBkkValidationUpload(
+        bkkId,
+        'upload-finance',
+        tr(
+          'Gagal mengupload Cashout ke Program Manajemen Keuangan.',
+          'Failed to upload Cashout to Financial Management Program.'
+        )
+      ),
+    [runBkkValidationUpload, tr]
+  );
+
   // Fetch document history & versions for a BKK
   const fetchBkkDocuments = useCallback(async (bkkId) => {
     try {
@@ -2844,6 +2920,65 @@ export function DataProvider({ children }) {
     }
     return [];
   }, []);
+
+  const runInvoiceValidationUpload = useCallback(
+    async (invoiceId, actionSlug, fallbackError) => {
+      try {
+        const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceId)}/${actionSlug}`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json?.error || json?.message || fallbackError);
+        }
+        const updatedInvoice = normalizeInvoiceItem(json.invoice || json.data);
+        if (updatedInvoice?.id) {
+          setInvoiceList((prev) => {
+            const updated = prev.map((item) => (item.id === updatedInvoice.id ? updatedInvoice : item));
+            try {
+              localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
+            } catch (e) {}
+            return updated;
+          });
+        }
+        try {
+          const ch = new BroadcastChannel('pt_bas_sync_channel');
+          ch.postMessage({ type: 'SYNC_INVOICES' });
+          ch.close();
+        } catch (e) {}
+        await fetchInvoices();
+        return { success: true, data: updatedInvoice, message: json.message };
+      } catch (err) {
+        addToast(err.message || fallbackError, 'error');
+        return { success: false, message: err.message || fallbackError };
+      }
+    },
+    [fetchInvoices, addToast]
+  );
+
+  const uploadInvoiceToJournal = useCallback(
+    (invoiceId) =>
+      runInvoiceValidationUpload(
+        invoiceId,
+        'upload-journal',
+        tr('Gagal mengupload Invoice ke Program Jurnal.', 'Failed to upload Invoice to Journal Program.')
+      ),
+    [runInvoiceValidationUpload, tr]
+  );
+
+  const uploadInvoiceToFinance = useCallback(
+    (invoiceId) =>
+      runInvoiceValidationUpload(
+        invoiceId,
+        'upload-finance',
+        tr(
+          'Gagal mengupload Invoice ke Program Manajemen Keuangan.',
+          'Failed to upload Invoice to Financial Management Program.'
+        )
+      ),
+    [runInvoiceValidationUpload, tr]
+  );
 
   const markInvoicePaid = async (invIds, paymentDetails) => {
     const tgl = paymentDetails?.tanggalBayar || new Date().toISOString().split('T')[0];
@@ -3574,6 +3709,8 @@ export function DataProvider({ children }) {
         rejectBkkVerification,
         fetchBkkDocuments,
         fetchBkkAuditTrail,
+        uploadBkkToJournal,
+        uploadBkkToFinance,
         fetchAvailableOrdersForInvoice,
         createInvoice,
         approveInvoice,
@@ -3586,6 +3723,8 @@ export function DataProvider({ children }) {
         rejectInvoiceVerification,
         fetchInvoiceDocuments,
         fetchInvoiceAuditTrail,
+        uploadInvoiceToJournal,
+        uploadInvoiceToFinance,
         markInvoicePaid,
         deleteInvoice,
 

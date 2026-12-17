@@ -1677,6 +1677,14 @@ export function createApp({
       auditLogs: b.auditLogs || [],
       lines,
       journals: b.journals || [],
+      journalUploaded: Boolean(b.journalUploaded),
+      journalUploadedAt: b.journalUploadedAt || null,
+      journalUploadedBy: b.journalUploadedBy || null,
+      journalCommandRef: b.journalCommandRef || null,
+      financeUploaded: Boolean(b.financeUploaded),
+      financeUploadedAt: b.financeUploadedAt || null,
+      financeUploadedBy: b.financeUploadedBy || null,
+      financeCommandRef: b.financeCommandRef || null,
     };
   };
 
@@ -1781,6 +1789,26 @@ export function createApp({
   app.post('/api/bkk/:id/print', handleBkkRecordPrint);
   app.post('/api/bkk/:id/record-print', handleBkkRecordPrint);
 
+  app.post('/api/bkk/:id/upload-journal', (req, res) => {
+    const updated = bkkService.uploadBkkToJournal(db, req.user, req.params.id);
+    res.json({
+      success: true,
+      message: 'BKK berhasil diupload ke Program Jurnal.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.post('/api/bkk/:id/upload-finance', (req, res) => {
+    const updated = bkkService.uploadBkkToFinance(db, req.user, req.params.id);
+    res.json({
+      success: true,
+      message: 'BKK berhasil diupload ke Program Manajemen Keuangan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
   app.get('/api/bkk/:id/audit-trail', (req, res) => {
     const rows = db.prepare('SELECT * FROM bkk_audit_logs WHERE bkkId = ? ORDER BY id DESC').all(Number(req.params.id));
     res.json(rows);
@@ -1821,16 +1849,30 @@ export function createApp({
     docs.map((d) => ({ ...d, fileUrl: `/api/invoices/documents/file/${d.id}` }));
 
   const formatInvoiceForFrontend = (inv) => {
+    const lines = inv.lines || [];
+    const rootLines = lines.filter((l) => l.parentRoMaterialId === null || l.parentRoMaterialId === undefined);
+    const displayLines = rootLines.length > 0 ? rootLines : lines;
+    const materials = [...new Set(displayLines.map((l) => l.materialNama).filter(Boolean))];
+    const totalVolume = inv.totalVolume !== undefined ? Number(inv.totalVolume) : Number(inv.volume || 0);
+    const totalDpp = inv.totalDpp !== undefined ? Number(inv.totalDpp) : Number(inv.dpp || inv.subtotalJasa || 0);
+    const effectiveHargaSatuan =
+      totalVolume > 0 && totalDpp > 0
+        ? Math.round(totalDpp / totalVolume)
+        : Number(displayLines[0]?.hargaSatuan || 0);
     const docs = withInvoiceDocUrls(inv.documents || []);
     return {
       ...inv,
       nomorInvoice: inv.nomorInvoice,
+      poNumber: inv.nomorPoCustomer || inv.poNumber || null,
+      material: materials.join(' + ') || inv.material || '-',
+      jenis: [inv.bentukMuatan, inv.jenisRO?.replace(/_/g, ' ')].filter(Boolean).join(' | ') || inv.jenis || '-',
+      hargaSatuan: effectiveHargaSatuan,
       amount: inv.totalTagihan !== undefined ? inv.totalTagihan : inv.amount,
-      subtotalJasa: inv.totalDpp !== undefined ? inv.totalDpp : inv.subtotalJasa,
-      dpp: inv.totalDpp !== undefined ? inv.totalDpp : inv.dpp,
+      subtotalJasa: totalDpp,
+      dpp: totalDpp,
       ppn: inv.totalPpn !== undefined ? inv.totalPpn : inv.ppn,
       pph: inv.totalPph !== undefined ? inv.totalPph : inv.pph,
-      volume: inv.totalVolume !== undefined ? inv.totalVolume : inv.volume,
+      volume: totalVolume,
       perusahaan: inv.customerNama || inv.perusahaan,
       customerAddress: inv.customerAlamat,
       statusBayar: inv.statusBayar || (inv.status === 'APPROVED' ? 'Lunas' : 'Belum Dibayar'),
@@ -1840,7 +1882,15 @@ export function createApp({
       documentCount: docs.length,
       hasSignedDocument: docs.length > 0,
       auditLogs: inv.auditLogs || [],
-      lines: inv.lines || [],
+      lines,
+      journalUploaded: Boolean(inv.journalUploaded),
+      journalUploadedAt: inv.journalUploadedAt || null,
+      journalUploadedBy: inv.journalUploadedBy || null,
+      journalCommandRef: inv.journalCommandRef || null,
+      financeUploaded: Boolean(inv.financeUploaded),
+      financeUploadedAt: inv.financeUploadedAt || null,
+      financeUploadedBy: inv.financeUploadedBy || null,
+      financeCommandRef: inv.financeCommandRef || null,
     };
   };
 
@@ -1935,6 +1985,31 @@ export function createApp({
     const reverted = invoiceService.revertInvoicePaid(db, req.user, req.params.id, req.body?.reason);
     res.json({ success: true, data: reverted, invoice: formatInvoiceForFrontend(reverted) });
   });
+
+  const handleUploadInvoiceToJournal = (req, res) => {
+    const updated = invoiceService.uploadInvoiceToJournal(db, req.user, req.params.id);
+    res.json({
+      success: true,
+      message: 'Invoice berhasil diupload ke Program Jurnal.',
+      data: updated,
+      invoice: formatInvoiceForFrontend(updated),
+    });
+  };
+
+  const handleUploadInvoiceToFinance = (req, res) => {
+    const updated = invoiceService.uploadInvoiceToFinance(db, req.user, req.params.id);
+    res.json({
+      success: true,
+      message: 'Invoice berhasil diupload ke Program Manajemen Keuangan.',
+      data: updated,
+      invoice: formatInvoiceForFrontend(updated),
+    });
+  };
+
+  app.post('/api/invoice/:id/upload-journal', handleUploadInvoiceToJournal);
+  app.post('/api/invoices/:id/upload-journal', handleUploadInvoiceToJournal);
+  app.post('/api/invoice/:id/upload-finance', handleUploadInvoiceToFinance);
+  app.post('/api/invoices/:id/upload-finance', handleUploadInvoiceToFinance);
 
   app.patch('/api/invoice/:id/faktur-pajak', (req, res) => {
     const updated = invoiceService.setFakturPajak(db, req.user, req.params.id, req.body?.nomorFakturPajak);

@@ -75,30 +75,30 @@ export default function DashboardPage() {
 
   // Operational Modules (Fitur Laporan hanya untuk Super Admin)
   const operationalModules = [
-    { title: 'Received Order', path: '/pre-orders', icon: ReceivedOrderIcon },
-    { title: 'Good Issue', path: '/surat-jalan', icon: GoodIssueIcon },
-    { title: language === 'en' ? 'GI Journal' : 'Jurnal Good Issue', path: '/rekapan', icon: JurnalGoodIssueIcon },
-    { title: 'Cash Out', path: '/bkk', icon: CashOutIcon },
-    { title: 'Invoice', path: '/invoices', icon: InvoiceIcon },
+    { title: tr('Pesanan Masuk', 'Received Order'), path: '/pre-orders', icon: ReceivedOrderIcon },
+    { title: tr('Surat Jalan', 'Good Issue'), path: '/surat-jalan', icon: GoodIssueIcon },
+    { title: tr('Jurnal Surat Jalan', 'GI Journal'), path: '/rekapan', icon: JurnalGoodIssueIcon },
+    { title: tr('Bukti Kas Keluar', 'Cash Out'), path: '/bkk', icon: CashOutIcon },
+    { title: tr('Faktur', 'Invoice'), path: '/invoices', icon: InvoiceIcon },
     ...(isSuperAdmin
       ? [
-        { title: language === 'en' ? 'Tax Report' : 'Laporan Pajak', path: '/laporan', icon: LaporanPajakIcon },
-        { title: language === 'en' ? 'All-in-One Report' : 'Laporan All-in-One', path: '/laporan', icon: LaporanAllInOneIcon },
-        { title: language === 'en' ? 'Supplier Report' : 'Laporan Supplier', path: '/laporan', icon: LaporanSupplierIcon },
+        { title: tr('Laporan Pajak', 'Tax Report'), path: '/laporan', icon: LaporanPajakIcon },
+        { title: tr('Laporan Terpadu', 'All-in-One Report'), path: '/laporan', icon: LaporanAllInOneIcon },
+        { title: tr('Laporan Pemasok', 'Supplier Report'), path: '/laporan', icon: LaporanSupplierIcon },
       ]
       : []),
   ];
 
   // 8 Master Data Modules
   const masterData = [
-    { title: language === 'en' ? 'User Data' : 'Data Pengguna', tab: 'pengguna', icon: DataPenggunaIcon },
-    { title: language === 'en' ? 'Material Data' : 'Data Material', tab: 'material', icon: DataMaterialIcon },
-    { title: language === 'en' ? 'Supplier Data' : 'Data Supplier', tab: 'supplier', icon: DataSupplierIcon },
-    { title: language === 'en' ? 'Customer Data' : 'Data Customer', tab: 'customer', icon: DataCustomerIcon },
-    { title: language === 'en' ? 'Fleet Data' : 'Data Armada', tab: 'armada', icon: DataArmadaIcon },
-    { title: language === 'en' ? 'Bank Data' : 'Data Bank', tab: 'bank', icon: DataBankIcon },
-    { title: language === 'en' ? 'Bank Account Data' : 'Data Rekening Bank', tab: 'rekening', icon: DataRekeningBankIcon },
-    { title: language === 'en' ? 'Currency Data' : 'Data Mata Uang', tab: 'mata-uang', icon: DataMataUangIcon },
+    { title: tr('Data Pengguna', 'User Data'), tab: 'pengguna', icon: DataPenggunaIcon },
+    { title: tr('Data Material', 'Material Data'), tab: 'material', icon: DataMaterialIcon },
+    { title: tr('Data Pemasok', 'Supplier Data'), tab: 'supplier', icon: DataSupplierIcon },
+    { title: tr('Data Pelanggan', 'Customer Data'), tab: 'customer', icon: DataCustomerIcon },
+    { title: tr('Data Armada', 'Fleet Data'), tab: 'armada', icon: DataArmadaIcon },
+    { title: tr('Data Bank', 'Bank Data'), tab: 'bank', icon: DataBankIcon },
+    { title: tr('Data Rekening Bank', 'Bank Account Data'), tab: 'rekening', icon: DataRekeningBankIcon },
+    { title: tr('Data Mata Uang', 'Currency Data'), tab: 'mata-uang', icon: DataMataUangIcon },
   ];
 
   // 1. Chart Series Points (8 Days corresponding to the reference image)
@@ -185,13 +185,13 @@ export default function DashboardPage() {
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
                 {isExecView
-                  ? (language === 'en' ? 'Cash Flow Analysis & Transaction Authorization' : 'Analisis Arus Kas & Otorisasi Transaksi')
-                  : (language === 'en' ? 'Fleet Dispatch & Volume Analysis' : 'Analisis Ritase & Dispatch Armada')}
+                  ? tr('Analisis Arus Kas & Otorisasi Transaksi', 'Cash Flow Analysis & Transaction Authorization')
+                  : tr('Analisis Ritase & Pengiriman Armada', 'Fleet Dispatch & Volume Analysis')}
               </h2>
               <p className="text-xs text-neutral-400 mt-0.5">
                 {isExecView
-                  ? (language === 'en' ? 'Comparison of invoice receivables vs approved BKK cash disbursement.' : 'Perbandingan nilai Invoice tagihan (Piutang) vs realisasi pencairan BKK kas keluar disetujui.')
-                  : (language === 'en' ? 'Comparison of Delivery Orders (GI) issued vs fleet trips validated at Gresik scale.' : 'Perbandingan Surat Jalan (GI) diterbitkan vs ritase armada tervalidasi timbangan Gresik.')}
+                  ? tr('Perbandingan nilai Faktur tagihan (Piutang) vs realisasi pencairan BKK kas keluar disetujui.', 'Comparison of invoice receivables vs approved BKK cash disbursement.')
+                  : tr('Perbandingan Surat Jalan diterbitkan vs ritase armada tervalidasi timbangan Gresik.', 'Comparison of Delivery Orders (GI) issued vs fleet trips validated at Gresik scale.')}
               </p>
             </div>
 
@@ -358,8 +358,8 @@ export default function DashboardPage() {
               <span className="w-2.5 h-2.5 rounded-full bg-[#F4511E]" />
               <span className="text-neutral-300">
                 {isExecView
-                  ? (language === 'en' ? 'Invoice Issued (Receivables)' : 'Invoice Diterbitkan (Piutang)')
-                  : (language === 'en' ? 'Delivery Order Issued (GI)' : 'Surat Jalan Diterbitkan (GI)')}
+                  ? tr('Faktur Diterbitkan (Piutang)', 'Invoice Issued (Receivables)')
+                  : tr('Surat Jalan Diterbitkan', 'Delivery Order Issued (GI)')}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -387,8 +387,8 @@ export default function DashboardPage() {
               </h2>
               <p className="text-xs text-neutral-400 mt-0.5">
                 {isExecView
-                  ? (language === 'en' ? 'Distribution of receivables by PT BAS key project customers' : 'Distribusi nilai piutang per customer proyek utama PT BAS')
-                  : (language === 'en' ? 'Mining material shipment composition at Gresik Hub' : 'Komposisi pengiriman material tambang Gresik Hub')}
+                  ? tr('Distribusi nilai piutang per pelanggan proyek utama PT BAS', 'Distribution of receivables by PT BAS key project customers')
+                  : tr('Komposisi pengiriman material tambang Gresik Hub', 'Mining material shipment composition at Gresik Hub')}
               </p>
             </div>
 
@@ -398,7 +398,7 @@ export default function DashboardPage() {
                 onClick={() => navigate(isExecView ? '/master-data?tab=customer' : '/master-data?tab=material')}
                 className="text-xs font-medium text-[#FF7043] hover:text-[#FFA726] flex items-center gap-1 transition-colors cursor-pointer shrink-0"
               >
-                <span>{isExecView ? (language === 'en' ? 'Manage Customers' : 'Kelola Customer') : (language === 'en' ? 'Manage Materials' : 'Kelola Material')}</span>
+                <span>{isExecView ? tr('Kelola Pelanggan', 'Manage Customers') : tr('Kelola Material', 'Manage Materials')}</span>
                 <span className="text-sm">→</span>
               </button>
             )}
@@ -543,19 +543,19 @@ export default function DashboardPage() {
                 </div>
                 <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-[#F4511E] transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">Received Order</div>
+              <div className="text-sm font-bold text-white leading-tight mb-1">{tr('Pesanan Masuk', 'Received Order')}</div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
-                {language === 'en' ? 'Manage incoming orders & customer PO approvals' : 'Kelola pesanan masuk & persetujuan PO dari customer'}
+                {tr('Kelola pesanan masuk & persetujuan PO dari pelanggan', 'Manage incoming orders & customer PO approvals')}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-[#22262A]">
                 <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wide">
-                  {language === 'en' ? 'Active / Pending PO' : 'PO Aktif / Pending'}
+                  {tr('PO Aktif / Menunggu', 'Active / Pending PO')}
                 </span>
                 <div className="flex items-center gap-1.5 font-mono text-xs">
                   <span className="font-bold text-[#F4511E]">{activePreOrders.length}</span>
                   {pendingPreOrders.length > 0 && (
                     <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-semibold">
-                      +{pendingPreOrders.length} {language === 'en' ? 'pending' : 'pending'}
+                      +{pendingPreOrders.length} {tr('menunggu', 'pending')}
                     </span>
                   )}
                 </div>
@@ -574,12 +574,12 @@ export default function DashboardPage() {
                 </div>
                 <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-[#FB8C00] transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">Good Issue</div>
+              <div className="text-sm font-bold text-white leading-tight mb-1">{tr('Surat Jalan', 'Good Issue')}</div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
-                {language === 'en' ? 'Issue delivery orders & monitor fleet dispatch' : 'Penerbitan surat jalan & monitoring pengiriman armada'}
+                {tr('Penerbitan surat jalan & pemantauan pengiriman armada', 'Issue delivery orders & monitor fleet dispatch')}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-[#22262A]">
-                <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wide">Total GI</span>
+                <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wide">{tr('Total Surat Jalan', 'Total GI')}</span>
                 <span className="text-sm font-bold font-mono text-[#FB8C00]">{suratJalanList.length}</span>
               </div>
             </button>
@@ -597,14 +597,14 @@ export default function DashboardPage() {
                 <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-[#F59E0B] transition-colors mt-1" />
               </div>
               <div className="text-sm font-bold text-white leading-tight mb-1">
-                {language === 'en' ? 'GI Journal Cash Out' : 'Jurnal GI Cash Out'}
+                {tr('Jurnal Kas Keluar', 'GI Journal Cash Out')}
               </div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
-                {language === 'en' ? 'Recording & authorization of BKK operational cash out' : 'Pencatatan & otorisasi kas keluar BKK operasional'}
+                {tr('Pencatatan & otorisasi kas keluar BKK operasional', 'Recording & authorization of BKK operational cash out')}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-[#22262A]">
                 <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wide">
-                  {language === 'en' ? 'Unpaid' : 'Belum Bayar'}
+                  {tr('Belum Bayar', 'Unpaid')}
                 </span>
                 <span className="text-sm font-bold font-mono text-[#F59E0B]">
                   {bkkList.filter((b) => b.statusBayar === 'Belum Dibayar').length}
@@ -624,13 +624,13 @@ export default function DashboardPage() {
                 </div>
                 <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-emerald-400 transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">Invoice</div>
+              <div className="text-sm font-bold text-white leading-tight mb-1">{tr('Faktur', 'Invoice')}</div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
-                {language === 'en' ? 'Invoice issuance & monitoring of customer receivables' : 'Penerbitan tagihan & monitoring piutang customer'}
+                {tr('Penerbitan faktur & pemantauan piutang pelanggan', 'Invoice issuance & monitoring of customer receivables')}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-[#22262A]">
                 <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wide">
-                  {language === 'en' ? 'Total Invoices' : 'Total Tagihan'}
+                  {tr('Total Tagihan', 'Total Invoices')}
                 </span>
                 <span className="text-sm font-bold font-mono text-emerald-400">{suratJalanList.length}</span>
               </div>
@@ -837,7 +837,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-2.5">
             <h3 className={`text-xs font-mono font-bold uppercase tracking-wider ${isDark ? 'text-neutral-300' : 'text-slate-600'
               }`}>
-              {language === 'en' ? 'Master Data Repository Center' : 'Pusat Repositori Data Master'}
+              {tr('Pusat Data Induk', 'Master Data Repository Center')}
             </h3>
             <span className={`text-[11px] font-mono ${isDark ? 'text-neutral-500' : 'text-slate-500'}`}>
               {language === 'en' ? '8 Mining & Logistics Entities' : '8 Entitas Tambang & Logistik'}

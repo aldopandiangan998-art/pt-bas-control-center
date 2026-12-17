@@ -658,11 +658,10 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setActiveTab('ledger')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'ledger'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'ledger'
+                ? 'bg-[#F4511E] text-white shadow-sm'
+                : 'text-neutral-400 hover:text-white'
+                }`}
             >
               <Layers className="w-3.5 h-3.5" />
               <span>{tr('Buku Besar Rekapan Jurnal', 'Good Issue Journal Ledger')} ({filteredData.length})</span>
@@ -670,11 +669,10 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setActiveTab('orders')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'orders'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'orders'
+                ? 'bg-[#F4511E] text-white shadow-sm'
+                : 'text-neutral-400 hover:text-white'
+                }`}
             >
               <Truck className="w-3.5 h-3.5" />
               <span>{tr('Detail Pesanan Masuk', 'Receiver Order Details')} ({receivedOrders.length})</span>
@@ -1074,8 +1072,8 @@ export default function RekapanPage() {
                               ro.status === 'Selesai Kirim'
                                 ? 'success'
                                 : ro.status === 'Dalam Pengiriman'
-                                ? 'primary'
-                                : 'neutral'
+                                  ? 'primary'
+                                  : 'neutral'
                             }
                             dot
                           >
@@ -1309,19 +1307,19 @@ export default function RekapanPage() {
               {groupedLedgerData.map((group) => {
                 const isGroupCollapsed = collapsedRoKeys.has(group.roKey);
                 return (
-                <div
-                  key={group.roKey}
-                  className="rounded-xl border border-[#24282C] bg-[#111315]/80 p-3 sm:p-3.5 space-y-2.5"
-                >
-                  {/* RO Group Header */}
-                  <button
-                    type="button"
-                    onClick={() => toggleRoGroupCollapse(group.roKey)}
-                    className={`w-full flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${
-                      isGroupCollapsed ? '' : 'pb-2 border-b border-[#1E2226]'
-                    }`}
-                    title={isGroupCollapsed ? tr('Tampilkan daftar jurnal pesanan ini', 'Show this order journal list') : tr('Sembunyikan daftar jurnal pesanan ini', 'Hide this order journal list')}
+                  <div
+                    key={group.roKey}
+                    className="rounded-xl border border-[#24282C] bg-[#111315]/80 p-3 sm:p-3.5 space-y-2.5"
                   >
+                    {/* RO Group Header */}
+                    <button
+                      type="button"
+                      onClick={() => toggleRoGroupCollapse(group.roKey)}
+                      className={`w-full flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${
+                        isGroupCollapsed ? '' : 'pb-2 border-b border-[#1E2226]'
+                      }`}
+                      title={isGroupCollapsed ? tr('Tampilkan daftar jurnal pesanan ini', 'Show this order journal list') : tr('Sembunyikan daftar jurnal pesanan ini', 'Hide this order journal list')}
+                    >
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
                         {tr('Pesanan:', 'Order:')} {group.nomorRO}
@@ -1665,9 +1663,9 @@ export default function RekapanPage() {
         subtitle={
           selectedOrderForModal?.isJournalScoped
             ? tr(
-                `Pesanan: ${selectedOrderForModal?.nomorRO || ''} • Tanggal Surat Jalan: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'TERBUKA'} • ${selectedOrderForModal?.customer || ''}`,
-                `Order: ${selectedOrderForModal?.nomorRO || ''} • Good Issue Date: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'OPEN'} • ${selectedOrderForModal?.customer || ''}`
-              )
+              `Pesanan: ${selectedOrderForModal?.nomorRO || ''} • Tanggal Surat Jalan: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'TERBUKA'} • ${selectedOrderForModal?.customer || ''}`,
+              `Order: ${selectedOrderForModal?.nomorRO || ''} • Good Issue Date: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'OPEN'} • ${selectedOrderForModal?.customer || ''}`
+            )
             : `${selectedOrderForModal?.customer || ''} • Material: ${selectedOrderForModal?.material || ''} • ${tr('No. PO:', 'PO No.:')} ${selectedOrderForModal?.poNumber === 'MENUNGGU SURAT JALAN PERTAMA' ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE') : (selectedOrderForModal?.poNumber || tr('DRAF', 'DRAFT'))}`
         }
         maxWidth="max-w-5xl"
@@ -1719,8 +1717,8 @@ export default function RekapanPage() {
                       selectedOrderForModal.status === 'Selesai Kirim'
                         ? 'success'
                         : selectedOrderForModal.status === 'Dalam Pengiriman'
-                        ? 'primary'
-                        : 'neutral'
+                          ? 'primary'
+                          : 'neutral'
                     }
                     dot
                   >
@@ -1974,11 +1972,10 @@ export default function RekapanPage() {
                   className="p-3 rounded-lg border border-[#24282C] bg-[#14171A] space-y-1.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                      log.action === 'LOCK' || log.action === 'AUTO_RELOCK'
-                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${log.action === 'LOCK' || log.action === 'AUTO_RELOCK'
+                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                      }`}>
                       {log.action}
                     </span>
                     <span className="text-[11px] text-neutral-500">
@@ -2036,9 +2033,9 @@ export default function RekapanPage() {
         subtitle={
           lockModalJurnal
             ? tr(
-                `Pesanan: ${lockModalJurnal.nomorRO || '-'} • Tanggal: ${lockModalJurnal.tanggal || '-'}`,
-                `Order: ${lockModalJurnal.nomorRO || '-'} • Date: ${lockModalJurnal.tanggal || '-'}`
-              )
+              `Pesanan: ${lockModalJurnal.nomorRO || '-'} • Tanggal: ${lockModalJurnal.tanggal || '-'}`,
+              `Order: ${lockModalJurnal.nomorRO || '-'} • Date: ${lockModalJurnal.tanggal || '-'}`
+            )
             : ''
         }
         maxWidth="max-w-md"
@@ -2100,9 +2097,9 @@ export default function RekapanPage() {
         subtitle={
           unlockModalJurnal
             ? tr(
-                `Pesanan: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`,
-                `Order: ${unlockModalJurnal.nomorRO || '-'} • Date: ${unlockModalJurnal.tanggal || '-'}`
-              )
+              `Pesanan: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`,
+              `Order: ${unlockModalJurnal.nomorRO || '-'} • Date: ${unlockModalJurnal.tanggal || '-'}`
+            )
             : ''
         }
         maxWidth="max-w-md"

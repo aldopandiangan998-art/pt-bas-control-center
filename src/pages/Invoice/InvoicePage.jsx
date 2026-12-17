@@ -981,7 +981,7 @@ export default function InvoicePage() {
 
       {/* Invoice creation is automatic upon BKK Cash-Out creation */}
       {false && activeTab === 'create' && (
-        <div className="space-y-4 max-w-5xl mx-auto">
+        <div className="space-y-4 w-full">
           {/* Status Messages */}
           {createSuccessMsg && (
             <div className="bg-emerald-950/40 border border-emerald-800/60 px-4 py-3 rounded-xl flex items-center gap-3 text-emerald-300 text-xs">

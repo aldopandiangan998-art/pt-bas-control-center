@@ -949,7 +949,7 @@ export function getInvoicePrintData(db, invoiceId) {
       const k = Number(sj.koreksiTinggiCm ?? 0);
       suratJalanByDate.get(tgl).push({
         id: sj.id,
-        displayId: sj.nomorNota || `SJ-${sj.id}`,
+        displayId: sj.nomorNota || sj.nomorSuratJalan || `SJ-${sj.id}`,
         tanggal: tgl,
         nopol: sj.nopol || '-',
         p,
@@ -1053,7 +1053,7 @@ export function getInvoicePrintData(db, invoiceId) {
     material: materialLabel,
     jatuhTempo: jatuhTempoText,
     company: {
-      name: matchedAccount?.rekeningAtasNama || inv.rekeningAtasNama || 'PT BERKAH ALAM SEMESTA',
+      name: matchedAccount?.rekeningAtasNama || inv.rekeningAtasNama || 'PT BINTANG ANDALAN SEMESTA',
     },
     customer: {
       id: customer?.id || inv.customerId,
@@ -1065,7 +1065,7 @@ export function getInvoicePrintData(db, invoiceId) {
     },
     payment: {
       transferMelalui,
-      atasNama: matchedAccount?.rekeningAtasNama || inv.rekeningAtasNama || 'PT Berkah Alam Semesta',
+      atasNama: matchedAccount?.rekeningAtasNama || inv.rekeningAtasNama || 'PT Bintang Andalan Semesta',
       kodeSwift: bankRow?.kodeSwift || '-',
       kodeBank: bankRow?.kodeBank || '-',
       nomorRekening: matchedAccount?.nomorRekening || '-',

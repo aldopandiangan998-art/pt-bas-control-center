@@ -70,7 +70,7 @@ function getAuthUser() {
   try {
     const raw = sessionStorage.getItem('ptbas_auth_session_v1') || localStorage.getItem('ptbas_auth_session_v1');
     if (raw) return JSON.parse(raw);
-  } catch (e) {}
+  } catch (e) { }
   return null;
 }
 
@@ -105,7 +105,7 @@ export function getCustomerPrefix(custNameOrObj, customersList = []) {
     else return 'GEN';
   }
   const custName = String(custNameOrObj).trim();
-  
+
   const normalize = (s) => s.toLowerCase().replace(/\b(pt|cv|tbk|persero)\b/gi, '').replace(/[^a-z0-9]/g, '').trim();
   const targetNorm = normalize(custName);
 
@@ -144,19 +144,18 @@ export function getCustomerPrefix(custNameOrObj, customersList = []) {
   return clean.slice(0, 4) || 'GEN';
 }
 
-export function generateNomorRO(custNameOrObj, existingRos = [], date = new Date(), customersList = []) {
+export function generateNomorRO(_custNameOrObj, existingRos = [], date = new Date(), _customersList = []) {
   const d = date instanceof Date ? date : new Date(date || Date.now());
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const yyyy = String(d.getFullYear());
-  const monthYear = `${mm}${yyyy}`;
-  const prefix = getCustomerPrefix(custNameOrObj, customersList);
+  const yearMonthPath = `${yyyy}/${mm}`;
 
   let maxSeq = 0;
   const roList = Array.isArray(existingRos) ? existingRos : [];
   for (const item of roList) {
     const str = typeof item === 'string' ? item : (item?.nomorRO || item?.nomorRo || '');
     if (!str) continue;
-    const match = str.match(new RegExp(`-${monthYear}-(\\d+)`));
+    const match = str.match(new RegExp(`^RO/BAS/${yearMonthPath}/(\\d+)$`));
     if (match) {
       const num = parseInt(match[1], 10);
       if (!isNaN(num) && num > maxSeq) {
@@ -166,7 +165,7 @@ export function generateNomorRO(custNameOrObj, existingRos = [], date = new Date
   }
 
   const nextSeq = String(maxSeq + 1).padStart(3, '0');
-  return `RO-${prefix}-${monthYear}-${nextSeq}`;
+  return `RO/BAS/${yearMonthPath}/${nextSeq}`;
 }
 
 export function generatePoNumber(custNameOrObj, existingPos = [], date = new Date(), customersList = []) {
@@ -231,8 +230,8 @@ export function normalizeBkkItem(item) {
     documentCount: Number(item.documentCount ?? (Array.isArray(item.documents) ? item.documents.length : 0)) || 0,
     hasSignedDocument: Boolean(
       item.hasSignedDocument ||
-        item.latestDocument ||
-        (Array.isArray(item.documents) && item.documents.length > 0)
+      item.latestDocument ||
+      (Array.isArray(item.documents) && item.documents.length > 0)
     ),
     journalUploaded: Boolean(item.journalUploaded),
     journalUploadedAt: item.journalUploadedAt || null,
@@ -279,8 +278,8 @@ export function normalizeInvoiceItem(item) {
     materialType: item.materialType || 'Curah',
     jenis: item.jenis || 'JASA ANGKUT + MATERIAL',
     periode: item.periode || (item.tanggal ? `Periode: [${item.tanggal}]` : '-'),
-    kirimKeRekening: item.kirimKeRekening || 'BCA - 0188920199 a/n PT Berkah Alam Semesta',
-    rekeningAtasNama: item.rekeningAtasNama || 'PT Berkah Alam Semesta',
+    kirimKeRekening: item.kirimKeRekening || 'BCA - 0188920199 a/n PT Bintang Andalan Semesta',
+    rekeningAtasNama: item.rekeningAtasNama || 'PT Bintang Andalan Semesta',
     latestDocument: item.latestDocument || null,
     documentCount: item.documentCount || 0,
     hasSignedDocument: Boolean(item.latestDocument || item.hasSignedDocument),
@@ -362,7 +361,7 @@ try {
   localStorage.removeItem(STORAGE_KEYS.bkk);
   localStorage.removeItem(STORAGE_KEYS.invoices);
   localStorage.removeItem(STORAGE_KEYS.rekapan);
-} catch (e) {}
+} catch (e) { }
 
 const DataContext = createContext(null);
 
@@ -684,9 +683,9 @@ export function DataProvider({ children }) {
     {
       id: 'cust-6',
       kodePrefix: 'BAS 724',
-      name: 'PT BERKAH ALAM SEMESTA',
+      name: 'PT BINTANG ANDALAN SEMESTA',
       jenisBadanUsaha: 'PT',
-      alias: 'PT BERKAH ALAM SEMESTA',
+      alias: 'PT BINTANG ANDALAN SEMESTA',
       alamat: 'Gresik Hub, Jawa Timur',
       npwp: '03.456.789.0-612.000',
       telepon: '031-3980000',
@@ -832,7 +831,7 @@ export function DataProvider({ children }) {
       bank: 'BCA',
       jenisRekening: 'Giro Bisnis',
       nomorRekening: '0188920199',
-      rekeningAtasNama: 'PT Berkah Alam Semesta',
+      rekeningAtasNama: 'PT Bintang Andalan Semesta',
       namaAlias: 'BCA Operasional Gresik',
       aktif: true,
     },
@@ -841,7 +840,7 @@ export function DataProvider({ children }) {
       bank: 'Bank Mandiri',
       jenisRekening: 'Giro Utama',
       nomorRekening: '1420019283741',
-      rekeningAtasNama: 'PT Berkah Alam Semesta',
+      rekeningAtasNama: 'PT Bintang Andalan Semesta',
       namaAlias: 'Mandiri Penerimaan Proyek',
       aktif: true,
     },
@@ -850,7 +849,7 @@ export function DataProvider({ children }) {
       bank: 'Bank Central Asia',
       jenisRekening: 'Tabungan Escrow',
       nomorRekening: '0503800800',
-      rekeningAtasNama: 'PT Berkah Alam Semesta',
+      rekeningAtasNama: 'PT Bintang Andalan Semesta',
       namaAlias: 'BCA Cadangan Kas Supplier',
       aktif: true,
     },
@@ -949,7 +948,7 @@ export function DataProvider({ children }) {
           setPreOrders(cleaned);
           try {
             localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(cleaned));
-          } catch (e) {}
+          } catch (e) { }
         }
       }
     } catch (err) {
@@ -973,10 +972,10 @@ export function DataProvider({ children }) {
           setSuratJalanList(cleaned);
           try {
             localStorage.setItem(STORAGE_KEYS.suratJalan, JSON.stringify(cleaned));
-          } catch (e) {}
+          } catch (e) { }
         }
       }
-    } catch (err) {}
+    } catch (err) { }
   }, []);
 
   const fetchBkk = useCallback(async () => {
@@ -1000,10 +999,10 @@ export function DataProvider({ children }) {
           setBkkList(cleaned);
           try {
             localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(cleaned));
-          } catch (e) {}
+          } catch (e) { }
         }
       }
-    } catch (err) {}
+    } catch (err) { }
   }, []);
 
   const fetchInvoices = useCallback(async () => {
@@ -1027,10 +1026,10 @@ export function DataProvider({ children }) {
           setInvoiceList(cleaned);
           try {
             localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(cleaned));
-          } catch (e) {}
+          } catch (e) { }
         }
       }
-    } catch (err) {}
+    } catch (err) { }
   }, []);
 
   const fetchRekapan = useCallback(async () => {
@@ -1049,10 +1048,10 @@ export function DataProvider({ children }) {
           setRekapanList(cleaned);
           try {
             localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(cleaned));
-          } catch (e) {}
+          } catch (e) { }
         }
       }
-    } catch (err) {}
+    } catch (err) { }
   }, []);
 
   const fetchNotifications = useCallback(async () => {
@@ -1075,7 +1074,7 @@ export function DataProvider({ children }) {
         }
         return items;
       }
-    } catch (err) {}
+    } catch (err) { }
     return [];
   }, [currentUser?.id]);
 
@@ -1086,7 +1085,7 @@ export function DataProvider({ children }) {
       const next = [...prev, notifId];
       try {
         localStorage.setItem(`ptbas_notif_read_v1_${currentUser.id}`, JSON.stringify(next));
-      } catch (e) {}
+      } catch (e) { }
       return next;
     });
   }, [currentUser?.id]);
@@ -1097,7 +1096,7 @@ export function DataProvider({ children }) {
       const merged = Array.from(new Set([...prev, ...notifications.map((n) => n.id)]));
       try {
         localStorage.setItem(`ptbas_notif_read_v1_${currentUser.id}`, JSON.stringify(merged));
-      } catch (e) {}
+      } catch (e) { }
       return merged;
     });
   }, [currentUser?.id, notifications]);
@@ -1135,31 +1134,31 @@ export function DataProvider({ children }) {
 
       if (matRes.status === 'fulfilled' && Array.isArray(matRes.value)) {
         setMaterials(matRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.materials, JSON.stringify(matRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.materials, JSON.stringify(matRes.value)); } catch (e) { }
       }
       if (supRes.status === 'fulfilled' && Array.isArray(supRes.value)) {
         setSuppliers(supRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(supRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(supRes.value)); } catch (e) { }
       }
       if (custRes.status === 'fulfilled' && Array.isArray(custRes.value)) {
         setCustomers(custRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(custRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(custRes.value)); } catch (e) { }
       }
       if (armRes.status === 'fulfilled' && Array.isArray(armRes.value)) {
         setArmadaList(armRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.armada, JSON.stringify(armRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.armada, JSON.stringify(armRes.value)); } catch (e) { }
       }
       if (bnkRes.status === 'fulfilled' && Array.isArray(bnkRes.value)) {
         setBanks(bnkRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.banks, JSON.stringify(bnkRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.banks, JSON.stringify(bnkRes.value)); } catch (e) { }
       }
       if (accRes.status === 'fulfilled' && Array.isArray(accRes.value)) {
         setBankAccounts(accRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.bankAccounts, JSON.stringify(accRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.bankAccounts, JSON.stringify(accRes.value)); } catch (e) { }
       }
       if (currRes.status === 'fulfilled' && Array.isArray(currRes.value) && currRes.value.length > 0) {
         setCurrencies(currRes.value);
-        try { localStorage.setItem(STORAGE_KEYS.currencies, JSON.stringify(currRes.value)); } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEYS.currencies, JSON.stringify(currRes.value)); } catch (e) { }
       }
     } catch (err) {
       // Fall back to local storage cache smoothly
@@ -1202,7 +1201,7 @@ export function DataProvider({ children }) {
           fetchNotifications();
         }
       };
-    } catch (e) {}
+    } catch (e) { }
 
     // 2. Storage event listener (same browser tabs fallback)
     const handleStorageChange = (e) => {
@@ -1210,13 +1209,13 @@ export function DataProvider({ children }) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setPreOrders(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === STORAGE_KEYS.suratJalan && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setSuratJalanList(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === STORAGE_KEYS.bkk && e.newValue) {
         try {
@@ -1228,19 +1227,19 @@ export function DataProvider({ children }) {
                 .map(normalizeBkkItem)
             );
           }
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === STORAGE_KEYS.invoices && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setInvoiceList(parsed.map(normalizeInvoiceItem));
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === STORAGE_KEYS.rekapan && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setRekapanList(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
     };
     window.addEventListener('storage', handleStorageChange);
@@ -1266,7 +1265,7 @@ export function DataProvider({ children }) {
 
     return () => {
       if (channel) {
-        try { channel.close(); } catch (e) {}
+        try { channel.close(); } catch (e) { }
       }
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', handleFocus);
@@ -1342,7 +1341,7 @@ export function DataProvider({ children }) {
                     criticalCount: Number(payload.calendarBadge.criticalCount || 0),
                   });
                 }
-              } catch (err) {}
+              } catch (err) { }
             }
           }
         }
@@ -1351,7 +1350,7 @@ export function DataProvider({ children }) {
       }
 
       if (!isDisposed) {
-        reconnectTimer = setTimeout(connectStream, 3000);
+        reconnectTimer = setTimeout(connectStream, 500);
       }
     };
 
@@ -1365,7 +1364,7 @@ export function DataProvider({ children }) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setReadNotificationIds(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
     };
 
@@ -1383,7 +1382,7 @@ export function DataProvider({ children }) {
       window.removeEventListener('storage', handleNotifStorage);
       clearInterval(notifInterval);
     };
-  }, [currentUser?.id, fetchNotifications]);
+  }, [currentUser?.id, currentUser?.token, fetchNotifications]);
 
   // ==========================================
   // 3. ACTION DISPATCHERS
@@ -1424,7 +1423,7 @@ export function DataProvider({ children }) {
       const updated = [savedPo, ...prev.filter((p) => p.id !== id && p.id !== savedPo.id)];
       try {
         localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -1432,7 +1431,7 @@ export function DataProvider({ children }) {
       const ch = new BroadcastChannel('ptbas_sync_channel');
       ch.postMessage({ type: 'SYNC_PREORDERS', action: 'create', id: savedPo.id });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     addToast(tr('Pesanan Masuk berhasil diajukan! Menunggu persetujuan Super Admin.', 'Receiver Order submitted! Waiting for Super Admin approval.'), 'success');
     return savedPo;
@@ -1464,7 +1463,7 @@ export function DataProvider({ children }) {
           : [resJson.jurnal, ...prev];
         try {
           localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
     }
@@ -1477,7 +1476,7 @@ export function DataProvider({ children }) {
       ch.postMessage({ type: 'SYNC_PREORDERS', action: 'approve', id });
       ch.postMessage({ type: 'SYNC_REKAPAN', action: 'approve', id });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     addToast(tr('Pesanan Masuk resmi DISETUJUI! Surat Jalan kini dapat dibuat.', 'Receiver Order officially APPROVED! Good Issue can now be created.'), 'success');
     return resJson;
@@ -1507,7 +1506,7 @@ export function DataProvider({ children }) {
       const ch = new BroadcastChannel('ptbas_sync_channel');
       ch.postMessage({ type: 'SYNC_PREORDERS', action: 'reject', id });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     addToast(tr('Pesanan Masuk ditolak dan dikembalikan untuk revisi.', 'Receiver Order rejected and returned for revision.'), 'info');
     return resJson;
@@ -1538,7 +1537,7 @@ export function DataProvider({ children }) {
       });
       try {
         localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -1553,7 +1552,7 @@ export function DataProvider({ children }) {
         });
         try {
           localStorage.setItem(STORAGE_KEYS.suratJalan, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -1566,7 +1565,7 @@ export function DataProvider({ children }) {
         });
         try {
           localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
     }
@@ -1576,7 +1575,7 @@ export function DataProvider({ children }) {
       const ch = new BroadcastChannel('ptbas_sync_channel');
       ch.postMessage({ type: 'SYNC_PREORDERS', action: 'update_po', id, poNumber: cleanPo });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     // 4. Send PATCH to backend
     try {
@@ -1594,9 +1593,9 @@ export function DataProvider({ children }) {
         const result = await res.json().catch(() => null);
         addToast(
           result?.message ||
-            (cleanPo
-              ? tr(`Nomor PO ${cleanPo} berhasil disimpan!`, `PO Number ${cleanPo} saved!`)
-              : tr('Nomor PO berhasil dikosongkan.', 'PO Number cleared.')),
+          (cleanPo
+            ? tr(`Nomor PO ${cleanPo} berhasil disimpan!`, `PO Number ${cleanPo} saved!`)
+            : tr('Nomor PO berhasil dikosongkan.', 'PO Number cleared.')),
           'success'
         );
         return result?.data;
@@ -1648,7 +1647,7 @@ export function DataProvider({ children }) {
       const updated = prev.filter((p) => p.id !== id && String(p.id) !== String(id) && p.nomorRO !== id);
       try {
         localStorage.setItem(STORAGE_KEYS.preOrders, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -1656,7 +1655,7 @@ export function DataProvider({ children }) {
       const ch = new BroadcastChannel('ptbas_sync_channel');
       ch.postMessage({ type: 'SYNC_PREORDERS', action: 'delete', id });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     addToast(tr('Data Pesanan Masuk berhasil dihapus.', 'Receiver Order deleted.'), 'info');
     return { success: true };
@@ -1778,7 +1777,7 @@ export function DataProvider({ children }) {
           : [resJson.jurnal, ...prev];
         try {
           localStorage.setItem(STORAGE_KEYS.rekapan, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
     }
@@ -1792,19 +1791,19 @@ export function DataProvider({ children }) {
       ch.postMessage({ type: 'SYNC_SURAT_JALAN', action: 'create', id: savedSj.id });
       ch.postMessage({ type: 'SYNC_REKAPAN', action: 'create', id: savedSj.id });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     const isRelocked = resJson?.jurnal?.statusLock === 'LOCKED';
     addToast(
       isRelocked
         ? tr(
-            `Surat Jalan Terjadwal #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & Jurnal dikunci kembali.`,
-            `Scheduled Good Issue #${savedSj.id} saved (${calc.volumeAkhir} m³) & Journal re-locked.`
-          )
+          `Surat Jalan Terjadwal #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & Jurnal dikunci kembali.`,
+          `Scheduled Good Issue #${savedSj.id} saved (${calc.volumeAkhir} m³) & Journal re-locked.`
+        )
         : tr(
-            `Surat Jalan #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & ditautkan ke Jurnal tanggal ${savedSj.tanggalDibuat || tglDibuat} (TERBUKA).`,
-            `Good Issue #${savedSj.id} saved (${calc.volumeAkhir} m³) & linked to Journal dated ${savedSj.tanggalDibuat || tglDibuat} (OPEN).`
-          ),
+          `Surat Jalan #${savedSj.id} berhasil disimpan (${calc.volumeAkhir} m³) & ditautkan ke Jurnal tanggal ${savedSj.tanggalDibuat || tglDibuat} (TERBUKA).`,
+          `Good Issue #${savedSj.id} saved (${calc.volumeAkhir} m³) & linked to Journal dated ${savedSj.tanggalDibuat || tglDibuat} (OPEN).`
+        ),
       'success'
     );
     return { success: true, data: savedSj };
@@ -1883,7 +1882,7 @@ export function DataProvider({ children }) {
         const updated = [normalized, ...prev.filter((b) => b.id !== id)];
         try {
           localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -1891,7 +1890,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await Promise.allSettled([fetchBkk(), fetchInvoices()]);
       const autoInvMsg = data.invoice?.nomorInvoice
@@ -1899,10 +1898,10 @@ export function DataProvider({ children }) {
         : '';
       addToast(
         data.message ||
-          tr(
-            `Bukti Kas Keluar ${normalized.kodeTransaksi} berhasil diajukan${autoInvMsg}! (Status: Menunggu Persetujuan)`,
-            `Cash Out ${normalized.kodeTransaksi} submitted${autoInvMsg}! (Status: Pending Approval)`
-          ),
+        tr(
+          `Bukti Kas Keluar ${normalized.kodeTransaksi} berhasil diajukan${autoInvMsg}! (Status: Menunggu Persetujuan)`,
+          `Cash Out ${normalized.kodeTransaksi} submitted${autoInvMsg}! (Status: Pending Approval)`
+        ),
         'success'
       );
       return { success: true, data: normalized, invoice: data.invoice || null };
@@ -1942,17 +1941,17 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === bkkId
             ? {
-                ...item,
-                status: 'APPROVED',
-                approvedBy: approverName,
-                approvedAt: now,
-                rejectionReason: null,
-              }
+              ...item,
+              status: 'APPROVED',
+              approvedBy: approverName,
+              approvedAt: now,
+              rejectionReason: null,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -1960,7 +1959,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchBkk();
       addToast(data.message || tr('Bukti Kas Keluar resmi disetujui & difinalisasi oleh Super Admin!', 'Cash Out officially approved & finalized by Super Admin!'), 'success');
@@ -2001,17 +2000,17 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === bkkId
             ? {
-                ...item,
-                status: 'REJECTED',
-                rejectionReason: reason,
-                approvedBy: rejecterName,
-                approvedAt: now,
-              }
+              ...item,
+              status: 'REJECTED',
+              rejectionReason: reason,
+              approvedBy: rejecterName,
+              approvedAt: now,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2019,7 +2018,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchBkk();
       addToast(data.message || tr('Bukti Kas Keluar telah ditolak.', 'Cash Out rejected.'), 'info');
@@ -2049,7 +2048,7 @@ export function DataProvider({ children }) {
     }
 
     const tgl = paymentDetails?.tanggalBayar || new Date().toISOString().split('T')[0];
-    const rek = paymentDetails?.rekeningSumber || 'BCA - 0188920199 a/n PT Berkah Alam Semesta';
+    const rek = paymentDetails?.rekeningSumber || 'BCA - 0188920199 a/n PT Bintang Andalan Semesta';
 
     setBkkList((prev) => {
       const updated = prev.map((item) => {
@@ -2065,7 +2064,7 @@ export function DataProvider({ children }) {
       });
       try {
         localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -2089,7 +2088,7 @@ export function DataProvider({ children }) {
       ch.postMessage({ type: 'SYNC_BKK' });
       ch.close();
       await fetchBkk();
-    } catch (e) {}
+    } catch (e) { }
     addToast(tr(`${bkkIds.length} Bukti Kas Keluar berhasil dicatat LUNAS! Hutang pemasok diperbarui.`, `${bkkIds.length} Cash Out marked PAID! Supplier payable updated.`), 'success');
   };
 
@@ -2151,7 +2150,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
       addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
       return { success: true, data: data.data, document: data.data };
     } catch (err) {
@@ -2219,21 +2218,21 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === bkkId
             ? {
-                ...item,
-                status: 'paid',
-                statusBayar: 'Lunas',
-                tanggalBayar: settlementDate,
-                verifiedBy: bodyPayload.verifier,
-                verifiedAt: nowIso,
-                latestDocument: item.latestDocument
-                  ? { ...item.latestDocument, status: 'VERIFIED', verifiedBy: bodyPayload.verifier, verifiedAt: nowIso }
-                  : item.latestDocument,
-              }
+              ...item,
+              status: 'paid',
+              statusBayar: 'Lunas',
+              tanggalBayar: settlementDate,
+              verifiedBy: bodyPayload.verifier,
+              verifiedAt: nowIso,
+              latestDocument: item.latestDocument
+                ? { ...item.latestDocument, status: 'VERIFIED', verifiedBy: bodyPayload.verifier, verifiedAt: nowIso }
+                : item.latestDocument,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2241,7 +2240,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchBkk();
       addToast(data.message || tr('Dokumen Bukti Kas Keluar resmi diverifikasi & transaksi difinalisasi LUNAS!', 'Cash Out document verified & transaction finalized as PAID!'), 'success');
@@ -2293,18 +2292,18 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === bkkId
             ? {
-                ...item,
-                status: 'revision_required',
-                rejectionReason: reason.trim(),
-                latestDocument: item.latestDocument
-                  ? { ...item.latestDocument, status: 'REJECTED', rejectionReason: reason.trim() }
-                  : item.latestDocument,
-              }
+              ...item,
+              status: 'revision_required',
+              rejectionReason: reason.trim(),
+              latestDocument: item.latestDocument
+                ? { ...item.latestDocument, status: 'REJECTED', rejectionReason: reason.trim() }
+                : item.latestDocument,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2312,7 +2311,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchBkk();
       addToast(data.message || tr('Verifikasi dokumen ditolak dan permintaan revisi diteruskan ke Admin.', 'Document verification rejected and revision request forwarded to Admin.'), 'info');
@@ -2441,7 +2440,7 @@ export function DataProvider({ children }) {
       const updated = prev.filter((item) => item.id !== bkkId);
       try {
         localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -2450,7 +2449,7 @@ export function DataProvider({ children }) {
       ch.postMessage({ type: 'SYNC_BKK' });
       ch.postMessage({ type: 'SYNC_INVOICES' });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
 
     await fetchInvoices();
     addToast(tr('Bukti Kas Keluar berhasil dihapus', 'Cash Out deleted successfully'), 'info');
@@ -2532,7 +2531,7 @@ export function DataProvider({ children }) {
         const updated = [normalized, ...prev.filter((i) => i.id !== id)];
         try {
           localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2540,15 +2539,15 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchInvoices();
       addToast(
         data.message ||
-          tr(
-            `Faktur ${normalized.kodeTransaksi} berhasil diajukan! (Status: Menunggu Persetujuan)`,
-            `Invoice ${normalized.kodeTransaksi} submitted! (Status: Pending Approval)`
-          ),
+        tr(
+          `Faktur ${normalized.kodeTransaksi} berhasil diajukan! (Status: Menunggu Persetujuan)`,
+          `Invoice ${normalized.kodeTransaksi} submitted! (Status: Pending Approval)`
+        ),
         'success'
       );
       return { success: true, data: normalized };
@@ -2588,17 +2587,17 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === invoiceId
             ? {
-                ...item,
-                status: 'approved',
-                approvedBy: approverName,
-                approvedAt: now,
-                rejectionReason: null,
-              }
+              ...item,
+              status: 'approved',
+              approvedBy: approverName,
+              approvedAt: now,
+              rejectionReason: null,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2606,7 +2605,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchInvoices();
       addToast(data.message || tr('Faktur resmi disetujui & siap cetak!', 'Invoice officially approved & ready to print!'), 'success');
@@ -2647,15 +2646,15 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === invoiceId
             ? {
-                ...item,
-                status: 'rejected',
-                rejectionReason: reason,
-              }
+              ...item,
+              status: 'rejected',
+              rejectionReason: reason,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2663,7 +2662,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchInvoices();
       addToast(data.message || tr('Faktur telah ditolak oleh Super Admin.', 'Invoice rejected by Super Admin.'), 'info');
@@ -2725,7 +2724,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
       addToast(data.message || tr('Dokumen fisik berhasil diunggah.', 'Physical document uploaded successfully.'), 'success');
       return { success: true, data: data.data };
     } catch (err) {
@@ -2793,21 +2792,21 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === invoiceId
             ? {
-                ...item,
-                status: 'paid',
-                statusBayar: 'Lunas',
-                tanggalBayar: settlementDate,
-                verifiedBy: bodyPayload.verifier,
-                verifiedAt: nowIso,
-                latestDocument: item.latestDocument
-                  ? { ...item.latestDocument, status: 'VERIFIED', verifiedBy: bodyPayload.verifier, verifiedAt: nowIso }
-                  : item.latestDocument,
-              }
+              ...item,
+              status: 'paid',
+              statusBayar: 'Lunas',
+              tanggalBayar: settlementDate,
+              verifiedBy: bodyPayload.verifier,
+              verifiedAt: nowIso,
+              latestDocument: item.latestDocument
+                ? { ...item.latestDocument, status: 'VERIFIED', verifiedBy: bodyPayload.verifier, verifiedAt: nowIso }
+                : item.latestDocument,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2815,7 +2814,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchInvoices();
       addToast(data.message || tr('Dokumen Faktur resmi diverifikasi & status berubah menjadi LUNAS!', 'Invoice document verified & status updated to PAID!'), 'success');
@@ -2864,18 +2863,18 @@ export function DataProvider({ children }) {
         const updated = prev.map((item) =>
           item.id === invoiceId
             ? {
-                ...item,
-                status: 'revision_required',
-                rejectionReason: reason.trim(),
-                latestDocument: item.latestDocument
-                  ? { ...item.latestDocument, status: 'REJECTED', rejectionReason: reason.trim() }
-                  : item.latestDocument,
-              }
+              ...item,
+              status: 'revision_required',
+              rejectionReason: reason.trim(),
+              latestDocument: item.latestDocument
+                ? { ...item.latestDocument, status: 'REJECTED', rejectionReason: reason.trim() }
+                : item.latestDocument,
+            }
             : item
         );
         try {
           localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         return updated;
       });
 
@@ -2883,7 +2882,7 @@ export function DataProvider({ children }) {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_INVOICES' });
         ch.close();
-      } catch (e) {}
+      } catch (e) { }
 
       await fetchInvoices();
       addToast(data.message || tr('Verifikasi dokumen ditolak dan permintaan revisi diteruskan ke Admin.', 'Document verification rejected and revision request forwarded to Admin.'), 'info');
@@ -2988,7 +2987,7 @@ export function DataProvider({ children }) {
       );
       try {
         localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -3002,7 +3001,7 @@ export function DataProvider({ children }) {
       ch.postMessage({ type: 'SYNC_INVOICES' });
       ch.close();
       await fetchInvoices();
-    } catch (e) {}
+    } catch (e) { }
 
     addToast(tr(`${invIds.length} Faktur berhasil dicatat LUNAS!`, `${invIds.length} Invoice(s) marked PAID!`), 'success');
   };
@@ -3034,7 +3033,7 @@ export function DataProvider({ children }) {
       const updated = prev.filter((item) => item.id !== invId);
       try {
         localStorage.setItem(STORAGE_KEYS.invoices, JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -3043,7 +3042,7 @@ export function DataProvider({ children }) {
       ch.postMessage({ type: 'SYNC_INVOICES' });
       ch.close();
       await fetchInvoices();
-    } catch (e) {}
+    } catch (e) { }
 
     addToast(tr('Faktur berhasil dihapus', 'Invoice deleted successfully'), 'info');
     return { success: true };
@@ -3059,7 +3058,7 @@ export function DataProvider({ children }) {
       const ch = new BroadcastChannel('ptbas_sync_channel');
       ch.postMessage({ type: 'SYNC_MASTER' });
       ch.close();
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const toggleMaterialStatus = async (id) => {
@@ -3163,7 +3162,7 @@ export function DataProvider({ children }) {
     };
     setSuppliers((prev) => {
       const updated = [...prev, item];
-      try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
     try {
@@ -3185,7 +3184,7 @@ export function DataProvider({ children }) {
   const deleteSupplier = async (id) => {
     setSuppliers((prev) => {
       const updated = prev.filter((s) => s.id !== id);
-      try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
     try {
@@ -3203,7 +3202,7 @@ export function DataProvider({ children }) {
   const updateSupplier = async (id, updatedData) => {
     setSuppliers((prev) => {
       const updated = prev.map((s) => (s.id === id ? { ...s, ...updatedData } : s));
-      try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
     try {
@@ -3243,7 +3242,7 @@ export function DataProvider({ children }) {
     };
     setCustomers((prev) => {
       const updated = [...prev, item];
-      try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
     try {
@@ -3265,7 +3264,7 @@ export function DataProvider({ children }) {
   const updateCustomer = async (id, updatedData) => {
     setCustomers((prev) => {
       const updated = prev.map((c) => (c.id === id ? { ...c, ...updatedData } : c));
-      try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
     try {
@@ -3287,7 +3286,7 @@ export function DataProvider({ children }) {
   const deleteCustomer = async (id) => {
     setCustomers((prev) => {
       const updated = prev.filter((c) => c.id !== id);
-      try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
     try {

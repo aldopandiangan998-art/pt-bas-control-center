@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,6 +18,8 @@ import {
   RotateCcw,
   Lock,
   Unlock,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
@@ -31,7 +33,7 @@ export default function SuratJalanPage() {
   const location = useLocation();
   const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
-  const { preOrders, createSuratJalan, materials, armadaList, customers, generateNomorRO, generatePoNumber } = useData();
+  const { preOrders, rekapanList, suratJalanList, fetchRekapan, createSuratJalan, materials, armadaList, customers, generateNomorRO, generatePoNumber } = useData();
   const { addToast } = useToast();
 
   const preOrderState = location.state || {};
@@ -301,6 +303,83 @@ export default function SuratJalanPage() {
     );
   }, [approvedPos, formData.preOrderId, formData.nomorRo, formData.poNumber]);
 
+  useEffect(() => {
+    fetchRekapan?.();
+  }, [fetchRekapan, formData.preOrderId]);
+
+  const lockedJournalDatesSet = useMemo(() => {
+    const targetRoId = currentPo?.id || formData.preOrderId;
+    const targetNomorRo = currentPo?.nomorRO || formData.nomorRo;
+    if (!targetRoId && !targetNomorRo) return new Set();
+    const dates = new Set();
+    const lockedJurnalIds = new Set();
+
+    (rekapanList || []).forEach((j) => {
+      const sameRo =
+        (targetRoId && (String(j.roId) === String(targetRoId) || String(j.preOrderId) === String(targetRoId))) ||
+        (targetNomorRo && j.nomorRO === targetNomorRo);
+      const isLocked = Boolean(j.isLocked) || String(j.statusLock || '').toUpperCase() === 'LOCKED';
+      if (!sameRo || !isLocked) return;
+
+      if (j.id) lockedJurnalIds.add(String(j.id));
+      if (j.tanggal) dates.add(String(j.tanggal).slice(0, 10));
+
+      const nestedSjs = j.suratJalanDetails || j.suratJalan || [];
+      nestedSjs.forEach((sj) => {
+        const d = sj.tanggalGi || sj.tanggalJadwal || sj.tanggal;
+        if (d) dates.add(String(d).slice(0, 10));
+      });
+    });
+
+    (suratJalanList || []).forEach((sj) => {
+      if (String(sj.status || '').toUpperCase() === 'DIBATALKAN') return;
+      const sameRo =
+        (targetRoId && (String(sj.roId) === String(targetRoId) || String(sj.preOrderId) === String(targetRoId))) ||
+        (targetNomorRo && (sj.nomorRO === targetNomorRo || sj.nomorRo === targetNomorRo));
+      if (!sameRo) return;
+      const isSjJurnalLocked =
+        String(sj.jurnalStatusLock || '').toUpperCase() === 'LOCKED' ||
+        (sj.jurnalId && lockedJurnalIds.has(String(sj.jurnalId)));
+      if (!isSjJurnalLocked) return;
+      const d = sj.tanggalGi || sj.tanggalJadwal || sj.tanggal;
+      if (d) dates.add(String(d).slice(0, 10));
+    });
+
+    return dates;
+  }, [rekapanList, suratJalanList, currentPo, formData.preOrderId, formData.nomorRo]);
+
+  const [deliveryCalOpen, setDeliveryCalOpen] = useState(false);
+  const [deliveryCalMonth, setDeliveryCalMonth] = useState(() => {
+    const base = getWibDateString();
+    const [y, m] = base.split('-').map(Number);
+    return { year: y, month: m - 1 };
+  });
+  const deliveryCalRef = useRef(null);
+
+  useEffect(() => {
+    if (!deliveryCalOpen) return;
+    const handleOutside = (e) => {
+      if (deliveryCalRef.current && !deliveryCalRef.current.contains(e.target)) {
+        setDeliveryCalOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [deliveryCalOpen]);
+
+  useEffect(() => {
+    if (formData.tanggalJadwal && /^\d{4}-\d{2}-\d{2}$/.test(formData.tanggalJadwal)) {
+      const [y, m] = formData.tanggalJadwal.split('-').map(Number);
+      setDeliveryCalMonth({ year: y, month: m - 1 });
+    }
+  }, [formData.tanggalJadwal]);
+
+  useEffect(() => {
+    if (formData.tanggalJadwal && lockedJournalDatesSet.has(formData.tanggalJadwal)) {
+      setFormData((prev) => ({ ...prev, tanggalJadwal: '' }));
+    }
+  }, [formData.tanggalJadwal, lockedJournalDatesSet]);
+
   const selectableMaterials = useMemo(() => {
     if (!currentPo) return materials;
     const isJasaOnly = String(currentPo.jenisRO || '').toUpperCase().includes('JASA ANGKUT SAJA');
@@ -394,27 +473,7 @@ export default function SuratJalanPage() {
     });
   }, [currentPo, materials]);
 
-  // Reactive auto-detection when customer is set but preOrderId is still blank
-  useEffect(() => {
-    if (formData.customer && !formData.preOrderId && customerApprovedPos.length > 0) {
-      const topPo = customerApprovedPos[0];
-      const detectedPoVal = getCleanCustomerPo(topPo);
-      const detectedRo = topPo.nomorRO || topPo.nomorRo || (generateNomorRO ? generateNomorRO(topPo.customer, preOrders, topPo.tanggal, customers) : '');
-      const newMatId = resolveMaterialIdFromPo(topPo);
-
-      setFormData((prev) => ({
-        ...prev,
-        poNumber: prev.poNumber || detectedPoVal,
-        nomorRo: prev.nomorRo || detectedRo,
-        preOrderId: prev.preOrderId || topPo.id,
-        materialId: prev.materialId || newMatId,
-        isPpn: topPo.jenisWajibPajak === 'PKP',
-        jenis: normalizeServiceType(topPo.bentukMuatan || topPo.jenis, topPo),
-      }));
-    }
-  }, [formData.customer, formData.preOrderId, customerApprovedPos, materials]);
-
-  // Customer dropdown change handler: detects PO Number automatically!
+  // Customer dropdown change handler: resets Receiver Order so user selects it manually
   const handleCustomerChange = (newCustomer) => {
     if (!newCustomer) {
       setFormData((prev) => ({
@@ -430,68 +489,29 @@ export default function SuratJalanPage() {
       return;
     }
 
-    const matchingPos = approvedPos
-      .filter((po) => isCustomerMatch(po.customer, newCustomer))
-      .sort((a, b) => {
-        const dateA = a.tanggal || a.approvedAt || '';
-        const dateB = b.tanggal || b.approvedAt || '';
-        return dateB.localeCompare(dateA) || String(b.id).localeCompare(String(a.id));
-      });
-
-    const targetPo = matchingPos[0];
+    const matchingPos = approvedPos.filter((po) => isCustomerMatch(po.customer, newCustomer));
     const timeStr = getWibTimeString();
     const todayStr = getWibDateString();
 
-    if (targetPo) {
-      const detectedPoVal = getCleanCustomerPo(targetPo);
-      const detectedRo = targetPo.nomorRO || targetPo.nomorRo || (generateNomorRO ? generateNomorRO(targetPo.customer, preOrders, targetPo.tanggal, customers) : '');
-      const newMatId = resolveMaterialIdFromPo(targetPo);
+    setFormData((prev) => ({
+      ...prev,
+      customer: newCustomer,
+      poNumber: '',
+      nomorRo: '',
+      preOrderId: '',
+      materialId: '',
+      jenis: '',
+      isPpn: false,
+      tanggalDibuat: todayStr,
+      tanggalJadwal: prev.tanggalJadwal || todayStr,
+      tanggal: todayStr,
+      waktu: prev.waktu || timeStr,
+      nomorNota: prev.nomorNota || '',
+      nomorPolisi: prev.nomorPolisi || '',
+      koreksiTinggiCm: prev.koreksiTinggiCm || 0,
+    }));
 
-      setFormData((prev) => ({
-        ...prev,
-        customer: newCustomer,
-        poNumber: detectedPoVal,
-        nomorRo: detectedRo,
-        preOrderId: targetPo.id || '',
-        materialId: newMatId,
-        isPpn: targetPo.jenisWajibPajak === 'PKP',
-        tanggalDibuat: todayStr,
-        tanggalJadwal: prev.tanggalJadwal || todayStr,
-        tanggal: todayStr,
-        waktu: prev.waktu || timeStr,
-        nomorNota: prev.nomorNota || '',
-        jenis: normalizeServiceType(targetPo.bentukMuatan || targetPo.jenis, targetPo),
-        nomorPolisi: prev.nomorPolisi || '',
-        koreksiTinggiCm: prev.koreksiTinggiCm || 0,
-      }));
-
-      if (detectedPoVal) {
-        addToast(
-          tr(
-            `Pesanan Masuk (${detectedRo}) terdeteksi dengan PO "${detectedPoVal}" untuk ${newCustomer}.`,
-            `Receiver Order (${detectedRo}) detected with PO "${detectedPoVal}" for ${newCustomer}.`
-          ),
-          'success'
-        );
-      } else {
-        addToast(
-          tr(
-            `Pesanan Masuk (${detectedRo}) terdeteksi untuk ${newCustomer}. Nomor PO bersifat opsional.`,
-            `Receiver Order (${detectedRo}) detected for ${newCustomer}. PO number is optional.`
-          ),
-          'info'
-        );
-      }
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        customer: newCustomer,
-        poNumber: '',
-        nomorRo: '',
-        preOrderId: '',
-        materialId: '',
-        jenis: '',
-      }));
+    if (matchingPos.length === 0) {
       addToast(
         tr(
           `Pelanggan "${newCustomer}" belum memiliki Pesanan Masuk yang disetujui oleh Super Admin.`,
@@ -737,6 +757,17 @@ export default function SuratJalanPage() {
         tr(
           `Tanggal Pengiriman tidak boleh melebihi tanggal hari ini (${todayStr}).`,
           `Delivery Date cannot exceed today's date (${todayStr}).`
+        ),
+        'warning'
+      );
+      return;
+    }
+
+    if (lockedJournalDatesSet.has(formData.tanggalJadwal)) {
+      addToast(
+        tr(
+          `Tanggal Pengiriman (${formData.tanggalJadwal}) sudah memiliki Jurnal Terkunci. Pilih tanggal lain.`,
+          `Delivery Date (${formData.tanggalJadwal}) already has a Locked Journal. Please choose another date.`
         ),
         'warning'
       );
@@ -1054,9 +1085,9 @@ export default function SuratJalanPage() {
                     <span>
                       {currentPo && formData.materialId
                         ? tr(
-                            `Terkunci: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (sesuai kontrak)`,
-                            `Locked: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (per contract)`
-                          )
+                          `Terkunci: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (sesuai kontrak)`,
+                          `Locked: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (per contract)`
+                        )
                         : tr('Otomatis terkunci sesuai material Pesanan Masuk', 'Automatically locked per Receiver Order material')}
                     </span>
                   </p>
@@ -1091,9 +1122,9 @@ export default function SuratJalanPage() {
                     <span>
                       {formData.jenis
                         ? tr(
-                            `Terkunci: ${formData.jenis} (sesuai kontrak)`,
-                            `Locked: ${formData.jenis === 'BORONG' ? 'Lump Sum' : formData.jenis === 'CURAH' ? 'Bulk' : formData.jenis} (per contract)`
-                          )
+                          `Terkunci: ${formData.jenis} (sesuai kontrak)`,
+                          `Locked: ${formData.jenis === 'BORONG' ? 'Lump Sum' : formData.jenis === 'CURAH' ? 'Bulk' : formData.jenis} (per contract)`
+                        )
                         : tr('Otomatis terkunci sesuai kontrak Pesanan Masuk', 'Automatically locked per Receiver Order contract')}
                     </span>
                   </p>
@@ -1102,27 +1133,223 @@ export default function SuratJalanPage() {
 
               {/* Row 5: Tanggal Pengiriman & Waktu Muat (Input Sistem terintegrasi) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label={tr('Tanggal Pengiriman', 'Delivery Date')}
-                  icon={Calendar}
-                  type="date"
-                  required
-                  min={currentPo?.tanggalMulaiKontrak || currentPo?.tanggal || undefined}
-                  max={getWibDateString()}
-                  value={formData.tanggalJadwal}
-                  onChange={(e) => setFormData({ ...formData, tanggalJadwal: e.target.value })}
-                  helperText={
-                    currentPo?.tanggalMulaiKontrak || currentPo?.tanggal
-                      ? tr(
-                          `Rentang tanggal valid: ${currentPo.tanggalMulaiKontrak || currentPo.tanggal} s/d ${getWibDateString()}`,
-                          `Valid date range: ${currentPo.tanggalMulaiKontrak || currentPo.tanggal} to ${getWibDateString()}`
-                        )
-                      : tr(
-                          `Maksimal tanggal hari ini (${getWibDateString()})`,
-                          `Maximum date is today (${getWibDateString()})`
-                        )
+                {(() => {
+                  const minDate = currentPo?.tanggalMulaiKontrak || currentPo?.tanggal || '';
+                  const maxDate = getWibDateString();
+                  const isSelectedDateLocked = Boolean(
+                    formData.tanggalJadwal && lockedJournalDatesSet.has(formData.tanggalJadwal)
+                  );
+                  const monthNames = language === 'en'
+                    ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+                    : ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                  const dayLabels = language === 'en'
+                    ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+                    : ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+                  const firstDayOfWeek = new Date(deliveryCalMonth.year, deliveryCalMonth.month, 1).getDay();
+                  const daysInMonth = new Date(deliveryCalMonth.year, deliveryCalMonth.month + 1, 0).getDate();
+                  const prevMonthDays = new Date(deliveryCalMonth.year, deliveryCalMonth.month, 0).getDate();
+                  const pad2 = (n) => String(n).padStart(2, '0');
+                  const calendarCells = [];
+                  for (let i = firstDayOfWeek - 1; i >= 0; i--) {
+                    const prevM = deliveryCalMonth.month === 0 ? 11 : deliveryCalMonth.month - 1;
+                    const prevY = deliveryCalMonth.month === 0 ? deliveryCalMonth.year - 1 : deliveryCalMonth.year;
+                    const d = prevMonthDays - i;
+                    calendarCells.push({
+                      day: d,
+                      inCurrentMonth: false,
+                      dateStr: `${prevY}-${pad2(prevM + 1)}-${pad2(d)}`,
+                    });
                   }
-                />
+                  for (let d = 1; d <= daysInMonth; d++) {
+                    calendarCells.push({
+                      day: d,
+                      inCurrentMonth: true,
+                      dateStr: `${deliveryCalMonth.year}-${pad2(deliveryCalMonth.month + 1)}-${pad2(d)}`,
+                    });
+                  }
+                  const remainingCells = 42 - calendarCells.length;
+                  for (let d = 1; d <= remainingCells; d++) {
+                    const nextM = deliveryCalMonth.month === 11 ? 0 : deliveryCalMonth.month + 1;
+                    const nextY = deliveryCalMonth.month === 11 ? deliveryCalMonth.year + 1 : deliveryCalMonth.year;
+                    calendarCells.push({
+                      day: d,
+                      inCurrentMonth: false,
+                      dateStr: `${nextY}-${pad2(nextM + 1)}-${pad2(d)}`,
+                    });
+                  }
+                  const isTodayDisabled = (minDate && maxDate < minDate) || lockedJournalDatesSet.has(maxDate);
+
+                  return (
+                    <div className="relative" ref={deliveryCalRef}>
+                      <Input
+                        label={tr('Tanggal Pengiriman', 'Delivery Date')}
+                        icon={Calendar}
+                        type="text"
+                        readOnly
+                        required
+                        placeholder={tr('Pilih tanggal pengiriman...', 'Select delivery date...')}
+                        value={formData.tanggalJadwal}
+                        onClick={() => setDeliveryCalOpen((prev) => !prev)}
+                        className="cursor-pointer font-mono"
+                        rightElement={
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryCalOpen((prev) => !prev)}
+                            className="p-1 rounded hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                            title={tr('Buka Kalender', 'Open Calendar')}
+                          >
+                            <Calendar className="w-4 h-4" />
+                          </button>
+                        }
+                        error={
+                          isSelectedDateLocked
+                            ? tr(
+                                `Jurnal untuk tanggal ${formData.tanggalJadwal} sudah terkunci. Pilih tanggal lain.`,
+                                `Journal for ${formData.tanggalJadwal} is already locked. Please choose another date.`
+                              )
+                            : undefined
+                        }
+                        helperText={
+                          !isSelectedDateLocked
+                            ? minDate
+                              ? tr(
+                                  `Rentang tanggal valid: ${minDate} s/d ${maxDate}`,
+                                  `Valid date range: ${minDate} to ${maxDate}`
+                                )
+                              : tr(
+                                  `Maksimal tanggal hari ini (${maxDate})`,
+                                  `Maximum date is today (${maxDate})`
+                                )
+                            : undefined
+                        }
+                      />
+
+                      {deliveryCalOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 z-50 w-[264px] p-3 rounded-md bg-[#2B2B2B] border border-[#454545] shadow-2xl select-none">
+                          <div className="flex items-center justify-between mb-3 px-1">
+                            <span className="text-xs font-semibold text-white inline-flex items-center gap-1">
+                              {monthNames[deliveryCalMonth.month]} {deliveryCalMonth.year}
+                              <span className="text-[10px] text-neutral-300">&#9662;</span>
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeliveryCalMonth((prev) =>
+                                    prev.month === 0
+                                      ? { year: prev.year - 1, month: 11 }
+                                      : { year: prev.year, month: prev.month - 1 }
+                                  )
+                                }
+                                className="p-1 rounded hover:bg-white/10 text-neutral-300 hover:text-white cursor-pointer"
+                                title={tr('Bulan Sebelumnya', 'Previous Month')}
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeliveryCalMonth((prev) =>
+                                    prev.month === 11
+                                      ? { year: prev.year + 1, month: 0 }
+                                      : { year: prev.year, month: prev.month + 1 }
+                                  )
+                                }
+                                className="p-1 rounded hover:bg-white/10 text-neutral-300 hover:text-white cursor-pointer"
+                                title={tr('Bulan Berikutnya', 'Next Month')}
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-7 gap-0.5 text-center mb-1.5">
+                            {dayLabels.map((d) => (
+                              <div key={d} className="text-[11px] font-medium text-neutral-200 py-0.5">
+                                {d}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-7 gap-0.5">
+                            {calendarCells.map(({ day, inCurrentMonth, dateStr }) => {
+                              const isOutOfRange = (minDate && dateStr < minDate) || dateStr > maxDate;
+                              const isLockedDate = lockedJournalDatesSet.has(dateStr);
+                              const isDisabled = isOutOfRange || isLockedDate;
+                              const isSelected = formData.tanggalJadwal === dateStr;
+                              const isToday = dateStr === maxDate;
+
+                              return (
+                                <button
+                                  key={dateStr}
+                                  type="button"
+                                  disabled={isDisabled}
+                                  title={
+                                    isLockedDate
+                                      ? tr(
+                                          'Tanggal ini memiliki Jurnal Terkunci. Buka kunci Jurnal untuk mengaktifkan.',
+                                          'This date has a Locked Journal. Unlock the Journal to enable it.'
+                                        )
+                                      : isOutOfRange
+                                      ? tr('Di luar rentang tanggal kontrak/hari ini', 'Outside contract/today date range')
+                                      : dateStr
+                                  }
+                                  onClick={() => {
+                                    if (isDisabled) return;
+                                    setFormData({ ...formData, tanggalJadwal: dateStr });
+                                    setDeliveryCalOpen(false);
+                                  }}
+                                  className={`h-8 w-8 mx-auto rounded-xs text-xs flex items-center justify-center transition-colors ${
+                                    isSelected
+                                      ? 'bg-[#90CAF9] text-[#111111] font-semibold cursor-pointer'
+                                      : isDisabled
+                                      ? 'text-neutral-500/55 cursor-not-allowed'
+                                      : isToday
+                                      ? 'border border-neutral-400 text-white font-medium hover:bg-white/10 cursor-pointer'
+                                      : inCurrentMonth
+                                      ? 'text-white hover:bg-white/10 cursor-pointer'
+                                      : 'text-neutral-400 hover:bg-white/10 cursor-pointer'
+                                  }`}
+                                >
+                                  {day}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="mt-2.5 pt-2 flex items-center justify-between px-1.5 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFormData({ ...formData, tanggalJadwal: '' });
+                                setDeliveryCalOpen(false);
+                              }}
+                              className="text-[#60A5FA] hover:text-[#93C5FD] font-medium cursor-pointer"
+                            >
+                              {tr('Hapus', 'Clear')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isTodayDisabled}
+                              onClick={() => {
+                                if (isTodayDisabled) return;
+                                setFormData({ ...formData, tanggalJadwal: maxDate });
+                                setDeliveryCalOpen(false);
+                              }}
+                              className={`font-medium ${
+                                isTodayDisabled
+                                  ? 'text-neutral-500 cursor-not-allowed'
+                                  : 'text-[#60A5FA] hover:text-[#93C5FD] cursor-pointer'
+                              }`}
+                            >
+                              {tr('Hari Ini', 'Today')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <Input
                   label={tr('Waktu Muat', 'Loading Time')}
@@ -1196,19 +1423,17 @@ export default function SuratJalanPage() {
                     aria-checked={dimensionsUnlocked && Boolean(formData.nomorPolisi)}
                     disabled={!formData.nomorPolisi}
                     onClick={() => setDimensionsUnlocked((prev) => !prev)}
-                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
-                      !formData.nomorPolisi
-                        ? 'bg-[#262A30] opacity-40 cursor-not-allowed'
-                        : dimensionsUnlocked
-                          ? 'bg-[#F4511E] cursor-pointer'
-                          : 'bg-[#323840] cursor-pointer'
-                    }`}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none ${!formData.nomorPolisi
+                      ? 'bg-[#262A30] opacity-40 cursor-not-allowed'
+                      : dimensionsUnlocked
+                        ? 'bg-[#F4511E] cursor-pointer'
+                        : 'bg-[#323840] cursor-pointer'
+                      }`}
                     title={dimensionsUnlocked ? tr('Kunci koreksi dimensi', 'Lock dimension correction') : tr('Buka kunci koreksi dimensi', 'Unlock dimension correction')}
                   >
                     <span
-                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                        dimensionsUnlocked && formData.nomorPolisi ? 'translate-x-4.5' : 'translate-x-1'
-                      }`}
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${dimensionsUnlocked && formData.nomorPolisi ? 'translate-x-4.5' : 'translate-x-1'
+                        }`}
                     />
                   </button>
                 </div>
@@ -1465,6 +1690,7 @@ export default function SuratJalanPage() {
                   !formData.materialId ||
                   !formData.jenis ||
                   !formData.tanggalJadwal ||
+                  lockedJournalDatesSet.has(formData.tanggalJadwal) ||
                   !formData.nomorPolisi ||
                   !hasValidDimensions;
                 const isSaveDisabled = missingOrder || missingRequiredFields;
@@ -1477,11 +1703,10 @@ export default function SuratJalanPage() {
                     icon={Save}
                     onClick={handleSubmit}
                     disabled={isSaveDisabled}
-                    className={`w-full py-2.5 font-bold shadow-md shadow-[#F4511E]/20 transition-all ${
-                      isSaveDisabled
-                        ? 'opacity-50 cursor-not-allowed border border-[#2B3037]'
-                        : 'cursor-pointer hover:brightness-110 active:scale-[0.99]'
-                    }`}
+                    className={`w-full py-2.5 font-bold shadow-md shadow-[#F4511E]/20 transition-all ${isSaveDisabled
+                      ? 'opacity-50 cursor-not-allowed border border-[#2B3037]'
+                      : 'cursor-pointer hover:brightness-110 active:scale-[0.99]'
+                      }`}
                     title={
                       missingOrder
                         ? tr('Pesanan Masuk harus dipilih dan disetujui Super Admin sebelum Surat Jalan dapat disimpan', 'Receiver Order must be selected and approved by Super Admin before Good Issue can be saved')

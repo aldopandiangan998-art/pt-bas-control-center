@@ -71,7 +71,7 @@ function buildInitialPrintData(invoiceItem) {
     material: invoiceItem.material || 'SIRTU',
     jatuhTempo: invoiceItem.roTop || '-',
     company: {
-      name: invoiceItem.rekeningAtasNama || 'PT BERKAH ALAM SEMESTA',
+      name: invoiceItem.rekeningAtasNama || 'PT BINTANG ANDALAN SEMESTA',
     },
     customer: {
       id: invoiceItem.customerId,
@@ -82,7 +82,7 @@ function buildInitialPrintData(invoiceItem) {
     },
     payment: {
       transferMelalui: 'BCA - BANK CENTRAL ASIA',
-      atasNama: invoiceItem.rekeningAtasNama || 'PT Berkah Alam Semesta',
+      atasNama: invoiceItem.rekeningAtasNama || 'PT Bintang Andalan Semesta',
       kodeSwift: 'CENAIDJA',
       kodeBank: '014',
       nomorRekening: invoiceItem.kirimKeRekening || '-',
@@ -325,7 +325,7 @@ export default function InvoicePrintModal({
     }, 100);
   };
 
-  const companyName = String(printData?.company?.name || 'PT BERKAH ALAM SEMESTA').toUpperCase();
+  const companyName = String(printData?.company?.name || 'PT BINTANG ANDALAN SEMESTA').toUpperCase();
   const creatorName = printData?.createdBy || invoiceItem.createdBy || 'Admin Penjualan';
   const approverName = String(
     printData?.approvedBy || invoiceItem.approvedBy || 'DAVID RUSIAH YUNUS'

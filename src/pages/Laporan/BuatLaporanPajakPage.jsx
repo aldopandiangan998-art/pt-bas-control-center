@@ -398,7 +398,7 @@ export default function BuatLaporanPajakPage() {
       </div>
 
       {/* ── MAIN CONTENT CONTAINER ── */}
-      <div className="max-w-4xl mx-auto p-4 sm:p-5 space-y-4">
+      <div className="w-full space-y-4">
         <Breadcrumbs className="mb-0" />
         {/* ── FILTER CARD CONTAINER EXACTLY MATCHING SCREENSHOT ── */}
         <div className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors shadow-lg ${isDark

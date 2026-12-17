@@ -66,7 +66,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6 pb-20 select-none">
+    <div className="w-full space-y-6 select-none">
       {/* Top Header */}
       <div
         className={`flex items-center gap-3 pb-3 border-b transition-colors ${isDark ? 'border-[#24282C]' : 'border-slate-200'
@@ -476,7 +476,7 @@ export default function SettingsPage() {
                   {tr('Pengembang', 'Developer')}
                 </div>
                 <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  {tr('Tim IT PT Berkah Alam Semesta', 'IT Team of PT Berkah Alam Semesta')}
+                  {tr('Tim IT PT Bintang Andalan Semesta', 'IT Team of PT Bintang Andalan Semesta')}
                 </div>
               </div>
             </div>
@@ -702,8 +702,8 @@ export default function SettingsPage() {
         >
           <p>
             {tr(
-              'Sistem PT BAS Control Center digunakan secara internal oleh seluruh staf, kadiv, admin lapangan Gresik, dan direksi PT Berkah Alam Semesta.',
-              'The PT BAS Control Center system is used internally by staff, division heads, Gresik field admins, and directors of PT Berkah Alam Semesta.'
+              'Sistem PT BAS Control Center digunakan secara internal oleh seluruh staf, kadiv, admin lapangan Gresik, dan direksi PT Bintang Andalan Semesta.',
+              'The PT BAS Control Center system is used internally by staff, division heads, Gresik field admins, and directors of PT Bintang Andalan Semesta.'
             )}
           </p>
           <p>
@@ -757,7 +757,7 @@ export default function SettingsPage() {
             </div>
           </div>
           <p className="text-neutral-400 text-[11px] pt-1 font-mono">
-            &copy; {new Date().getFullYear()} PT Berkah Alam Semesta.{' '}
+            &copy; {new Date().getFullYear()} PT Bintang Andalan Semesta.{' '}
             {tr('Hak cipta dilindungi undang-undang.', 'All rights reserved.')}
           </p>
         </div>

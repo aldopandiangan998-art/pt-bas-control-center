@@ -121,6 +121,7 @@ CREATE TABLE jurnal_material (
 
 CREATE TABLE surat_jalan (
   id               BIGINT       PRIMARY KEY,
+  nomorSuratJalan  VARCHAR(100) UNIQUE,
   nomorNota        VARCHAR(100) CHECK (nomorNota IS NULL OR length(trim(nomorNota)) > 0),
   roId             BIGINT       NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
   roMaterialId     INTEGER      NOT NULL REFERENCES ro_material(id) ON DELETE RESTRICT,
@@ -144,7 +145,7 @@ CREATE TABLE surat_jalan (
 );
 
 CREATE TABLE doc_sequence (
-  jenis       TEXT    NOT NULL CHECK (jenis IN ('CO','INV','BP21','BP23')),
+  jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23')),
   periode     TEXT    NOT NULL CHECK (length(periode) = 7),
   lastNumber  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (jenis, periode)

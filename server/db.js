@@ -377,6 +377,8 @@ function ensureSchemaUpgrades(conn) {
 
   const needsIdMigration = custIdCol && String(custIdCol.type).toUpperCase() === 'TEXT';
   const needsRoBigint = roIdCol && String(roIdCol.type).toUpperCase() !== 'BIGINT';
+  const roSupplierCol = roCols.find((c) => c.name === 'supplierId');
+  const needsRoNullableSupplier = Boolean(roSupplierCol && roSupplierCol.notnull === 1);
   const needsJurnalBigint = jurnalIdCol && String(jurnalIdCol.type).toUpperCase() !== 'BIGINT';
   const sjCols = conn.prepare('PRAGMA table_info(surat_jalan)').all();
   const needsSjNomorCol = !sjCols.some((c) => c.name === 'nomorSuratJalan');
@@ -404,7 +406,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && !needsSjQuotaTriggerDrop) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -631,15 +633,19 @@ function ensureSchemaUpgrades(conn) {
       migrateSeries(bp23Rows, 'periode', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
     }
 
-    if (needsRoBigint) {
+    if (needsRoBigint || needsRoNullableSupplier) {
       const roIndexesMeta = conn.prepare("SELECT sql FROM sqlite_master WHERE tbl_name='ro' AND type='index' AND sql IS NOT NULL").all();
+      const allTriggersMeta = conn.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL").all();
+      for (const trg of allTriggersMeta) {
+        conn.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
+      }
       conn.exec(`
         CREATE TABLE ro_new (
           id                  BIGINT       PRIMARY KEY,
           nomorRO             VARCHAR(100) NOT NULL UNIQUE,
           nomorPoCustomer     VARCHAR(100) UNIQUE,
           customerId          INT          NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
-          supplierId          INT          NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+          supplierId          INT          REFERENCES suppliers(id) ON DELETE RESTRICT,
           tanggalRO           TEXT         NOT NULL,
           tanggalMulaiKontrak TEXT         NOT NULL,
           jenisRO             TEXT         NOT NULL CHECK (jenisRO IN ('JASA_ANGKUT_MATERIAL','MATERIAL_SAJA','JASA_ANGKUT_SAJA')),
@@ -662,6 +668,9 @@ function ensureSchemaUpgrades(conn) {
       `);
       for (const m of roIndexesMeta) {
         if (m.sql) conn.exec(m.sql);
+      }
+      for (const trg of allTriggersMeta) {
+        if (trg.sql) conn.exec(trg.sql);
       }
     }
 

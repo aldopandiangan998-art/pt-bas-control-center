@@ -301,6 +301,7 @@ export default function MasterDataPage() {
     coaPendapatan: '410-10',
     category: 'Curah',
     satuan: 'm3',
+    supplierIds: [],
   });
 
   const [selectedMaterial, setSelectedMaterial] = useState(null);
@@ -315,6 +316,10 @@ export default function MasterDataPage() {
     coaPendapatan: '',
     aktif: true,
   });
+
+  const [materialSupplierModal, setMaterialSupplierModal] = useState(false);
+  const [materialSupplierTarget, setMaterialSupplierTarget] = useState(null);
+  const [materialSupplierIds, setMaterialSupplierIds] = useState([]);
 
   const [armadaForm, setArmadaForm] = useState({
     nopol: '',
@@ -1030,6 +1035,7 @@ export default function MasterDataPage() {
       coaPendapatan: materialForm.coaPendapatan,
       category: materialForm.category,
       satuan: materialForm.satuan,
+      supplierIds: materialForm.supplierIds,
     });
     setMaterialForm({
       name: '',
@@ -1040,8 +1046,31 @@ export default function MasterDataPage() {
       coaPendapatan: '410-10',
       category: 'Curah',
       satuan: 'm3',
+      supplierIds: [],
     });
     setModalOpen(false);
+  };
+
+  const normalizeSupplierId = (val) => {
+    if (val === null || val === undefined) return '';
+    const str = String(val).trim();
+    if (!str) return '';
+    const num = Number(str);
+    return !Number.isNaN(num) && Number.isFinite(num) ? String(Math.trunc(num)) : str;
+  };
+
+  const getMaterialProvidingSuppliers = (mat) => {
+    const linked = Array.isArray(mat?.suppliers) ? mat.suppliers : [];
+    const activeSupplierById = new Map(
+      suppliers.filter((s) => s.aktif).map((s) => [normalizeSupplierId(s.id), s])
+    );
+    return linked
+      .map((item) => {
+        const sid = normalizeSupplierId(item?.supplierId ?? item?.id);
+        const live = activeSupplierById.get(sid);
+        return live ? { ...item, id: live.id, supplierId: live.id, name: live.name, bank: live.bank } : null;
+      })
+      .filter(Boolean);
   };
 
   const handleOpenEditMaterial = (mat) => {
@@ -1073,6 +1102,23 @@ export default function MasterDataPage() {
     });
     setEditMaterialModal(false);
     setSelectedMaterial(null);
+  };
+
+  const handleOpenMaterialSuppliers = (mat) => {
+    const liveSuppliers = getMaterialProvidingSuppliers(mat);
+    setMaterialSupplierTarget(mat);
+    setMaterialSupplierIds(liveSuppliers.map((s) => normalizeSupplierId(s.supplierId ?? s.id)));
+    setMaterialSupplierModal(true);
+  };
+
+  const handleSaveMaterialSuppliers = async (e) => {
+    e.preventDefault();
+    if (!materialSupplierTarget?.id) return;
+    await updateMaterial(materialSupplierTarget.id, {
+      supplierIds: materialSupplierIds,
+    });
+    setMaterialSupplierModal(false);
+    setMaterialSupplierTarget(null);
   };
 
   const handleSubmitArmada = (e) => {
@@ -2118,7 +2164,6 @@ export default function MasterDataPage() {
                             </th>
                             <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-24" tr={tr} />
                             <SortHeader field="name" label={tr('Nama Supplier', 'Supplier Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
-                            <th className="p-3 font-mono text-[11px] text-neutral-400">{tr('Material yang Disuplai', 'Supplied Materials')}</th>
                             <SortHeader field="bank" label={tr('Bank & No. Rekening', 'Bank & Account No.')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
                             <SortHeader field="penerima" label={tr('Penerima (a/n)', 'Recipient (a/n)')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
                             <th className="p-3 w-20">PKP</th>
@@ -2164,30 +2209,6 @@ export default function MasterDataPage() {
                                     {sup.name}
                                   </span>
                                 </div>
-                              </td>
-                              <td className="p-3">
-                                {sup.materials && sup.materials.length > 0 ? (
-                                  <div className="flex flex-wrap items-center gap-1 max-w-[240px]">
-                                    {sup.materials.slice(0, 3).map((m) => (
-                                      <span
-                                        key={m.id || m.materialId}
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/25 uppercase font-mono"
-                                      >
-                                        {m.name}
-                                      </span>
-                                    ))}
-                                    {sup.materials.length > 3 && (
-                                      <span
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700"
-                                        title={sup.materials.slice(3).map((m) => m.name).join(', ')}
-                                      >
-                                        +{sup.materials.length - 3}
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] text-neutral-500 font-mono">-</span>
-                                )}
                               </td>
                               <td className="p-3 font-mono text-neutral-300">
                                 <div className="flex items-center gap-1.5">
@@ -2344,39 +2365,6 @@ export default function MasterDataPage() {
                                   <span className="truncate uppercase">a/n {sup.penerima}</span>
                                 </div>
                               </div>
-                            </div>
-                          </div>
-
-                          {/* Material disuplai preview */}
-                          <div className="mt-3 pt-2.5 border-t border-neutral-800/80">
-                            <div className="text-[10px] font-mono text-neutral-400 mb-1.5 flex items-center justify-between">
-                              <span className="flex items-center gap-1">
-                                <Layers className="w-3 h-3 text-amber-400" /> {tr('Material Disuplai:', 'Supplied Materials:')}
-                              </span>
-                              <span className="text-amber-400 font-bold font-mono">
-                                {sup.materials?.length || 0} {tr('jenis', 'types')}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              {(sup.materials || []).slice(0, 3).map((m) => (
-                                <span
-                                  key={m.id || m.materialId}
-                                  className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/25 uppercase font-bold font-mono"
-                                >
-                                  {m.name}
-                                </span>
-                              ))}
-                              {(sup.materials || []).length > 3 && (
-                                <span
-                                  className="text-[9px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700"
-                                  title={sup.materials.slice(3).map((m) => m.name).join(', ')}
-                                >
-                                  +{(sup.materials || []).length - 3}
-                                </span>
-                              )}
-                              {(!sup.materials || sup.materials.length === 0) && (
-                                <span className="text-[10px] text-neutral-500 font-mono">-</span>
-                              )}
                             </div>
                           </div>
 
@@ -2571,28 +2559,44 @@ export default function MasterDataPage() {
                                 </div>
                               </td>
                               <td className="p-3">
-                                {mat.suppliers && mat.suppliers.length > 0 ? (
-                                  <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
-                                    {mat.suppliers.slice(0, 2).map((s) => (
-                                      <span
-                                        key={s.id || s.supplierId}
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/25 uppercase font-mono"
-                                      >
-                                        {s.name}
-                                      </span>
-                                    ))}
-                                    {mat.suppliers.length > 2 && (
-                                      <span
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700"
-                                        title={mat.suppliers.slice(2).map((s) => s.name).join(', ')}
-                                      >
-                                        +{mat.suppliers.length - 2} {tr('vendor', 'vendors')}
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] text-neutral-500 italic">{tr('Belum terhubung', 'Not linked')}</span>
-                                )}
+                                {(() => {
+                                  const providingSuppliers = getMaterialProvidingSuppliers(mat);
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenMaterialSuppliers(mat)}
+                                      title={tr('Klik untuk mengatur Supplier Penyedia', 'Click to manage Providing Suppliers')}
+                                      className="group inline-flex items-center gap-1.5 text-left rounded-lg px-2 py-1 -mx-2 -my-1 hover:bg-white/5 border border-transparent hover:border-[#F4511E]/30 transition-all cursor-pointer"
+                                    >
+                                      {providingSuppliers.length > 0 ? (
+                                        <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
+                                          {providingSuppliers.slice(0, 2).map((s) => (
+                                            <span
+                                              key={s.id || s.supplierId}
+                                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/25 uppercase font-mono"
+                                              title={s.bank ? `${s.name} (${s.bank})` : s.name}
+                                            >
+                                              {s.name}
+                                            </span>
+                                          ))}
+                                          {providingSuppliers.length > 2 && (
+                                            <span
+                                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700"
+                                              title={providingSuppliers.slice(2).map((s) => s.name).join(', ')}
+                                            >
+                                              +{providingSuppliers.length - 2} {tr('vendor', 'vendors')}
+                                            </span>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <span className="text-[11px] text-neutral-500 italic group-hover:text-neutral-300">
+                                          {tr('Belum terhubung', 'Not linked')}
+                                        </span>
+                                      )}
+                                      <Edit2 className="w-3 h-3 text-neutral-500 opacity-0 group-hover:opacity-100 group-hover:text-[#FF7043] transition-opacity shrink-0" />
+                                    </button>
+                                  );
+                                })()}
                               </td>
                               <td className="p-3 text-right font-mono text-neutral-300">
                                 {Number(mat.beli || 0).toFixed(1)}
@@ -2715,34 +2719,53 @@ export default function MasterDataPage() {
                             </div>
 
                             {/* Supplier list */}
-                            <div className="mt-2.5 pt-2 border-t border-white/5">
-                              <div className="text-[10px] text-neutral-400 mb-1 flex items-center gap-1 font-mono">
-                                <Truck className="w-3 h-3 text-sky-400" />
-                                <span>{tr('Supplier Penyedia', 'Providing Suppliers')} ({mat.suppliers?.length || 0}):</span>
-                              </div>
-                              <div className="flex items-center gap-1 flex-wrap">
-                                {mat.suppliers && mat.suppliers.length > 0 ? (
-                                  <>
-                                    {mat.suppliers.slice(0, 3).map((s) => (
-                                      <span
-                                        key={s.id || s.supplierId}
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-sky-500/10 text-sky-300 border border-sky-500/20 truncate max-w-[120px]"
-                                        title={s.name}
-                                      >
-                                        {s.name}
-                                      </span>
-                                    ))}
-                                    {mat.suppliers.length > 3 && (
-                                      <span className="text-[9px] text-neutral-400 font-mono">
-                                        +{mat.suppliers.length - 3}
-                                      </span>
+                            {(() => {
+                              const providingSuppliers = getMaterialProvidingSuppliers(mat);
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenMaterialSuppliers(mat)}
+                                  title={tr('Klik untuk mengatur Supplier Penyedia', 'Click to manage Providing Suppliers')}
+                                  className="w-full text-left mt-2.5 pt-2 border-t border-white/5 rounded-lg p-1.5 -mx-1.5 hover:bg-white/5 transition-colors cursor-pointer group"
+                                >
+                                  <div className="text-[10px] text-neutral-400 mb-1 flex items-center justify-between gap-1 font-mono">
+                                    <span className="flex items-center gap-1">
+                                      <Truck className="w-3 h-3 text-sky-400" />
+                                      <span>{tr('Supplier Penyedia', 'Providing Suppliers')} ({providingSuppliers.length}):</span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-[#FF7043] opacity-80 group-hover:opacity-100">
+                                      <Edit2 className="w-2.5 h-2.5" />
+                                      <span>{tr('Atur', 'Edit')}</span>
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1 flex-wrap">
+                                    {providingSuppliers.length > 0 ? (
+                                      <>
+                                        {providingSuppliers.slice(0, 3).map((s) => (
+                                          <span
+                                            key={s.id || s.supplierId}
+                                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-sky-500/10 text-sky-300 border border-sky-500/20 truncate max-w-[120px]"
+                                            title={s.bank ? `${s.name} (${s.bank})` : s.name}
+                                          >
+                                            {s.name}
+                                          </span>
+                                        ))}
+                                        {providingSuppliers.length > 3 && (
+                                          <span
+                                            className="text-[9px] text-neutral-400 font-mono"
+                                            title={providingSuppliers.slice(3).map((s) => s.name).join(', ')}
+                                          >
+                                            +{providingSuppliers.length - 3}
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <span className="text-[10px] text-neutral-500 italic">{tr('Belum terhubung ke supplier', 'Not linked to any supplier')}</span>
                                     )}
-                                  </>
-                                ) : (
-                                  <span className="text-[10px] text-neutral-500 italic">{tr('Belum terhubung ke supplier', 'Not linked to any supplier')}</span>
-                                )}
-                              </div>
-                            </div>
+                                  </div>
+                                </button>
+                              );
+                            })()}
                           </div>
 
                           <div className="mt-4 pt-2.5 border-t border-[#1F2937] flex items-center justify-between text-xs">
@@ -5213,34 +5236,6 @@ export default function MasterDataPage() {
             />
           </div>
 
-          {/* Section: Material yang Disuplai */}
-          <div className="space-y-2 pt-3 border-t border-[#24282C]">
-            <div className="flex items-center justify-between">
-              <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-                {tr('Material yang Disuplai', 'Supplied Materials')}
-              </div>
-            </div>
-            <div className="p-2.5 bg-[#12161A] border border-[#24282C] rounded-lg">
-              {selectedSupplier?.materials && selectedSupplier.materials.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedSupplier.materials.map((m) => (
-                    <span
-                      key={m.id || m.materialId}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                    >
-                      <Package className="w-3 h-3 text-amber-400" />
-                      {m.name} {m.hargaBeliDefault ? `(Rp ${Number(m.hargaBeliDefault).toLocaleString('id-ID')})` : ''}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-neutral-400 italic">
-                  {tr('Belum ada material yang dikaitkan ke vendor ini.', 'No materials linked to this vendor yet.')}
-                </p>
-              )}
-            </div>
-          </div>
-
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button
               variant="ghost"
@@ -5338,6 +5333,54 @@ export default function MasterDataPage() {
             onChange={(e) => setMaterialForm({ ...materialForm, coaPendapatan: e.target.value })}
             className="font-mono"
           />
+
+          {/* Section: Supplier Penyedia */}
+          <div className="space-y-2 pt-2 border-t border-[#24282C]">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
+                {tr('Supplier Penyedia (Opsional)', 'Providing Suppliers (Optional)')}
+              </label>
+              <span className="text-[10px] font-mono text-[#FF7043]">
+                {materialForm.supplierIds.length} {tr('dipilih', 'selected')}
+              </span>
+            </div>
+            <div className="max-h-36 overflow-y-auto p-2 bg-[#12161A] border border-[#24282C] rounded-xl space-y-1">
+              {suppliers.filter((s) => s.aktif).length === 0 ? (
+                <p className="text-xs text-neutral-500 italic p-1">
+                  {tr('Belum ada data supplier aktif.', 'No active suppliers yet.')}
+                </p>
+              ) : (
+                suppliers
+                  .filter((s) => s.aktif)
+                  .map((sup) => {
+                    const supKey = normalizeSupplierId(sup.id);
+                    const checked = materialForm.supplierIds.includes(supKey);
+                    return (
+                      <label
+                        key={sup.id}
+                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 cursor-pointer text-xs"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...materialForm.supplierIds, supKey]
+                              : materialForm.supplierIds.filter((id) => id !== supKey);
+                            setMaterialForm({ ...materialForm, supplierIds: next });
+                          }}
+                          className="accent-[#F4511E] w-3.5 h-3.5 cursor-pointer"
+                        />
+                        <span className="text-neutral-200 font-medium truncate">{sup.name}</span>
+                        {sup.bank && (
+                          <span className="ml-auto text-[10px] font-mono text-neutral-500 shrink-0">{sup.bank}</span>
+                        )}
+                      </label>
+                    );
+                  })
+              )}
+            </div>
+          </div>
 
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
@@ -5486,6 +5529,88 @@ export default function MasterDataPage() {
             </Button>
             <Button type="submit" variant="primary" icon={Save}>
               {tr('Perbarui Material', 'Update Material')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ======================================================== */}
+      {/* MODAL: KELOLA SUPPLIER PENYEDIA MATERIAL                 */}
+      {/* ======================================================== */}
+      <Modal
+        isOpen={materialSupplierModal}
+        onClose={() => {
+          setMaterialSupplierModal(false);
+          setMaterialSupplierTarget(null);
+        }}
+        title={tr('Kelola Supplier Penyedia', 'Manage Providing Suppliers')}
+        subtitle={
+          materialSupplierTarget
+            ? `${tr('Material:', 'Material:')} ${materialSupplierTarget.name}`
+            : ''
+        }
+      >
+        <form onSubmit={handleSaveMaterialSuppliers} className="p-4 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
+              {tr('Pilih Supplier Penyedia', 'Select Providing Suppliers')}
+            </span>
+            <span className="text-[11px] font-mono font-semibold text-[#FF7043]">
+              {materialSupplierIds.length} {tr('dipilih', 'selected')}
+            </span>
+          </div>
+
+          <div className="max-h-64 overflow-y-auto p-2 bg-[#12161A] border border-[#24282C] rounded-xl space-y-1">
+            {suppliers.filter((s) => s.aktif).length === 0 ? (
+              <p className="text-xs text-neutral-500 italic p-2">
+                {tr('Belum ada data supplier aktif.', 'No active suppliers yet.')}
+              </p>
+            ) : (
+              suppliers
+                .filter((s) => s.aktif)
+                .map((sup) => {
+                  const supKey = normalizeSupplierId(sup.id);
+                  const checked = materialSupplierIds.includes(supKey);
+                  return (
+                    <label
+                      key={sup.id}
+                      className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors ${
+                        checked ? 'bg-[#F4511E]/10 border border-[#F4511E]/30' : 'hover:bg-white/5 border border-transparent'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...materialSupplierIds, supKey]
+                            : materialSupplierIds.filter((id) => id !== supKey);
+                          setMaterialSupplierIds(next);
+                        }}
+                        className="accent-[#F4511E] w-4 h-4 cursor-pointer"
+                      />
+                      <span className="text-neutral-100 font-medium truncate">{sup.name}</span>
+                      {sup.bank && (
+                        <span className="ml-auto text-[10px] font-mono text-neutral-400 shrink-0">{sup.bank}</span>
+                      )}
+                    </label>
+                  );
+                })
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setMaterialSupplierModal(false);
+                setMaterialSupplierTarget(null);
+              }}
+            >
+              {tr('Batal', 'Cancel')}
+            </Button>
+            <Button type="submit" variant="primary" icon={Save}>
+              {tr('Simpan Supplier', 'Save Suppliers')}
             </Button>
           </div>
         </form>

@@ -147,13 +147,13 @@ export default function DashboardPage() {
   const complianceArcOffset = isExecView ? 162.8 : 88.0; // strokeDasharray for semi-circle
   const complianceText = isExecView
     ? tr(
-        'Sebanyak 26 dari 30 transaksi BKK kas keluar sopir & PO telah disetujui direksi secara tertib keuangan.',
-        '26 out of 30 driver BKK cash-out & PO transactions have been approved by directors in financial compliance.'
-      )
+      'Sebanyak 26 dari 30 transaksi BKK kas keluar sopir & PO telah disetujui direksi secara tertib keuangan.',
+      '26 out of 30 driver BKK cash-out & PO transactions have been approved by directors in financial compliance.'
+    )
     : tr(
-        'Sebanyak 14 dari 30 ritase armada dump truck telah tervalidasi timbangan Gresik & terbit BKK sesuai SOP.',
-        '14 out of 30 dump truck trips have been validated by Gresik weighbridge & issued BKK per SOP.'
-      );
+      'Sebanyak 14 dari 30 ritase armada dump truck telah tervalidasi timbangan Gresik & terbit BKK sesuai SOP.',
+      '14 out of 30 dump truck trips have been validated by Gresik weighbridge & issued BKK per SOP.'
+    );
   const statUserCount = isExecView ? tr('84 Transaksi', '84 Transactions') : tr('60 Armada', '60 Fleets');
   const statActiveUnits = isExecView ? tr('31 Rekanan', '31 Partners') : tr('23 Rute', '23 Routes');
 
@@ -173,17 +173,17 @@ export default function DashboardPage() {
     ];
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4 sm:space-y-5 p-3 sm:p-4 lg:p-0">
       {/* 4 SIGNATURE DASHBOARD WIDGETS WITH PT BAS OPERATIONAL CONTEXT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* ==================================================================== */}
         {/* WIDGET 1: Analisis Ritase / Arus Kas                                 */}
         {/* ==================================================================== */}
-        <div className="lg:col-span-7 bg-[#16181B] border border-[#22262A] rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+        <div className={`lg:col-span-7 border rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-colors ${isDark ? 'bg-[#16181B] border-[#22262A] shadow-md shadow-black/25' : 'bg-white border-slate-200/50 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.06)]'}`}>
           {/* Card Header with Top Right Orange Pill Button */}
           <div className="flex items-start justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
+              <h2 className={`text-base sm:text-lg font-bold tracking-tight leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {isExecView
                   ? tr('Analisis Arus Kas & Otorisasi Transaksi', 'Cash Flow Analysis & Transaction Authorization')
                   : tr('Analisis Ritase & Pengiriman Armada', 'Fleet Dispatch & Volume Analysis')}
@@ -199,7 +199,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => setTimeRange(timeRange === '8 Hari Terakhir' ? '30 Hari' : '8 Hari Terakhir')}
-              className="px-3 py-1 text-xs font-semibold rounded-md bg-[#F4511E] hover:bg-[#D84315] text-white transition-colors shrink-0 shadow-xs cursor-pointer"
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#F4511E] hover:bg-[#D84315] text-white transition-colors shrink-0 shadow-xs cursor-pointer"
             >
               {timeRange === '8 Hari Terakhir' ? (language === 'en' ? 'Last 8 Days' : '8 Hari Terakhir') : (language === 'en' ? '30 Days' : '30 Hari')}
             </button>
@@ -376,11 +376,11 @@ export default function DashboardPage() {
         {/* ==================================================================== */}
         {/* WIDGET 2: Distribusi Material Tambang / Kontrak Customer             */}
         {/* ==================================================================== */}
-        <div className="lg:col-span-5 bg-[#16181B] border border-[#22262A] rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+        <div className={`lg:col-span-5 border rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-colors ${isDark ? 'bg-[#16181B] border-[#22262A] shadow-md shadow-black/25' : 'bg-white border-slate-200/50 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.06)]'}`}>
           {/* Header with Link to Master Data */}
           <div className="flex items-start justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
+              <h2 className={`text-base sm:text-lg font-bold tracking-tight leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {isExecView
                   ? (language === 'en' ? 'Contract Composition & Receivables' : 'Komposisi Kontrak & Piutang')
                   : (language === 'en' ? 'Mining Material Distribution' : 'Distribusi Material Tambang')}
@@ -484,7 +484,7 @@ export default function DashboardPage() {
                 <span className="text-[11px] text-neutral-400 font-medium">
                   {isExecView ? (language === 'en' ? 'Total Invoices' : 'Total Faktur') : (language === 'en' ? 'Total Trips' : 'Total Rit')}
                 </span>
-                <span className="text-2xl font-bold font-mono text-white leading-none mt-0.5">30</span>
+                <span className={`text-2xl font-bold font-mono leading-none mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>30</span>
               </div>
             </div>
           </div>
@@ -525,25 +525,25 @@ export default function DashboardPage() {
                 {language === 'en' ? 'Direct access to PT BAS core workflows' : 'Akses langsung ke alur kerja inti PT BAS'}
               </p>
             </div>
-            <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-[#F4511E]/10 text-[#F4511E] border border-[#F4511E]/30 uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 text-[10px] font-mono rounded-full bg-[#F4511E]/10 text-[#F4511E] border border-[#F4511E]/30 uppercase tracking-wider">
               Super Admin
             </span>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
             {/* Card 1: Received Order */}
             <button
               type="button"
               onClick={() => navigate('/pre-orders')}
-              className="group bg-[#16181B] hover:bg-[#1D2125] border border-[#22262A] hover:border-[#F4511E]/50 rounded-xl p-4 text-left transition-all duration-200 shadow-sm cursor-pointer"
+              className={`group border hover:border-[#F4511E]/50 rounded-2xl p-4 text-left transition-all duration-200 cursor-pointer ${isDark ? 'bg-[#16181B] hover:bg-[#1D2125] border-[#22262A] shadow-sm' : 'bg-white hover:bg-orange-50/40 border-slate-200/50 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.05)]'}`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-lg bg-[#F4511E]/10 border border-[#F4511E]/20 flex items-center justify-center group-hover:bg-[#F4511E]/20 transition-colors">
+                <div className="w-10 h-10 rounded-2xl bg-[#F4511E]/10 border border-[#F4511E]/20 flex items-center justify-center group-hover:bg-[#F4511E]/20 transition-colors">
                   <ClipboardList className="w-5 h-5 text-[#F4511E]" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-[#F4511E] transition-colors mt-1" />
+                <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:text-[#F4511E] transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">{tr('Pesanan Masuk', 'Received Order')}</div>
+              <div className={`text-sm font-bold leading-tight mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{tr('Pesanan Masuk', 'Received Order')}</div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
                 {tr('Kelola pesanan masuk & persetujuan PO dari pelanggan', 'Manage incoming orders & customer PO approvals')}
               </div>
@@ -566,15 +566,15 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/surat-jalan')}
-              className="group bg-[#16181B] hover:bg-[#1D2125] border border-[#22262A] hover:border-[#FB8C00]/50 rounded-xl p-4 text-left transition-all duration-200 shadow-sm cursor-pointer"
+              className={`group border hover:border-[#FB8C00]/50 rounded-2xl p-4 text-left transition-all duration-200 cursor-pointer ${isDark ? 'bg-[#16181B] hover:bg-[#1D2125] border-[#22262A] shadow-sm' : 'bg-white hover:bg-amber-50/40 border-slate-200/50 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.05)]'}`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-lg bg-[#FB8C00]/10 border border-[#FB8C00]/20 flex items-center justify-center group-hover:bg-[#FB8C00]/20 transition-colors">
+                <div className="w-10 h-10 rounded-2xl bg-[#FB8C00]/10 border border-[#FB8C00]/20 flex items-center justify-center group-hover:bg-[#FB8C00]/20 transition-colors">
                   <PackageCheck className="w-5 h-5 text-[#FB8C00]" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-[#FB8C00] transition-colors mt-1" />
+                <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:text-[#FB8C00] transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">{tr('Surat Jalan', 'Good Issue')}</div>
+              <div className={`text-sm font-bold leading-tight mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{tr('Surat Jalan', 'Good Issue')}</div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
                 {tr('Penerbitan surat jalan & pemantauan pengiriman armada', 'Issue delivery orders & monitor fleet dispatch')}
               </div>
@@ -588,15 +588,15 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/bkk')}
-              className="group bg-[#16181B] hover:bg-[#1D2125] border border-[#22262A] hover:border-[#F59E0B]/50 rounded-xl p-4 text-left transition-all duration-200 shadow-sm cursor-pointer"
+              className={`group border hover:border-[#F59E0B]/50 rounded-2xl p-4 text-left transition-all duration-200 cursor-pointer ${isDark ? 'bg-[#16181B] hover:bg-[#1D2125] border-[#22262A] shadow-sm' : 'bg-white hover:bg-amber-50/40 border-slate-200/50 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.05)]'}`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center group-hover:bg-[#F59E0B]/20 transition-colors">
+                <div className="w-10 h-10 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/20 flex items-center justify-center group-hover:bg-[#F59E0B]/20 transition-colors">
                   <BookOpen className="w-5 h-5 text-[#F59E0B]" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-[#F59E0B] transition-colors mt-1" />
+                <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:text-[#F59E0B] transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">
+              <div className={`text-sm font-bold leading-tight mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {tr('Jurnal Kas Keluar', 'GI Journal Cash Out')}
               </div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
@@ -616,15 +616,15 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/invoices')}
-              className="group bg-[#16181B] hover:bg-[#1D2125] border border-[#22262A] hover:border-emerald-500/50 rounded-xl p-4 text-left transition-all duration-200 shadow-sm cursor-pointer"
+              className={`group border hover:border-emerald-500/50 rounded-2xl p-4 text-left transition-all duration-200 cursor-pointer ${isDark ? 'bg-[#16181B] hover:bg-[#1D2125] border-[#22262A] shadow-sm' : 'bg-white hover:bg-emerald-50/40 border-slate-200/50 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.05)]'}`}
             >
               <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
                   <Receipt className="w-5 h-5 text-emerald-400" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-emerald-400 transition-colors mt-1" />
+                <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:text-emerald-400 transition-colors mt-1" />
               </div>
-              <div className="text-sm font-bold text-white leading-tight mb-1">{tr('Faktur', 'Invoice')}</div>
+              <div className={`text-sm font-bold leading-tight mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{tr('Faktur', 'Invoice')}</div>
               <div className="text-[11px] text-neutral-400 leading-snug mb-3">
                 {tr('Penerbitan faktur & pemantauan piutang pelanggan', 'Invoice issuance & monitoring of customer receivables')}
               </div>
@@ -645,11 +645,11 @@ export default function DashboardPage() {
         {/* ==================================================================== */}
         {/* WIDGET 3: Tingkat Kepatuhan SOP Timbangan / Otorisasi Finansial       */}
         {/* ==================================================================== */}
-        <div className="lg:col-span-7 bg-[#16181B] border border-[#22262A] rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+        <div className={`lg:col-span-7 border rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-colors ${isDark ? 'bg-[#16181B] border-[#22262A] shadow-md shadow-black/25' : 'bg-white border-slate-200/50 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.06)]'}`}>
           {/* Header with Target Pill */}
           <div className="flex items-start justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
+              <h2 className={`text-base sm:text-lg font-bold tracking-tight leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {isExecView
                   ? (language === 'en' ? 'Authorization Compliance & Financial Liquidity' : 'Kepatuhan Otorisasi & Likuiditas Finansial')
                   : (language === 'en' ? 'Scale SOP & Dispatch Compliance' : 'Kepatuhan SOP Timbangan & Ritase')}
@@ -662,7 +662,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Target SOP Pill */}
-            <div className="px-2.5 py-1 text-[11px] font-mono text-neutral-300 bg-[#0E1012] border border-[#22262A] rounded-md shrink-0 shadow-xs">
+            <div className={`px-3 py-1 text-[11px] font-mono border rounded-full shrink-0 shadow-xs ${isDark ? 'text-neutral-300 bg-[#0E1012] border-[#22262A]' : 'text-slate-600 bg-slate-50 border-slate-200'}`}>
               {isExecView ? (language === 'en' ? 'Auth Target: 100%' : 'Target Otorisasi: 100%') : (language === 'en' ? 'SOP Target: 100%' : 'Target SOP: 100%')}
             </div>
           </div>
@@ -705,32 +705,32 @@ export default function DashboardPage() {
             {/* Right: Achievement Box & Stats Counters */}
             <div className="sm:col-span-7 space-y-3">
               {/* Highlight Card */}
-              <div className="bg-[#0E1012] border border-[#22262A] rounded-lg p-3">
+              <div className={`border rounded-2xl p-3.5 ${isDark ? 'bg-[#0E1012] border-[#22262A]' : 'bg-orange-50/50 border-orange-200/70'}`}>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FF7043] mb-1">
                   <span>{isExecView ? '💼' : '🚚'}</span>
                   <span>{isExecView ? (language === 'en' ? 'Healthy Liquidity & Authorization!' : 'Likuiditas & Otorisasi Sehat!') : (language === 'en' ? 'Field Dispatch Running Smoothly!' : 'Ritase Lapangan Berjalan Tertib!')}</span>
                 </div>
-                <p className="text-xs text-neutral-300 leading-relaxed">
+                <p className={`text-xs leading-relaxed ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
                   {complianceText}
                 </p>
               </div>
 
               {/* Bottom 2 Key Stats */}
-              <div className="grid grid-cols-2 gap-2 text-center pt-1">
-                <div className="bg-[#0E1012]/70 border border-[#22262A]/60 rounded-lg p-2">
+              <div className="grid grid-cols-2 gap-2.5 text-center pt-1">
+                <div className={`border rounded-2xl p-2.5 ${isDark ? 'bg-[#0E1012]/70 border-[#22262A]/60' : 'bg-slate-50 border-slate-200/80'}`}>
                   <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
                     {isExecView ? (language === 'en' ? 'ORDERLY DOCS' : 'DOKUMEN TERTIB') : (language === 'en' ? 'TOTAL FLEET READY' : 'TOTAL ARMADA SIAP')}
                   </div>
-                  <div className="text-xl font-bold font-mono text-white mt-0.5">
+                  <div className={`text-xl font-bold font-mono mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     {statUserCount}
                   </div>
                 </div>
 
-                <div className="bg-[#0E1012]/70 border border-[#22262A]/60 rounded-lg p-2">
+                <div className={`border rounded-2xl p-2.5 ${isDark ? 'bg-[#0E1012]/70 border-[#22262A]/60' : 'bg-slate-50 border-slate-200/80'}`}>
                   <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
                     {isExecView ? (language === 'en' ? 'ACTIVE PARTNERS' : 'REKANAN KONTRAK AKTIF') : (language === 'en' ? 'ACTIVE PROJECT ROUTES' : 'RUTE PROYEK AKTIF')}
                   </div>
-                  <div className="text-xl font-bold font-mono text-white mt-0.5">
+                  <div className={`text-xl font-bold font-mono mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     {statActiveUnits}
                   </div>
                 </div>
@@ -742,11 +742,11 @@ export default function DashboardPage() {
         {/* ==================================================================== */}
         {/* WIDGET 4: Proyek & Rute Teraktif / Rekanan Finansial Terbesar         */}
         {/* ==================================================================== */}
-        <div className="lg:col-span-5 bg-[#16181B] border border-[#22262A] rounded-xl p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+        <div className={`lg:col-span-5 border rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-colors ${isDark ? 'bg-[#16181B] border-[#22262A] shadow-md shadow-black/25' : 'bg-white border-slate-200/50 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.06)]'}`}>
           {/* Header with Top 4 Badge */}
           <div className="flex items-start justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
+              <h2 className={`text-base sm:text-lg font-bold tracking-tight leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {isExecView
                   ? (language === 'en' ? 'Top Partners by Transaction Value' : 'Rekanan Nilai Transaksi Terbesar')
                   : (language === 'en' ? 'Most Active Projects & Routes' : 'Proyek & Rute Tujuan Teraktif')}
@@ -758,7 +758,7 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="px-2 py-0.5 text-[11px] font-mono text-neutral-300 bg-[#0E1012] border border-[#22262A] rounded shrink-0">
+            <div className={`px-2.5 py-0.5 text-[11px] font-mono border rounded-full shrink-0 ${isDark ? 'text-neutral-300 bg-[#0E1012] border-[#22262A]' : 'text-slate-600 bg-slate-50 border-slate-200'}`}>
               {isExecView ? (language === 'en' ? 'Top 4 Partners' : 'Top 4 Rekanan') : (language === 'en' ? 'Top 4 Projects' : 'Top 4 Proyek')}
             </div>
           </div>
@@ -812,9 +812,9 @@ export default function DashboardPage() {
                     navigate(item.path);
                   }
                 }}
-                className={`border rounded-xl p-2.5 aspect-square flex flex-col items-center justify-center text-center group cursor-pointer transition-all duration-150 shadow-xs ${isDark
+                className={`border rounded-2xl p-2.5 aspect-square flex flex-col items-center justify-center text-center group cursor-pointer transition-all duration-150 shadow-xs ${isDark
                   ? 'bg-[#16181B] hover:bg-[#1D2125] border-[#22262A] hover:border-[#F4511E]/60'
-                  : 'bg-white hover:bg-orange-50/50 border-slate-200 hover:border-[#F4511E]/60 shadow-2xs'
+                  : 'bg-white hover:bg-orange-50/50 border-slate-200/50 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.05)]'
                   }`}
                 title={item.title}
               >
@@ -852,9 +852,9 @@ export default function DashboardPage() {
                   key={item.title}
                   type="button"
                   onClick={() => navigate(`/master-data?tab=${item.tab}`)}
-                  className={`border rounded-xl p-2.5 aspect-square flex flex-col items-center justify-center text-center group cursor-pointer transition-all duration-150 shadow-xs ${isDark
+                  className={`border rounded-2xl p-2.5 aspect-square flex flex-col items-center justify-center text-center group cursor-pointer transition-all duration-150 shadow-xs ${isDark
                     ? 'bg-[#16181B] hover:bg-[#1D2125] border-[#22262A] hover:border-[#F4511E]/60'
-                    : 'bg-white hover:bg-orange-50/50 border-slate-200 hover:border-[#F4511E]/60 shadow-2xs'
+                    : 'bg-white hover:bg-orange-50/50 border-slate-200/50 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.05)]'
                     }`}
                   title={item.title}
                 >

@@ -1106,14 +1106,15 @@ export function DataProvider({ children }) {
 
   const fetchMasterData = async () => {
     try {
+      const headers = getAuthHeaders();
       const [matRes, supRes, custRes, armRes, bnkRes, accRes, currRes] = await Promise.allSettled([
-        fetch('/api/master/materials').then((r) => (r.ok ? parseJsonSafe(r) : null)),
-        fetch('/api/master/suppliers').then((r) => (r.ok ? parseJsonSafe(r) : null)),
-        fetch('/api/master/customers').then((r) => (r.ok ? parseJsonSafe(r) : null)),
-        fetch('/api/master/armada').then((r) => (r.ok ? parseJsonSafe(r) : null)),
-        fetch('/api/master/banks').then((r) => (r.ok ? parseJsonSafe(r) : null)),
-        fetch('/api/master/bank-accounts').then((r) => (r.ok ? parseJsonSafe(r) : null)),
-        fetch('/api/master/currencies').then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/materials', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/suppliers', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/customers', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/armada', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/banks', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/bank-accounts', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
+        fetch('/api/master/currencies', { headers }).then((r) => (r.ok ? parseJsonSafe(r) : null)),
       ]);
 
       if (matRes.status === 'fulfilled' && Array.isArray(matRes.value)) {
@@ -2926,21 +2927,51 @@ export function DataProvider({ children }) {
     } catch (e) { }
   };
 
+  const masterFetch = async (url, options = {}) => {
+    const headers = {
+      ...getAuthHeaders(),
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {}),
+    };
+    const res = await fetch(url, { ...options, headers });
+    const data = await parseJsonSafe(res);
+    if (!res.ok) {
+      throw new Error(data?.message || tr('Gagal menyimpan perubahan data induk.', 'Failed to save master data changes.'));
+    }
+    return data;
+  };
+
   const toggleMaterialStatus = async (id) => {
     setMaterials((prev) =>
       prev.map((m) => (m.id === id ? { ...m, aktif: !m.aktif } : m))
     );
     try {
-      await fetch(`/api/master/materials/${id}/toggle`, { method: 'PATCH' });
+      await masterFetch(`/api/master/materials/${id}/toggle`, { method: 'PATCH' });
       broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Status material berhasil diubah', 'Material status updated'), 'info');
     } catch (e) {
       console.error('Error toggling material:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Status material berhasil diubah', 'Material status updated'), 'info');
+  };
+
+  const normalizeSupId = (val) => {
+    if (val === null || val === undefined) return '';
+    const str = String(val).trim();
+    if (!str) return '';
+    const num = Number(str);
+    return !Number.isNaN(num) && Number.isFinite(num) ? String(Math.trunc(num)) : str;
   };
 
   const addMaterial = async (newMat) => {
+    const selectedKeys = new Set((newMat.supplierIds || []).map(normalizeSupId));
+    const resolvedSuppliers = Array.isArray(newMat.supplierIds)
+      ? suppliers
+          .filter((s) => selectedKeys.has(normalizeSupId(s.id)) && s.aktif)
+          .map((s) => ({ id: s.id, supplierId: s.id, name: s.name, idProgram: s.idProgram }))
+      : newMat.suppliers || [];
     const item = {
       ...newMat,
       id: newMat.id || `mat-${Date.now()}`,
@@ -2949,41 +2980,54 @@ export function DataProvider({ children }) {
       pphRate: newMat.category === 'Padat' ? 2.65 : 2.0,
       satuan: newMat.satuan || 'm3',
       aktif: newMat.aktif !== undefined ? newMat.aktif : true,
+      suppliers: resolvedSuppliers,
     };
     setMaterials((prev) => [...prev, item]);
     try {
-      await fetch('/api/master/materials', {
+      await masterFetch('/api/master/materials', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(item),
       });
       broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr(`Material "${item.name}" berhasil ditambahkan!`, `Material "${item.name}" added!`), 'success');
     } catch (e) {
       console.error('Error adding material:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr(`Material "${item.name}" berhasil ditambahkan!`, `Material "${item.name}" added!`), 'success');
   };
 
   const deleteMaterial = async (id) => {
     setMaterials((prev) => prev.filter((m) => m.id !== id));
     try {
-      await fetch(`/api/master/materials/${id}`, { method: 'DELETE' });
+      await masterFetch(`/api/master/materials/${id}`, { method: 'DELETE' });
       broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Material berhasil dihapus', 'Material deleted'), 'info');
     } catch (e) {
       console.error('Error deleting material:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Material berhasil dihapus', 'Material deleted'), 'info');
   };
 
   const updateMaterial = async (id, updatedData) => {
+    const selectedKeys = Array.isArray(updatedData.supplierIds)
+      ? new Set(updatedData.supplierIds.map(normalizeSupId))
+      : null;
+    const resolvedSuppliers = selectedKeys
+      ? suppliers
+          .filter((s) => selectedKeys.has(normalizeSupId(s.id)) && s.aktif)
+          .map((s) => ({ id: s.id, supplierId: s.id, name: s.name, idProgram: s.idProgram }))
+      : undefined;
     setMaterials((prev) =>
       prev.map((m) =>
         m.id === id
           ? {
             ...m,
             ...updatedData,
+            ...(resolvedSuppliers !== undefined ? { suppliers: resolvedSuppliers } : {}),
             beli: updatedData.beli !== undefined ? Number(updatedData.beli) : m.beli,
             jual: updatedData.jual !== undefined ? Number(updatedData.jual) : m.jual,
           }
@@ -2991,17 +3035,18 @@ export function DataProvider({ children }) {
       )
     );
     try {
-      await fetch(`/api/master/materials/${id}`, {
+      await masterFetch(`/api/master/materials/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedData),
       });
       broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Data material berhasil diperbarui!', 'Material data updated!'), 'success');
     } catch (e) {
       console.error('Error updating material:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Data material berhasil diperbarui!', 'Material data updated!'), 'success');
   };
 
   // Supplier CRUD
@@ -3010,13 +3055,15 @@ export function DataProvider({ children }) {
       prev.map((s) => (s.id === id ? { ...s, aktif: !s.aktif } : s))
     );
     try {
-      await fetch(`/api/master/suppliers/${id}/toggle`, { method: 'PATCH' });
+      await masterFetch(`/api/master/suppliers/${id}/toggle`, { method: 'PATCH' });
       broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Status pemasok berhasil diubah', 'Supplier status updated'), 'info');
     } catch (e) {
       console.error('Error toggling supplier:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Status pemasok berhasil diubah', 'Supplier status updated'), 'info');
   };
 
   const addSupplier = async (newSup) => {
@@ -3031,19 +3078,18 @@ export function DataProvider({ children }) {
       return updated;
     });
     try {
-      await fetch('/api/master/suppliers', {
+      await masterFetch('/api/master/suppliers', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(item),
       });
-      const ch = new BroadcastChannel('ptbas_sync_channel');
-      ch.postMessage({ type: 'SYNC_MASTER' });
-      ch.close();
+      broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr(`Pemasok "${item.name}" berhasil disimpan!`, `Supplier "${item.name}" saved!`), 'success');
     } catch (e) {
       console.error('Error adding supplier:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr(`Pemasok "${item.name}" berhasil disimpan!`, `Supplier "${item.name}" saved!`), 'success');
   };
 
   const deleteSupplier = async (id) => {
@@ -3053,15 +3099,15 @@ export function DataProvider({ children }) {
       return updated;
     });
     try {
-      await fetch(`/api/master/suppliers/${id}`, { method: 'DELETE' });
-      const ch = new BroadcastChannel('ptbas_sync_channel');
-      ch.postMessage({ type: 'SYNC_MASTER' });
-      ch.close();
+      await masterFetch(`/api/master/suppliers/${id}`, { method: 'DELETE' });
+      broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Pemasok berhasil dihapus', 'Supplier deleted'), 'info');
     } catch (e) {
       console.error('Error deleting supplier:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Pemasok berhasil dihapus', 'Supplier deleted'), 'info');
   };
 
   const updateSupplier = async (id, updatedData) => {
@@ -3071,30 +3117,35 @@ export function DataProvider({ children }) {
       return updated;
     });
     try {
-      await fetch(`/api/master/suppliers/${id}`, {
+      await masterFetch(`/api/master/suppliers/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedData),
       });
-      const ch = new BroadcastChannel('ptbas_sync_channel');
-      ch.postMessage({ type: 'SYNC_MASTER' });
-      ch.close();
+      broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Data pemasok berhasil diperbarui!', 'Supplier data updated!'), 'success');
     } catch (e) {
       console.error('Error updating supplier:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Data pemasok berhasil diperbarui!', 'Supplier data updated!'), 'success');
   };
 
   // Customer CRUD
-  const toggleCustomerStatus = (id) => {
+  const toggleCustomerStatus = async (id) => {
     setCustomers((prev) =>
       prev.map((c) => (c.id === id ? { ...c, aktif: !c.aktif } : c))
     );
-    fetch(`/api/master/customers/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
-      console.error('Error toggling customer:', e)
-    );
-    addToast(tr('Status pelanggan berhasil diubah', 'Customer status updated'), 'info');
+    try {
+      await masterFetch(`/api/master/customers/${id}/toggle`, { method: 'PATCH' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Status pelanggan berhasil diubah', 'Customer status updated'), 'info');
+    } catch (e) {
+      console.error('Error toggling customer:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
   const addCustomer = async (newCust) => {
@@ -3111,19 +3162,18 @@ export function DataProvider({ children }) {
       return updated;
     });
     try {
-      await fetch('/api/master/customers', {
+      await masterFetch('/api/master/customers', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(item),
       });
-      const ch = new BroadcastChannel('ptbas_sync_channel');
-      ch.postMessage({ type: 'SYNC_MASTER' });
-      ch.close();
+      broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr(`Pelanggan "${item.name}" berhasil disimpan!`, `Customer "${item.name}" saved!`), 'success');
     } catch (e) {
       console.error('Error adding customer:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr(`Pelanggan "${item.name}" berhasil disimpan!`, `Customer "${item.name}" saved!`), 'success');
   };
 
   const updateCustomer = async (id, updatedData) => {
@@ -3133,19 +3183,18 @@ export function DataProvider({ children }) {
       return updated;
     });
     try {
-      await fetch(`/api/master/customers/${id}`, {
+      await masterFetch(`/api/master/customers/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedData),
       });
-      const ch = new BroadcastChannel('ptbas_sync_channel');
-      ch.postMessage({ type: 'SYNC_MASTER' });
-      ch.close();
+      broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Data pelanggan berhasil diperbarui!', 'Customer data updated!'), 'success');
     } catch (e) {
       console.error('Error updating customer:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Data pelanggan berhasil diperbarui!', 'Customer data updated!'), 'success');
   };
 
   const deleteCustomer = async (id) => {
@@ -3155,29 +3204,35 @@ export function DataProvider({ children }) {
       return updated;
     });
     try {
-      await fetch(`/api/master/customers/${id}`, { method: 'DELETE' });
-      const ch = new BroadcastChannel('ptbas_sync_channel');
-      ch.postMessage({ type: 'SYNC_MASTER' });
-      ch.close();
+      await masterFetch(`/api/master/customers/${id}`, { method: 'DELETE' });
+      broadcastMasterSync();
       await fetchMasterData();
+      addToast(tr('Pelanggan berhasil dihapus', 'Customer deleted'), 'info');
     } catch (e) {
       console.error('Error deleting customer:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
     }
-    addToast(tr('Pelanggan berhasil dihapus', 'Customer deleted'), 'info');
   };
 
   // Armada CRUD
-  const toggleArmadaStatus = (id) => {
+  const toggleArmadaStatus = async (id) => {
     setArmadaList((prev) =>
       prev.map((a) => (a.id === id ? { ...a, aktif: !a.aktif } : a))
     );
-    fetch(`/api/master/armada/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
-      console.error('Error toggling armada:', e)
-    );
-    addToast(tr('Status armada berhasil diubah', 'Fleet status updated'), 'info');
+    try {
+      await masterFetch(`/api/master/armada/${id}/toggle`, { method: 'PATCH' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Status armada berhasil diubah', 'Fleet status updated'), 'info');
+    } catch (e) {
+      console.error('Error toggling armada:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const addArmada = (newArmada) => {
+  const addArmada = async (newArmada) => {
     const p = Number(newArmada.panjangCm) || 0;
     const l = Number(newArmada.lebarCm) || 0;
     const t = Number(newArmada.tinggiCm) || 0;
@@ -3190,23 +3245,36 @@ export function DataProvider({ children }) {
       aktif: newArmada.aktif !== undefined ? newArmada.aktif : true,
     };
     setArmadaList((prev) => [...prev, item]);
-    fetch('/api/master/armada', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item),
-    }).catch((e) => console.error('Error adding armada:', e));
-    addToast(tr(`Armada "${item.nopol}" (${kapasitas} m³) berhasil ditambahkan!`, `Fleet "${item.nopol}" (${kapasitas} m³) added!`), 'success');
+    try {
+      await masterFetch('/api/master/armada', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr(`Armada "${item.nopol}" (${kapasitas} m³) berhasil ditambahkan!`, `Fleet "${item.nopol}" (${kapasitas} m³) added!`), 'success');
+    } catch (e) {
+      console.error('Error adding armada:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const deleteArmada = (id) => {
+  const deleteArmada = async (id) => {
     setArmadaList((prev) => prev.filter((a) => a.id !== id));
-    fetch(`/api/master/armada/${id}`, { method: 'DELETE' }).catch((e) =>
-      console.error('Error deleting armada:', e)
-    );
-    addToast(tr('Armada berhasil dihapus', 'Fleet deleted'), 'info');
+    try {
+      await masterFetch(`/api/master/armada/${id}`, { method: 'DELETE' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Armada berhasil dihapus', 'Fleet deleted'), 'info');
+    } catch (e) {
+      console.error('Error deleting armada:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const updateArmada = (id, updatedData) => {
+  const updateArmada = async (id, updatedData) => {
     setArmadaList((prev) =>
       prev.map((a) => {
         if (a.id !== id) return a;
@@ -3224,49 +3292,75 @@ export function DataProvider({ children }) {
         };
       })
     );
-    fetch(`/api/master/armada/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedData),
-    }).catch((e) => console.error('Error updating armada:', e));
-    addToast(tr('Data armada berhasil diperbarui!', 'Fleet data updated!'), 'success');
+    try {
+      await masterFetch(`/api/master/armada/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedData),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Data armada berhasil diperbarui!', 'Fleet data updated!'), 'success');
+    } catch (e) {
+      console.error('Error updating armada:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
   // Bank CRUD
-  const toggleBankStatus = (id) => {
+  const toggleBankStatus = async (id) => {
     setBanks((prev) =>
       prev.map((b) => (b.id === id ? { ...b, aktif: !b.aktif } : b))
     );
-    fetch(`/api/master/banks/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
-      console.error('Error toggling bank:', e)
-    );
-    addToast(tr('Status bank berhasil diubah', 'Bank status updated'), 'info');
+    try {
+      await masterFetch(`/api/master/banks/${id}/toggle`, { method: 'PATCH' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Status bank berhasil diubah', 'Bank status updated'), 'info');
+    } catch (e) {
+      console.error('Error toggling bank:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const addBank = (newBank) => {
+  const addBank = async (newBank) => {
     const item = {
       ...newBank,
       id: newBank.id || `bank-${Date.now()}`,
       aktif: newBank.aktif !== undefined ? newBank.aktif : true,
     };
     setBanks((prev) => [...prev, item]);
-    fetch('/api/master/banks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item),
-    }).catch((e) => console.error('Error adding bank:', e));
-    addToast(tr(`Bank "${item.namaBank}" berhasil ditambahkan!`, `Bank "${item.namaBank}" added!`), 'success');
+    try {
+      await masterFetch('/api/master/banks', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr(`Bank "${item.namaBank}" berhasil ditambahkan!`, `Bank "${item.namaBank}" added!`), 'success');
+    } catch (e) {
+      console.error('Error adding bank:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const deleteBank = (id) => {
+  const deleteBank = async (id) => {
     setBanks((prev) => prev.filter((b) => b.id !== id));
-    fetch(`/api/master/banks/${id}`, { method: 'DELETE' }).catch((e) =>
-      console.error('Error deleting bank:', e)
-    );
-    addToast(tr('Bank berhasil dihapus', 'Bank deleted'), 'info');
+    try {
+      await masterFetch(`/api/master/banks/${id}`, { method: 'DELETE' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Bank berhasil dihapus', 'Bank deleted'), 'info');
+    } catch (e) {
+      console.error('Error deleting bank:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const updateBank = (id, updatedData) => {
+  const updateBank = async (id, updatedData) => {
     setBanks((prev) =>
       prev.map((b) =>
         b.id === id
@@ -3277,41 +3371,61 @@ export function DataProvider({ children }) {
           : b
       )
     );
-    fetch(`/api/master/banks/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedData),
-    }).catch((e) => console.error('Error updating bank:', e));
-    addToast(tr('Data bank berhasil diperbarui!', 'Bank data updated!'), 'success');
+    try {
+      await masterFetch(`/api/master/banks/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedData),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Data bank berhasil diperbarui!', 'Bank data updated!'), 'success');
+    } catch (e) {
+      console.error('Error updating bank:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
   // Bank Account CRUD
-  const toggleBankAccountStatus = (id) => {
+  const toggleBankAccountStatus = async (id) => {
     setBankAccounts((prev) =>
       prev.map((a) => (a.id === id ? { ...a, aktif: !a.aktif } : a))
     );
-    fetch(`/api/master/bank-accounts/${id}/toggle`, { method: 'PATCH' }).catch((e) =>
-      console.error('Error toggling bank account:', e)
-    );
-    addToast(tr('Status rekening berhasil diubah', 'Account status updated'), 'info');
+    try {
+      await masterFetch(`/api/master/bank-accounts/${id}/toggle`, { method: 'PATCH' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Status rekening berhasil diubah', 'Account status updated'), 'info');
+    } catch (e) {
+      console.error('Error toggling bank account:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const addBankAccount = (newAcc) => {
+  const addBankAccount = async (newAcc) => {
     const item = {
       ...newAcc,
       id: newAcc.id || `acc-${Date.now()}`,
       aktif: newAcc.aktif !== undefined ? newAcc.aktif : true,
     };
     setBankAccounts((prev) => [...prev, item]);
-    fetch('/api/master/bank-accounts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item),
-    }).catch((e) => console.error('Error adding bank account:', e));
-    addToast(tr(`Rekening "${item.nomorRekening}" berhasil ditambahkan!`, `Account "${item.nomorRekening}" added!`), 'success');
+    try {
+      await masterFetch('/api/master/bank-accounts', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr(`Rekening "${item.nomorRekening}" berhasil ditambahkan!`, `Account "${item.nomorRekening}" added!`), 'success');
+    } catch (e) {
+      console.error('Error adding bank account:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const updateBankAccount = (id, updatedData) => {
+  const updateBankAccount = async (id, updatedData) => {
     setBankAccounts((prev) =>
       prev.map((a) =>
         a.id === id
@@ -3322,24 +3436,37 @@ export function DataProvider({ children }) {
           : a
       )
     );
-    fetch(`/api/master/bank-accounts/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedData),
-    }).catch((e) => console.error('Error updating bank account:', e));
-    addToast(tr('Data rekening berhasil diperbarui!', 'Account data updated!'), 'success');
+    try {
+      await masterFetch(`/api/master/bank-accounts/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedData),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Data rekening berhasil diperbarui!', 'Account data updated!'), 'success');
+    } catch (e) {
+      console.error('Error updating bank account:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
-  const deleteBankAccount = (id) => {
+  const deleteBankAccount = async (id) => {
     setBankAccounts((prev) => prev.filter((a) => a.id !== id));
-    fetch(`/api/master/bank-accounts/${id}`, { method: 'DELETE' }).catch((e) =>
-      console.error('Error deleting bank account:', e)
-    );
-    addToast(tr('Rekening bank berhasil dihapus', 'Bank account deleted'), 'info');
+    try {
+      await masterFetch(`/api/master/bank-accounts/${id}`, { method: 'DELETE' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Rekening bank berhasil dihapus', 'Bank account deleted'), 'info');
+    } catch (e) {
+      console.error('Error deleting bank account:', e);
+      await fetchMasterData();
+      addToast(e.message, 'error');
+    }
   };
 
   // Currency CRUD
-  const toggleCurrencyStatus = (id) => {
+  const toggleCurrencyStatus = async (id) => {
     const target = currencies.find((c) => c.id === id || c.code === id);
     if (!target) return;
 
@@ -3353,20 +3480,25 @@ export function DataProvider({ children }) {
       prev.map((c) => (c.id === target.id ? { ...c, aktif: nextAktif } : c))
     );
 
-    fetch(`/api/master/currencies/${target.id}/toggle`, {
-      method: 'PATCH',
-    }).catch((err) => console.error('Error toggling currency:', err));
-
-    addToast(
-      tr(
-        `Status mata uang ${target.code} berhasil ${nextAktif ? 'diaktifkan' : 'dinonaktifkan'}`,
-        `Currency ${target.code} ${nextAktif ? 'activated' : 'deactivated'}`
-      ),
-      'info'
-    );
+    try {
+      await masterFetch(`/api/master/currencies/${target.id}/toggle`, { method: 'PATCH' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(
+        tr(
+          `Status mata uang ${target.code} berhasil ${nextAktif ? 'diaktifkan' : 'dinonaktifkan'}`,
+          `Currency ${target.code} ${nextAktif ? 'activated' : 'deactivated'}`
+        ),
+        'info'
+      );
+    } catch (err) {
+      console.error('Error toggling currency:', err);
+      await fetchMasterData();
+      addToast(err.message, 'error');
+    }
   };
 
-  const addCurrency = (newCurr) => {
+  const addCurrency = async (newCurr) => {
     const code = (newCurr.code || '').toUpperCase().trim();
     const id = newCurr.id || `curr-${code.toLowerCase()}`;
     const item = {
@@ -3383,30 +3515,42 @@ export function DataProvider({ children }) {
 
     setCurrencies((prev) => [...prev, item]);
 
-    fetch('/api/master/currencies', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item),
-    }).catch((err) => console.error('Error adding currency:', err));
-
-    addToast(tr(`Mata uang "${item.code} (${item.name})" berhasil ditambahkan!`, `Currency "${item.code} (${item.name})" added!`), 'success');
+    try {
+      await masterFetch('/api/master/currencies', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr(`Mata uang "${item.code} (${item.name})" berhasil ditambahkan!`, `Currency "${item.code} (${item.name})" added!`), 'success');
+    } catch (err) {
+      console.error('Error adding currency:', err);
+      await fetchMasterData();
+      addToast(err.message, 'error');
+    }
   };
 
-  const updateCurrency = (id, updatedData) => {
+  const updateCurrency = async (id, updatedData) => {
     setCurrencies((prev) =>
       prev.map((c) => (c.id === id ? { ...c, ...updatedData } : c))
     );
 
-    fetch(`/api/master/currencies/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedData),
-    }).catch((err) => console.error('Error updating currency:', err));
-
-    addToast(tr('Data mata uang berhasil diperbarui!', 'Currency data updated!'), 'success');
+    try {
+      await masterFetch(`/api/master/currencies/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedData),
+      });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Data mata uang berhasil diperbarui!', 'Currency data updated!'), 'success');
+    } catch (err) {
+      console.error('Error updating currency:', err);
+      await fetchMasterData();
+      addToast(err.message, 'error');
+    }
   };
 
-  const deleteCurrency = (id) => {
+  const deleteCurrency = async (id) => {
     const target = currencies.find((c) => c.id === id);
     if (target?.isBase || target?.code === 'IDR') {
       addToast(tr('Mata uang basis (IDR) tidak dapat dihapus!', 'Base currency (IDR) cannot be deleted!'), 'warning');
@@ -3415,11 +3559,16 @@ export function DataProvider({ children }) {
 
     setCurrencies((prev) => prev.filter((c) => c.id !== id));
 
-    fetch(`/api/master/currencies/${id}`, {
-      method: 'DELETE',
-    }).catch((err) => console.error('Error deleting currency:', err));
-
-    addToast(tr('Mata uang berhasil dihapus', 'Currency deleted'), 'info');
+    try {
+      await masterFetch(`/api/master/currencies/${id}`, { method: 'DELETE' });
+      broadcastMasterSync();
+      await fetchMasterData();
+      addToast(tr('Mata uang berhasil dihapus', 'Currency deleted'), 'info');
+    } catch (err) {
+      console.error('Error deleting currency:', err);
+      await fetchMasterData();
+      addToast(err.message, 'error');
+    }
   };
 
   // ==========================================

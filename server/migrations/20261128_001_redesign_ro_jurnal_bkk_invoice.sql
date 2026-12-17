@@ -59,7 +59,7 @@ CREATE TABLE ro (
   nomorRO             VARCHAR(100) NOT NULL UNIQUE,
   nomorPoCustomer     VARCHAR(100) UNIQUE,
   customerId          INT          NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
-  supplierId          INT          NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+  supplierId          INT          REFERENCES suppliers(id) ON DELETE RESTRICT,
   tanggalRO           TEXT    NOT NULL,
   tanggalMulaiKontrak TEXT    NOT NULL,
   jenisRO             TEXT    NOT NULL CHECK (jenisRO IN ('JASA_ANGKUT_MATERIAL','MATERIAL_SAJA','JASA_ANGKUT_SAJA')),

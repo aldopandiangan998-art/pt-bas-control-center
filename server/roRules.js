@@ -66,7 +66,7 @@ export function validateRoItems(db, { jenisRO, supplierId, jenisWajibPajak, item
     WHERE m.id = ?
   `);
 
-  const fetchSupplierMaterial = (materialId, label, { requireSupplierMapping = true } = {}) => {
+  const fetchSupplierMaterial = (materialId, label, { requireSupplierMapping = false } = {}) => {
     if (!materialId) {
       throw new HttpError(400, `${label}: materialId wajib dipilih.`);
     }

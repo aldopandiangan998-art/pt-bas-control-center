@@ -103,7 +103,7 @@ export function listAvailableJurnalsForInvoice(db, roId = null) {
       JOIN jurnal j ON j.id = jm.jurnalId
       JOIN ro r ON r.id = j.roId
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       JOIN ro_material rm ON rm.id = jm.roMaterialId
       JOIN materials m ON m.id = rm.materialId
       WHERE j.statusLock = 'LOCKED'
@@ -170,7 +170,7 @@ export function listInvoices(db, filters = {}) {
         u.email AS createdByEmail
       FROM invoice i
       JOIN ro r ON r.id = i.roId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       LEFT JOIN users u ON u.id = i.createdById
       ${where}
       ORDER BY i.id DESC
@@ -195,7 +195,7 @@ export function getInvoiceDetail(db, invoiceId) {
         u.email AS createdByEmail
       FROM invoice i
       JOIN ro r ON r.id = i.roId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       LEFT JOIN users u ON u.id = i.createdById
       WHERE i.id = ?
     `)

@@ -728,7 +728,7 @@ export function createApp({
     const materials = db.prepare(query).all();
 
     const mappings = db.prepare(`
-      SELECT sm.materialId, sm.supplierId, sm.hargaBeliDefault, s.name AS supplierName, s.idProgram
+      SELECT sm.materialId, s.id AS supplierId, sm.hargaBeliDefault, s.name AS supplierName, s.idProgram
       FROM supplier_materials sm
       JOIN suppliers s ON sm.supplierId = s.id
       WHERE sm.aktif = 1 AND s.aktif = 1
@@ -755,6 +755,22 @@ export function createApp({
     );
   });
 
+  function syncMaterialSuppliers(matId, supplierIds, defaultBuyPrice = 0) {
+    db.prepare('UPDATE supplier_materials SET aktif = 0 WHERE materialId = ?').run(matId);
+    const insertSup = db.prepare(`
+      INSERT INTO supplier_materials (id, supplierId, materialId, hargaBeliDefault, aktif, created_at)
+      VALUES (?, ?, ?, ?, 1, ?)
+      ON CONFLICT(supplierId, materialId) DO UPDATE SET
+        hargaBeliDefault = CASE WHEN excluded.hargaBeliDefault > 0 THEN excluded.hargaBeliDefault ELSE supplier_materials.hargaBeliDefault END,
+        aktif = 1
+    `);
+    const now = getWibDateTime();
+    for (const supId of supplierIds) {
+      if (!supId) continue;
+      insertSup.run(`sm-${supId}-${matId}`, supId, matId, Number(defaultBuyPrice || 0), now);
+    }
+  }
+
   app.post('/api/master/materials', requireSuperAdmin, (req, res) => {
     const {
       name,
@@ -766,6 +782,7 @@ export function createApp({
       coaPiutang = '',
       coaPendapatan = '',
       itemType,
+      supplierIds,
     } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Nama material/jasa wajib diisi.' });
@@ -775,10 +792,15 @@ export function createApp({
         ? 'JASA_ANGKUT'
         : 'MATERIAL';
     const id = `mat-${Date.now()}`;
-    db.prepare(`
-      INSERT INTO materials (id, name, category, pphRate, defaultUnit, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType)
-      VALUES (?, ?, ?, ?, 'm3', ?, ?, ?, ?, ?, 1, ?)
-    `).run(id, String(name).trim().toUpperCase(), category, Number(pphRate || 2), Number(beli || 0), Number(jual || 0), coa, coaPiutang, coaPendapatan, resolvedType);
+    runInTx(db, () => {
+      db.prepare(`
+        INSERT INTO materials (id, name, category, pphRate, defaultUnit, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType)
+        VALUES (?, ?, ?, ?, 'm3', ?, ?, ?, ?, ?, 1, ?)
+      `).run(id, String(name).trim().toUpperCase(), category, Number(pphRate || 2), Number(beli || 0), Number(jual || 0), coa, coaPiutang, coaPendapatan, resolvedType);
+      if (Array.isArray(supplierIds) && supplierIds.length > 0) {
+        syncMaterialSuppliers(id, supplierIds, Number(beli || 0));
+      }
+    });
     res.status(201).json({ success: true, id });
   });
 
@@ -786,27 +808,33 @@ export function createApp({
     const { id } = req.params;
     const current = db.prepare('SELECT * FROM materials WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Material tidak ditemukan.' });
-    const { name, category, pphRate, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType } = req.body || {};
+    const { name, category, pphRate, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType, supplierIds } = req.body || {};
     const resolvedType = itemType
       ? (String(itemType).toUpperCase() === 'JASA_ANGKUT' ? 'JASA_ANGKUT' : 'MATERIAL')
       : getItemType(current);
-    db.prepare(`
-      UPDATE materials
-      SET name = ?, category = ?, pphRate = ?, defaultUnit = 'm3', beli = ?, jual = ?, coa = ?, coaPiutang = ?, coaPendapatan = ?, aktif = ?, itemType = ?
-      WHERE id = ?
-    `).run(
-      name ? String(name).trim().toUpperCase() : current.name,
-      category ?? current.category,
-      pphRate !== undefined ? Number(pphRate) : current.pphRate,
-      beli !== undefined ? Number(beli) : current.beli,
-      jual !== undefined ? Number(jual) : current.jual,
-      coa ?? current.coa,
-      coaPiutang ?? current.coaPiutang,
-      coaPendapatan ?? current.coaPendapatan,
-      aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
-      resolvedType,
-      id
-    );
+    const nextBeli = beli !== undefined ? Number(beli) : current.beli;
+    runInTx(db, () => {
+      db.prepare(`
+        UPDATE materials
+        SET name = ?, category = ?, pphRate = ?, defaultUnit = 'm3', beli = ?, jual = ?, coa = ?, coaPiutang = ?, coaPendapatan = ?, aktif = ?, itemType = ?
+        WHERE id = ?
+      `).run(
+        name ? String(name).trim().toUpperCase() : current.name,
+        category ?? current.category,
+        pphRate !== undefined ? Number(pphRate) : current.pphRate,
+        nextBeli,
+        jual !== undefined ? Number(jual) : current.jual,
+        coa ?? current.coa,
+        coaPiutang ?? current.coaPiutang,
+        coaPendapatan ?? current.coaPendapatan,
+        aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
+        resolvedType,
+        id
+      );
+      if (Array.isArray(supplierIds)) {
+        syncMaterialSuppliers(id, supplierIds, nextBeli);
+      }
+    });
     res.json({ success: true });
   });
 

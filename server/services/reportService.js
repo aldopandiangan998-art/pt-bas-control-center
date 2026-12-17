@@ -258,7 +258,7 @@ export function getAllInOneReport(db, filters = {}) {
         ) AS finBkkNetto
       FROM ro r
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       WHERE r.status IN ('APPROVED', 'SELESAI')
       ORDER BY r.id DESC
     `)
@@ -407,7 +407,7 @@ export function getOverageReport(db) {
       FROM ro_material rm
       JOIN ro r ON r.id = rm.roId
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       JOIN materials m ON m.id = rm.materialId
       LEFT JOIN surat_jalan sj ON sj.roMaterialId = rm.id
       WHERE rm.parentRoMaterialId IS NULL AND r.status IN ('APPROVED', 'SELESAI')
@@ -460,7 +460,7 @@ export function getDashboardSummary(db, user) {
       SELECT r.id, r.nomorRO, r.tanggalRO, r.jenisRO, r.status, c.name AS customerNama, s.name AS supplierNama
       FROM ro r
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       ORDER BY r.id DESC
       LIMIT 6
     `)

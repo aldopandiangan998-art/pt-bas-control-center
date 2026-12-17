@@ -13,6 +13,7 @@ import {
   Settings,
   X,
   ChevronLeft,
+  ChevronsLeft,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -361,18 +362,18 @@ export default function Sidebar() {
         )}
       </AnimatePresence>
 
-      {/* Industrial Sidebar Shell */}
+      {/* Floating Bubble Sidebar Shell */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col transition-all duration-200 select-none shrink-0 h-full max-h-full min-h-0 overflow-hidden ${isDark
-          ? 'bg-[#0D0F11] border-r border-[#22262A]'
-          : 'bg-white border-r border-slate-200 shadow-xs'
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col transition-all duration-200 select-none shrink-0 h-full max-h-full min-h-0 overflow-hidden lg:rounded-3xl ${isDark
+          ? 'bg-[#14171A] border-r lg:border border-[#22262A] shadow-xl shadow-black/30'
+          : 'bg-white border-r lg:border border-slate-200/50 shadow-[0_8px_30px_rgba(15,23,42,0.05)]'
           } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-          } ${sidebarCollapsed ? 'lg:w-16' : 'w-64 lg:w-64'}`}
+          } ${sidebarCollapsed ? 'lg:w-18' : 'w-64 lg:w-64'}`}
       >
         {/* Top Mini Section */}
         <div
-          className={`shrink-0 flex items-center border-b transition-colors ${isDark ? 'border-[#22262A] bg-[#0E1012]' : 'border-slate-200 bg-slate-50'
-            } ${sidebarCollapsed ? 'justify-center p-2.5 h-13' : 'justify-between px-3.5 h-13'
+          className={`shrink-0 flex items-center border-b transition-colors ${isDark ? 'border-[#22262A]/80 bg-[#14171A]' : 'border-slate-100/90 bg-white'
+            } ${sidebarCollapsed ? 'justify-center p-2.5 h-15' : 'justify-between px-4 h-15'
             }`}
         >
           {!sidebarCollapsed ? (
@@ -381,11 +382,11 @@ export default function Sidebar() {
                 <img
                   src={logo}
                   alt="PT BAS Logo"
-                  className="w-7 h-7 object-contain rounded-md shrink-0 shadow-xs"
+                  className="w-8 h-8 object-contain rounded-xl shrink-0 shadow-xs"
                 />
-                <span className={`text-xs font-semibold tracking-wider uppercase font-mono truncate ${isDark ? 'text-neutral-200' : 'text-slate-800'
+                <span className={`text-sm font-bold tracking-tight truncate ${isDark ? 'text-neutral-100' : 'text-slate-900'
                   }`}>
-                  BAS CONTROL CENTER
+                  PT BAS
                 </span>
               </div>
 
@@ -393,7 +394,7 @@ export default function Sidebar() {
                 <button
                   type="button"
                   onClick={closeMobileSidebar}
-                  className={`lg:hidden p-1.5 rounded-md cursor-pointer transition-colors ${isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'
+                  className={`lg:hidden p-1.5 rounded-xl cursor-pointer transition-colors ${isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'
                     }`}
                   aria-label={language === 'en' ? 'Close Menu' : 'Tutup Menu'}
                 >
@@ -403,13 +404,13 @@ export default function Sidebar() {
                 <button
                   type="button"
                   onClick={toggleCollapseSidebar}
-                  className={`hidden lg:flex p-1.5 rounded-md transition-colors cursor-pointer ${isDark
+                  className={`hidden lg:flex p-1.5 rounded-xl transition-colors cursor-pointer ${isDark
                     ? 'text-neutral-400 hover:text-white hover:bg-neutral-800'
-                    : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   title={language === 'en' ? 'Collapse Sidebar' : 'Persempit Sidebar'}
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronsLeft className="w-4 h-4" />
                 </button>
               </div>
             </>
@@ -417,11 +418,10 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={toggleCollapseSidebar}
-              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                isDark
-                  ? 'hover:bg-neutral-800/70'
-                  : 'hover:bg-slate-200/70'
-              }`}
+              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${isDark
+                ? 'hover:bg-neutral-800/70'
+                : 'hover:bg-slate-200/70'
+                }`}
               title={language === 'en' ? 'Expand Sidebar' : 'Perluas Sidebar'}
             >
               <img
@@ -434,7 +434,7 @@ export default function Sidebar() {
         </div>
 
         {/* Categorized Navigation Item List */}
-        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pt-3 pb-8 space-y-3.5 custom-scrollbar" aria-label="Menu Utama">
+        <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pt-3 pb-8 space-y-3.5 custom-scrollbar" aria-label="Menu Utama">
           {filteredNavCategories.map((cat, catIdx) => (
             <div key={cat.category} className="space-y-1">
               {/* Category Header (when expanded) or divider (when collapsed) */}
@@ -478,15 +478,15 @@ export default function Sidebar() {
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) => e.key === 'Enter' && toggleSubmenu(link.path)}
-                          className={`sidebar-submenu-trigger flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${sidebarCollapsed
+                          className={`sidebar-submenu-trigger flex items-center rounded-xl text-[13px] font-medium transition-all duration-150 group cursor-pointer ${sidebarCollapsed
                             ? 'justify-center w-10 h-10 mx-auto relative'
                             : 'justify-between px-3 py-2.5'
                             } ${isParentActive
                               ? isDark
-                                ? 'sidebar-parent-active bg-[#1D2125] text-white font-semibold shadow-xs'
-                                : 'sidebar-parent-active bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E] shadow-2xs'
+                                ? 'sidebar-parent-active bg-[#F4511E]/15 text-[#FF7043] font-semibold shadow-xs'
+                                : 'sidebar-parent-active bg-orange-50 text-[#F4511E] font-semibold shadow-2xs'
                               : isDark
-                                ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#181B1E]'
+                                ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#1D2125]'
                                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                             }`}
                           title={sidebarCollapsed ? `${navLabel(link.label)} (${link.children.length} ${language === 'en' ? 'sub-items' : 'sub-item'})${parentBadgeCount > 0 ? ` • ${parentBadgeCount} ${language === 'en' ? 'pending' : 'menunggu'}` : ''}` : navDescription(link.path, link.description)}
@@ -541,10 +541,10 @@ export default function Sidebar() {
                                     navigate(child.path);
                                     closeMobileSidebar();
                                   }}
-                                  className={`sidebar-child-item w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-all text-left group cursor-pointer ${isChildActive
+                                  className={`sidebar-child-item w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all text-left group cursor-pointer ${isChildActive
                                     ? isDark
-                                      ? 'active bg-[#F4511E]/20 text-[#FF7043] font-semibold border-l-2 border-[#F4511E]'
-                                      : 'active bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E]'
+                                      ? 'active bg-[#F4511E]/15 text-[#FF7043] font-semibold'
+                                      : 'active bg-orange-50 text-[#F4511E] font-semibold'
                                     : isDark
                                       ? 'text-neutral-400 hover:text-neutral-200 hover:bg-[#1D2125]'
                                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -600,15 +600,15 @@ export default function Sidebar() {
                       to={link.path}
                       onClick={closeMobileSidebar}
                       className={({ isActive }) =>
-                        `flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${sidebarCollapsed
+                        `flex items-center rounded-xl text-[13px] font-medium transition-all duration-150 group cursor-pointer ${sidebarCollapsed
                           ? 'justify-center w-10 h-10 mx-auto relative'
                           : 'gap-3 px-3 py-2.5'
                         } ${isActive
                           ? isDark
-                            ? 'bg-[#F4511E]/15 text-[#FF7043] font-semibold border-l-2 border-[#F4511E] shadow-xs'
-                            : 'bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E] shadow-2xs'
+                            ? 'bg-[#F4511E]/15 text-[#FF7043] font-semibold shadow-xs'
+                            : 'bg-orange-50 text-[#F4511E] font-semibold shadow-2xs'
                           : isDark
-                            ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#181B1E]'
+                            ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#1D2125]'
                             : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                         }`
                       }
@@ -625,7 +625,7 @@ export default function Sidebar() {
                       </div>
 
                       {!sidebarCollapsed && (
-                        <span className="whitespace-nowrap leading-normal flex-1">{navLabel(link.label)}</span>
+                        <span className="leading-normal flex-1 min-w-0 truncate">{navLabel(link.label)}</span>
                       )}
 
                       {!sidebarCollapsed && showBadge && (

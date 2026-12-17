@@ -282,7 +282,7 @@ export function listJurnals(db, filters = {}) {
       FROM jurnal j
       JOIN ro r ON r.id = j.roId
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       ${where}
       ORDER BY j.tanggal DESC, j.id DESC
     `)
@@ -307,7 +307,7 @@ export function getJurnalDetail(db, jurnalId) {
       FROM jurnal j
       JOIN ro r ON r.id = j.roId
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       WHERE j.id = ?
     `)
     .get(Number(jurnalId));

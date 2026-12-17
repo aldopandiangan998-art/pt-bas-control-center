@@ -125,7 +125,7 @@ export function listGis(db, filters = {}) {
       FROM surat_jalan sj
       JOIN ro r ON r.id = sj.roId
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       JOIN ro_material rm ON rm.id = sj.roMaterialId
       JOIN materials m ON m.id = rm.materialId
       JOIN jurnal j ON j.id = sj.jurnalId
@@ -157,7 +157,7 @@ export function getGiById(db, giId) {
       FROM surat_jalan sj
       JOIN ro r ON r.id = sj.roId
       JOIN customers c ON c.id = r.customerId
-      JOIN suppliers s ON s.id = r.supplierId
+      LEFT JOIN suppliers s ON s.id = r.supplierId
       JOIN ro_material rm ON rm.id = sj.roMaterialId
       JOIN materials m ON m.id = rm.materialId
       JOIN jurnal j ON j.id = sj.jurnalId

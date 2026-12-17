@@ -47,7 +47,7 @@ function invokeApp(app, { method = 'GET', url = '/', token = null, body = null, 
     req.push(null);
 
     const resSocket = new PassThrough();
-    resSocket.on('error', () => {});
+    resSocket.on('error', () => { });
     const res = new http.ServerResponse(req);
     res.assignSocket(resSocket);
     const bodyChunks = [];
@@ -108,7 +108,7 @@ function createTempHarness() {
     dbPath,
     db,
     async close() {
-      try { db.close(); } catch {}
+      try { db.close(); } catch { }
       fs.rmSync(tmpDir, { recursive: true, force: true });
     },
     async req(urlPath, { method = 'GET', token = null, body = null } = {}) {
@@ -232,7 +232,7 @@ test('T-01 & Section 14.1 End-to-End Scenario: Numbers CO/INV, Withdraw, Unlock,
     });
     assert.equal(roRes.status, 201);
     const ro = roRes.data.data;
-    assert.equal(ro.nomorRO, 'RO-LW-112026-001'); // R-NO-01 format!
+    assert.equal(ro.nomorRO, 'RO/BAS/2026/11/001'); // R-NO-01 format!
     assert.equal(ro.status, 'MENUNGGU_APPROVAL');
 
     await h.req(`/api/ro/${ro.id}/approve`, { method: 'POST', token: sa.token });
@@ -296,7 +296,7 @@ test('T-01 & Section 14.1 End-to-End Scenario: Numbers CO/INV, Withdraw, Unlock,
     });
     assert.equal(bkk1Res.status, 201);
     const bkk1 = bkk1Res.data.data;
-    assert.equal(bkk1.nomorBKK, 'CO/2026/11/0001');
+    assert.equal(bkk1.nomorBKK, 'CO/BAS/2026/11/001');
     assert.equal(bkk1.totalBruto, 6608975);
     assert.equal(bkk1.totalNetto, 6608975);
 
@@ -355,7 +355,7 @@ test('T-01 & Section 14.1 End-to-End Scenario: Numbers CO/INV, Withdraw, Unlock,
       },
     });
     assert.equal(bkk2Res.status, 201);
-    assert.equal(bkk2Res.data.data.nomorBKK, 'CO/2026/11/0002');
+    assert.equal(bkk2Res.data.data.nomorBKK, 'CO/BAS/2026/11/002');
     assert.equal(bkk2Res.data.data.totalBruto, 7681227);
 
     // Print in PENDING & upload signed doc -> approve -> CETAK & UPLOAD_ARCHIVE audit logs
@@ -449,7 +449,7 @@ test('T-18, T-09, T-11, T-12, T-13, T-15: Option C (JASA_ANGKUT_MATERIAL), Whole
     });
     assert.equal(createRoRes.status, 201);
     const ro = createRoRes.data.data;
-    assert.equal(ro.nomorRO, 'RO-LW-112026-001');
+    assert.equal(ro.nomorRO, 'RO/BAS/2026/11/001');
     const rootItem = ro.items.find((i) => i.parentRoMaterialId === null);
     const childItem = ro.items.find((i) => i.parentRoMaterialId !== null);
     assert.ok(rootItem && childItem);
@@ -796,6 +796,8 @@ test('T-09(c), T-10, T-06, T-05, T-16, T-17: 50 Sequence Numbers, Scheduler Catc
     for (let i = 0; i < 50; i += 1) {
       novNumbers.push(nextSequenceNumber(h.db, 'CO', '2026-11').number);
     }
+    const decRo = nextSequenceNumber(h.db, 'RO', '2026-12').number;
+    const decSj = nextSequenceNumber(h.db, 'SJ', '2026-12').number;
     const decCo = nextSequenceNumber(h.db, 'CO', '2026-12').number;
     const decInv = nextSequenceNumber(h.db, 'INV', '2026-12').number;
     const decBp21 = nextSequenceNumber(h.db, 'BP21', '2026-12').number;
@@ -803,12 +805,14 @@ test('T-09(c), T-10, T-06, T-05, T-16, T-17: 50 Sequence Numbers, Scheduler Catc
     h.db.exec('COMMIT');
 
     assert.equal(new Set(novNumbers).size, 50);
-    assert.equal(novNumbers[0], 'CO/2026/11/0001');
-    assert.equal(novNumbers[49], 'CO/2026/11/0050');
-    assert.equal(decCo, 'CO/2026/12/0001');
-    assert.equal(decInv, 'INV/2026/12/0001');
-    assert.equal(decBp21, 'BUPOT-21/BAS/2026/12/0001');
-    assert.equal(decBp23, 'BUPOT-23/BAS/2026/12/0001');
+    assert.equal(novNumbers[0], 'CO/BAS/2026/11/001');
+    assert.equal(novNumbers[49], 'CO/BAS/2026/11/050');
+    assert.equal(decRo, 'RO/BAS/2026/12/001');
+    assert.equal(decSj, 'SJ/BAS/2026/12/001');
+    assert.equal(decCo, 'CO/BAS/2026/12/001');
+    assert.equal(decInv, 'INV/BAS/2026/12/001');
+    assert.equal(decBp21, 'BUPOT-21/BAS/2026/12/001');
+    assert.equal(decBp23, 'BUPOT-23/BAS/2026/12/001');
 
     // T-06: Scheduler outage catch-up respects updatedAt date vs same-day unlock
     assert.ok(getMsUntilNext2359Wib() > 0);
@@ -841,7 +845,7 @@ test('T-09(c), T-10, T-06, T-05, T-16, T-17: 50 Sequence Numbers, Scheduler Catc
     // Backdate updatedAt on 2025-01-02 to simulate missed 23:59 outage; leave 2025-01-03 updatedAt = todayWib
     h.db.prepare("UPDATE jurnal SET updatedAt = '2025-01-02T14:00:00+07:00' WHERE tanggal = '2025-01-02'").run();
 
-    const sched = startAutoLockScheduler(h.db, { logger: { log() {}, error() {} } });
+    const sched = startAutoLockScheduler(h.db, { logger: { log() { }, error() { } } });
     sched.stop();
 
     const j02 = h.db.prepare("SELECT statusLock, lockMode FROM jurnal WHERE tanggal = '2025-01-02'").get();
@@ -2120,7 +2124,7 @@ test('Realtime SSE /api/notifications/stream pushes newest notification first im
     req.push(null);
 
     resSocket = new PassThrough();
-    resSocket.on('error', () => {});
+    resSocket.on('error', () => { });
     const res = new http.ServerResponse(req);
     res.assignSocket(resSocket);
 

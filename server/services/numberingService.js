@@ -1,14 +1,17 @@
 /**
  * server/services/numberingService.js
- * Atomic sequence numbering for RO (RO-<PREFIX>-<MMYYYY>-<NNN>), BKK (CO/YYYY/MM/NNNN),
- * Invoice (INV/YYYY/MM/NNNN), and Bupot (BUPOT-21/BAS/YYYY/MM/NNNN, BUPOT-23/BAS/YYYY/MM/NNNN)
+ * Atomic sequence numbering for RO (RO/BAS/YYYY/MM/NNN), SJ (SJ/BAS/YYYY/MM/NNN),
+ * BKK (CO/BAS/YYYY/MM/NNN), Invoice (INV/BAS/YYYY/MM/NNN),
+ * and Bupot (BUPOT-21/BAS/YYYY/MM/NNN, BUPOT-23/BAS/YYYY/MM/NNN)
  * inside BEGIN IMMEDIATE transactions (R-NO-01 / V-01).
  */
 import { HttpError, getWibDate, getWibPeriode } from '../timeUtils.js';
 
 const PREFIX_PATTERNS = {
-  CO: (year, month, seq) => `CO/${year}/${month}/${seq}`,
-  INV: (year, month, seq) => `INV/${year}/${month}/${seq}`,
+  RO: (year, month, seq) => `RO/BAS/${year}/${month}/${seq}`,
+  SJ: (year, month, seq) => `SJ/BAS/${year}/${month}/${seq}`,
+  CO: (year, month, seq) => `CO/BAS/${year}/${month}/${seq}`,
+  INV: (year, month, seq) => `INV/BAS/${year}/${month}/${seq}`,
   BP21: (year, month, seq) => `BUPOT-21/BAS/${year}/${month}/${seq}`,
   BP23: (year, month, seq) => `BUPOT-23/BAS/${year}/${month}/${seq}`,
 };
@@ -30,10 +33,10 @@ export function getCustomerPrefix(customer) {
 }
 
 /**
- * Generates atomic RO number: RO-<PREFIX>-<MMYYYY>-<NNN> (e.g. RO-LW-112026-001).
- * Uses MMYYYY from tanggalRO (or current WIB month/year), incremented inside BEGIN IMMEDIATE.
+ * Generates atomic RO number: RO/BAS/YYYY/MM/NNN (e.g. RO/BAS/2026/12/001).
+ * Uses YYYY-MM from tanggalRO (or current WIB month/year), incremented inside BEGIN IMMEDIATE.
  */
-export function generateNomorRO(db, customer, tanggalRO) {
+export function generateNomorRO(db, _customer, tanggalRO) {
   const refDate =
     typeof tanggalRO === 'string' && /^\d{4}-\d{2}-\d{2}/.test(tanggalRO.trim())
       ? tanggalRO.trim()
@@ -43,24 +46,7 @@ export function generateNomorRO(db, customer, tanggalRO) {
   if (!/^\d{4}$/.test(yyyy) || !/^\d{2}$/.test(mm)) {
     throw new HttpError(400, 'Tanggal RO tidak valid untuk penomoran.');
   }
-  const monthYear = `${mm}${yyyy}`;
-  const prefix = getCustomerPrefix(customer);
-
-  const rows = db
-    .prepare('SELECT nomorRO FROM ro WHERE nomorRO LIKE ?')
-    .all(`%-${monthYear}-%`);
-
-  let maxSeq = 0;
-  const rx = new RegExp(`-${monthYear}-(\\d+)$`);
-  for (const r of rows) {
-    const m = rx.exec(r.nomorRO || '');
-    if (m) {
-      const n = Number(m[1]);
-      if (n > maxSeq) maxSeq = n;
-    }
-  }
-  const nextSeq = String(maxSeq + 1).padStart(3, '0');
-  return `RO-${prefix}-${monthYear}-${nextSeq}`;
+  return nextSequenceNumber(db, 'RO', `${yyyy}-${mm}`).number;
 }
 
 /**
@@ -87,7 +73,7 @@ export function nextSequenceNumber(db, jenis, dateOrPeriode) {
     `)
     .get(jenis, periode);
 
-  const seqStr = String(row.lastNumber).padStart(4, '0');
+  const seqStr = String(row.lastNumber).padStart(3, '0');
   return {
     periode,
     lastNumber: row.lastNumber,

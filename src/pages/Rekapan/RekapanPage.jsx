@@ -658,11 +658,10 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setActiveTab('ledger')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'ledger'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'ledger'
+                ? 'bg-[#F4511E] text-white shadow-sm'
+                : 'text-neutral-400 hover:text-white'
+                }`}
             >
               <Layers className="w-3.5 h-3.5" />
               <span>{tr('Buku Besar Rekapan Jurnal', 'Good Issue Journal Ledger')} ({filteredData.length})</span>
@@ -670,11 +669,10 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setActiveTab('orders')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'orders'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'text-neutral-400 hover:text-white'
-              }`}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'orders'
+                ? 'bg-[#F4511E] text-white shadow-sm'
+                : 'text-neutral-400 hover:text-white'
+                }`}
             >
               <Truck className="w-3.5 h-3.5" />
               <span>{tr('Detail Pesanan Masuk', 'Receiver Order Details')} ({receivedOrders.length})</span>
@@ -770,11 +768,10 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setFilterPanelOpen(!filterPanelOpen)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-mono transition-colors cursor-pointer ${
-                filterPanelOpen || (hasActiveFilters && (statusFilter !== 'ALL' || taxFilter !== 'all' || startDate || endDate))
-                  ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
-                  : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-mono transition-colors cursor-pointer ${filterPanelOpen || (hasActiveFilters && (statusFilter !== 'ALL' || taxFilter !== 'all' || startDate || endDate))
+                ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
+                : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
+                }`}
               title={tr('Filter Status, PPN & Tanggal', 'Filter Status, VAT & Date')}
             >
               <Filter className="w-3.5 h-3.5" />
@@ -817,11 +814,10 @@ export default function RekapanPage() {
                     key={s.id}
                     type="button"
                     onClick={() => setStatusFilter(s.id)}
-                    className={`px-3 py-1 rounded-lg text-xs transition-colors cursor-pointer ${
-                      statusFilter === s.id
-                        ? 'bg-[#F4511E] text-white font-bold'
-                        : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262B33]'
-                    }`}
+                    className={`px-3 py-1 rounded-lg text-xs transition-colors cursor-pointer ${statusFilter === s.id
+                      ? 'bg-[#F4511E] text-white font-bold'
+                      : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262B33]'
+                      }`}
                   >
                     {s.label}
                   </button>
@@ -846,11 +842,10 @@ export default function RekapanPage() {
                       key={t.id}
                       type="button"
                       onClick={() => setTaxFilter(t.id)}
-                      className={`py-1 text-[11px] rounded transition-all cursor-pointer ${
-                        taxFilter === t.id
-                          ? 'bg-[#F4511E] text-white font-semibold'
-                          : 'text-neutral-400 hover:text-white'
-                      }`}
+                      className={`py-1 text-[11px] rounded transition-all cursor-pointer ${taxFilter === t.id
+                        ? 'bg-[#F4511E] text-white font-semibold'
+                        : 'text-neutral-400 hover:text-white'
+                        }`}
                     >
                       {t.label}
                     </button>
@@ -1084,8 +1079,8 @@ export default function RekapanPage() {
                               ro.status === 'Selesai Kirim'
                                 ? 'success'
                                 : ro.status === 'Dalam Pengiriman'
-                                ? 'primary'
-                                : 'neutral'
+                                  ? 'primary'
+                                  : 'neutral'
                             }
                             dot
                           >
@@ -1319,319 +1314,318 @@ export default function RekapanPage() {
               {groupedLedgerData.map((group) => {
                 const isGroupCollapsed = collapsedRoKeys.has(group.roKey);
                 return (
-                <div
-                  key={group.roKey}
-                  className="rounded-xl border border-[#24282C] bg-[#111315]/80 p-3 sm:p-3.5 space-y-2.5"
-                >
-                  {/* RO Group Header */}
-                  <button
-                    type="button"
-                    onClick={() => toggleRoGroupCollapse(group.roKey)}
-                    className={`w-full flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${
-                      isGroupCollapsed ? '' : 'pb-2 border-b border-[#1E2226]'
-                    }`}
-                    title={isGroupCollapsed ? tr('Tampilkan daftar jurnal pesanan ini', 'Show this order journal list') : tr('Sembunyikan daftar jurnal pesanan ini', 'Hide this order journal list')}
+                  <div
+                    key={group.roKey}
+                    className="rounded-xl border border-[#24282C] bg-[#111315]/80 p-3 sm:p-3.5 space-y-2.5"
                   >
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
-                        {tr('Pesanan:', 'Order:')} {group.nomorRO}
-                      </span>
-                      <span className="text-white font-semibold">{group.customer}</span>
-                      {group.material && group.material !== '-' && (
-                        <>
-                          <span className="text-neutral-600">&bull;</span>
-                          <span className="text-amber-400 font-semibold">{group.material}</span>
-                        </>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-[11px] text-neutral-400">
-                      <span className="px-2 py-0.5 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
-                        {group.journals.length} {tr('Jurnal', 'Journals')}
-                      </span>
-                      <span>
-                        {tr('Total:', 'Total:')} <strong className="text-amber-400">{formatVolume(group.totalVolume, group.satuan)}</strong>
-                      </span>
-                      <span className="p-1 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
-                        {isGroupCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-                      </span>
-                    </div>
-                  </button>
-
-                  {/* Journals in this RO (Newest -> Oldest) */}
-                  {!isGroupCollapsed && (
-                  <div className="space-y-2.5">
-                    {group.journals.map((rek) => {
-                const isExpanded = expandedCardIds.has(rek.id);
-                const details = Array.isArray(rek.suratJalanDetails) ? rek.suratJalanDetails : [];
-                const pendingSjs = getJournalPendingSjs(rek, suratJalanList);
-                const journalSjs = rek.statusLock === 'LOCKED' ? details : pendingSjs;
-                const pendingMatSummary = rek.statusLock !== 'LOCKED' && pendingSjs.length > 0
-                  ? Object.values(
-                      pendingSjs.reduce((acc, sj) => {
-                        const mat = sj.material || rek.material || 'MATERIAL';
-                        if (!acc[mat]) acc[mat] = { material: mat, ritase: 0, volume: 0 };
-                        acc[mat].ritase += 1;
-                        acc[mat].volume = Number((acc[mat].volume + (Number(sj.volumeAkhir) || 0)).toFixed(2));
-                        return acc;
-                      }, {})
-                    )
-                  : [];
-                const targetVol = Number(rek.targetVolume) || 0;
-                const currentVol = Number(rek.totalVolume) || 0;
-                const fulfillmentPct = targetVol > 0
-                  ? Math.min(100, Math.round((currentVol / targetVol) * 100))
-                  : (currentVol > 0 ? 100 : 0);
-                const isCompleted = targetVol > 0 && currentVol >= targetVol;
-                const hasLockedJurnal =
-                  rek.statusLock === 'LOCKED' ||
-                  (rekapanList || []).some(
-                    (r) =>
-                      r.statusLock === 'LOCKED' &&
-                      ((rek.preOrderId && r.preOrderId === rek.preOrderId) ||
-                        (rek.nomorRO && r.nomorRO === rek.nomorRO))
-                  );
-
-                return (
-                  <motion.div
-                    key={rek.id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    <Card
-                      className="p-3.5 sm:p-4 space-y-3 border-[#24282C] bg-[#14171A]"
+                    {/* RO Group Header */}
+                    <button
+                      type="button"
+                      onClick={() => toggleRoGroupCollapse(group.roKey)}
+                      className={`w-full flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${isGroupCollapsed ? '' : 'pb-2 border-b border-[#1E2226]'
+                        }`}
+                      title={isGroupCollapsed ? tr('Tampilkan daftar jurnal pesanan ini', 'Show this order journal list') : tr('Sembunyikan daftar jurnal pesanan ini', 'Hide this order journal list')}
                     >
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-                        <div className="space-y-1.5 flex-1">
-                          <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
-                            {rek.nomorRO && (
-                              <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
-                                {tr('Pesanan:', 'Order:')} {rek.nomorRO}
-                              </span>
-                            )}
-                            <span className="text-neutral-400 flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-neutral-500" />
-                              {rek.tanggal}
-                            </span>
-                            <Badge size="xs" variant={rek.isPpn ? 'primary' : 'neutral'}>
-                              {rek.isPpn ? tr('PPN 11%', 'VAT 11%') : tr('Non-PPN', 'Non-VAT')}
-                            </Badge>
-                            <Badge
-                              size="xs"
-                              variant={
-                                rek.status === 'Selesai Kirim'
-                                  ? 'success'
-                                  : rek.status === 'Dalam Pengiriman'
-                                  ? 'primary'
-                                  : 'neutral'
-                              }
-                              dot
-                            >
-                              {getDeliveryStatusLabel(rek.status)}
-                            </Badge>
-                            {rek.statusLock === 'LOCKED' ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
-                                <Lock className="w-3 h-3" />
-                                <span>LOCKED</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono">
-                                <AlertCircle className="w-3 h-3" />
-                                <span>OPEN</span>
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="text-sm font-bold text-white flex items-center gap-2">
-                            <span>{rek.customer}</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
+                          {tr('Pesanan:', 'Order:')} {group.nomorRO}
+                        </span>
+                        <span className="text-white font-semibold">{group.customer}</span>
+                        {group.material && group.material !== '-' && (
+                          <>
                             <span className="text-neutral-600">&bull;</span>
-                            <span className="text-amber-400 font-semibold">{rek.material}</span>
-                          </div>
-
-                          {(() => {
-                            let summaryItems = [];
-                            if (typeof rek.itemsSummary === 'string') {
-                              try { summaryItems = JSON.parse(rek.itemsSummary); } catch (e) { summaryItems = []; }
-                            } else if (Array.isArray(rek.itemsSummary)) {
-                              summaryItems = rek.itemsSummary;
-                            }
-                            const rootSummaryItems = summaryItems.filter(
-                              (sm) => sm && (sm.parentRoMaterialId === null || sm.parentRoMaterialId === undefined)
-                            );
-                            const displaySummary = rootSummaryItems.length > 0 ? rootSummaryItems : pendingMatSummary;
-                            if (displaySummary.length > 0) {
-                              return (
-                                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                  <span className="text-[10px] text-neutral-400 font-mono">
-                                    {rek.statusLock === 'LOCKED' ? tr('Katalog Material:', 'Material Catalog:') : tr('Material (Menunggu Kunci):', 'Material (Awaiting Lock):')}
-                                  </span>
-                                  {displaySummary.map((sm, sIdx) => (
-                                    <span key={sIdx} className="text-[10px] bg-neutral-900 border border-neutral-700 text-amber-300 px-2 py-0.5 rounded font-mono">
-                                      {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} {tr('SJ', 'GI')})
-                                    </span>
-                                  ))}
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-
-                          <div className="text-xs text-neutral-400 font-mono flex items-center gap-2 flex-wrap">
-                            <span className="bg-[#1C1F22] px-1.5 py-0.5 rounded text-neutral-300">
-                              PO: {rek.poNumber === 'MENUNGGU SURAT JALAN PERTAMA'
-                                ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE')
-                                : (rek.poNumber || tr('DRAF (Menunggu Surat Jalan 1)', 'DRAFT (Awaiting Good Issue 1)'))}
-                            </span>
-                            <span>&bull;</span>
-                            <span className="text-white font-medium">
-                              {rek.statusLock === 'LOCKED'
-                                ? tr(`${details.length || rek.totalSj} Surat Jalan (Terkunci)`, `${details.length || rek.totalSj} Good Issues (Locked)`)
-                                : tr(`${pendingSjs.length} Surat Jalan (Menunggu Kunci)`, `${pendingSjs.length} Good Issues (Awaiting Lock)`)}
-                            </span>
-                            <span>&bull;</span>
-                            <span>
-                              {tr('Realisasi:', 'Realization:')} <strong className="text-amber-400 font-bold">{formatVolume(currentVol, rek.satuan || 'm3')}</strong>
-                              {targetVol > 0 && (
-                                <span className="text-neutral-400 font-normal"> / {formatVolume(targetVol, rek.satuan || 'm3')} ({fulfillmentPct}%)</span>
-                              )}
-                            </span>
-                          </div>
-
-                          {/* Delivery Progress Bar */}
-                          {targetVol > 0 && (
-                            <div className="w-full max-w-md h-1.5 rounded-full bg-[#1C1F23] overflow-hidden mt-1">
-                              <div
-                                className="h-full bg-[#F4511E] transition-all duration-300"
-                                style={{ width: `${fulfillmentPct}%` }}
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between sm:justify-end gap-2 font-mono text-xs border-t md:border-t-0 pt-2.5 md:pt-0 border-[#202326]">
-                          <div className="space-y-0.5 text-right w-full sm:w-auto">
-                            <div className="flex justify-between sm:justify-end gap-3">
-                              <span className="text-neutral-400">{tr('Dasar Faktur (Piutang):', 'Invoice Base (AR):')}</span>
-                              <strong className="text-white font-bold">
-                                {formatCurrency(rek.nominalJual)}
-                              </strong>
-                            </div>
-                            <div className="flex justify-between sm:justify-end gap-3">
-                              <span className="text-neutral-500">{tr('Dasar Bukti Kas Keluar:', 'Supplier Cash Out Base:')}</span>
-                              <strong className="text-neutral-300">
-                                {formatCurrency(rek.nominalBeli)}
-                              </strong>
-                            </div>
-                          </div>
-
-                          {/* Operational Shortcuts & Modal Button */}
-                          <div className="flex items-center gap-1.5 mt-1 pt-1.5 border-t border-[#22262A] w-full sm:w-auto justify-end flex-wrap">
-                            {rek.statusLock !== 'LOCKED' ? (
-                              <Button
-                                size="xs"
-                                variant="warning"
-                                icon={Lock}
-                                isLoading={lockingId === rek.id}
-                                onClick={() => handleOpenLockModal(rek)}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                                title={tr('Kunci Jurnal dan segel seluruh Surat Jalan hari ini', 'Lock Journal and seal all Good Issues for today')}
-                              >
-                                {tr('Kunci Jurnal', 'Lock Journal')}
-                              </Button>
-                            ) : (
-                              <Button
-                                size="xs"
-                                variant="outline"
-                                icon={Unlock}
-                                isLoading={unlockingId === rek.id}
-                                disabled={Boolean(rek.hasActiveBkk || rek.hasActiveInvoice)}
-                                onClick={() => handleOpenUnlockModal(rek)}
-                                className={
-                                  rek.hasActiveBkk || rek.hasActiveInvoice
-                                    ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500'
-                                    : 'border-amber-500/40 hover:border-amber-400 text-amber-400 hover:bg-amber-500/10 cursor-pointer'
-                                }
-                                title={
-                                  rek.hasActiveBkk || rek.hasActiveInvoice
-                                    ? tr('Jurnal tidak dapat dibuka kuncinya karena sudah terikat Bukti Kas Keluar atau Faktur aktif.', 'Journal cannot be unlocked because it is already linked to an active Cash Out or Invoice.')
-                                    : tr('Buka kunci Jurnal untuk menambah Surat Jalan yang terlewat', 'Unlock Journal to add missed Good Issues')
-                                }
-                              >
-                                {tr('Buka Kunci Jurnal', 'Unlock Journal')}
-                              </Button>
-                            )}
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              icon={Clock}
-                              onClick={() => handleOpenAuditTrail(rek.id, rek.nomorRO || rek.id)}
-                              className="border-[#2D3339] hover:border-amber-500 text-neutral-300 hover:text-white cursor-pointer"
-                              title={tr('Lihat riwayat audit kunci dan buka kunci jurnal ini', 'View Lock/Unlock audit history for this journal')}
-                            >
-                              {tr('Riwayat Audit', 'Audit Log')}
-                            </Button>
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              icon={FileText}
-                              onClick={() => {
-                                const journalTotalVol = rek.statusLock === 'LOCKED'
-                                  ? currentVol
-                                  : Number(journalSjs.reduce((sum, d) => sum + (Number(d.volumeAkhir) || 0), 0).toFixed(2));
-                                setSelectedOrderForModal({
-                                  ...rek,
-                                  isJournalScoped: true,
-                                  hasLockedJurnal,
-                                  suratJalanDetails: journalSjs,
-                                  totalSj: journalSjs.length,
-                                  totalVolume: journalTotalVol,
-                                });
-                              }}
-                              className="border-[#2D3339] hover:border-[#F4511E] text-white cursor-pointer"
-                            >
-                              {tr('Daftar Surat Jalan', 'Good Issue List')} ({journalSjs.length})
-                            </Button>
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              disabled={!hasLockedJurnal}
-                              onClick={() => {
-                                if (!hasLockedJurnal) {
-                                  addToast(
-                                    tr(
-                                      `Pesanan ${rek.nomorRO || rek.id} belum memiliki Jurnal yang terkunci. Kunci minimal 1 Jurnal harian sebelum membuat Bukti Kas Keluar.`,
-                                      `Order ${rek.nomorRO || rek.id} has no locked Journal yet. Lock at least 1 daily Journal before creating a Cash Out.`
-                                    ),
-                                    'error'
-                                  );
-                                  return;
-                                }
-                                navigate('/bkk', { state: { order: rek, fromRekapan: true, activeTab: 'create' } });
-                                addToast(tr(`Beralih ke Bukti Kas Keluar untuk ${rek.nomorRO || rek.id}`, `Switching to Cash Out for ${rek.nomorRO || rek.id}`), 'info');
-                              }}
-                              className={
-                                !hasLockedJurnal
-                                  ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500 hover:border-neutral-800 hover:text-neutral-500'
-                                  : 'cursor-pointer'
-                              }
-                              title={
-                                !hasLockedJurnal
-                                  ? tr('Minimal 1 Jurnal harus dikunci sebelum Bukti Kas Keluar dapat dibuat.', 'At least 1 Journal must be locked before creating a Cash Out.')
-                                  : tr('Proses ke Bukti Kas Keluar', 'Proceed to Cash Out')
-                              }
-                            >
-                              {tr('Buat Bukti Kas Keluar', 'To Cash Out')} {!hasLockedJurnal && tr('(Terkunci)', '(Locked)')}
-                            </Button>
-                          </div>
-                        </div>
+                            <span className="text-amber-400 font-semibold">{group.material}</span>
+                          </>
+                        )}
                       </div>
-                    </Card>
-                  </motion.div>
-                );
-              })}
+                      <div className="flex items-center gap-2 text-[11px] text-neutral-400">
+                        <span className="px-2 py-0.5 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
+                          {group.journals.length} {tr('Jurnal', 'Journals')}
+                        </span>
+                        <span>
+                          {tr('Total:', 'Total:')} <strong className="text-amber-400">{formatVolume(group.totalVolume, group.satuan)}</strong>
+                        </span>
+                        <span className="p-1 rounded bg-[#181B1E] border border-[#262A2F] text-neutral-300">
+                          {isGroupCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Journals in this RO (Newest -> Oldest) */}
+                    {!isGroupCollapsed && (
+                      <div className="space-y-2.5">
+                        {group.journals.map((rek) => {
+                          const isExpanded = expandedCardIds.has(rek.id);
+                          const details = Array.isArray(rek.suratJalanDetails) ? rek.suratJalanDetails : [];
+                          const pendingSjs = getJournalPendingSjs(rek, suratJalanList);
+                          const journalSjs = rek.statusLock === 'LOCKED' ? details : pendingSjs;
+                          const pendingMatSummary = rek.statusLock !== 'LOCKED' && pendingSjs.length > 0
+                            ? Object.values(
+                              pendingSjs.reduce((acc, sj) => {
+                                const mat = sj.material || rek.material || 'MATERIAL';
+                                if (!acc[mat]) acc[mat] = { material: mat, ritase: 0, volume: 0 };
+                                acc[mat].ritase += 1;
+                                acc[mat].volume = Number((acc[mat].volume + (Number(sj.volumeAkhir) || 0)).toFixed(2));
+                                return acc;
+                              }, {})
+                            )
+                            : [];
+                          const targetVol = Number(rek.targetVolume) || 0;
+                          const currentVol = Number(rek.totalVolume) || 0;
+                          const fulfillmentPct = targetVol > 0
+                            ? Math.min(100, Math.round((currentVol / targetVol) * 100))
+                            : (currentVol > 0 ? 100 : 0);
+                          const isCompleted = targetVol > 0 && currentVol >= targetVol;
+                          const hasLockedJurnal =
+                            rek.statusLock === 'LOCKED' ||
+                            (rekapanList || []).some(
+                              (r) =>
+                                r.statusLock === 'LOCKED' &&
+                                ((rek.preOrderId && r.preOrderId === rek.preOrderId) ||
+                                  (rek.nomorRO && r.nomorRO === rek.nomorRO))
+                            );
+
+                          return (
+                            <motion.div
+                              key={rek.id}
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.15 }}
+                            >
+                              <Card
+                                className="p-3.5 sm:p-4 space-y-3 border-[#24282C] bg-[#14171A]"
+                              >
+                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+                                  <div className="space-y-1.5 flex-1">
+                                    <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
+                                      {rek.nomorRO && (
+                                        <span className="font-bold text-[#F4511E] bg-[#F4511E]/10 px-2 py-0.5 rounded border border-[#F4511E]/30">
+                                          {tr('Pesanan:', 'Order:')} {rek.nomorRO}
+                                        </span>
+                                      )}
+                                      <span className="text-neutral-400 flex items-center gap-1">
+                                        <Calendar className="w-3 h-3 text-neutral-500" />
+                                        {rek.tanggal}
+                                      </span>
+                                      <Badge size="xs" variant={rek.isPpn ? 'primary' : 'neutral'}>
+                                        {rek.isPpn ? tr('PPN 11%', 'VAT 11%') : tr('Non-PPN', 'Non-VAT')}
+                                      </Badge>
+                                      <Badge
+                                        size="xs"
+                                        variant={
+                                          rek.status === 'Selesai Kirim'
+                                            ? 'success'
+                                            : rek.status === 'Dalam Pengiriman'
+                                              ? 'primary'
+                                              : 'neutral'
+                                        }
+                                        dot
+                                      >
+                                        {getDeliveryStatusLabel(rek.status)}
+                                      </Badge>
+                                      {rek.statusLock === 'LOCKED' ? (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
+                                          <Lock className="w-3 h-3" />
+                                          <span>LOCKED</span>
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono">
+                                          <AlertCircle className="w-3 h-3" />
+                                          <span>OPEN</span>
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="text-sm font-bold text-white flex items-center gap-2">
+                                      <span>{rek.customer}</span>
+                                      <span className="text-neutral-600">&bull;</span>
+                                      <span className="text-amber-400 font-semibold">{rek.material}</span>
+                                    </div>
+
+                                    {(() => {
+                                      let summaryItems = [];
+                                      if (typeof rek.itemsSummary === 'string') {
+                                        try { summaryItems = JSON.parse(rek.itemsSummary); } catch (e) { summaryItems = []; }
+                                      } else if (Array.isArray(rek.itemsSummary)) {
+                                        summaryItems = rek.itemsSummary;
+                                      }
+                                      const rootSummaryItems = summaryItems.filter(
+                                        (sm) => sm && (sm.parentRoMaterialId === null || sm.parentRoMaterialId === undefined)
+                                      );
+                                      const displaySummary = rootSummaryItems.length > 0 ? rootSummaryItems : pendingMatSummary;
+                                      if (displaySummary.length > 0) {
+                                        return (
+                                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                            <span className="text-[10px] text-neutral-400 font-mono">
+                                              {rek.statusLock === 'LOCKED' ? tr('Katalog Material:', 'Material Catalog:') : tr('Material (Menunggu Kunci):', 'Material (Awaiting Lock):')}
+                                            </span>
+                                            {displaySummary.map((sm, sIdx) => (
+                                              <span key={sIdx} className="text-[10px] bg-neutral-900 border border-neutral-700 text-amber-300 px-2 py-0.5 rounded font-mono">
+                                                {sm.material || sm.materialNama || rek.material || 'MATERIAL'}: {formatVolume(sm.volume, sm.satuan || 'm3')} ({sm.ritase ?? sm.jumlahSj ?? sm.count ?? 0} {tr('SJ', 'GI')})
+                                              </span>
+                                            ))}
+                                          </div>
+                                        );
+                                      }
+                                      return null;
+                                    })()}
+
+                                    <div className="text-xs text-neutral-400 font-mono flex items-center gap-2 flex-wrap">
+                                      <span className="bg-[#1C1F22] px-1.5 py-0.5 rounded text-neutral-300">
+                                        PO: {rek.poNumber === 'MENUNGGU SURAT JALAN PERTAMA'
+                                          ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE')
+                                          : (rek.poNumber || tr('DRAF (Menunggu Surat Jalan 1)', 'DRAFT (Awaiting Good Issue 1)'))}
+                                      </span>
+                                      <span>&bull;</span>
+                                      <span className="text-white font-medium">
+                                        {rek.statusLock === 'LOCKED'
+                                          ? tr(`${details.length || rek.totalSj} Surat Jalan (Terkunci)`, `${details.length || rek.totalSj} Good Issues (Locked)`)
+                                          : tr(`${pendingSjs.length} Surat Jalan (Menunggu Kunci)`, `${pendingSjs.length} Good Issues (Awaiting Lock)`)}
+                                      </span>
+                                      <span>&bull;</span>
+                                      <span>
+                                        {tr('Realisasi:', 'Realization:')} <strong className="text-amber-400 font-bold">{formatVolume(currentVol, rek.satuan || 'm3')}</strong>
+                                        {targetVol > 0 && (
+                                          <span className="text-neutral-400 font-normal"> / {formatVolume(targetVol, rek.satuan || 'm3')} ({fulfillmentPct}%)</span>
+                                        )}
+                                      </span>
+                                    </div>
+
+                                    {/* Delivery Progress Bar */}
+                                    {targetVol > 0 && (
+                                      <div className="w-full max-w-md h-1.5 rounded-full bg-[#1C1F23] overflow-hidden mt-1">
+                                        <div
+                                          className="h-full bg-[#F4511E] transition-all duration-300"
+                                          style={{ width: `${fulfillmentPct}%` }}
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between sm:justify-end gap-2 font-mono text-xs border-t md:border-t-0 pt-2.5 md:pt-0 border-[#202326]">
+                                    <div className="space-y-0.5 text-right w-full sm:w-auto">
+                                      <div className="flex justify-between sm:justify-end gap-3">
+                                        <span className="text-neutral-400">{tr('Dasar Faktur (Piutang):', 'Invoice Base (AR):')}</span>
+                                        <strong className="text-white font-bold">
+                                          {formatCurrency(rek.nominalJual)}
+                                        </strong>
+                                      </div>
+                                      <div className="flex justify-between sm:justify-end gap-3">
+                                        <span className="text-neutral-500">{tr('Dasar Bukti Kas Keluar:', 'Supplier Cash Out Base:')}</span>
+                                        <strong className="text-neutral-300">
+                                          {formatCurrency(rek.nominalBeli)}
+                                        </strong>
+                                      </div>
+                                    </div>
+
+                                    {/* Operational Shortcuts & Modal Button */}
+                                    <div className="flex items-center gap-1.5 mt-1 pt-1.5 border-t border-[#22262A] w-full sm:w-auto justify-end flex-wrap">
+                                      {rek.statusLock !== 'LOCKED' ? (
+                                        <Button
+                                          size="xs"
+                                          variant="warning"
+                                          icon={Lock}
+                                          isLoading={lockingId === rek.id}
+                                          onClick={() => handleOpenLockModal(rek)}
+                                          className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                                          title={tr('Kunci Jurnal dan segel seluruh Surat Jalan hari ini', 'Lock Journal and seal all Good Issues for today')}
+                                        >
+                                          {tr('Kunci Jurnal', 'Lock Journal')}
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          size="xs"
+                                          variant="outline"
+                                          icon={Unlock}
+                                          isLoading={unlockingId === rek.id}
+                                          disabled={Boolean(rek.hasActiveBkk || rek.hasActiveInvoice)}
+                                          onClick={() => handleOpenUnlockModal(rek)}
+                                          className={
+                                            rek.hasActiveBkk || rek.hasActiveInvoice
+                                              ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500'
+                                              : 'border-amber-500/40 hover:border-amber-400 text-amber-400 hover:bg-amber-500/10 cursor-pointer'
+                                          }
+                                          title={
+                                            rek.hasActiveBkk || rek.hasActiveInvoice
+                                              ? tr('Jurnal tidak dapat dibuka kuncinya karena sudah terikat Bukti Kas Keluar atau Faktur aktif.', 'Journal cannot be unlocked because it is already linked to an active Cash Out or Invoice.')
+                                              : tr('Buka kunci Jurnal untuk menambah Surat Jalan yang terlewat', 'Unlock Journal to add missed Good Issues')
+                                          }
+                                        >
+                                          {tr('Buka Kunci Jurnal', 'Unlock Journal')}
+                                        </Button>
+                                      )}
+                                      <Button
+                                        size="xs"
+                                        variant="outline"
+                                        icon={Clock}
+                                        onClick={() => handleOpenAuditTrail(rek.id, rek.nomorRO || rek.id)}
+                                        className="border-[#2D3339] hover:border-amber-500 text-neutral-300 hover:text-white cursor-pointer"
+                                        title={tr('Lihat riwayat audit kunci dan buka kunci jurnal ini', 'View Lock/Unlock audit history for this journal')}
+                                      >
+                                        {tr('Riwayat Audit', 'Audit Log')}
+                                      </Button>
+                                      <Button
+                                        size="xs"
+                                        variant="outline"
+                                        icon={FileText}
+                                        onClick={() => {
+                                          const journalTotalVol = rek.statusLock === 'LOCKED'
+                                            ? currentVol
+                                            : Number(journalSjs.reduce((sum, d) => sum + (Number(d.volumeAkhir) || 0), 0).toFixed(2));
+                                          setSelectedOrderForModal({
+                                            ...rek,
+                                            isJournalScoped: true,
+                                            hasLockedJurnal,
+                                            suratJalanDetails: journalSjs,
+                                            totalSj: journalSjs.length,
+                                            totalVolume: journalTotalVol,
+                                          });
+                                        }}
+                                        className="border-[#2D3339] hover:border-[#F4511E] text-white cursor-pointer"
+                                      >
+                                        {tr('Daftar Surat Jalan', 'Good Issue List')} ({journalSjs.length})
+                                      </Button>
+                                      <Button
+                                        size="xs"
+                                        variant="outline"
+                                        disabled={!hasLockedJurnal}
+                                        onClick={() => {
+                                          if (!hasLockedJurnal) {
+                                            addToast(
+                                              tr(
+                                                `Pesanan ${rek.nomorRO || rek.id} belum memiliki Jurnal yang terkunci. Kunci minimal 1 Jurnal harian sebelum membuat Bukti Kas Keluar.`,
+                                                `Order ${rek.nomorRO || rek.id} has no locked Journal yet. Lock at least 1 daily Journal before creating a Cash Out.`
+                                              ),
+                                              'error'
+                                            );
+                                            return;
+                                          }
+                                          navigate('/bkk', { state: { order: rek, fromRekapan: true, activeTab: 'create' } });
+                                          addToast(tr(`Beralih ke Bukti Kas Keluar untuk ${rek.nomorRO || rek.id}`, `Switching to Cash Out for ${rek.nomorRO || rek.id}`), 'info');
+                                        }}
+                                        className={
+                                          !hasLockedJurnal
+                                            ? 'opacity-40 cursor-not-allowed border-neutral-800 text-neutral-500 hover:border-neutral-800 hover:text-neutral-500'
+                                            : 'cursor-pointer'
+                                        }
+                                        title={
+                                          !hasLockedJurnal
+                                            ? tr('Minimal 1 Jurnal harus dikunci sebelum Bukti Kas Keluar dapat dibuat.', 'At least 1 Journal must be locked before creating a Cash Out.')
+                                            : tr('Proses ke Bukti Kas Keluar', 'Proceed to Cash Out')
+                                        }
+                                      >
+                                        {tr('Buat Bukti Kas Keluar', 'To Cash Out')} {!hasLockedJurnal && tr('(Terkunci)', '(Locked)')}
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </Card>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  )}
-                </div>
                 );
               })}
             </div>
@@ -1653,9 +1647,9 @@ export default function RekapanPage() {
         subtitle={
           selectedOrderForModal?.isJournalScoped
             ? tr(
-                `Pesanan: ${selectedOrderForModal?.nomorRO || ''} • Tanggal Surat Jalan: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'TERBUKA'} • ${selectedOrderForModal?.customer || ''}`,
-                `Order: ${selectedOrderForModal?.nomorRO || ''} • Good Issue Date: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'OPEN'} • ${selectedOrderForModal?.customer || ''}`
-              )
+              `Pesanan: ${selectedOrderForModal?.nomorRO || ''} • Tanggal Surat Jalan: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'TERBUKA'} • ${selectedOrderForModal?.customer || ''}`,
+              `Order: ${selectedOrderForModal?.nomorRO || ''} • Good Issue Date: ${selectedOrderForModal?.tanggal || '-'} • Status: ${selectedOrderForModal?.statusLock || 'OPEN'} • ${selectedOrderForModal?.customer || ''}`
+            )
             : `${selectedOrderForModal?.customer || ''} • Material: ${selectedOrderForModal?.material || ''} • ${tr('No. PO:', 'PO No.:')} ${selectedOrderForModal?.poNumber === 'MENUNGGU SURAT JALAN PERTAMA' ? tr('MENUNGGU SURAT JALAN PERTAMA', 'AWAITING FIRST GOOD ISSUE') : (selectedOrderForModal?.poNumber || tr('DRAF', 'DRAFT'))}`
         }
         maxWidth="max-w-5xl"
@@ -1707,8 +1701,8 @@ export default function RekapanPage() {
                       selectedOrderForModal.status === 'Selesai Kirim'
                         ? 'success'
                         : selectedOrderForModal.status === 'Dalam Pengiriman'
-                        ? 'primary'
-                        : 'neutral'
+                          ? 'primary'
+                          : 'neutral'
                     }
                     dot
                   >
@@ -1962,11 +1956,10 @@ export default function RekapanPage() {
                   className="p-3 rounded-lg border border-[#24282C] bg-[#14171A] space-y-1.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                      log.action === 'LOCK' || log.action === 'AUTO_RELOCK'
-                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${log.action === 'LOCK' || log.action === 'AUTO_RELOCK'
+                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                      }`}>
                       {log.action}
                     </span>
                     <span className="text-[11px] text-neutral-500">
@@ -2024,9 +2017,9 @@ export default function RekapanPage() {
         subtitle={
           lockModalJurnal
             ? tr(
-                `Pesanan: ${lockModalJurnal.nomorRO || '-'} • Tanggal: ${lockModalJurnal.tanggal || '-'}`,
-                `Order: ${lockModalJurnal.nomorRO || '-'} • Date: ${lockModalJurnal.tanggal || '-'}`
-              )
+              `Pesanan: ${lockModalJurnal.nomorRO || '-'} • Tanggal: ${lockModalJurnal.tanggal || '-'}`,
+              `Order: ${lockModalJurnal.nomorRO || '-'} • Date: ${lockModalJurnal.tanggal || '-'}`
+            )
             : ''
         }
         maxWidth="max-w-md"
@@ -2088,9 +2081,9 @@ export default function RekapanPage() {
         subtitle={
           unlockModalJurnal
             ? tr(
-                `Pesanan: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`,
-                `Order: ${unlockModalJurnal.nomorRO || '-'} • Date: ${unlockModalJurnal.tanggal || '-'}`
-              )
+              `Pesanan: ${unlockModalJurnal.nomorRO || '-'} • Tanggal: ${unlockModalJurnal.tanggal || '-'}`,
+              `Order: ${unlockModalJurnal.nomorRO || '-'} • Date: ${unlockModalJurnal.tanggal || '-'}`
+            )
             : ''
         }
         maxWidth="max-w-md"

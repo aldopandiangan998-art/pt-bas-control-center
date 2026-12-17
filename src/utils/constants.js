@@ -2,7 +2,7 @@
 
 export const APP_CONFIG = {
   name: 'PT BAS Control Center',
-  company: 'PT Berkah Alam Semesta',
+  company: 'PT Bintang Andalan Semesta',
   location: 'Gresik, Jawa Timur',
   version: '1.1.12.rc220',
 };
@@ -109,8 +109,8 @@ export const NAV_CATEGORIES = [
         icon: 'ClipboardList',
         description: 'Pemesanan awal material dari customer (RO)',
         children: [
-          { path: '/pre-orders?tab=list', tab: 'list', label: 'Daftar Received Order', icon: 'List' },
           { path: '/pre-orders?tab=create', tab: 'create', label: 'Input Received Order', icon: 'PlusCircle' },
+          { path: '/pre-orders?tab=list', tab: 'list', label: 'Daftar Received Order', icon: 'List' },
           { path: '/approval-ro', label: 'Persetujuan Received Order', icon: 'ShieldCheck', superAdminOnly: true },
         ],
       },

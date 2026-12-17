@@ -294,7 +294,7 @@ export default function LaporanPage() {
       </header>
 
       {/* ── MAIN CONTAINER ── */}
-      <main className="w-full max-w-4xl mx-auto px-4 pt-3 space-y-4">
+      <main className="w-full space-y-4">
         {/* ── FILTER CARD CONTAINER (Faithful to Screenshot media_1794964617296_7cac7e57.jpg) ── */}
         <div className="bg-[#121417] border border-[#20242A] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-md">
           {/* Animated Collapsible Filter Inputs */}
@@ -325,9 +325,8 @@ export default function LaporanPage() {
                       <div className="flex items-center gap-2.5 min-w-0">
                         <User className="w-4 h-4 text-neutral-400 group-hover:text-[#F4511E] transition-colors shrink-0" />
                         <span
-                          className={`text-xs sm:text-sm font-medium truncate ${
-                            selectedCustomer ? 'text-white font-semibold' : 'text-[#F4511E]'
-                          }`}
+                          className={`text-xs sm:text-sm font-medium truncate ${selectedCustomer ? 'text-white font-semibold' : 'text-[#F4511E]'
+                            }`}
                         >
                           {selectedCustomer
                             ? `${selectedCustomer.kodePrefix ? `${selectedCustomer.kodePrefix} - ` : ''}${selectedCustomer.name}`
@@ -377,9 +376,8 @@ export default function LaporanPage() {
                   <div className="flex items-center gap-3 min-w-0">
                     <Receipt className="w-4 h-4 text-neutral-400 group-hover:text-white transition-colors shrink-0" />
                     <span
-                      className={`text-xs sm:text-sm font-medium truncate ${
-                        selectedRo ? 'text-white font-semibold' : 'text-neutral-400'
-                      }`}
+                      className={`text-xs sm:text-sm font-medium truncate ${selectedRo ? 'text-white font-semibold' : 'text-neutral-400'
+                        }`}
                     >
                       {selectedRo ? selectedRo.nomorRoLabel : tr('ID Received Order', 'Received Order ID')}
                     </span>
@@ -408,9 +406,8 @@ export default function LaporanPage() {
                   <div className="flex items-center gap-3 min-w-0">
                     <Receipt className="w-4 h-4 text-neutral-400 shrink-0" />
                     <span
-                      className={`text-xs sm:text-sm font-medium truncate ${
-                        selectedPoNumber ? 'text-white font-semibold' : 'text-neutral-400'
-                      }`}
+                      className={`text-xs sm:text-sm font-medium truncate ${selectedPoNumber ? 'text-white font-semibold' : 'text-neutral-400'
+                        }`}
                     >
                       {selectedPoNumber ? selectedPoNumber : tr('ID Nomor PO Customer (auto)', 'Customer PO Number ID (auto)')}
                     </span>
@@ -580,11 +577,10 @@ export default function LaporanPage() {
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] border ${
-                                inv.statusBayar === 'Lunas'
-                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                                  : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                              }`}
+                              className={`px-2 py-0.5 rounded text-[10px] border ${inv.statusBayar === 'Lunas'
+                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                }`}
                             >
                               {inv.statusBayar === 'Lunas' ? tr('Lunas', 'Paid') : (inv.statusBayar === 'Belum Lunas' || !inv.statusBayar ? tr('Belum Lunas', 'Unpaid') : inv.statusBayar)}
                             </span>
@@ -649,11 +645,10 @@ export default function LaporanPage() {
                       setHasApplied(false);
                       addToast(tr(`Pelanggan "${c.name}" dipilih`, `Customer "${c.name}" selected`), 'info');
                     }}
-                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-[#F4511E]/15 border-[#F4511E] text-white'
-                        : 'bg-[#16191D] border-[#24282F] hover:border-[#383E46] text-neutral-300 hover:text-white'
-                    }`}
+                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
+                      ? 'bg-[#F4511E]/15 border-[#F4511E] text-white'
+                      : 'bg-[#16191D] border-[#24282F] hover:border-[#383E46] text-neutral-300 hover:text-white'
+                      }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-7 h-7 rounded-lg bg-[#20242B] flex items-center justify-center text-[#F4511E] font-bold text-xs shrink-0">
@@ -721,11 +716,10 @@ export default function LaporanPage() {
                       setHasApplied(false);
                       addToast(tr(`RO "${ro.nomorRoLabel}" dipilih (Nomor PO terisi otomatis)`, `RO "${ro.nomorRoLabel}" selected (PO Number auto-filled)`), 'success');
                     }}
-                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-[#F4511E]/15 border-[#F4511E] text-white'
-                        : 'bg-[#16191D] border-[#24282F] hover:border-[#383E46] text-neutral-300 hover:text-white'
-                    }`}
+                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
+                      ? 'bg-[#F4511E]/15 border-[#F4511E] text-white'
+                      : 'bg-[#16191D] border-[#24282F] hover:border-[#383E46] text-neutral-300 hover:text-white'
+                      }`}
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">

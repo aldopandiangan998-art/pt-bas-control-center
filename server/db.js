@@ -645,10 +645,23 @@ function ensureSchemaUpgrades(conn) {
         'tanggal', 'INV', 'INV', 'invoice', 'nomorInvoice'
       );
 
-      const bp21Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak = 'PPH_21' ORDER BY periode ASC, id ASC").all();
-      const bp23Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak != 'PPH_21' ORDER BY periode ASC, id ASC").all();
-      migrateSeries(bp21Rows, 'periode', 'BP21', 'BUPOT-21', 'pph23_records', 'noBuktiPotong');
-      migrateSeries(bp23Rows, 'periode', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
+      const pph23Cols = conn.prepare('PRAGMA table_info(pph23_records)').all().map((c) => c.name);
+      if (pph23Cols.includes('periode') && pph23Cols.includes('jenisPajak')) {
+        const bp21Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak = 'PPH_21' ORDER BY periode ASC, id ASC").all();
+        const bp23Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak != 'PPH_21' ORDER BY periode ASC, id ASC").all();
+        migrateSeries(bp21Rows, 'periode', 'BP21', 'BUPOT-21', 'pph23_records', 'noBuktiPotong');
+        migrateSeries(bp23Rows, 'periode', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
+      } else {
+        const pph21Cols = conn.prepare('PRAGMA table_info(pph21_records)').all().map((c) => c.name);
+        if (pph21Cols.includes('tanggal')) {
+          const bp21Rows = conn.prepare('SELECT id, tanggal FROM pph21_records WHERE noBuktiPotong IS NOT NULL ORDER BY tanggal ASC, id ASC').all();
+          migrateSeries(bp21Rows, 'tanggal', 'BP21', 'BUPOT-21', 'pph21_records', 'noBuktiPotong');
+        }
+        if (pph23Cols.includes('tanggal')) {
+          const bp23Rows = conn.prepare('SELECT id, tanggal FROM pph23_records WHERE noBuktiPotong IS NOT NULL ORDER BY tanggal ASC, id ASC').all();
+          migrateSeries(bp23Rows, 'tanggal', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
+        }
+      }
     }
 
     if (needsRoBigint) {

@@ -67,10 +67,10 @@ export default function MainLayout() {
             </div>
           </div>
 
-          <main className={`flex-1 overflow-y-auto min-w-0 p-0 flex flex-col justify-between transition-colors ${
+          <main className={`flex-1 overflow-y-auto min-w-0 p-3 sm:p-5 flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#111315]' : 'bg-slate-100'
           }`}>
-            <div className="w-full">
+            <div className="w-full max-w-7xl mx-auto pb-8">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={location.pathname}

@@ -146,7 +146,7 @@ export default function ResetPasswordPage() {
                 isDark ? 'text-neutral-400' : 'text-slate-500'
               }`}
             >
-              PT Berkah Alam Semesta • Dispatch & Logistics ERP
+              PT Bintang Andalan Semesta • Dispatch & Logistics ERP
             </p>
           </div>
 
@@ -436,7 +436,7 @@ export default function ResetPasswordPage() {
               isDark ? 'border-[#1E293B] text-neutral-500' : 'border-slate-200 text-slate-400'
             }`}
           >
-            &copy; {new Date().getFullYear()} PT Berkah Alam Semesta. Gresik Hub Logistics.
+            &copy; {new Date().getFullYear()} PT Bintang Andalan Semesta. Gresik Hub Logistics.
           </div>
         </main>
       </div>

@@ -212,8 +212,6 @@ export default function MasterDataPage() {
     addSupplier,
     updateSupplier,
     deleteSupplier,
-    fetchSupplierMaterials,
-    saveSupplierMaterials,
     toggleCustomerStatus,
     addCustomer,
     updateCustomer,
@@ -273,12 +271,6 @@ export default function MasterDataPage() {
     noRekening: '',
     rekeningAtasNama: '',
   });
-
-  const [supplierMaterialModalOpen, setSupplierMaterialModalOpen] = useState(false);
-  const [selectedSupplierForMaterials, setSelectedSupplierForMaterials] = useState(null);
-  const [supplierMaterialsMap, setSupplierMaterialsMap] = useState({});
-  const [loadingSupplierMaterials, setLoadingSupplierMaterials] = useState(false);
-  const [savingSupplierMaterials, setSavingSupplierMaterials] = useState(false);
 
   const catalogEligibleMaterials = useMemo(() => {
     return (materials || []).filter((m) => {
@@ -1024,74 +1016,6 @@ export default function MasterDataPage() {
     });
     setEditSupplierModal(false);
     setSelectedSupplier(null);
-  };
-
-  const handleOpenSupplierMaterials = async (sup) => {
-    setSelectedSupplierForMaterials(sup);
-    setSupplierMaterialModalOpen(true);
-    setLoadingSupplierMaterials(true);
-    try {
-      const existing = await fetchSupplierMaterials(sup.id);
-      const map = {};
-      catalogEligibleMaterials.forEach((m) => {
-        const found = existing.find((item) => String(item.materialId) === String(m.id));
-        if (found) {
-          map[m.id] = {
-            selected: true,
-            hargaBeliDefault: found.hargaBeliDefault !== undefined && found.hargaBeliDefault !== null
-              ? found.hargaBeliDefault
-              : (m.beli ?? 0),
-          };
-        } else {
-          map[m.id] = { selected: false, hargaBeliDefault: m.beli ?? 0 };
-        }
-      });
-      setSupplierMaterialsMap(map);
-    } catch (err) {
-      console.error('Error fetching supplier materials:', err);
-    } finally {
-      setLoadingSupplierMaterials(false);
-    }
-  };
-
-  const handleToggleSupplierMaterial = (materialId) => {
-    setSupplierMaterialsMap((prev) => ({
-      ...prev,
-      [materialId]: {
-        ...prev[materialId],
-        selected: !prev[materialId]?.selected,
-      },
-    }));
-  };
-
-  const handleChangeSupplierMaterialPrice = (materialId, price) => {
-    setSupplierMaterialsMap((prev) => ({
-      ...prev,
-      [materialId]: {
-        ...prev[materialId],
-        hargaBeliDefault: price,
-      },
-    }));
-  };
-
-  const handleSaveSupplierMaterials = async () => {
-    if (!selectedSupplierForMaterials) return;
-    setSavingSupplierMaterials(true);
-    try {
-      const itemsToSave = Object.entries(supplierMaterialsMap)
-        .filter(([_, val]) => val.selected)
-        .map(([matId, val]) => ({
-          materialId: matId,
-          hargaBeliDefault: Number(val.hargaBeliDefault) || 0,
-        }));
-      await saveSupplierMaterials(selectedSupplierForMaterials.id, itemsToSave);
-      setSupplierMaterialModalOpen(false);
-      setSelectedSupplierForMaterials(null);
-    } catch (err) {
-      console.error('Error saving supplier materials:', err);
-    } finally {
-      setSavingSupplierMaterials(false);
-    }
   };
 
   const handleSubmitMaterial = (e) => {
@@ -2253,24 +2177,16 @@ export default function MasterDataPage() {
                                       </span>
                                     ))}
                                     {sup.materials.length > 3 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenSupplierMaterials(sup)}
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700 hover:text-white cursor-pointer"
+                                      <span
+                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700"
                                         title={sup.materials.slice(3).map((m) => m.name).join(', ')}
                                       >
                                         +{sup.materials.length - 3}
-                                      </button>
+                                      </span>
                                     )}
                                   </div>
                                 ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenSupplierMaterials(sup)}
-                                    className="text-[11px] text-amber-500/70 hover:text-amber-400 underline decoration-dashed cursor-pointer font-mono"
-                                  >
-                                    + {tr('Atur Material', 'Set Materials')}
-                                  </button>
+                                  <span className="text-[11px] text-neutral-500 font-mono">-</span>
                                 )}
                               </td>
                               <td className="p-3 font-mono text-neutral-300">
@@ -2306,14 +2222,6 @@ export default function MasterDataPage() {
                               </td>
                               <td className="p-3 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenSupplierMaterials(sup)}
-                                    className="p-1.5 rounded-md bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-black transition-all cursor-pointer border border-amber-500/30"
-                                    title={tr('Katalog Material Supplier', 'Supplier Material Catalog')}
-                                  >
-                                    <Layers className="w-3.5 h-3.5" />
-                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleOpenEditSupplier(sup)}
@@ -2459,37 +2367,21 @@ export default function MasterDataPage() {
                                 </span>
                               ))}
                               {(sup.materials || []).length > 3 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenSupplierMaterials(sup)}
-                                  className="text-[9px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700 cursor-pointer hover:text-white"
+                                <span
+                                  className="text-[9px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700"
+                                  title={sup.materials.slice(3).map((m) => m.name).join(', ')}
                                 >
                                   +{(sup.materials || []).length - 3}
-                                </button>
+                                </span>
                               )}
                               {(!sup.materials || sup.materials.length === 0) && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenSupplierMaterials(sup)}
-                                  className="text-[10px] text-amber-500/70 hover:text-amber-400 underline decoration-dashed cursor-pointer font-mono"
-                                >
-                                  + {tr('Atur katalog material', 'Set material catalog')}
-                                </button>
+                                <span className="text-[10px] text-neutral-500 font-mono">-</span>
                               )}
                             </div>
                           </div>
 
                           <div className="mt-3 pt-2.5 border-t border-[#1F2937] flex items-center justify-between text-xs">
                             <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenSupplierMaterials(sup)}
-                                className="inline-flex items-center gap-1.5 text-[11px] text-amber-400 hover:text-white transition-colors cursor-pointer font-medium"
-                                title={tr('Katalog Material', 'Material Catalog')}
-                              >
-                                <Layers className="w-3 h-3" />
-                                <span>{tr('Katalog', 'Catalog')}</span>
-                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditSupplier(sup)}
@@ -5076,7 +4968,7 @@ export default function MasterDataPage() {
               </span>
             </div>
             <p className="text-[11px] text-neutral-400">
-              {tr('Pilih material tambang yang disuplai oleh vendor ini. Harga beli khusus dapat diatur lebih lanjut via Katalog Material.', 'Select mining materials supplied by this vendor. Custom purchase prices can be configured via Material Catalog.')}
+              {tr('Pilih material tambang yang disuplai oleh vendor ini.', 'Select mining materials supplied by this vendor.')}
             </p>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-[#12161A] border border-[#24282C] rounded-lg">
               {catalogEligibleMaterials.map((m) => {
@@ -5325,23 +5217,8 @@ export default function MasterDataPage() {
           <div className="space-y-2 pt-3 border-t border-[#24282C]">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-                {tr('Katalog Material Vendor', 'Vendor Material Catalog')}
+                {tr('Material yang Disuplai', 'Supplied Materials')}
               </div>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                icon={Package}
-                onClick={() => {
-                  setEditSupplierModal(false);
-                  if (selectedSupplier) {
-                    handleOpenSupplierMaterials(selectedSupplier);
-                  }
-                }}
-                className="text-amber-400 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer text-xs"
-              >
-                {tr('Kelola Katalog Material', 'Manage Material Catalog')}
-              </Button>
             </div>
             <div className="p-2.5 bg-[#12161A] border border-[#24282C] rounded-lg">
               {selectedSupplier?.materials && selectedSupplier.materials.length > 0 ? (
@@ -5358,7 +5235,7 @@ export default function MasterDataPage() {
                 </div>
               ) : (
                 <p className="text-xs text-neutral-400 italic">
-                  {tr('Belum ada material yang dikaitkan ke vendor ini. Klik "Kelola Katalog Material" di atas untuk menghubungkan material.', 'No materials linked to this vendor yet. Click "Manage Material Catalog" above to link materials.')}
+                  {tr('Belum ada material yang dikaitkan ke vendor ini.', 'No materials linked to this vendor yet.')}
                 </p>
               )}
             </div>
@@ -5379,121 +5256,6 @@ export default function MasterDataPage() {
             </Button>
           </div>
         </form>
-      </Modal>
-
-      {/* ======================================================== */}
-      {/* MODAL: KATALOG MATERIAL SUPPLIER */}
-      {/* ======================================================== */}
-      <Modal
-        isOpen={supplierMaterialModalOpen}
-        onClose={() => {
-          setSupplierMaterialModalOpen(false);
-          setSelectedSupplierForMaterials(null);
-        }}
-        title={`${tr('Katalog Material', 'Material Catalog')} - ${selectedSupplierForMaterials?.name || 'Supplier'}`}
-        subtitle={tr('Pilih material tambang yang disuplai oleh vendor ini & tetapkan harga beli default', 'Select mining materials supplied by this vendor & set default purchase price')}
-      >
-        <div className="p-4 space-y-4">
-          {loadingSupplierMaterials ? (
-            <div className="py-12 text-center text-neutral-400 font-mono text-xs">
-              {tr('Memuat data katalog material...', 'Loading material catalog data...')}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="text-xs text-neutral-400 bg-neutral-900/60 p-2.5 rounded-lg border border-neutral-800">
-                {language === 'en' ? (
-                  <>
-                    Select materials supplied by <strong className="text-white">{selectedSupplierForMaterials?.name}</strong>. When creating a new RO, only checked materials here can be selected for this supplier.
-                  </>
-                ) : (
-                  <>
-                    Pilih material yang disuplai oleh <strong className="text-white">{selectedSupplierForMaterials?.name}</strong>. Saat membuat RO baru, hanya material yang dicentang di sini yang dapat dipilih untuk supplier ini.
-                  </>
-                )}
-              </div>
-
-              <div className="max-h-[50vh] overflow-y-auto space-y-2 pr-1">
-                {catalogEligibleMaterials.length === 0 ? (
-                  <div className="py-8 text-center text-neutral-400 font-mono text-xs border border-dashed border-neutral-800 rounded-lg">
-                    {tr('Belum ada material tambang aktif di Data Material.', 'No active mining materials in Material Data yet.')}
-                  </div>
-                ) : (
-                  catalogEligibleMaterials.map((m) => {
-                    const state = supplierMaterialsMap[m.id] || { selected: false, hargaBeliDefault: m.beli ?? 0 };
-                    return (
-                      <div
-                        key={m.id}
-                        className={`p-3 rounded-lg border transition-all flex items-center justify-between gap-3 ${state.selected
-                          ? 'bg-amber-500/5 border-amber-500/30'
-                          : 'bg-neutral-900/30 border-neutral-800 opacity-60'
-                          }`}
-                      >
-                        <label className="flex items-center gap-3 cursor-pointer flex-1">
-                          <input
-                            type="checkbox"
-                            checked={state.selected}
-                            onChange={() => handleToggleSupplierMaterial(m.id)}
-                            className="w-4 h-4 rounded border-neutral-700 text-amber-500 focus:ring-amber-500 cursor-pointer"
-                          />
-                          <div>
-                            <div className="text-xs font-bold text-white uppercase">{m.name}</div>
-                            <div className="text-[10px] text-neutral-400 font-mono">
-                              {tr('Kategori', 'Category')}: {m.category || 'Curah'} | {tr('Satuan', 'Unit')}: {m.satuan || m.defaultUnit || 'm3'}
-                            </div>
-                          </div>
-                        </label>
-
-                        {state.selected && (
-                          <div className="w-40 shrink-0">
-                            <label className="text-[10px] text-neutral-400 font-mono block mb-1">
-                              {tr('Harga Beli Default (Rp)', 'Default Purchase Price (IDR)')}
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={state.hargaBeliDefault}
-                              onChange={(e) => handleChangeSupplierMaterialPrice(m.id, e.target.value)}
-                              className="w-full bg-[#181B1E] border border-neutral-700 rounded px-2.5 py-1 text-xs text-white font-mono focus:border-amber-500 focus:outline-none"
-                              placeholder={tr('Harga Beli', 'Purchase Price')}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              <div className="pt-3 border-t border-[#24282C] flex items-center justify-between">
-                <div className="text-[11px] font-mono text-neutral-400">
-                  {Object.values(supplierMaterialsMap).filter((v) => v.selected).length} {tr('material terpilih', 'materials selected')}
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setSupplierMaterialModalOpen(false);
-                      setSelectedSupplierForMaterials(null);
-                    }}
-                  >
-                    {tr('Batal', 'Cancel')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={Save}
-                    isLoading={savingSupplierMaterials}
-                    onClick={handleSaveSupplierMaterials}
-                    className="bg-amber-600 hover:bg-amber-700 text-white"
-                  >
-                    {tr('Simpan Katalog', 'Save Catalog')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </Modal>
 
       {/* ======================================================== */}
@@ -6646,7 +6408,7 @@ export default function MasterDataPage() {
               const updates = { ...rekeningForm, jenisRekening: jenis };
               if (jenis.startsWith('Giro') || jenis.startsWith('Tabungan')) {
                 if (!rekeningForm.rekeningAtasNama) {
-                  updates.rekeningAtasNama = 'PT Berkah Alam Semesta';
+                  updates.rekeningAtasNama = 'PT Bintang Andalan Semesta';
                 }
               }
               setRekeningForm(updates);

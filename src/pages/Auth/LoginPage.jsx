@@ -367,12 +367,12 @@ export default function LoginPage({ defaultMode = null }) {
                 {language === 'en' ? (
                   <>
                     Your account registration has been submitted and is awaiting verification from the{' '}
-                    <span className="text-amber-400 font-bold">Super Admin</span> of PT Berkah Alam Semesta.
+                    <span className="text-amber-400 font-bold">Super Admin</span> of PT Bintang Andalan Semesta.
                   </>
                 ) : (
                   <>
                     Pendaftaran akun Anda telah berhasil dikirim dan sedang menunggu verifikasi dari{' '}
-                    <span className="text-amber-400 font-bold">Super Admin</span> PT Berkah Alam Semesta.
+                    <span className="text-amber-400 font-bold">Super Admin</span> PT Bintang Andalan Semesta.
                   </>
                 )}
               </p>
@@ -407,7 +407,7 @@ export default function LoginPage({ defaultMode = null }) {
 
             {/* Footer */}
             <div className={`text-center text-[11px] font-sans tracking-wide mt-4 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
-              © {new Date().getFullYear()} PT Berkah Alam Semesta • Dispatch &amp; Logistics
+              © {new Date().getFullYear()} PT Bintang Andalan Semesta • Dispatch &amp; Logistics
             </div>
           </main>
         ) : (
@@ -420,7 +420,7 @@ export default function LoginPage({ defaultMode = null }) {
                 <img src={logo} alt="PT BAS Logo" className="w-full h-full object-contain drop-shadow" />
               </div>
               <h2 className={`font-black text-lg tracking-wider font-mono uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                PT Berkah Alam Semesta
+                PT Bintang Andalan Semesta
               </h2>
               <p className={`text-xs font-mono tracking-widest uppercase ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                 Control Center Dispatch
@@ -867,7 +867,7 @@ export default function LoginPage({ defaultMode = null }) {
             {/* SYSTEM FOOTER                                            */}
             {/* ======================================================== */}
             <div className={`text-center text-[11px] font-sans tracking-wide ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
-              © {new Date().getFullYear()} PT Berkah Alam Semesta • Dispatch & Logistics
+              © {new Date().getFullYear()} PT Bintang Andalan Semesta • Dispatch & Logistics
             </div>
           </main>
         )}

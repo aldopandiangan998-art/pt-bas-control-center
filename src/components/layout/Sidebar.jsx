@@ -286,9 +286,9 @@ export default function Sidebar() {
         .map((item) =>
           item.children
             ? {
-                ...item,
-                children: item.children.filter((child) => isSuperAdmin || !child.superAdminOnly),
-              }
+              ...item,
+              children: item.children.filter((child) => isSuperAdmin || !child.superAdminOnly),
+            }
             : item
         ),
     })).filter((cat) => cat.items.length > 0);
@@ -363,21 +363,17 @@ export default function Sidebar() {
 
       {/* Industrial Sidebar Shell */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col transition-all duration-200 select-none shrink-0 h-full max-h-full min-h-0 overflow-hidden ${
-          isDark
-            ? 'bg-[#0D0F11] border-r border-[#22262A]'
-            : 'bg-white border-r border-slate-200 shadow-xs'
-        } ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${sidebarCollapsed ? 'lg:w-16' : 'w-64 lg:w-64'}`}
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col transition-all duration-200 select-none shrink-0 h-full max-h-full min-h-0 overflow-hidden ${isDark
+          ? 'bg-[#0D0F11] border-r border-[#22262A]'
+          : 'bg-white border-r border-slate-200 shadow-xs'
+          } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          } ${sidebarCollapsed ? 'lg:w-16' : 'w-64 lg:w-64'}`}
       >
         {/* Top Mini Section */}
         <div
-          className={`shrink-0 flex items-center border-b transition-colors ${
-            isDark ? 'border-[#22262A] bg-[#0E1012]' : 'border-slate-200 bg-slate-50'
-          } ${
-            sidebarCollapsed ? 'justify-center p-2.5 h-13' : 'justify-between px-3.5 h-13'
-          }`}
+          className={`shrink-0 flex items-center border-b transition-colors ${isDark ? 'border-[#22262A] bg-[#0E1012]' : 'border-slate-200 bg-slate-50'
+            } ${sidebarCollapsed ? 'justify-center p-2.5 h-13' : 'justify-between px-3.5 h-13'
+            }`}
         >
           {!sidebarCollapsed ? (
             <>
@@ -387,9 +383,8 @@ export default function Sidebar() {
                   alt="PT BAS Logo"
                   className="w-7 h-7 object-contain rounded-md shrink-0 shadow-xs"
                 />
-                <span className={`text-xs font-semibold tracking-wider uppercase font-mono truncate ${
-                  isDark ? 'text-neutral-200' : 'text-slate-800'
-                }`}>
+                <span className={`text-xs font-semibold tracking-wider uppercase font-mono truncate ${isDark ? 'text-neutral-200' : 'text-slate-800'
+                  }`}>
                   BAS CONTROL CENTER
                 </span>
               </div>
@@ -398,9 +393,8 @@ export default function Sidebar() {
                 <button
                   type="button"
                   onClick={closeMobileSidebar}
-                  className={`lg:hidden p-1.5 rounded-md cursor-pointer transition-colors ${
-                    isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'
-                  }`}
+                  className={`lg:hidden p-1.5 rounded-md cursor-pointer transition-colors ${isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'
+                    }`}
                   aria-label={language === 'en' ? 'Close Menu' : 'Tutup Menu'}
                 >
                   <X className="w-4 h-4" />
@@ -409,11 +403,10 @@ export default function Sidebar() {
                 <button
                   type="button"
                   onClick={toggleCollapseSidebar}
-                  className={`hidden lg:flex p-1.5 rounded-md transition-colors cursor-pointer ${
-                    isDark
-                      ? 'text-neutral-400 hover:text-white hover:bg-neutral-800'
-                      : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
-                  }`}
+                  className={`hidden lg:flex p-1.5 rounded-md transition-colors cursor-pointer ${isDark
+                    ? 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                    : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
+                    }`}
                   title={language === 'en' ? 'Collapse Sidebar' : 'Persempit Sidebar'}
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -424,14 +417,18 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={toggleCollapseSidebar}
-              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                 isDark
-                  ? 'bg-[#16181B] hover:bg-neutral-800 border-[#22262A] text-neutral-300 hover:text-white'
-                  : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-900 shadow-2xs'
+                  ? 'hover:bg-neutral-800/70'
+                  : 'hover:bg-slate-200/70'
               }`}
               title={language === 'en' ? 'Expand Sidebar' : 'Perluas Sidebar'}
             >
-              <ChevronRight className="w-4 h-4" />
+              <img
+                src={logo}
+                alt="PT BAS Logo"
+                className="w-7 h-7 object-contain rounded-md shadow-xs"
+              />
             </button>
           )}
         </div>
@@ -443,9 +440,8 @@ export default function Sidebar() {
               {/* Category Header (when expanded) or divider (when collapsed) */}
               {!sidebarCollapsed ? (
                 <div className="px-2.5 py-1">
-                  <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
-                    isDark ? 'text-neutral-400' : 'text-slate-500'
-                  }`}>
+                  <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                    }`}>
                     {navCategory(cat.category)}
                   </span>
                 </div>
@@ -482,12 +478,10 @@ export default function Sidebar() {
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) => e.key === 'Enter' && toggleSubmenu(link.path)}
-                          className={`sidebar-submenu-trigger flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${
-                            sidebarCollapsed
-                              ? 'justify-center w-10 h-10 mx-auto relative'
-                              : 'justify-between px-3 py-2.5'
-                          } ${
-                            isParentActive
+                          className={`sidebar-submenu-trigger flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${sidebarCollapsed
+                            ? 'justify-center w-10 h-10 mx-auto relative'
+                            : 'justify-between px-3 py-2.5'
+                            } ${isParentActive
                               ? isDark
                                 ? 'sidebar-parent-active bg-[#1D2125] text-white font-semibold shadow-xs'
                                 : 'sidebar-parent-active bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E] shadow-2xs'
@@ -498,9 +492,8 @@ export default function Sidebar() {
                           title={sidebarCollapsed ? `${navLabel(link.label)} (${link.children.length} ${language === 'en' ? 'sub-items' : 'sub-item'})${parentBadgeCount > 0 ? ` • ${parentBadgeCount} ${language === 'en' ? 'pending' : 'menunggu'}` : ''}` : navDescription(link.path, link.description)}
                         >
                           <div className={`flex items-center ${sidebarCollapsed ? 'justify-center relative' : 'gap-3 min-w-0 flex-1'}`}>
-                            <Icon className={`w-4.5 h-4.5 shrink-0 transition-colors ${
-                              isParentActive ? 'text-[#F4511E]' : isDark ? 'text-neutral-400 group-hover:text-white' : 'text-slate-500 group-hover:text-slate-900'
-                            }`} />
+                            <Icon className={`w-4.5 h-4.5 shrink-0 transition-colors ${isParentActive ? 'text-[#F4511E]' : isDark ? 'text-neutral-400 group-hover:text-white' : 'text-slate-500 group-hover:text-slate-900'
+                              }`} />
                             {sidebarCollapsed && parentBadgeCount > 0 && (
                               <span className="absolute -top-1.5 -right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-[#111315] animate-pulse" />
                             )}
@@ -517,11 +510,10 @@ export default function Sidebar() {
                                 </span>
                               )}
                               <ChevronDown
-                                className={`w-4 h-4 transition-transform duration-200 ${
-                                  isSubmenuOpen
-                                    ? isDark ? 'rotate-180 text-white' : 'rotate-180 text-[#F4511E]'
-                                    : isDark ? 'text-neutral-400' : 'text-slate-400'
-                                }`}
+                                className={`w-4 h-4 transition-transform duration-200 ${isSubmenuOpen
+                                  ? isDark ? 'rotate-180 text-white' : 'rotate-180 text-[#F4511E]'
+                                  : isDark ? 'text-neutral-400' : 'text-slate-400'
+                                  }`}
                               />
                             </div>
                           )}
@@ -529,9 +521,8 @@ export default function Sidebar() {
 
                         {/* Submenu Children List */}
                         {!sidebarCollapsed && hasChildren && isSubmenuOpen && (
-                          <div className={`sidebar-child-container ml-3.5 pl-2.5 border-l space-y-0.5 py-1 ${
-                            isDark ? 'border-[#22262A]' : 'border-slate-200'
-                          }`}>
+                          <div className={`sidebar-child-container ml-3.5 pl-2.5 border-l space-y-0.5 py-1 ${isDark ? 'border-[#22262A]' : 'border-slate-200'
+                            }`}>
                             {link.children.map((child) => {
                               const ChildIcon = ICON_MAP[child.icon] || Database;
                               const childPathname = child.path.split('?')[0];
@@ -550,25 +541,23 @@ export default function Sidebar() {
                                     navigate(child.path);
                                     closeMobileSidebar();
                                   }}
-                                  className={`sidebar-child-item w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-all text-left group cursor-pointer ${
-                                    isChildActive
-                                      ? isDark
-                                        ? 'active bg-[#F4511E]/20 text-[#FF7043] font-semibold border-l-2 border-[#F4511E]'
-                                        : 'active bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E]'
-                                      : isDark
-                                        ? 'text-neutral-400 hover:text-neutral-200 hover:bg-[#1D2125]'
-                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                  }`}
+                                  className={`sidebar-child-item w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-all text-left group cursor-pointer ${isChildActive
+                                    ? isDark
+                                      ? 'active bg-[#F4511E]/20 text-[#FF7043] font-semibold border-l-2 border-[#F4511E]'
+                                      : 'active bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E]'
+                                    : isDark
+                                      ? 'text-neutral-400 hover:text-neutral-200 hover:bg-[#1D2125]'
+                                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                    }`}
                                 >
                                   <div className="flex items-center gap-2 truncate">
                                     <ChildIcon
-                                      className={`w-4 h-4 shrink-0 ${
-                                        isChildActive
-                                          ? 'text-[#FF7043]'
-                                          : isDark
-                                            ? 'text-neutral-500 group-hover:text-neutral-300'
-                                            : 'text-slate-400 group-hover:text-slate-700'
-                                      }`}
+                                      className={`w-4 h-4 shrink-0 ${isChildActive
+                                        ? 'text-[#FF7043]'
+                                        : isDark
+                                          ? 'text-neutral-500 group-hover:text-neutral-300'
+                                          : 'text-slate-400 group-hover:text-slate-700'
+                                        }`}
                                     />
                                     <span className="truncate">{navLabel(child.label)}</span>
                                   </div>
@@ -601,8 +590,8 @@ export default function Sidebar() {
                   const badgeCount = isKalender
                     ? calendarCount
                     : isRoApproval
-                    ? pendingRoCount
-                    : (isAdminApproval ? pendingAdminCount : (isBkkApproval ? pendingBkkCount : (isInvoiceApproval ? pendingInvoiceCount : 0)));
+                      ? pendingRoCount
+                      : (isAdminApproval ? pendingAdminCount : (isBkkApproval ? pendingBkkCount : (isInvoiceApproval ? pendingInvoiceCount : 0)));
                   const showBadge = badgeCount > 0;
 
                   return (
@@ -611,18 +600,16 @@ export default function Sidebar() {
                       to={link.path}
                       onClick={closeMobileSidebar}
                       className={({ isActive }) =>
-                        `flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${
-                          sidebarCollapsed
-                            ? 'justify-center w-10 h-10 mx-auto relative'
-                            : 'gap-3 px-3 py-2.5'
-                        } ${
-                          isActive
-                            ? isDark
-                              ? 'bg-[#F4511E]/15 text-[#FF7043] font-semibold border-l-2 border-[#F4511E] shadow-xs'
-                              : 'bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E] shadow-2xs'
-                            : isDark
-                              ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#181B1E]'
-                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        `flex items-center rounded-md text-[13px] font-medium transition-all duration-150 group cursor-pointer ${sidebarCollapsed
+                          ? 'justify-center w-10 h-10 mx-auto relative'
+                          : 'gap-3 px-3 py-2.5'
+                        } ${isActive
+                          ? isDark
+                            ? 'bg-[#F4511E]/15 text-[#FF7043] font-semibold border-l-2 border-[#F4511E] shadow-xs'
+                            : 'bg-orange-50 text-[#F4511E] font-semibold border-l-2 border-[#F4511E] shadow-2xs'
+                          : isDark
+                            ? 'text-neutral-400 hover:text-neutral-100 hover:bg-[#181B1E]'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                         }`
                       }
                       title={sidebarCollapsed ? `${navCategory(cat.category)}: ${navLabel(link.label)}${showBadge ? ` (${badgeCount} ${language === 'en' ? 'pending' : 'menunggu'})` : ''}` : navDescription(link.path, link.description)}
@@ -631,9 +618,8 @@ export default function Sidebar() {
                         <Icon className="w-4 h-4 shrink-0 transition-colors group-hover:scale-105" />
                         {sidebarCollapsed && showBadge && (
                           <span
-                            className={`absolute -top-1.5 -right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#111315] animate-pulse ${
-                              isCriticalKalender ? 'bg-red-500' : 'bg-amber-500'
-                            }`}
+                            className={`absolute -top-1.5 -right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#111315] animate-pulse ${isCriticalKalender ? 'bg-red-500' : 'bg-amber-500'
+                              }`}
                           />
                         )}
                       </div>
@@ -644,9 +630,8 @@ export default function Sidebar() {
 
                       {!sidebarCollapsed && showBadge && (
                         <span
-                          className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-xs shrink-0 ml-auto animate-pulse ${
-                            isCriticalKalender ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
-                          }`}
+                          className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-xs shrink-0 ml-auto animate-pulse ${isCriticalKalender ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
+                            }`}
                         >
                           {badgeCount}
                         </span>
@@ -660,15 +645,13 @@ export default function Sidebar() {
         </nav>
 
         {/* Bottom Consolidated User Profile & Control Toggles */}
-        <div className={`shrink-0 border-t relative transition-colors ${
-          isDark ? 'border-[#22262A] bg-[#0E1012]' : 'border-slate-200 bg-slate-50'
-        }`}>
+        <div className={`shrink-0 border-t relative transition-colors ${isDark ? 'border-[#22262A] bg-[#0E1012]' : 'border-slate-200 bg-slate-50'
+          }`}>
           {/* Backdrop for closing dropdown */}
           {profileDropdownOpen && (
             <div
-              className={`fixed inset-0 z-40 transition-colors ${
-                isDark ? 'bg-black/40 backdrop-blur-xs' : 'bg-slate-900/20 backdrop-blur-xs'
-              }`}
+              className={`fixed inset-0 z-40 transition-colors ${isDark ? 'bg-black/40 backdrop-blur-xs' : 'bg-slate-900/20 backdrop-blur-xs'
+                }`}
               onClick={() => setProfileDropdownOpen(false)}
             />
           )}
@@ -681,13 +664,11 @@ export default function Sidebar() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
-                className={`absolute bottom-full mb-2 z-50 rounded-2xl border shadow-2xl overflow-hidden font-sans select-none ${
-                  sidebarCollapsed ? 'left-2 w-72' : 'left-2 right-2'
-                } ${
-                  isDark
+                className={`absolute bottom-full mb-2 z-50 rounded-2xl border shadow-2xl overflow-hidden font-sans select-none ${sidebarCollapsed ? 'left-2 w-72' : 'left-2 right-2'
+                  } ${isDark
                     ? 'bg-[#14171A] border-[#22262A] text-neutral-200 shadow-black/80'
                     : 'bg-white border-slate-200 text-slate-800 shadow-xl'
-                }`}
+                  }`}
               >
                 {/* Dropdown Header: User identity & info (Click to open full profile page) */}
                 <div
@@ -696,11 +677,10 @@ export default function Sidebar() {
                     navigate('/profile');
                     closeMobileSidebar();
                   }}
-                  className={`p-3.5 border-b cursor-pointer transition-colors group ${
-                    isDark
-                      ? 'bg-gradient-to-r from-[#181B1E] to-[#14171A] border-[#22262A] hover:from-[#1D2125] hover:to-[#181B1E]'
-                      : 'bg-gradient-to-r from-orange-50/80 to-slate-50 border-slate-200 hover:from-orange-100/90 hover:to-slate-100'
-                  }`}
+                  className={`p-3.5 border-b cursor-pointer transition-colors group ${isDark
+                    ? 'bg-gradient-to-r from-[#181B1E] to-[#14171A] border-[#22262A] hover:from-[#1D2125] hover:to-[#181B1E]'
+                    : 'bg-gradient-to-r from-orange-50/80 to-slate-50 border-slate-200 hover:from-orange-100/90 hover:to-slate-100'
+                    }`}
                   title="Klik untuk membuka Halaman Profil Akun"
                 >
                   <div className="flex items-center gap-2.5">
@@ -727,23 +707,21 @@ export default function Sidebar() {
                           {currentUser?.name || 'Pengguna'}
                         </span>
                         <span
-                          className={`text-[8px] font-bold font-mono px-1 py-0.2 rounded uppercase ${
-                            isSuperAdmin
-                              ? isDark
-                                ? 'bg-[#F4511E]/20 text-[#FF7043] border border-[#F4511E]/30'
-                                : 'bg-orange-100 text-[#F4511E] border border-orange-200'
-                              : isDark
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          }`}
+                          className={`text-[8px] font-bold font-mono px-1 py-0.2 rounded uppercase ${isSuperAdmin
+                            ? isDark
+                              ? 'bg-[#F4511E]/20 text-[#FF7043] border border-[#F4511E]/30'
+                              : 'bg-orange-100 text-[#F4511E] border border-orange-200'
+                            : isDark
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}
                         >
                           {isSuperAdmin ? 'Super Admin' : 'Admin'}
                         </span>
                       </div>
                       <div
-                        className={`text-[10px] font-mono truncate ${
-                          isDark ? 'text-neutral-400' : 'text-slate-500'
-                        }`}
+                        className={`text-[10px] font-mono truncate ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                          }`}
                       >
                         {currentUser?.email || '-'}
                       </div>
@@ -752,9 +730,8 @@ export default function Sidebar() {
 
                   {/* Profile Key Info (Tanggal Lahir, Gender, No HP) */}
                   <div
-                    className={`mt-2.5 pt-2 border-t grid grid-cols-2 gap-2 text-[10px] font-mono ${
-                      isDark ? 'border-[#222A35] text-neutral-300' : 'border-slate-200 text-slate-700'
-                    }`}
+                    className={`mt-2.5 pt-2 border-t grid grid-cols-2 gap-2 text-[10px] font-mono ${isDark ? 'border-[#222A35] text-neutral-300' : 'border-slate-200 text-slate-700'
+                      }`}
                   >
                     <div>
                       <span className={`block text-[9px] uppercase ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
@@ -787,11 +764,10 @@ export default function Sidebar() {
                       navigate('/profile');
                       closeMobileSidebar();
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors cursor-pointer text-left ${
-                      isDark
-                        ? 'hover:bg-[#1D2125] text-neutral-200 hover:text-white'
-                        : 'hover:bg-slate-100 text-slate-700 hover:text-slate-900'
-                    }`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors cursor-pointer text-left ${isDark
+                      ? 'hover:bg-[#1D2125] text-neutral-200 hover:text-white'
+                      : 'hover:bg-slate-100 text-slate-700 hover:text-slate-900'
+                      }`}
                   >
                     <User className="w-4 h-4 text-[#F4511E] shrink-0" />
                     <div>
@@ -813,11 +789,10 @@ export default function Sidebar() {
                       setProfileDropdownOpen(false);
                       handleLogout();
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors cursor-pointer text-left ${
-                      isDark
-                        ? 'text-rose-300 hover:bg-rose-950/40 hover:text-rose-200'
-                        : 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
-                    }`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors cursor-pointer text-left ${isDark
+                      ? 'text-rose-300 hover:bg-rose-950/40 hover:text-rose-200'
+                      : 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
+                      }`}
                   >
                     <LogOut className="w-4 h-4 shrink-0" />
                     <span className="font-bold text-[11px]">
@@ -833,19 +808,18 @@ export default function Sidebar() {
             <div className="p-3 space-y-2">
               {/* User Profile Block Trigger */}
               <div
-                className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-all select-none ${
-                  isProfileActive
-                    ? isDark
-                      ? 'bg-[#181B1E] border-[#F4511E] shadow-sm'
-                      : 'bg-orange-50 border-[#F4511E] shadow-xs'
-                    : profileDropdownOpen
+                className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-all select-none ${isProfileActive
+                  ? isDark
+                    ? 'bg-[#181B1E] border-[#F4511E] shadow-sm'
+                    : 'bg-orange-50 border-[#F4511E] shadow-xs'
+                  : profileDropdownOpen
                     ? isDark
                       ? 'bg-[#181B1E] border-[#F4511E]/50 shadow-md'
                       : 'bg-orange-50/70 border-[#F4511E]/40 shadow-xs'
                     : isDark
                       ? 'bg-[#14171A] border-[#22262A] hover:border-[#38404A]'
                       : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
-                }`}
+                  }`}
               >
                 {/* User info area - clicks directly to /profile page */}
                 <div
@@ -857,13 +831,12 @@ export default function Sidebar() {
                   className="flex items-center gap-2.5 min-w-0 cursor-pointer group flex-1"
                   title={language === 'en' ? 'Click to open Account Profile Page' : 'Klik untuk membuka Halaman Profil Akun'}
                 >
-                  <div className={`w-7 h-7 rounded-full border flex items-center justify-center text-[10px] font-bold shrink-0 shadow-xs transition-colors overflow-hidden ${
-                    isProfileActive
-                      ? 'border-[#F4511E] bg-[#F4511E] text-white'
-                      : isDark
+                  <div className={`w-7 h-7 rounded-full border flex items-center justify-center text-[10px] font-bold shrink-0 shadow-xs transition-colors overflow-hidden ${isProfileActive
+                    ? 'border-[#F4511E] bg-[#F4511E] text-white'
+                    : isDark
                       ? 'border-[#333940] bg-[#16181B] text-neutral-200'
                       : 'border-slate-300 bg-slate-100 text-slate-700'
-                  }`}>
+                    }`}>
                     {currentUser?.avatar ? (
                       <img
                         src={currentUser.avatar}
@@ -881,18 +854,16 @@ export default function Sidebar() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className={`text-xs font-semibold truncate leading-tight transition-colors ${
-                      isProfileActive
-                        ? 'text-[#F4511E] font-bold'
-                        : isDark
+                    <div className={`text-xs font-semibold truncate leading-tight transition-colors ${isProfileActive
+                      ? 'text-[#F4511E] font-bold'
+                      : isDark
                         ? 'text-white group-hover:text-amber-300'
                         : 'text-slate-900 group-hover:text-[#F4511E]'
-                    }`}>
+                      }`}>
                       {currentUser?.name || (language === 'en' ? 'User' : 'Pengguna')}
                     </div>
-                    <div className={`text-[10px] font-mono truncate leading-none mt-0.5 ${
-                      isDark ? 'text-neutral-400' : 'text-slate-500'
-                    }`}>
+                    <div className={`text-[10px] font-mono truncate leading-none mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                      }`}>
                       {currentUser?.email || '-'}
                     </div>
                   </div>
@@ -905,24 +876,22 @@ export default function Sidebar() {
                   title={profileDropdownOpen ? (language === 'en' ? 'Close Menu' : 'Tutup Menu') : (language === 'en' ? 'Open Account Options Menu' : 'Buka Menu Opsi Akun')}
                 >
                   <span
-                    className={`text-[8px] font-bold font-mono px-1.5 py-0.5 rounded uppercase tracking-wider ${
-                      isSuperAdmin
-                        ? isDark
-                          ? 'bg-[#F4511E]/20 text-[#FF7043] border border-[#F4511E]/40'
-                          : 'bg-orange-100 text-[#F4511E] border border-orange-200'
-                        : isDark
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    }`}
+                    className={`text-[8px] font-bold font-mono px-1.5 py-0.5 rounded uppercase tracking-wider ${isSuperAdmin
+                      ? isDark
+                        ? 'bg-[#F4511E]/20 text-[#FF7043] border border-[#F4511E]/40'
+                        : 'bg-orange-100 text-[#F4511E] border border-orange-200'
+                      : isDark
+                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
                   >
                     {isSuperAdmin ? 'Super Admin' : 'Admin'}
                   </span>
                   {profileDropdownOpen ? (
                     <ChevronDown className="w-3.5 h-3.5 text-[#F4511E]" />
                   ) : (
-                    <ChevronUp className={`w-3.5 h-3.5 transition-colors ${
-                      isDark ? 'text-neutral-400 group-hover:text-white' : 'text-slate-400 group-hover:text-slate-700'
-                    }`} />
+                    <ChevronUp className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-neutral-400 group-hover:text-white' : 'text-slate-400 group-hover:text-slate-700'
+                      }`} />
                   )}
                 </div>
               </div>
@@ -931,11 +900,10 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className={`w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg transition-colors cursor-pointer border text-xs font-mono font-medium ${
-                  isDark
-                    ? 'bg-[#14171B] hover:bg-rose-950/60 text-rose-300 hover:text-white border-[#22262A]'
-                    : 'bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 border-slate-200 shadow-2xs'
-                }`}
+                className={`w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg transition-colors cursor-pointer border text-xs font-mono font-medium ${isDark
+                  ? 'bg-[#14171B] hover:bg-rose-950/60 text-rose-300 hover:text-white border-[#22262A]'
+                  : 'bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 border-slate-200 shadow-2xs'
+                  }`}
                 title={language === 'en' ? 'Sign Out from Account' : 'Keluar dari Akun (Logout)'}
                 aria-label={language === 'en' ? 'Sign Out' : 'Keluar'}
               >
@@ -952,17 +920,16 @@ export default function Sidebar() {
                   navigate('/profile');
                   closeMobileSidebar();
                 }}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center text-[11px] font-bold shrink-0 shadow-xs cursor-pointer transition-all overflow-hidden ${
-                  isProfileActive
-                    ? 'border-[#F4511E] bg-[#F4511E] text-white scale-105'
-                    : isDark
+                className={`w-8 h-8 rounded-full border flex items-center justify-center text-[11px] font-bold shrink-0 shadow-xs cursor-pointer transition-all overflow-hidden ${isProfileActive
+                  ? 'border-[#F4511E] bg-[#F4511E] text-white scale-105'
+                  : isDark
                     ? profileDropdownOpen
                       ? 'border-[#F4511E] bg-[#16181B] text-neutral-200 scale-105'
                       : 'border-[#333940] bg-[#16181B] text-neutral-200 hover:border-amber-400/60'
                     : profileDropdownOpen
                       ? 'border-[#F4511E] bg-slate-100 text-slate-800 scale-105'
                       : 'border-slate-300 bg-white text-slate-700 hover:border-orange-400'
-                }`}
+                  }`}
                 title={language === 'en' ? `Account Profile: ${currentUser?.name || 'User'} (Click to open profile)` : `Profil Akun: ${currentUser?.name || 'Pengguna'} (Klik untuk buka halaman profil)`}
               >
                 {currentUser?.avatar ? (
@@ -987,11 +954,10 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-                  isDark
-                    ? 'hover:bg-rose-950/60 text-rose-400 hover:text-rose-200'
-                    : 'hover:bg-rose-50 text-rose-600 hover:text-rose-700'
-                }`}
+                className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${isDark
+                  ? 'hover:bg-rose-950/60 text-rose-400 hover:text-rose-200'
+                  : 'hover:bg-rose-50 text-rose-600 hover:text-rose-700'
+                  }`}
                 title={language === 'en' ? 'Sign Out' : 'Keluar (Logout)'}
                 aria-label={language === 'en' ? 'Sign Out' : 'Keluar'}
               >

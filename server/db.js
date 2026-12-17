@@ -286,8 +286,8 @@ export function seedFreshDatabase(db) {
     INSERT INTO bank_accounts (id, bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId, aktif)
     VALUES (?, ?, ?, ?, ?, ?, ?, 1)
   `);
-  insertAcc.run('acc-1', 'BCA', 'Giro Bisnis', '0188920199', 'PT Berkah Alam Semesta', 'BCA Operasional Gresik', null);
-  insertAcc.run('acc-2', 'Bank Mandiri', 'Giro Utama', '1420019283741', 'PT Berkah Alam Semesta', 'Mandiri Penerimaan Proyek', null);
+  insertAcc.run('acc-1', 'BCA', 'Giro Bisnis', '0188920199', 'PT Bintang Andalan Semesta', 'BCA Operasional Gresik', null);
+  insertAcc.run('acc-2', 'Bank Mandiri', 'Giro Utama', '1420019283741', 'PT Bintang Andalan Semesta', 'Mandiri Penerimaan Proyek', null);
 
   const insertCurr = db.prepare(`
     INSERT INTO currencies (id, code, isoCode, name, englishName, symbol, country, pemisahRibuan, pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase, deskripsi, lingkupModul, aktif)
@@ -331,7 +331,7 @@ export function openDatabase(customPath = null) {
     } catch (err) {
       try {
         conn.exec('ROLLBACK;');
-      } catch {}
+      } catch { }
       conn.close();
       throw err;
     }
@@ -339,6 +339,15 @@ export function openDatabase(customPath = null) {
   } else {
     ensureSchemaUpgrades(conn);
   }
+
+  try {
+    const hasOldCompanyName = conn
+      .prepare("SELECT 1 FROM bank_accounts WHERE LOWER(rekeningAtasNama) = 'pt berkah alam semesta' LIMIT 1")
+      .get();
+    if (hasOldCompanyName) {
+      conn.prepare("UPDATE bank_accounts SET rekeningAtasNama = 'PT Bintang Andalan Semesta' WHERE LOWER(rekeningAtasNama) = 'pt berkah alam semesta'").run();
+    }
+  } catch { }
 
   return conn;
 }
@@ -370,6 +379,17 @@ function ensureSchemaUpgrades(conn) {
   const needsRoBigint = roIdCol && String(roIdCol.type).toUpperCase() !== 'BIGINT';
   const needsJurnalBigint = jurnalIdCol && String(jurnalIdCol.type).toUpperCase() !== 'BIGINT';
   const sjCols = conn.prepare('PRAGMA table_info(surat_jalan)').all();
+  const needsSjNomorCol = !sjCols.some((c) => c.name === 'nomorSuratJalan');
+  const docSeqMeta = conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='doc_sequence'").get();
+  const needsDocSeqJenis = Boolean(docSeqMeta?.sql && (!docSeqMeta.sql.includes("'RO'") || !docSeqMeta.sql.includes("'SJ'")));
+  const needsDocNumberMigration = Boolean(
+    conn.prepare("SELECT 1 FROM ro WHERE nomorRO NOT GLOB 'RO/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
+    (!needsSjNomorCol && conn.prepare("SELECT 1 FROM surat_jalan WHERE nomorSuratJalan IS NULL OR nomorSuratJalan NOT GLOB 'SJ/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get()) ||
+    (needsSjNomorCol && conn.prepare('SELECT 1 FROM surat_jalan LIMIT 1').get()) ||
+    conn.prepare("SELECT 1 FROM bkk WHERE nomorBKK NOT GLOB 'CO/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
+    conn.prepare("SELECT 1 FROM invoice WHERE nomorInvoice NOT GLOB 'INV/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
+    conn.prepare("SELECT 1 FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND noBuktiPotong NOT GLOB 'BUPOT-2[13]/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]' LIMIT 1").get()
+  );
   const bkkCols = conn.prepare('PRAGMA table_info(bkk)').all();
   const needsBkkSubDetail = !bkkCols.some((c) => c.name === 'subDetail');
   const sjInsTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_sj_before_insert'").get();
@@ -384,7 +404,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsJurnalBigint && !needsSjUpgrade && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && !needsSjQuotaTriggerDrop) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -497,14 +517,19 @@ function ensureSchemaUpgrades(conn) {
       }
     }
 
-    const allTriggers = (needsRoBigint || needsJurnalBigint || needsSjUpgrade)
+    const allTriggers = (needsRoBigint || needsJurnalBigint || needsSjUpgrade || needsDocNumberMigration)
       ? conn.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL").all()
       : [];
+    if (needsSjNomorCol) {
+      conn.exec('ALTER TABLE surat_jalan ADD COLUMN nomorSuratJalan VARCHAR(100);');
+    }
+    conn.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_sj_nomor_surat_jalan ON surat_jalan(nomorSuratJalan);');
     if (needsSjUpgrade) {
       const sjIndexesMeta = conn.prepare("SELECT sql FROM sqlite_master WHERE tbl_name='surat_jalan' AND type='index' AND sql IS NOT NULL").all();
       conn.exec(`
         CREATE TABLE surat_jalan_new (
           id               BIGINT       PRIMARY KEY,
+          nomorSuratJalan  VARCHAR(100) UNIQUE,
           nomorNota        VARCHAR(100) CHECK (nomorNota IS NULL OR length(trim(nomorNota)) > 0),
           roId             BIGINT       NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
           roMaterialId     INTEGER      NOT NULL REFERENCES ro_material(id) ON DELETE RESTRICT,
@@ -537,6 +562,73 @@ function ensureSchemaUpgrades(conn) {
 
     for (const t of allTriggers) {
       conn.exec(`DROP TRIGGER IF EXISTS "${t.name}";`);
+    }
+
+    if (needsDocSeqJenis) {
+      const seqRows = conn.prepare('SELECT jenis, periode, lastNumber FROM doc_sequence').all();
+      conn.exec(`
+        CREATE TABLE doc_sequence_new (
+          jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23')),
+          periode     TEXT    NOT NULL CHECK (length(periode) = 7),
+          lastNumber  INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (jenis, periode)
+        );
+      `);
+      const insSeq = conn.prepare('INSERT INTO doc_sequence_new (jenis, periode, lastNumber) VALUES (?, ?, ?)');
+      for (const s of seqRows) {
+        insSeq.run(s.jenis, s.periode, s.lastNumber);
+      }
+      conn.exec('DROP TABLE doc_sequence; ALTER TABLE doc_sequence_new RENAME TO doc_sequence;');
+    }
+
+    if (needsDocNumberMigration) {
+      const upsertSeq = conn.prepare(`
+        INSERT INTO doc_sequence (jenis, periode, lastNumber)
+        VALUES (?, ?, ?)
+        ON CONFLICT (jenis, periode) DO UPDATE SET lastNumber = excluded.lastNumber
+      `);
+      const getPeriode = (dateStr) => {
+        const s = String(dateStr || '').trim();
+        if (/^\d{4}-\d{2}/.test(s)) return s.slice(0, 7);
+        return getWibDate().slice(0, 7);
+      };
+      const migrateSeries = (rows, dateCol, jenisCode, docPrefix, tableName, targetCol) => {
+        const counters = new Map();
+        const upd = conn.prepare(`UPDATE "${tableName}" SET "${targetCol}" = ? WHERE id = ?`);
+        for (const r of rows) {
+          const per = getPeriode(r[dateCol]);
+          const [yyyy, mm] = per.split('-');
+          const next = (counters.get(per) || 0) + 1;
+          counters.set(per, next);
+          const formatted = `${docPrefix}/BAS/${yyyy}/${mm}/${String(next).padStart(3, '0')}`;
+          upd.run(formatted, r.id);
+        }
+        for (const [per, maxVal] of counters.entries()) {
+          upsertSeq.run(jenisCode, per, maxVal);
+        }
+      };
+
+      migrateSeries(
+        conn.prepare('SELECT id, tanggalRO FROM ro ORDER BY tanggalRO ASC, id ASC').all(),
+        'tanggalRO', 'RO', 'RO', 'ro', 'nomorRO'
+      );
+      migrateSeries(
+        conn.prepare('SELECT id, tanggalGi FROM surat_jalan ORDER BY tanggalGi ASC, id ASC').all(),
+        'tanggalGi', 'SJ', 'SJ', 'surat_jalan', 'nomorSuratJalan'
+      );
+      migrateSeries(
+        conn.prepare('SELECT id, tanggal FROM bkk ORDER BY tanggal ASC, id ASC').all(),
+        'tanggal', 'CO', 'CO', 'bkk', 'nomorBKK'
+      );
+      migrateSeries(
+        conn.prepare('SELECT id, tanggal FROM invoice ORDER BY tanggal ASC, id ASC').all(),
+        'tanggal', 'INV', 'INV', 'invoice', 'nomorInvoice'
+      );
+
+      const bp21Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak = 'PPH_21' ORDER BY periode ASC, id ASC").all();
+      const bp23Rows = conn.prepare("SELECT id, periode FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND jenisPajak != 'PPH_21' ORDER BY periode ASC, id ASC").all();
+      migrateSeries(bp21Rows, 'periode', 'BP21', 'BUPOT-21', 'pph23_records', 'noBuktiPotong');
+      migrateSeries(bp23Rows, 'periode', 'BP23', 'BUPOT-23', 'pph23_records', 'noBuktiPotong');
     }
 
     if (needsRoBigint) {
@@ -603,6 +695,7 @@ function ensureSchemaUpgrades(conn) {
       conn.exec(`
         CREATE TABLE surat_jalan_new (
           id               BIGINT       PRIMARY KEY,
+          nomorSuratJalan  VARCHAR(100) UNIQUE,
           nomorNota        VARCHAR(100) CHECK (nomorNota IS NULL OR length(trim(nomorNota)) > 0),
           roId             BIGINT       NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
           roMaterialId     INTEGER      NOT NULL REFERENCES ro_material(id) ON DELETE RESTRICT,
@@ -683,7 +776,7 @@ function ensureSchemaUpgrades(conn) {
 
     conn.exec('COMMIT;');
   } catch (err) {
-    try { conn.exec('ROLLBACK;'); } catch {}
+    try { conn.exec('ROLLBACK;'); } catch { }
     throw err;
   } finally {
     conn.exec('PRAGMA foreign_keys = ON;');
@@ -697,7 +790,7 @@ export function getDb() {
   const currentPath = getConfiguredDbPath();
   if (!cachedDefaultDb || cachedDefaultPath !== currentPath) {
     if (cachedDefaultDb) {
-      try { cachedDefaultDb.close(); } catch {}
+      try { cachedDefaultDb.close(); } catch { }
     }
     cachedDefaultDb = openDatabase(currentPath);
     cachedDefaultPath = currentPath;

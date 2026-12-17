@@ -14,6 +14,7 @@ import {
   toX100,
 } from '../timeUtils.js';
 import { writeJurnalAudit } from './auditService.js';
+import { nextSequenceNumber } from './numberingService.js';
 
 export function getRoQuota(db, roId, tanggalGi = null) {
   const ro = db.prepare('SELECT * FROM ro WHERE id = ?').get(Number(roId));
@@ -335,16 +336,18 @@ export function createGi(db, actor, payload) {
     }
 
     const giId = Number(db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM surat_jalan').get().nextId);
+    const { number: nomorSuratJalan } = nextSequenceNumber(db, 'SJ', tanggalGi);
     db.prepare(`
         INSERT INTO surat_jalan (
-          id, nomorNota, roId, roMaterialId, jurnalId, tanggalGi, tanggalDibuat,
+          id, nomorSuratJalan, nomorNota, roId, roMaterialId, jurnalId, tanggalGi, tanggalDibuat,
           armadaId, nopol, driver, panjangCm, lebarCm, tinggiCm, koreksiTinggiCm,
           volumeX100, status, createdById, createdBy
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SEMENTARA', ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SEMENTARA', ?, ?)
       `)
       .run(
         giId,
+        nomorSuratJalan,
         cleanNota,
         ro.id,
         rm.id,

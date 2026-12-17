@@ -1111,6 +1111,13 @@ export function getUserNotifications(db, user, { todayWib = getWibDate() } = {})
     .sort((a, b) => {
       const tsDiff = parseTimestampMs(b.timestamp) - parseTimestampMs(a.timestamp);
       if (tsDiff !== 0) return tsDiff;
+      if (a.module === b.module) {
+        const numB = Number(b.entityId);
+        const numA = Number(a.entityId);
+        if (Number.isFinite(numB) && Number.isFinite(numA) && numB !== numA) {
+          return numB - numA;
+        }
+      }
       const sevDiff = (sevWeight[b.severity] || 0) - (sevWeight[a.severity] || 0);
       if (sevDiff !== 0) return sevDiff;
       return String(b.id || '').localeCompare(String(a.id || ''));

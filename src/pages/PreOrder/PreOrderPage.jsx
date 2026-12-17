@@ -1526,14 +1526,14 @@ export default function PreOrderPage() {
         </div>
       </header>
 
-      <div className="px-4 mx-auto max-w-6xl">
+      <div className="w-full">
         <Breadcrumbs className="mb-0" />
       </div>
 
       {/* ══════════ VIEW 1: DAFTAR PESANAN MASUK ══════════ */}
       {activeTab === 'list' && (
         <>
-          <main className="px-4 space-y-3 mx-auto max-w-6xl">
+          <main className="w-full space-y-3">
             {/* ── TOP TOOLBAR: SEARCH BAR & CONTROLS ── */}
             <div className="bg-[#14171A] border border-[#22262A] rounded-2xl p-3 sm:p-4 space-y-3 font-mono">
               {/* Row 1: Search bar (prominent & primary) + Actions */}
@@ -2698,7 +2698,7 @@ export default function PreOrderPage() {
 
       {/* ══════════ VIEW 2: FORM BUAT RO (TERSTRUKTUR & RAPI) ══════════ */}
       {activeTab === 'create' && (
-        <div className="px-4 space-y-6 mx-auto max-w-6xl pt-2">
+        <div className="w-full space-y-6">
 
           <form onSubmit={handleCreate} noValidate className="space-y-6 pb-6">
 

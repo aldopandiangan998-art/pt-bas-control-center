@@ -103,6 +103,7 @@ export function createApp({
         const data = activityCalendarService.getUserNotifications(db, client.user);
         const calendarBadge = activityCalendarService.getCalendarBadgeSummary(db, client.user);
         client.res.write(`event: notifications\ndata: ${JSON.stringify({ success: true, data, calendarBadge })}\n\n`);
+        if (typeof client.res.flush === 'function') client.res.flush();
       } catch {
         notifSseClients.delete(client);
       }
@@ -1401,7 +1402,7 @@ export function createApp({
           db.prepare(`DELETE FROM bkk_line WHERE bkkId IN (${ph})`).run(...bkkIds);
           while (
             db.prepare('DELETE FROM bkk WHERE roId = ? AND id NOT IN (SELECT parentBkkId FROM bkk WHERE roId = ? AND parentBkkId IS NOT NULL)').run(ro.id, ro.id).changes > 0
-          ) {}
+          ) { }
         }
 
         const invIds = db.prepare('SELECT id FROM invoice WHERE roId = ?').all(ro.id).map((r) => r.id);
@@ -1412,7 +1413,7 @@ export function createApp({
           db.prepare(`DELETE FROM invoice_line WHERE invoiceId IN (${ph})`).run(...invIds);
           while (
             db.prepare('DELETE FROM invoice WHERE roId = ? AND id NOT IN (SELECT parentInvoiceId FROM invoice WHERE roId = ? AND parentInvoiceId IS NOT NULL)').run(ro.id, ro.id).changes > 0
-          ) {}
+          ) { }
         }
 
         const jurnalIds = db.prepare('SELECT id FROM jurnal WHERE roId = ?').all(ro.id).map((r) => r.id);
@@ -1803,7 +1804,7 @@ export function createApp({
       res.status(201).json({ success: true, data: { ...doc, fileUrl: `/api/bkk/documents/file/${doc.id}` } });
     } catch (err) {
       if (fileMeta._diskPath && fs.existsSync(fileMeta._diskPath)) {
-        try { fs.unlinkSync(fileMeta._diskPath); } catch {}
+        try { fs.unlinkSync(fileMeta._diskPath); } catch { }
       }
       throw err;
     }
@@ -1981,7 +1982,7 @@ export function createApp({
       res.status(201).json({ success: true, data: { ...doc, fileUrl: `/api/invoices/documents/file/${doc.id}` } });
     } catch (err) {
       if (fileMeta._diskPath && fs.existsSync(fileMeta._diskPath)) {
-        try { fs.unlinkSync(fileMeta._diskPath); } catch {}
+        try { fs.unlinkSync(fileMeta._diskPath); } catch { }
       }
       throw err;
     }
@@ -2020,6 +2021,7 @@ export function createApp({
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     });
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
     const client = { user: req.user, res };
     notifSseClients.add(client);
@@ -2028,7 +2030,8 @@ export function createApp({
       const initial = activityCalendarService.getUserNotifications(db, req.user);
       const calendarBadge = activityCalendarService.getCalendarBadgeSummary(db, req.user);
       res.write(`event: notifications\ndata: ${JSON.stringify({ success: true, data: initial, calendarBadge })}\n\n`);
-    } catch {}
+      if (typeof res.flush === 'function') res.flush();
+    } catch { }
 
     const heartbeat = setInterval(() => {
       if (res.writableEnded || res.destroyed) {

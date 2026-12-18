@@ -306,7 +306,7 @@ export default function LaporanPage() {
       </header>
 
       {/* ── MAIN CONTAINER ── */}
-      <main className="w-full space-y-4">
+      <main className="w-full max-w-4xl mx-auto px-4 pt-3 space-y-4">
         {/* ── FILTER CARD CONTAINER (Faithful to Screenshot media_1794964617296_7cac7e57.jpg) ── */}
         <div className="bg-[#121417] border border-[#20242A] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-md">
           {/* Animated Collapsible Filter Inputs */}

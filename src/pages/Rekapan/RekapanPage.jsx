@@ -50,7 +50,7 @@ function getJournalPendingSjs(rek, suratJalanList = []) {
 export default function RekapanPage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { language } = useApp();
+  const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
   const getDeliveryStatusLabel = (status) => {
     if (status === 'Selesai Kirim') return tr('Selesai Kirim', 'Completed');
@@ -627,9 +627,11 @@ export default function RekapanPage() {
   const totalCount = activeTab === 'orders' ? receivedOrders.length : (rekapanList || []).length;
 
   return (
-    <div className="w-full space-y-6 pb-20 select-none">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6 select-none">
       {/* Top Header Bar strictly matching PT BAS Jurnal GI */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#24282C]">
+      <div className={`flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b transition-colors ${
+        isDark ? 'border-[#24282C]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-2.5">
           <Button
             size="sm"
@@ -639,11 +641,13 @@ export default function RekapanPage() {
             title={tr('Kembali ke Dasbor', 'Back to Dashboard')}
           />
           <div>
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-2">
+            <h1 className={`text-base sm:text-lg font-bold tracking-tight flex items-center gap-2 flex-wrap ${
+              isDark ? 'text-white' : 'text-slate-900'
+            }`}>
               <span>{tr('Rekapan Jurnal & Realisasi Pengiriman', 'Good Issue Journal & Delivery Realization')}</span>
               <Badge size="xs" variant="primary">{tr('Buku Pengiriman', 'Dispatch Ledger')}</Badge>
             </h1>
-            <p className="text-xs text-neutral-400">
+            <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {tr(
                 'Pemantauan Pesanan Masuk, realisasi volume pengiriman Surat Jalan, dan buku besar rekapan tagihan',
                 'Monitoring Receiver Orders, Good Issue delivery volume realization, and billing recap ledger'

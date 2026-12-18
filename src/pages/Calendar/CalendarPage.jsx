@@ -463,7 +463,7 @@ export default function CalendarPage() {
     MODULE_LABELS[mod] ? tr(MODULE_LABELS[mod].id, MODULE_LABELS[mod].en) : mod;
 
   return (
-    <div className="space-y-4">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6">
       {/* Page Header */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
         <div className="min-w-0">

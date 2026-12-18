@@ -18,6 +18,7 @@ import { useApp } from '../../context/AppContext';
 import ReportEmptyState from '../../components/laporan/ReportEmptyState';
 import ReportStatCard from '../../components/laporan/ReportStatCard';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 
 export default function LaporanAllInOnePage() {
   const { addToast } = useToast();
@@ -150,7 +151,7 @@ export default function LaporanAllInOnePage() {
   }, [reportData.bkk, searchTable]);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -171,7 +172,8 @@ export default function LaporanAllInOnePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <SubmenuSwitcher modulePath="/laporan" />
           <Button
             type="button"
             variant="outline"

@@ -10,7 +10,7 @@ export default function NotFoundPage() {
   const tr = (id, en) => (language === 'en' ? en : id);
 
   return (
-    <div className="min-h-[60vh] flex flex-col items-center justify-center p-4">
+    <div className="min-h-[60vh] flex flex-col items-center justify-center py-8">
       <Card className="max-w-md w-full p-6 text-center space-y-4 border-[#24282C]">
         <div className="w-12 h-12 rounded bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto">
           <AlertTriangle className="w-6 h-6" />

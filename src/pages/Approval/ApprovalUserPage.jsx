@@ -286,9 +286,11 @@ export default function ApprovalUserPage() {
   };
 
   return (
-    <div className="w-full space-y-6 pb-20 font-sans">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6 font-sans">
       {/* ══════════ TOP HEADER BAR ══════════ */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#22262A]">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${
+        isDark ? 'border-[#22262A]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-3">
           <Button
             size="sm"
@@ -302,14 +304,14 @@ export default function ApprovalUserPage() {
               <span className="w-6 h-6 rounded-md bg-[#F4511E] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
                 <UserCheck className="w-4 h-4" />
               </span>
-              <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {language === 'en' ? 'Admin Registration Approval' : 'Persetujuan Registrasi Admin'}
               </h1>
               <Badge variant="warning" dot>
                 {language === 'en' ? 'Super Admin Authority' : 'Otoritas Super Admin'}
               </Badge>
             </div>
-            <p className="text-xs text-neutral-400 mt-0.5">
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {language === 'en'
                 ? 'Central hub for authorizing & verifying new Admin account registrations before operational system access is granted.'
                 : 'Pusat otorisasi & verifikasi pendaftaran akun Admin baru sebelum diberikan akses operasional sistem.'}

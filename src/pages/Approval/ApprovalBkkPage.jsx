@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -352,31 +353,37 @@ export default function ApprovalBkkPage() {
   };
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6">
       {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#252A30]">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b transition-colors ${
+        isDark ? 'border-[#252A30]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-9 h-9 rounded-xl bg-[#1A1D21] hover:bg-[#252A30] border border-[#2E353D] flex items-center justify-center text-neutral-300 hover:text-white transition-colors cursor-pointer"
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              isDark
+                ? 'bg-[#1A1D21] hover:bg-[#252A30] border-[#2E353D] text-neutral-300 hover:text-white'
+                : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 shadow-2xs'
+            }`}
             title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="p-1.5 rounded-lg bg-[#F4511E]/10 border border-[#F4511E]/30 text-[#F4511E]">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              <h1 className={`text-xl sm:text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {tr('Approval BKK (Cash Out)', 'BKK (Cash Out) Approval')}
               </h1>
               <Badge variant="warning" size="xs" className="font-mono">
                 {tr('Khusus Super Admin', 'Super Admin Only')}
               </Badge>
             </div>
-            <p className="text-xs text-neutral-400 mt-0.5">
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {tr(
                 'Otorisasi dan finalisasi Bukti Kas Keluar ke pemasok setelah pesanan selesai 100%',
                 'Authorize and finalize Cash Out to suppliers once orders are 100% complete'
@@ -384,6 +391,8 @@ export default function ApprovalBkkPage() {
             </p>
           </div>
         </div>
+
+        <SubmenuSwitcher modulePath="/bkk" className="self-start sm:self-auto shrink-0" />
       </div>
 
       <Breadcrumbs className="mb-0" />

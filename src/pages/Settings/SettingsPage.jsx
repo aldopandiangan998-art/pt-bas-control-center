@@ -66,7 +66,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="w-full space-y-6 select-none">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6 select-none">
       {/* Top Header */}
       <div
         className={`flex items-center gap-3 pb-3 border-b transition-colors ${isDark ? 'border-[#24282C]' : 'border-slate-200'

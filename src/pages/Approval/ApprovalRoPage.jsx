@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -395,9 +396,11 @@ export default function ApprovalRoPage() {
   };
 
   return (
-    <div className="w-full space-y-6 pb-20">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6">
       {/* ══════════ TOP HEADER BAR ══════════ */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#22262A]">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${
+        isDark ? 'border-[#22262A]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-3">
           <Button
             size="sm"
@@ -407,24 +410,26 @@ export default function ApprovalRoPage() {
             title={tr('Kembali', 'Back')}
           />
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="w-6 h-6 rounded-md bg-[#F4511E] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
                 <ShieldCheck className="w-4 h-4" />
               </span>
-              <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {language === 'en' ? 'Receiver Order Approval Center' : 'Pusat Persetujuan Pesanan Masuk'}
               </h1>
               <Badge variant="warning" dot>
                 {language === 'en' ? 'Board Approval' : 'Persetujuan Direksi'}
               </Badge>
             </div>
-            <p className="text-xs text-neutral-400 mt-0.5">
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {language === 'en'
                 ? 'Authorize customer orders, evaluate profit margins, and payment terms before Good Issue issuance.'
                 : 'Otorisasi pesanan pelanggan, evaluasi margin profit, dan syarat pembayaran sebelum diterbitkan Surat Jalan.'}
             </p>
           </div>
         </div>
+
+        <SubmenuSwitcher modulePath="/pre-orders" className="self-start sm:self-auto shrink-0" />
       </div>
 
       <Breadcrumbs className="mb-0" />

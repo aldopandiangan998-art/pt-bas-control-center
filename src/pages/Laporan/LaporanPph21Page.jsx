@@ -24,6 +24,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import DateRangeFilter from '../../components/laporan/DateRangeFilter';
 import ReportFilterCard from '../../components/laporan/ReportFilterCard';
 import ReportEmptyState from '../../components/laporan/ReportEmptyState';
@@ -394,7 +395,7 @@ export default function LaporanPph21Page() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-5 sm:space-y-6 pb-24">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -416,7 +417,8 @@ export default function LaporanPph21Page() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <SubmenuSwitcher modulePath="/laporan" />
           <Button
             type="button"
             variant="outline"

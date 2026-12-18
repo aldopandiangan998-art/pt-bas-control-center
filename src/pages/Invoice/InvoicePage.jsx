@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
@@ -446,7 +447,7 @@ export default function InvoicePage() {
     createInvoice,
   } = useData();
   const { addToast } = useToast();
-  const { language } = useApp();
+  const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -718,9 +719,11 @@ export default function InvoicePage() {
   };
 
   return (
-    <div className="space-y-4 w-full pb-32">
+    <div className="w-full space-y-5 pb-6">
       {/* ── TOP HEADER WITH TAB SWITCHER (Identical to BKK Page) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#24282C]">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${
+        isDark ? 'border-[#24282C]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -731,16 +734,20 @@ export default function InvoicePage() {
                 navigate('/');
               }
             }}
-            className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0 ${
+              isDark
+                ? 'text-neutral-300 hover:text-white hover:bg-neutral-800'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+            }`}
             title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+            <h1 className={`text-base sm:text-lg font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {tr('Daftar Faktur', 'Invoice List')}
             </h1>
-            <p className="text-[11px] text-neutral-400">
+            <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {tr(
                 'Daftar tagihan penjualan material (otomatis dibuat saat Bukti Kas Keluar diajukan) & persetujuan Super Admin',
                 'Material sales billing list (automatically created when Cash Out is submitted) & Super Admin approval'
@@ -748,6 +755,8 @@ export default function InvoicePage() {
             </p>
           </div>
         </div>
+
+        <SubmenuSwitcher modulePath="/invoices" className="self-start sm:self-auto shrink-0" />
       </div>
 
       <Breadcrumbs className="mb-0" />

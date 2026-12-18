@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -358,28 +359,34 @@ export default function ApprovalInvoicePage() {
   };
 
   return (
-    <div className="space-y-5 w-full pb-32">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6">
       {/* ── TOP HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#24282C]">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${
+        isDark ? 'border-[#24282C]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-            className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#14171A] border border-[#24282E] text-neutral-300 hover:text-white hover:border-[#F4511E]/40 transition-colors cursor-pointer"
+            className={`w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
+              isDark
+                ? 'bg-[#14171A] border-[#24282E] text-neutral-300 hover:text-white hover:border-[#F4511E]/40'
+                : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-[#F4511E]/40 shadow-2xs'
+            }`}
             title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className={`text-base sm:text-lg font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {tr('Persetujuan Faktur Invoice & Verifikasi Fisik', 'Invoice Approval & Physical Verification')}
               </h1>
               <Badge variant="primary" size="xs" className="font-mono">
                 Super Admin
               </Badge>
             </div>
-            <p className="text-[11px] text-neutral-400 mt-0.5">
+            <p className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {tr(
                 'Portal otorisasi invoice dua tahap: Approval Cetak & Verifikasi Tanda Tangan Fisik Pelunasan',
                 'Two-stage invoice authorization portal: Print Approval & Physical Signature Settlement Verification'
@@ -388,7 +395,8 @@ export default function ApprovalInvoicePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <SubmenuSwitcher modulePath="/invoices" />
           {selectedIds.size > 0 && (
             <Button
               size="sm"
@@ -400,17 +408,6 @@ export default function ApprovalInvoicePage() {
               {tr(`Setujui Terpilih (${selectedIds.size})`, `Approve Selected (${selectedIds.size})`)}
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            icon={RotateCcw}
-            onClick={() => {
-              fetchInvoices();
-              addToast(tr('Data persetujuan invoice berhasil diperbarui', 'Invoice approval data refreshed'), 'info');
-            }}
-          >
-            {tr('Segarkan', 'Refresh')}
-          </Button>
         </div>
       </div>
 

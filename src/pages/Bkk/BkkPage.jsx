@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import {
   ArrowLeft,
   Trash2,
@@ -310,11 +311,10 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                 if (canPrint && onPrint) onPrint();
               }}
               disabled={!canPrint}
-              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                canPrint
-                  ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer'
-                  : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
-              }`}
+              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
+                ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer'
+                : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
+                }`}
               title={canPrint ? 'Cetak Dokumen Cash Out' : 'Cash Out ditolak atau ditarik tidak dapat dicetak'}
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
@@ -427,11 +427,10 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                   e.stopPropagation();
                   setShowJournalsDropdown((p) => !p);
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                  showJournalsDropdown
-                    ? 'bg-[#F4511E]/15 border-[#F4511E]/40 text-[#F4511E]'
-                    : 'bg-[#16191D] border-[#24282E] hover:border-neutral-500 text-neutral-300'
-                }`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border transition-colors cursor-pointer ${showJournalsDropdown
+                  ? 'bg-[#F4511E]/15 border-[#F4511E]/40 text-[#F4511E]'
+                  : 'bg-[#16191D] border-[#24282E] hover:border-neutral-500 text-neutral-300'
+                  }`}
                 title={tr('Klik untuk melihat daftar Jurnal & GI', 'Click to view Journals & GI list')}
               >
                 <span className="text-neutral-500">{tr('Jurnal:', 'Journals:')}</span>
@@ -508,11 +507,10 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                 if (canPrint && onPrint) onPrint();
               }}
               disabled={!canPrint}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                canPrint
-                  ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer'
-                  : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
-              }`}
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
+                ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white cursor-pointer'
+                : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
+                }`}
               title={canPrint ? 'Cetak Dokumen Cash Out' : 'Cash Out ditolak atau ditarik tidak dapat dicetak'}
             >
               <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
@@ -582,7 +580,7 @@ export default function BkkPage() {
     fetchAvailableOrdersForBkk,
   } = useData();
   const { addToast } = useToast();
-  const { language } = useApp();
+  const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
   const getKeteranganTypeLabel = (type) => {
     if (type === 'general') return tr('Umum', 'General');
@@ -933,7 +931,7 @@ export default function BkkPage() {
     setViewMode(mode);
     try {
       localStorage.setItem('bkk_view_mode', mode);
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // Counts by status
@@ -1144,12 +1142,13 @@ export default function BkkPage() {
     });
   }, [bkkList, searchFilter, statusFilter]);
 
-  
+
 
   return (
-    <div className="space-y-4 w-full pb-32">
+    <div className="w-full space-y-5 pb-6">
       {/* ── TOP HEADER WITH TAB SWITCHER (Identical placement to Invoice page) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#24282C]">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${isDark ? 'border-[#24282C]' : 'border-slate-200'
+        }`}>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -1160,22 +1159,27 @@ export default function BkkPage() {
                 navigate('/');
               }
             }}
-            className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0 ${isDark
+              ? 'text-neutral-300 hover:text-white hover:bg-neutral-800'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+              }`}
             title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+            <h1 className={`text-base sm:text-lg font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {activeTab === 'list' ? tr('Daftar Bukti Kas Keluar', 'Cash Out List') : tr('Buat Bukti Kas Keluar', 'Create Cash Out')}
             </h1>
-            <p className="text-[11px] text-neutral-400">
+            <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
               {activeTab === 'list'
                 ? tr('Daftar bukti kas keluar ke pemasok & pelunasan kas operasional', 'List of cash out disbursements to suppliers & operational cash settlements')
                 : tr('Formulir pengeluaran kas pemasok & operasional tambang', 'Supplier cash disbursement & mining operational expense form')}
             </p>
           </div>
         </div>
+
+        <SubmenuSwitcher modulePath="/bkk" className="self-start sm:self-auto shrink-0" />
       </div>
 
       <Breadcrumbs className="mb-0" />
@@ -1200,14 +1204,14 @@ export default function BkkPage() {
                     p === 'ALL'
                       ? 'PENDING'
                       : p === 'PENDING'
-                      ? 'APPROVED'
-                      : p === 'APPROVED'
-                      ? 'VERIFIKASI'
-                      : p === 'VERIFIKASI'
-                      ? 'REVISI'
-                      : p === 'REVISI'
-                      ? 'LUNAS'
-                      : 'ALL'
+                        ? 'APPROVED'
+                        : p === 'APPROVED'
+                          ? 'VERIFIKASI'
+                          : p === 'VERIFIKASI'
+                            ? 'REVISI'
+                            : p === 'REVISI'
+                              ? 'LUNAS'
+                              : 'ALL'
                   )
                 }
                 className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer ${statusFilter !== 'ALL'
@@ -1244,11 +1248,10 @@ export default function BkkPage() {
                 <button
                   type="button"
                   onClick={() => handleSetViewMode('list')}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-                    viewMode === 'list'
-                      ? 'bg-[#F4511E] text-white shadow-xs'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                  }`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${viewMode === 'list'
+                    ? 'bg-[#F4511E] text-white shadow-xs'
+                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
+                    }`}
                   title={tr('Tampilan List', 'List View')}
                 >
                   <LayoutList className="w-3.5 h-3.5" />
@@ -1257,11 +1260,10 @@ export default function BkkPage() {
                 <button
                   type="button"
                   onClick={() => handleSetViewMode('grid')}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-                    viewMode === 'grid'
-                      ? 'bg-[#F4511E] text-white shadow-xs'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                  }`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${viewMode === 'grid'
+                    ? 'bg-[#F4511E] text-white shadow-xs'
+                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
+                    }`}
                   title={tr('Tampilan Grid', 'Grid View')}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -1544,11 +1546,10 @@ export default function BkkPage() {
                       return (
                         <label
                           key={j.jurnalId}
-                          className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors font-mono text-xs ${
-                            isChecked
-                              ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white'
-                              : 'bg-[#181B1E] border-[#2B3037] text-neutral-300 hover:border-neutral-600'
-                          }`}
+                          className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors font-mono text-xs ${isChecked
+                            ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white'
+                            : 'bg-[#181B1E] border-[#2B3037] text-neutral-300 hover:border-neutral-600'
+                            }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <input
@@ -1707,7 +1708,7 @@ export default function BkkPage() {
         </div>
       )}
 
-      
+
 
       {/* ── MODAL WORKFLOW & DETAIL CASH OUT (BKK) ── */}
       <BkkDetailWorkflowModal
@@ -1764,7 +1765,7 @@ export default function BkkPage() {
         </div>
       </Modal>
 
-      
+
 
       {/* ── MODAL CETAK & EKSPOR PDF CASH-OUT (BKK) ── */}
       <BkkPrintModal

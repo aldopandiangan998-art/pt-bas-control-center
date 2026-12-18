@@ -12,7 +12,7 @@ export default function Footer() {
   if (role === 'admin' || role === 'superadmin') return null;
 
   return (
-    <footer className={`mt-8 pt-3 border-t text-[11px] font-mono flex flex-col sm:flex-row items-center justify-between gap-1 select-none transition-colors ${
+    <footer className={`w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pb-5 mt-6 pt-3 border-t text-[11px] font-mono flex flex-col sm:flex-row items-center justify-between gap-1 select-none transition-colors ${
       isDark ? 'border-[#22262A] text-neutral-500' : 'border-slate-200 text-slate-500'
     }`}>
       <div>

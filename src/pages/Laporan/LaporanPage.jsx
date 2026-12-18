@@ -258,9 +258,13 @@ export default function LaporanPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0C0E] text-white flex flex-col font-sans select-none relative pb-28">
+    <div className={`w-full flex flex-col space-y-5 sm:space-y-6 font-sans select-none relative pb-24 transition-colors ${
+      isDark ? 'text-white' : 'text-slate-900'
+    }`}>
       {/* ── TOP APP BAR (matching screenshot) ── */}
-      <header className="bg-[#0A0C0E] border-b border-[#1A1D21] px-4 py-3.5 flex items-center justify-between">
+      <header className={`pb-4 border-b flex items-center justify-between transition-colors ${
+        isDark ? 'border-[#22262A]' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -271,13 +275,17 @@ export default function LaporanPage() {
                 navigate('/');
               }
             }}
-            className="p-1 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isDark
+                ? 'text-neutral-300 hover:text-white hover:bg-white/10'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+            }`}
             title={tr('Kembali', 'Back')}
             aria-label={tr('Kembali', 'Back')}
           >
-            <ArrowLeft className="w-5 h-5 text-white" />
+            <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-base sm:text-lg font-bold tracking-tight text-white font-sans">
+          <h1 className={`text-base sm:text-lg font-bold tracking-tight font-sans ${isDark ? 'text-white' : 'text-slate-900'}`}>
             {tr('Buat Laporan All-In-One', 'Create All-In-One Report')}
           </h1>
         </div>
@@ -285,11 +293,15 @@ export default function LaporanPage() {
         <button
           type="button"
           onClick={() => setFilterHidden(!filterHidden)}
-          className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+            isDark
+              ? 'text-neutral-300 hover:text-white hover:bg-white/10'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+          }`}
           title={tr('Ubah Tampilan Filter', 'Toggle Filter')}
           aria-label="Filter"
         >
-          <Filter className="w-5 h-5 text-white" />
+          <Filter className="w-5 h-5" />
         </button>
       </header>
 

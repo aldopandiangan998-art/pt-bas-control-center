@@ -834,7 +834,7 @@ export default function SuratJalanPage() {
   };
 
   return (
-    <div className="w-full space-y-6 pb-6 select-none">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6 select-none">
       {/* Top Header */}
       <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b transition-colors ${isDark ? 'border-[#24282C]' : 'border-slate-200'
         }`}>

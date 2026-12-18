@@ -355,10 +355,10 @@ export default function BuatLaporanPajakPage() {
   };
 
   return (
-    <div className={`min-h-screen select-none transition-colors ${isDark ? 'bg-black text-white' : 'bg-slate-50 text-slate-900'
+    <div className={`w-full space-y-5 pb-8 select-none transition-colors ${isDark ? 'text-white' : 'text-slate-900'
       }`}>
       {/* ── TOP APP BAR MATCHING SCREENSHOT ── */}
-      <div className={`flex items-center justify-between px-4 h-14 border-b transition-colors ${isDark ? 'bg-[#111315] border-[#22262A]' : 'bg-white border-slate-200 shadow-xs'
+      <div className={`flex items-center justify-between pb-3 border-b transition-colors ${isDark ? 'border-[#22262A]' : 'border-slate-200'
         }`}>
         <div className="flex items-center gap-3 min-w-0">
           <button

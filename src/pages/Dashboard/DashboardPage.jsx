@@ -173,7 +173,7 @@ export default function DashboardPage() {
     ];
 
   return (
-    <div className="space-y-4 sm:space-y-5 p-3 sm:p-4 lg:p-0">
+    <div className="w-full space-y-5 sm:space-y-6 pb-6">
       {/* 4 SIGNATURE DASHBOARD WIDGETS WITH PT BAS OPERATIONAL CONTEXT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* ==================================================================== */}

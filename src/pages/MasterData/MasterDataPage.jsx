@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
+import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import {
   Mountain,
   Users,
@@ -1895,7 +1896,7 @@ export default function MasterDataPage() {
   }
 
   return (
-    <div className="space-y-4 pb-20 relative min-h-screen">
+    <div className="w-full space-y-5 sm:space-y-6 pb-24 relative">
       {/* 1. Unified Master Page Header (Section 4.1) */}
       <div className="master-header-card bg-gradient-to-r from-[#121822]/95 via-[#161F2C]/90 to-[#121822]/95 border border-[#1E2938] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
         <div>
@@ -1921,7 +1922,8 @@ export default function MasterDataPage() {
         </div>
 
         {/* Primary Action Buttons */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+          <SubmenuSwitcher modulePath="/master-data" forceDark />
           <Button
             size="sm"
             variant="secondary"

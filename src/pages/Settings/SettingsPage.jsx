@@ -137,41 +137,6 @@ export default function SettingsPage() {
             </Badge>
           </div>
 
-          {/* Quick Login with Biometric Toggle */}
-          <div
-            className={`flex items-center justify-between p-4 sm:p-4.5 transition-colors ${isDark ? 'hover:bg-[#181B1E]' : 'hover:bg-slate-50'
-              }`}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="text-emerald-400">
-                <Fingerprint className="w-5 h-5" />
-              </div>
-              <div>
-                <div
-                  className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
-                >
-                  {tr('Login Cepat', 'Quick Login')}
-                </div>
-                <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  {tr('Masuk menggunakan biometrik', 'Sign in using biometrics')}
-                </div>
-              </div>
-            </div>
-
-            {/* Toggle Switch */}
-            <button
-              type="button"
-              onClick={toggleQuickLogin}
-              className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${quickLoginEnabled ? 'bg-[#F4511E]' : isDark ? 'bg-[#2A2E33]' : 'bg-slate-300'
-                }`}
-            >
-              <div
-                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${quickLoginEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-              />
-            </button>
-          </div>
-
           {/* Mode Tampilan (Dark & Light Mode Toggle) */}
           <div
             onClick={() => {
@@ -292,13 +257,12 @@ export default function SettingsPage() {
                   setLanguage('id');
                   addToast('Bahasa aplikasi diubah ke Bahasa Indonesia.', 'info');
                 }}
-                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${
-                  language === 'id'
-                    ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
-                    : isDark
+                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${language === 'id'
+                  ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
+                  : isDark
                     ? 'text-neutral-400 hover:text-white hover:bg-white/5'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-white'
-                }`}
+                  }`}
               >
                 ID
               </button>
@@ -308,13 +272,12 @@ export default function SettingsPage() {
                   setLanguage('en');
                   addToast('App language changed to English.', 'info');
                 }}
-                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${
-                  language === 'en'
-                    ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
-                    : isDark
+                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${language === 'en'
+                  ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
+                  : isDark
                     ? 'text-neutral-400 hover:text-white hover:bg-white/5'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-white'
-                }`}
+                  }`}
               >
                 EN
               </button>
@@ -505,26 +468,6 @@ export default function SettingsPage() {
               </div>
             </div>
             <span className="text-xs text-neutral-400 font-mono">&rsaquo;</span>
-          </div>
-
-          {/* Versi Aplikasi */}
-          <div
-            className={`flex items-center justify-between p-4 sm:p-4.5 transition-colors ${isDark ? 'hover:bg-[#181B1E]' : 'hover:bg-slate-50'
-              }`}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="text-emerald-400">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div>
-                <div
-                  className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
-                >
-                  {tr('Versi Aplikasi', 'App Version')}
-                </div>
-                <div className="text-xs font-mono text-amber-500 font-bold">1.1.12.rc220</div>
-              </div>
-            </div>
           </div>
 
           {/* Atribusi Data */}

@@ -845,11 +845,11 @@ export default function ApprovalRoPage() {
                           {po.nomorRO || po.nomorRo || po.id}
                         </span>
                         {po.nomorPo ? (
-                          <span className="font-mono text-[11px] text-blue-400 px-2 py-0.5 rounded bg-blue-950/40 border border-blue-900/40">
+                          <span className="status-pill status-pill-info font-mono">
                             PO: {po.nomorPo}
                           </span>
                         ) : (
-                          <span className="font-mono text-[10px] text-amber-400 px-2 py-0.5 rounded bg-amber-950/40 border border-amber-900/40">
+                          <span className="status-pill status-pill-warning">
                             {tr('Menunggu Surat Jalan Pertama', 'Awaiting First Good Issue')}
                           </span>
                         )}

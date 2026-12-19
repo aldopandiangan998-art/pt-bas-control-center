@@ -471,15 +471,15 @@ export default function PreOrderPage() {
   const getStatusLabel = (status) => {
     const s = String(status || '').toUpperCase().trim();
     if (s === 'MENUNGGU_APPROVAL' || s === 'PENDING' || s === 'MENUNGGU APPROVAL') {
-      return tr('MENUNGGU PERSETUJUAN', 'PENDING APPROVAL');
+      return tr('Menunggu', 'Pending');
     }
-    if (s === 'APPROVED') return tr('DISETUJUI', 'APPROVED');
+    if (s === 'APPROVED') return tr('Disetujui', 'Approved');
     if (s === 'SELESAI' || s === 'SELESAI_KIRIM' || s === 'COMPLETED') {
-      return tr('SELESAI', 'COMPLETED');
+      return tr('Selesai', 'Completed');
     }
-    if (s === 'REJECTED' || s === 'DITOLAK') return tr('DITOLAK', 'REJECTED');
-    if (s === 'OVER') return tr('KELEBIHAN KIRIM', 'OVER-DELIVERY');
-    if (s === 'AKTIF' || s === 'ACTIVE' || !s) return tr('AKTIF', 'ACTIVE');
+    if (s === 'REJECTED' || s === 'DITOLAK') return tr('Ditolak', 'Rejected');
+    if (s === 'OVER') return tr('Kelebihan Kirim', 'Over-Delivery');
+    if (s === 'AKTIF' || s === 'ACTIVE' || !s) return tr('Aktif', 'Active');
     return status;
   };
 
@@ -1540,7 +1540,7 @@ export default function PreOrderPage() {
         <>
           <main className="w-full space-y-3">
             {/* ── TOP TOOLBAR: SEARCH BAR & CONTROLS ── */}
-            <div className="bg-[#14171A] border border-[#22262A] rounded-2xl p-3 sm:p-4 space-y-3 font-mono">
+            <div className="bg-[#14171A] border border-[#22262A] rounded-2xl p-3 sm:p-4 space-y-3">
               {/* Row 1: Search bar (prominent & primary) + Actions */}
               <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
                 {/* Search input — Dominant */}
@@ -1584,7 +1584,7 @@ export default function PreOrderPage() {
                       value={customerFilter}
                       onChange={(e) => setCustomerFilter(e.target.value)}
                       searchPlaceholder={tr('Cari perusahaan...', 'Search company...')}
-                      className="h-9 rounded-xl font-mono !bg-[#1C1F24] !border-[#2B3037]"
+                      className="h-9 rounded-xl bg-[#1C1F24] border-[#2B3037]"
                     >
                       <option value="ALL">{tr('Semua Perusahaan', 'All Companies')}</option>
                       {availableCustomerOptions.map((c) => (
@@ -1969,12 +1969,12 @@ export default function PreOrderPage() {
                                 const statusLabel = getStatusLabel(po.status);
                                 const statusColor =
                                   isApproved
-                                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                                    ? 'status-pill-success'
                                     : isPending
-                                      ? 'bg-amber-500/15 text-amber-400 border-amber-500/25'
+                                      ? 'status-pill-warning'
                                       : isSelesai
-                                        ? 'bg-blue-500/15 text-blue-400 border-blue-500/25'
-                                        : 'bg-neutral-700/40 text-neutral-400 border-neutral-600/30';
+                                        ? 'status-pill-info'
+                                        : 'status-pill-neutral';
                                 return (
                                   <tr
                                     key={po.id}
@@ -1996,7 +1996,7 @@ export default function PreOrderPage() {
 
                                     {/* No. Dokumen */}
                                     <td className="px-3 py-2.5">
-                                      <div className="text-white font-semibold">{po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}</div>
+                                      <div className="text-white font-mono font-bold">{po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}</div>
                                       {po.nomorPo ? (
                                         <div className="flex items-center gap-1.5 text-[10px]">
                                           <span className="text-neutral-400 font-mono">PO: {po.nomorPo}</span>
@@ -2054,7 +2054,7 @@ export default function PreOrderPage() {
 
                                     {/* Status */}
                                     <td className="px-3 py-2.5 text-center">
-                                      <span className={`px-2 py-0.5 rounded border text-[10px] font-bold uppercase ${statusColor}`}>
+                                      <span className={`status-pill ${statusColor}`}>
                                         {statusLabel}
                                       </span>
                                     </td>
@@ -2131,13 +2131,13 @@ export default function PreOrderPage() {
                           </div>
                           <div className="flex items-center gap-2">
                             {po.status && (
-                              <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider ${po.status === 'SELESAI'
-                                ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30'
+                              <span className={`status-pill ${po.status === 'SELESAI'
+                                ? 'status-pill-info'
                                 : (po.status === 'MENUNGGU_APPROVAL' || po.status === 'PENDING' || po.status === 'MENUNGGU APPROVAL')
-                                  ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                                  ? 'status-pill-warning'
                                   : po.status === 'OVER'
-                                  ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
-                                  : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                  ? 'status-pill-purple'
+                                  : 'status-pill-success'
                               }`}>
                                 {getStatusLabel(po.status)}
                               </span>
@@ -2333,7 +2333,7 @@ export default function PreOrderPage() {
                       <span className="text-sm font-bold text-white block mt-0.5">{selectedDetailPo.customer}</span>
                       <span className="text-[11px] text-neutral-400 block">{selectedDetailPo.customerAddress || 'Gresik, Jawa Timur'}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    <span className="status-pill status-pill-success">
                       {getStatusLabel(selectedDetailPo.status || 'APPROVED')}
                     </span>
                   </div>

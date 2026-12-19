@@ -693,38 +693,38 @@ export default function ApprovalInvoicePage() {
 
                     <div className="flex items-center gap-1.5">
                       {isPaid && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-mono font-bold">
+                        <span className="status-pill status-pill-success">
                           <CheckCircle2 className="w-2.5 h-2.5" />
-                          {tr('LUNAS', 'PAID')}
+                          {tr('Lunas', 'Paid')}
                         </span>
                       )}
                       {isVerification && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F4511E]/20 text-orange-300 border border-[#F4511E]/40 text-[9px] font-mono font-bold">
+                        <span className="status-pill status-pill-primary">
                           <ShieldCheck className="w-2.5 h-2.5" />
-                          {tr('VERIFIKASI FISIK', 'PHYSICAL VERIFICATION')}
+                          {tr('Verifikasi Fisik', 'Physical Verification')}
                         </span>
                       )}
                       {isRevision && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-mono font-bold">
+                        <span className="status-pill status-pill-danger">
                           <RotateCw className="w-2.5 h-2.5" />
-                          {tr('REVISI TTD', 'SIGNATURE REVISION')}
+                          {tr('Revisi TTD', 'Signature Revision')}
                         </span>
                       )}
                       {isApproved && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[9px] font-mono font-bold">
+                        <span className="status-pill status-pill-info">
                           <Printer className="w-2.5 h-2.5" />
-                          {tr('SIAP CETAK', 'READY TO PRINT')}
+                          {tr('Siap Cetak', 'Ready to Print')}
                         </span>
                       )}
                       {isRejected && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px] font-mono font-bold">
-                          {tr('DITOLAK', 'REJECTED')}
+                        <span className="status-pill status-pill-danger">
+                          {tr('Ditolak', 'Rejected')}
                         </span>
                       )}
                       {isPending && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-mono font-bold">
+                        <span className="status-pill status-pill-warning">
                           <Lock className="w-2.5 h-2.5" />
-                          {tr('MENUNGGU APPROVAL', 'PENDING APPROVAL')}
+                          {tr('Menunggu Approval', 'Pending Approval')}
                         </span>
                       )}
                     </div>

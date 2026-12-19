@@ -89,7 +89,8 @@
   }
 
   /* Universal numbers: always monospace tabular for financial and engineering alignment */
-  .tabular-nums, .font-mono {
+  .tabular-nums,
+  .font-mono {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
   }
@@ -111,14 +112,14 @@
 /* Technical grid background for CAD/blueprint cross-sections */
 .tech-grid {
   background-size: 16px 16px;
-  background-image: 
+  background-image:
     linear-gradient(to right, #162238 1px, transparent 1px),
     linear-gradient(to bottom, #162238 1px, transparent 1px);
 }
 
 [data-theme="light"] .tech-grid,
 .light .tech-grid {
-  background-image: 
+  background-image:
     linear-gradient(to right, rgba(203, 213, 225, 0.5) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(203, 213, 225, 0.5) 1px, transparent 1px);
 }
@@ -169,7 +170,8 @@
 /* LIGHT MODE STYLES & OVERRIDES                            */
 /* ======================================================== */
 
-[data-theme="light"], .light {
+[data-theme="light"],
+.light {
   color-scheme: light;
   --bg-base: #F8FAFC;
   --bg-surface: #FFFFFF;
@@ -445,7 +447,71 @@
 [data-theme="light"] .bg-\[\#2C323B\],
 .light .bg-\[\#2C323B\],
 [data-theme="light"] .bg-\[\#2E333B\],
-.light .bg-\[\#2E333B\] {
+.light .bg-\[\#2E333B\],
+[data-theme="light"] .bg-\[\#0B0D0F\],
+.light .bg-\[\#0B0D0F\],
+[data-theme="light"] .bg-\[\#0C121C\],
+.light .bg-\[\#0C121C\],
+[data-theme="light"] .bg-\[\#0D141E\],
+.light .bg-\[\#0D141E\],
+[data-theme="light"] .bg-\[\#0E1013\],
+.light .bg-\[\#0E1013\],
+[data-theme="light"] .bg-\[\#111D2D\],
+.light .bg-\[\#111D2D\],
+[data-theme="light"] .bg-\[\#121614\],
+.light .bg-\[\#121614\],
+[data-theme="light"] .bg-\[\#12161A\],
+.light .bg-\[\#12161A\],
+[data-theme="light"] .bg-\[\#121923\],
+.light .bg-\[\#121923\],
+[data-theme="light"] .bg-\[\#121D2D\],
+.light .bg-\[\#121D2D\],
+[data-theme="light"] .bg-\[\#131518\],
+.light .bg-\[\#131518\],
+[data-theme="light"] .bg-\[\#15171A\],
+.light .bg-\[\#15171A\],
+[data-theme="light"] .bg-\[\#15171B\],
+.light .bg-\[\#15171B\],
+[data-theme="light"] .bg-\[\#161413\],
+.light .bg-\[\#161413\],
+[data-theme="light"] .bg-\[\#161414\],
+.light .bg-\[\#161414\],
+[data-theme="light"] .bg-\[\#161A1E\],
+.light .bg-\[\#161A1E\],
+[data-theme="light"] .bg-\[\#161F2D\],
+.light .bg-\[\#161F2D\],
+[data-theme="light"] .bg-\[\#181512\],
+.light .bg-\[\#181512\],
+[data-theme="light"] .bg-\[\#181C22\],
+.light .bg-\[\#181C22\],
+[data-theme="light"] .bg-\[\#191D22\],
+.light .bg-\[\#191D22\],
+[data-theme="light"] .bg-\[\#192333\],
+.light .bg-\[\#192333\],
+[data-theme="light"] .bg-\[\#1A1414\],
+.light .bg-\[\#1A1414\],
+[data-theme="light"] .bg-\[\#1C1613\],
+.light .bg-\[\#1C1613\],
+[data-theme="light"] .bg-\[\#1E232A\],
+.light .bg-\[\#1E232A\],
+[data-theme="light"] .bg-\[\#202327\],
+.light .bg-\[\#202327\],
+[data-theme="light"] .bg-\[\#252A30\],
+.light .bg-\[\#252A30\],
+[data-theme="light"] .bg-\[\#282D35\],
+.light .bg-\[\#282D35\],
+[data-theme="light"] .bg-\[\#2A2E34\],
+.light .bg-\[\#2A2E34\],
+[data-theme="light"] .bg-\[\#2A3038\],
+.light .bg-\[\#2A3038\],
+[data-theme="light"] .bg-\[\#2B2B2B\],
+.light .bg-\[\#2B2B2B\],
+[data-theme="light"] .bg-\[\#323840\],
+.light .bg-\[\#323840\],
+[data-theme="light"] .bg-neutral-900,
+.light .bg-neutral-900,
+[data-theme="light"] .bg-neutral-800,
+.light .bg-neutral-800 {
   background-color: #FFFFFF !important;
 }
 
@@ -481,7 +547,11 @@
 [data-theme="light"] .hover\:bg-white\/5:hover,
 .light .hover\:bg-white\/5:hover,
 [data-theme="light"] .hover\:bg-white\/10:hover,
-.light .hover\:bg-white\/10:hover {
+.light .hover\:bg-white\/10:hover,
+[data-theme="light"] .hover\:bg-white\/\[0\.02\]:hover,
+.light .hover\:bg-white\/\[0\.02\]:hover,
+[data-theme="light"] .hover\:bg-white\/\[0\.03\]:hover,
+.light .hover\:bg-white\/\[0\.03\]:hover {
   background-color: #F1F5F9 !important;
 }
 
@@ -653,27 +723,71 @@
 [data-theme="light"] .border-\[\#3E454D\],
 .light .border-\[\#3E454D\],
 [data-theme="light"] .border-\[\#3E454F\],
-.light .border-\[\#3E454F\] {
+.light .border-\[\#3E454F\],
+[data-theme="light"] .border-\[\#1F2328\],
+.light .border-\[\#1F2328\],
+[data-theme="light"] .border-\[\#1F2329\],
+.light .border-\[\#1F2329\],
+[data-theme="light"] .border-\[\#202327\],
+.light .border-\[\#202327\],
+[data-theme="light"] .border-\[\#202429\],
+.light .border-\[\#202429\],
+[data-theme="light"] .border-\[\#25292E\],
+.light .border-\[\#25292E\],
+[data-theme="light"] .border-\[\#252A30\],
+.light .border-\[\#252A30\],
+[data-theme="light"] .border-\[\#252A31\],
+.light .border-\[\#252A31\],
+[data-theme="light"] .border-\[\#253B59\],
+.light .border-\[\#253B59\],
+[data-theme="light"] .border-\[\#282C33\],
+.light .border-\[\#282C33\],
+[data-theme="light"] .border-\[\#282D36\],
+.light .border-\[\#282D36\],
+[data-theme="light"] .border-\[\#282E35\],
+.light .border-\[\#282E35\],
+[data-theme="light"] .border-\[\#2A2E34\],
+.light .border-\[\#2A2E34\],
+[data-theme="light"] .border-\[\#2A3038\],
+.light .border-\[\#2A3038\],
+[data-theme="light"] .border-\[\#2B3749\],
+.light .border-\[\#2B3749\],
+[data-theme="light"] .border-\[\#2C3238\],
+.light .border-\[\#2C3238\],
+[data-theme="light"] .border-\[\#2E353D\],
+.light .border-\[\#2E353D\],
+[data-theme="light"] .border-\[\#323842\],
+.light .border-\[\#323842\],
+[data-theme="light"] .border-\[\#343A40\],
+.light .border-\[\#343A40\],
+[data-theme="light"] .border-\[\#383E48\],
+.light .border-\[\#383E48\],
+[data-theme="light"] .border-\[\#3A404A\],
+.light .border-\[\#3A404A\],
+[data-theme="light"] .border-\[\#3A404D\],
+.light .border-\[\#3A404D\],
+[data-theme="light"] .border-\[\#454545\],
+.light .border-\[\#454545\] {
   border-color: #E2E8F0 !important;
 }
 
 /* Divides in Light Mode */
-[data-theme="light"] .divide-\[\#1C1F23\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#1C1F23\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#202326\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#202326\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#202428\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#202428\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#20242A\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#20242A\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#22262A\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#22262A\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#24282C\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#24282C\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#1E2B3C\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#1E2B3C\] > :not([hidden]) ~ :not([hidden]),
-[data-theme="light"] .divide-\[\#2A2E33\] > :not([hidden]) ~ :not([hidden]),
-.light .divide-\[\#2A2E33\] > :not([hidden]) ~ :not([hidden]) {
+[data-theme="light"] .divide-\[\#1C1F23\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#1C1F23\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#202326\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#202326\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#202428\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#202428\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#20242A\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#20242A\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#22262A\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#22262A\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#24282C\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#24282C\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#1E2B3C\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#1E2B3C\]> :not([hidden])~ :not([hidden]),
+[data-theme="light"] .divide-\[\#2A2E33\]> :not([hidden])~ :not([hidden]),
+.light .divide-\[\#2A2E33\]> :not([hidden])~ :not([hidden]) {
   border-color: #E2E8F0 !important;
 }
 
@@ -736,6 +850,18 @@
 .light .bg-\[\#F4511E\],
 [data-theme="light"] .bg-\[\#F4511E\] *,
 .light .bg-\[\#F4511E\] *,
+[data-theme="light"] .bg-\[\#C2410C\],
+.light .bg-\[\#C2410C\],
+[data-theme="light"] .bg-\[\#C2410C\] *,
+.light .bg-\[\#C2410C\] *,
+[data-theme="light"] .bg-\[\#9A3412\],
+.light .bg-\[\#9A3412\],
+[data-theme="light"] .bg-\[\#9A3412\] *,
+.light .bg-\[\#9A3412\] *,
+[data-theme="light"] .bg-\[\#1C1917\],
+.light .bg-\[\#1C1917\],
+[data-theme="light"] .bg-\[\#1C1917\] *,
+.light .bg-\[\#1C1917\] *,
 [data-theme="light"] button.bg-\[\#F4511E\],
 .light button.bg-\[\#F4511E\],
 [data-theme="light"] button.bg-\[\#F4511E\] *,
@@ -765,6 +891,11 @@
 [data-theme="light"] .bg-amber-600 *,
 .light .bg-amber-600 * {
   color: #FFFFFF !important;
+}
+
+[data-theme="light"] .text-\[\#FF7043\],
+.light .text-\[\#FF7043\] {
+  color: #C2410C !important;
 }
 
 /* Subtle Cards & Shadows */
@@ -1178,7 +1309,11 @@
 }
 
 /* Smooth Transition between themes */
-body, aside, header, main, .card {
+body,
+aside,
+header,
+main,
+.card {
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.15s ease;
 }
 
@@ -1765,34 +1900,39 @@ body, aside, header, main, .card {
 /* ======================================================== */
 /* TITAN FLEET COMMAND - HIGH TECH MINING AUTH PORTAL       */
 /* ======================================================== */
-.titan-portal, .portal-bg {
+.titan-portal,
+.portal-bg {
   background-color: #070B12;
-  background-image: 
+  background-image:
     radial-gradient(circle at 50% 0%, rgba(244, 81, 30, 0.14) 0%, transparent 65%),
     radial-gradient(circle at 85% 25%, rgba(251, 140, 0, 0.06) 0%, transparent 45%),
     radial-gradient(rgba(244, 81, 30, 0.15) 1.2px, transparent 1.2px);
   background-size: 100% 100%, 100% 100%, 20px 20px;
 }
 
-.titan-card, .portal-card {
+.titan-card,
+.portal-card {
   background-color: #0E1522;
   background-image: linear-gradient(180deg, rgba(20, 30, 48, 0.6) 0%, rgba(10, 15, 25, 0.8) 100%);
   border: 1px solid #1E2D44;
 }
 
-.titan-input-box, .portal-input-box {
+.titan-input-box,
+.portal-input-box {
   background-color: #060A12;
   border: 1px solid #1B293E;
   color: #FFFFFF;
   transition: all 0.15s ease;
 }
 
-.titan-input-box:focus-within, .portal-input-box:focus-within {
+.titan-input-box:focus-within,
+.portal-input-box:focus-within {
   border-color: #F4511E;
   box-shadow: 0 0 0 2px rgba(244, 81, 30, 0.25);
 }
 
-.titan-btn-gold, .portal-btn-primary {
+.titan-btn-gold,
+.portal-btn-primary {
   background: linear-gradient(135deg, #F4511E 0%, #FB8C00 100%);
   color: #FFFFFF;
   font-weight: 800;
@@ -1800,7 +1940,8 @@ body, aside, header, main, .card {
   box-shadow: 0 4px 18px rgba(244, 81, 30, 0.4);
 }
 
-.titan-btn-gold:hover, .portal-btn-primary:hover {
+.titan-btn-gold:hover,
+.portal-btn-primary:hover {
   background: linear-gradient(135deg, #FF6E40 0%, #FB8C00 100%);
   box-shadow: 0 6px 24px rgba(244, 81, 30, 0.55);
 }
@@ -1809,7 +1950,7 @@ body, aside, header, main, .card {
 [data-theme="light"] .portal-bg,
 .light .portal-bg {
   background-color: #F1F5F9;
-  background-image: 
+  background-image:
     radial-gradient(circle at 50% 0%, rgba(244, 81, 30, 0.08) 0%, transparent 60%),
     radial-gradient(rgba(244, 81, 30, 0.1) 1.2px, transparent 1.2px);
   background-size: 100% 100%, 20px 20px;
@@ -1844,8 +1985,8 @@ body, aside, header, main, .card {
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.18) !important;
 }
 
-[data-theme="light"] [role="dialog"] > div:first-child,
-.light [role="dialog"] > div:first-child,
+[data-theme="light"] [role="dialog"]>div:first-child,
+.light [role="dialog"]>div:first-child,
 [data-theme="light"] .modal-header,
 .light .modal-header {
   background-color: #F8FAFC !important;
@@ -2366,9 +2507,141 @@ input[type="checkbox"]:disabled {
   border-radius: 0.375rem !important;
   border-width: 1.5px !important;
 }
+
 .checkbox:checked {
   background-color: #F4511E !important;
   border-color: #F4511E !important;
+}
+
+/* ==========================================================================
+   DASHBOARD TACTILE CARDS, STRIPED BARS & UNIFIED STATUS PILLS
+   ========================================================================== */
+.dashboard-tactile-card {
+  border-width: 1.5px;
+  border-color: #262A30;
+  box-shadow: 0 3px 0 0 #0A0B0D;
+}
+
+[data-theme="light"] .dashboard-tactile-card,
+.light .dashboard-tactile-card {
+  border-color: #1C1917 !important;
+  box-shadow: 0 3px 0 0 #1C1917;
+}
+
+.dashboard-striped-bar {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.28) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.6875rem;
+  border-radius: 9999px;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  border-width: 1.5px;
+  border-style: solid;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.status-pill-warning {
+  background-color: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #FCD34D;
+}
+
+.status-pill-success {
+  background-color: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #6EE7B7;
+}
+
+.status-pill-danger {
+  background-color: rgba(244, 63, 94, 0.15);
+  border-color: rgba(244, 63, 94, 0.4);
+  color: #FDA4AF;
+}
+
+.status-pill-info {
+  background-color: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #93C5FD;
+}
+
+.status-pill-primary {
+  background-color: rgba(244, 81, 30, 0.16);
+  border-color: rgba(244, 81, 30, 0.45);
+  color: #FF8A65;
+}
+
+.status-pill-purple {
+  background-color: rgba(168, 85, 247, 0.16);
+  border-color: rgba(168, 85, 247, 0.45);
+  color: #D8B4FE;
+}
+
+.status-pill-neutral {
+  background-color: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #CBD5E1;
+}
+
+[data-theme="light"] .status-pill,
+.light .status-pill {
+  border-color: #1C1917 !important;
+}
+
+[data-theme="light"] .status-pill-warning,
+.light .status-pill-warning {
+  background-color: #FEF3C7 !important;
+  color: #B45309 !important;
+}
+
+[data-theme="light"] .status-pill-success,
+.light .status-pill-success {
+  background-color: #ECFDF5 !important;
+  color: #047857 !important;
+}
+
+[data-theme="light"] .status-pill-danger,
+.light .status-pill-danger {
+  background-color: #FFF1F2 !important;
+  color: #BE123C !important;
+}
+
+[data-theme="light"] .status-pill-info,
+.light .status-pill-info {
+  background-color: #EFF6FF !important;
+  color: #1D4ED8 !important;
+}
+
+[data-theme="light"] .status-pill-primary,
+.light .status-pill-primary {
+  background-color: #FFF3E8 !important;
+  color: #C2410C !important;
+}
+
+[data-theme="light"] .status-pill-purple,
+.light .status-pill-purple {
+  background-color: #F5F3FF !important;
+  color: #6D28D9 !important;
+}
+
+[data-theme="light"] .status-pill-neutral,
+.light .status-pill-neutral {
+  background-color: #F8FAFC !important;
+  color: #334155 !important;
 }
 
 /* ==========================================================================
@@ -2390,6 +2663,7 @@ input[type="checkbox"]:disabled {
 }
 
 @media print {
+
   :root,
   html,
   html[data-theme],
@@ -2486,6 +2760,3 @@ input[type="checkbox"]:disabled {
     page-break-inside: avoid;
   }
 }
-
-
-

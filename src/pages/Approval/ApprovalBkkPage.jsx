@@ -645,39 +645,39 @@ export default function ApprovalBkkPage() {
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isPending && (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-mono font-bold flex items-center gap-1">
+                          <span className="status-pill status-pill-warning">
                             <Lock className="w-3 h-3" />
-                            {tr('TERKUNCI • MENUNGGU APPROVAL', 'LOCKED • PENDING APPROVAL')}
+                            {tr('Terkunci • Menunggu Approval', 'Locked • Pending Approval')}
                           </span>
                         )}
                         {isVerification && (
-                          <span className="px-2 py-0.5 rounded-md bg-[#F4511E]/20 text-orange-300 border border-[#F4511E]/40 text-[11px] font-mono font-bold flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3 text-[#F4511E]" />
-                            {tr('MENUNGGU VERIFIKASI DOKUMEN FISIK', 'PENDING PHYSICAL DOC VERIFICATION')}
+                          <span className="status-pill status-pill-primary">
+                            <ShieldCheck className="w-3 h-3" />
+                            {tr('Verifikasi Dokumen Fisik', 'Pending Physical Doc Verification')}
                           </span>
                         )}
                         {isRevision && (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-mono font-bold flex items-center gap-1">
+                          <span className="status-pill status-pill-danger">
                             <RotateCcw className="w-3 h-3" />
-                            {tr('PERLU REVISI TTD FISIK', 'PHYSICAL SIGNATURE REVISION NEEDED')}
+                            {tr('Revisi TTD Fisik', 'Signature Revision Needed')}
                           </span>
                         )}
                         {isApproved && (
-                          <span className="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[11px] font-mono font-bold flex items-center gap-1">
+                          <span className="status-pill status-pill-info">
                             <Printer className="w-3 h-3" />
-                            {tr('DISETUJUI (SIAP CETAK & TTD)', 'APPROVED (READY TO PRINT & SIGN)')}
+                            {tr('Disetujui (Siap Cetak)', 'Approved (Ready to Print)')}
                           </span>
                         )}
                         {isPaid && (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono font-bold flex items-center gap-1">
+                          <span className="status-pill status-pill-success">
                             <CheckCircle2 className="w-3 h-3" />
-                            {tr('LUNAS (TERVERIFIKASI SAH)', 'PAID (OFFICIALLY VERIFIED)')}
+                            {tr('Lunas (Terverifikasi)', 'Paid (Verified)')}
                           </span>
                         )}
                         {isRejected && (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-mono font-bold flex items-center gap-1">
+                          <span className="status-pill status-pill-danger">
                             <XCircle className="w-3 h-3" />
-                            {tr('DITOLAK', 'REJECTED')}
+                            {tr('Ditolak', 'Rejected')}
                           </span>
                         )}
 

@@ -56,45 +56,45 @@ function getInvoiceStatusBadge(item, tr) {
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {isV2 && (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono font-bold shrink-0" title={tr(`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`, `Final delivery variance addendum revision (Parent: ${item.parentDocId || '-'})`)}>
-          <span>{tr('V2 ADENDUM', 'V2 ADDENDUM')}</span>
+        <span className="status-pill status-pill-purple" title={tr(`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`, `Final delivery variance addendum revision (Parent: ${item.parentDocId || '-'})`)}>
+          <span>{tr('V2 Adendum', 'V2 Addendum')}</span>
         </span>
       )}
       {isPaid ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold shrink-0">
-          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-          <span>{tr('LUNAS', 'PAID')}</span>
+        <span className="status-pill status-pill-success">
+          <CheckCircle2 className="w-3 h-3" />
+          <span>{tr('Lunas', 'Paid')}</span>
         </span>
       ) : s === 'pending_verification' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F4511E]/15 text-orange-400 border border-[#F4511E]/30 text-[10px] font-mono font-bold shrink-0">
-          <ShieldCheck className="w-3 h-3 text-orange-400" />
-          <span>{tr('VERIFIKASI', 'VERIFICATION')}</span>
+        <span className="status-pill status-pill-primary">
+          <ShieldCheck className="w-3 h-3" />
+          <span>{tr('Verifikasi', 'Verification')}</span>
         </span>
       ) : s === 'revision_required' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
-          <RotateCw className="w-3 h-3 text-rose-400" />
-          <span>{tr('REVISI TTD', 'SIGN REVISION')}</span>
+        <span className="status-pill status-pill-danger">
+          <RotateCw className="w-3 h-3" />
+          <span>{tr('Revisi TTD', 'Sign Revision')}</span>
         </span>
       ) : s === 'approved' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-mono font-bold shrink-0">
-          <Printer className="w-3 h-3 text-blue-400" />
-          <span>{tr('SIAP CETAK', 'READY TO PRINT')}</span>
+        <span className="status-pill status-pill-info">
+          <Printer className="w-3 h-3" />
+          <span>{tr('Siap Cetak', 'Ready to Print')}</span>
         </span>
       ) : s === 'rejected' || s === 'ditolak' ? (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold shrink-0">
-          <X className="w-3 h-3 text-rose-400" />
-          <span>{tr('DITOLAK', 'REJECTED')}</span>
+        <span className="status-pill status-pill-danger">
+          <X className="w-3 h-3" />
+          <span>{tr('Ditolak', 'Rejected')}</span>
         </span>
       ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
         item.hasSignedDocument || item.latestDocument || (item.documents && item.documents.length > 0) ? (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold shrink-0">
-            <Clock className="w-3 h-3 text-amber-400" />
-            <span>{tr('MENUNGGU APPROVAL', 'AWAITING APPROVAL')}</span>
+          <span className="status-pill status-pill-warning">
+            <Clock className="w-3 h-3" />
+            <span>{tr('Menunggu Approval', 'Awaiting Approval')}</span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shrink-0">
-            <Printer className="w-3 h-3 text-cyan-400" />
-            <span>{tr('SIAP CETAK & UNGGAH', 'READY TO PRINT & UPLOAD')}</span>
+          <span className="status-pill status-pill-info">
+            <Printer className="w-3 h-3" />
+            <span>{tr('Siap Cetak & Unggah', 'Ready to Print & Upload')}</span>
           </span>
         )
       ) : (

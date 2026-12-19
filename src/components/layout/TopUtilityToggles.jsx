@@ -28,10 +28,14 @@ export default function TopUtilityToggles() {
           onClick={() => setLangOpen((prev) => !prev)}
           title={tr('Ubah Bahasa', 'Change Language')}
           aria-label={tr('Ubah Bahasa', 'Change Language')}
-          className={`h-9 px-2.5 inline-flex items-center gap-1.5 rounded-lg border text-xs font-mono font-bold transition-colors cursor-pointer ${
-            isDark
-              ? 'bg-[#14171A] border-[#22262A] text-neutral-200 hover:border-[#F4511E]/60 hover:text-white'
-              : 'bg-white border-slate-200 text-slate-700 hover:border-[#F4511E]/50 hover:text-slate-900 shadow-2xs'
+          className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-full border text-xs font-mono font-bold transition-colors cursor-pointer ${
+            langOpen
+              ? isDark
+                ? 'bg-[#14171A] border-[#F4511E]/60 text-white'
+                : 'bg-slate-100 border-[#F4511E]/50 text-slate-900'
+              : isDark
+                ? 'bg-transparent border-transparent text-neutral-300 hover:bg-[#14171A] hover:border-[#F4511E]/60 hover:text-white'
+                : 'bg-transparent border-transparent text-slate-600 hover:bg-slate-100 hover:border-[#F4511E]/50 hover:text-slate-900'
           }`}
         >
           <Languages className={`w-4 h-4 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`} />
@@ -41,7 +45,7 @@ export default function TopUtilityToggles() {
 
         {langOpen && (
           <div
-            className={`absolute right-0 top-full mt-1.5 z-50 w-40 rounded-lg border shadow-xl py-1 ${
+            className={`absolute right-0 top-full mt-2 z-50 w-44 rounded-2xl border shadow-xl p-1.5 space-y-1 ${
               isDark ? 'bg-[#181B1E] border-[#2A2E34]' : 'bg-white border-slate-200'
             }`}
           >
@@ -58,7 +62,7 @@ export default function TopUtilityToggles() {
                     setLanguage(opt.code);
                     setLangOpen(false);
                   }}
-                  className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                  className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
                     active
                       ? isDark
                         ? 'bg-[#F4511E]/15 text-[#FF7043]'
@@ -83,10 +87,10 @@ export default function TopUtilityToggles() {
         onClick={toggleTheme}
         title={isDark ? tr('Beralih ke Mode Terang', 'Switch to Light Mode') : tr('Beralih ke Mode Gelap', 'Switch to Dark Mode')}
         aria-label={isDark ? tr('Beralih ke Mode Terang', 'Switch to Light Mode') : tr('Beralih ke Mode Gelap', 'Switch to Dark Mode')}
-        className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+        className={`w-9 h-9 inline-flex items-center justify-center rounded-full border transition-colors cursor-pointer ${
           isDark
-            ? 'bg-[#14171A] border-[#22262A] text-neutral-300 hover:border-[#F4511E]/60 hover:text-white'
-            : 'bg-white border-slate-200 text-slate-700 hover:border-[#F4511E]/50 hover:text-slate-900 shadow-2xs'
+            ? 'bg-transparent border-transparent text-neutral-300 hover:bg-[#14171A] hover:border-[#F4511E]/60 hover:text-white'
+            : 'bg-transparent border-transparent text-slate-600 hover:bg-slate-100 hover:border-[#F4511E]/50 hover:text-slate-900'
         }`}
       >
         {isDark ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}

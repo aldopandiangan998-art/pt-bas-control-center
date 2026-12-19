@@ -5,6 +5,7 @@ import Header from './Header';
 import Sidebar from './Sidebar';
 import Footer from './Footer';
 import NotificationCenter from './NotificationCenter';
+import TopUtilityToggles from './TopUtilityToggles';
 import { useApp } from '../../context/AppContext';
 import { useData } from '../../context/DataContext';
 
@@ -32,6 +33,8 @@ export default function MainLayout() {
               }`}
           >
             <div className="flex items-center gap-2.5 shrink-0">
+              <TopUtilityToggles />
+
               <button
                 type="button"
                 onClick={() => navigate('/kalender')}

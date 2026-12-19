@@ -31,7 +31,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import MiningPitInteractiveBg from '../../components/common/MiningPitInteractiveBg';
 import logo from '../../assets/logo.png';
 
 export default function LoginPage({ defaultMode = null }) {
@@ -414,7 +413,12 @@ export default function LoginPage({ defaultMode = null }) {
   );
 
   return (
-    <MiningPitInteractiveBg topRightAction={topThemeToggle}>
+    <div
+      className={`min-h-screen w-full flex flex-col relative transition-colors ${
+        isDark ? 'bg-[#0E1012] text-white' : 'bg-slate-100 text-slate-900'
+      }`}
+    >
+      {topThemeToggle && <div className="absolute top-4 right-4 z-20">{topThemeToggle}</div>}
       <div className="w-full flex-1 flex flex-col justify-center py-8 px-4 sm:px-6 relative selection:bg-[#F4511E] selection:text-white font-sans">
         {/* ======================================================== */}
         {/* VERIFICATION PROGRESS / REJECTION: Full standalone page   */}
@@ -1526,6 +1530,6 @@ export default function LoginPage({ defaultMode = null }) {
           )}
         </AnimatePresence>
       </div>
-    </MiningPitInteractiveBg>
+    </div>
   );
 }

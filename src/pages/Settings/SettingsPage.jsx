@@ -137,41 +137,6 @@ export default function SettingsPage() {
             </Badge>
           </div>
 
-          {/* Quick Login with Biometric Toggle */}
-          <div
-            className={`flex items-center justify-between p-4 sm:p-4.5 transition-colors ${isDark ? 'hover:bg-[#181B1E]' : 'hover:bg-slate-50'
-              }`}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="text-emerald-400">
-                <Fingerprint className="w-5 h-5" />
-              </div>
-              <div>
-                <div
-                  className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
-                >
-                  {tr('Login Cepat', 'Quick Login')}
-                </div>
-                <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                  {tr('Masuk menggunakan biometrik', 'Sign in using biometrics')}
-                </div>
-              </div>
-            </div>
-
-            {/* Toggle Switch */}
-            <button
-              type="button"
-              onClick={toggleQuickLogin}
-              className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${quickLoginEnabled ? 'bg-[#F4511E]' : isDark ? 'bg-[#2A2E33]' : 'bg-slate-300'
-                }`}
-            >
-              <div
-                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${quickLoginEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-              />
-            </button>
-          </div>
-
           {/* Mode Tampilan (Dark & Light Mode Toggle) */}
           <div
             onClick={() => {
@@ -292,13 +257,12 @@ export default function SettingsPage() {
                   setLanguage('id');
                   addToast('Bahasa aplikasi diubah ke Bahasa Indonesia.', 'info');
                 }}
-                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${
-                  language === 'id'
-                    ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
-                    : isDark
+                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${language === 'id'
+                  ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
+                  : isDark
                     ? 'text-neutral-400 hover:text-white hover:bg-white/5'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-white'
-                }`}
+                  }`}
               >
                 ID
               </button>
@@ -308,13 +272,12 @@ export default function SettingsPage() {
                   setLanguage('en');
                   addToast('App language changed to English.', 'info');
                 }}
-                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${
-                  language === 'en'
-                    ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
-                    : isDark
+                className={`px-3 py-1 rounded-md text-xs font-bold font-mono uppercase tracking-wide transition-all cursor-pointer select-none ${language === 'en'
+                  ? 'bg-[#F4511E] text-white shadow-sm shadow-[#F4511E]/30'
+                  : isDark
                     ? 'text-neutral-400 hover:text-white hover:bg-white/5'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-white'
-                }`}
+                  }`}
               >
                 EN
               </button>
@@ -507,26 +470,6 @@ export default function SettingsPage() {
             <span className="text-xs text-neutral-400 font-mono">&rsaquo;</span>
           </div>
 
-          {/* Versi Aplikasi */}
-          <div
-            className={`flex items-center justify-between p-4 sm:p-4.5 transition-colors ${isDark ? 'hover:bg-[#181B1E]' : 'hover:bg-slate-50'
-              }`}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="text-emerald-400">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div>
-                <div
-                  className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}
-                >
-                  {tr('Versi Aplikasi', 'App Version')}
-                </div>
-                <div className="text-xs font-mono text-amber-500 font-bold">1.1.12.rc220</div>
-              </div>
-            </div>
-          </div>
-
           {/* Atribusi Data */}
           <div
             onClick={() => setActiveModal('attribution')}
@@ -700,30 +643,79 @@ export default function SettingsPage() {
           className={`p-4 space-y-3 text-xs leading-relaxed max-h-[60vh] overflow-y-auto ${isDark ? 'text-neutral-300' : 'text-slate-700'
             }`}
         >
-          <p>
-            {tr(
-              'Sistem PT BAS Control Center digunakan secara internal oleh seluruh staf, kadiv, admin lapangan Gresik, dan direksi PT Bintang Andalan Semesta.',
-              'The PT BAS Control Center system is used internally by staff, division heads, Gresik field admins, and directors of PT Bintang Andalan Semesta.'
-            )}
-          </p>
-          <p>
-            {tr(
-              '1. Setiap pengemudi dan armada wajib diverifikasi dimensi baknya sebelum surat jalan dicetak.',
-              '1. Every driver and fleet vehicle must have its dump bed dimensions verified before printing a delivery order.'
-            )}
-          </p>
-          <p>
-            {tr(
-              '2. Pencatatan pengeluaran kas (BKK) harus disertai dengan verifikasi rekening bank vendor yang terdaftar resmi di master data supplier.',
-              '2. Cash-out disbursements (BKK) must include verification of the vendor bank account officially registered in supplier master data.'
-            )}
-          </p>
-          <p>
-            {tr(
-              '3. Pembayaran invoice customer tunduk pada ketentuan perpajakan PPN 11% dan tarif pemotongan PPh 2.0% atau 2.65% sesuai jenis material tambang.',
-              '3. Customer invoice payments are subject to 11% VAT (PPN) and 2.0% or 2.65% Income Tax (PPh) withholding rates by mining material category.'
-            )}
-          </p>
+          {activeModal === 'legal' ? (
+            <>
+              <p>
+                {tr(
+                  'Sistem PT BAS Control Center digunakan secara internal oleh seluruh Admin Operasional dan Super Admin (Direksi) PT Bintang Andalan Semesta dengan tata kelola alur kerja terintegrasi sebagai berikut:',
+                  'The PT BAS Control Center system is used internally by Operations Admins and Super Admins (Directors) of PT Bintang Andalan Semesta under the following integrated workflow governance:'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '1. Otorisasi Akun & Peran: Pendaftaran akun baru wajib disetujui Super Admin sebelum dapat masuk. Admin mengelola input operasional (RO, Good Issue, Jurnal, draf BKK/Faktur, dan unggah dokumen TTD), sedangkan Super Admin memegang otoritas persetujuan, buka kunci Jurnal, Master Data, Laporan, serta penghapusan data.',
+                  '1. Account & Role Authorization: New account registrations require Super Admin approval before login. Admins handle operational entries (RO, Good Issue, Journal, Cash Out/Invoice drafts, and signed document uploads), while Super Admins hold authority over approvals, Journal unlocks, Master Data, Reports, and deletions.'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '2. Received Order (RO/BAS/YYYY/MM/NNN): Setiap pesanan dibuat dengan memilih Customer, jenis RO, bentuk muatan (Curah/Borong), tanggal mulai kontrak, serta jatuh tempo T.O.P., dan wajib disetujui Super Admin sebelum dapat dibuatkan Good Issue.',
+                  '2. Received Order (RO/BAS/YYYY/MM/NNN): Each order specifies the Customer, RO type, load type (Bulk/Lump Sum), contract start date, and T.O.P. due date, and must be approved by Super Admin before Good Issues can be created.'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '3. Good Issue (SJ/BAS/YYYY/MM/NNN): Pencatatan Surat Jalan mengunci material dan jenis pengiriman sesuai kontrak RO, mewajibkan pemilihan nopol armada serta perhitungan dimensi kubikasi, dan menonaktifkan tanggal pengiriman yang Jurnal hariannya sudah berstatus LOCKED.',
+                  '3. Good Issue (SJ/BAS/YYYY/MM/NNN): Good Issue entry locks material and delivery type to the RO contract, requires fleet plate selection and cubic volume calculation, and disables delivery dates whose daily Journal is already LOCKED.'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '4. Jurnal Good Issue & Audit Trail: Surat Jalan tercatat resmi setelah Jurnal dikunci (LOCKED). Pembukaan kunci Jurnal (Unlock) hanya dapat dilakukan Super Admin dengan alasan wajib (selama belum terikat BKK/Faktur aktif) dan seluruh riwayatnya terekam di Riwayat Audit.',
+                  '4. Good Issue Journal & Audit Trail: Good Issues become official once the Journal is LOCKED. Unlocking a Journal requires Super Admin authorization with a mandatory reason (provided no active Cash Out/Invoice is linked), and all actions are recorded in the Audit Log.'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '5. Bukti Kas Keluar (CO/BAS/YYYY/MM/NNN) & Faktur (INV/BAS/YYYY/MM/NNN): Pengajuan BKK hanya dapat dibuat dari Jurnal yang sudah LOCKED dan otomatis menerbitkan draf Faktur terkait. Keduanya wajib melalui cetak berkas A4, unggah dokumen fisik bertanda tangan, serta persetujuan independen Super Admin (termasuk pencatatan PPN 11%, PPh 21/23, dan nomor BUPOT).',
+                  '5. Cash Out (CO/BAS/YYYY/MM/NNN) & Invoice (INV/BAS/YYYY/MM/NNN): Cash Out requests can only be created from LOCKED Journals and automatically generate the linked Invoice draft. Both require A4 printing, signed physical document upload, and independent Super Admin approval (including 11% VAT, PPh 21/23 withholding, and BUPOT numbering).'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '6. Kalender Aktivitas & Notifikasi Realtime: Seluruh pembaruan status dokumen, antrean persetujuan, dan peringatan jatuh tempo T.O.P. (H-7 hingga Expired) dipantau secara realtime melalui Lonceng Notifikasi dan Kalender Aktivitas sesuai cakupan masing-masing pengguna.',
+                  '6. Activity Calendar & Realtime Notifications: Document status updates, approval queues, and T.O.P. expiry alerts (H-7 through Expired) are delivered in real time via the Notification Bell and Activity Calendar scoped to each user.'
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                {tr(
+                  'Kebijakan privasi dan keamanan internal PT Bintang Andalan Semesta memastikan seluruh data transaksi, keuangan, dan otorisasi pengguna terlindungi dengan baik:',
+                  'The internal privacy and security policy of PT Bintang Andalan Semesta ensures all transaction, financial, and user authorization data remains protected:'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '1. Kata sandi akun disimpan menggunakan hashing kriptografis (scrypt) dan setiap permintaan API dilindungi token otentikasi berbasis peran.',
+                  '1. Account passwords are stored using cryptographic hashing (scrypt) and all API requests are protected by role-based authentication tokens.'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '2. Dokumen fisik bertanda tangan (BKK dan Faktur) disimpan aman di server dan hanya dapat diakses melalui endpoint terautentikasi sesuai hak akses pengguna.',
+                  '2. Signed physical documents (Cash Out and Invoices) are securely stored on the server and accessible only through authenticated endpoints according to user permissions.'
+                )}
+              </p>
+              <p>
+                {tr(
+                  '3. Catatan audit perubahan status, kunci/buka kunci Jurnal, serta persetujuan transaksi bersifat append-only untuk menjaga integritas data internal.',
+                  '3. Status change audit logs, Journal lock/unlock records, and transaction approvals are append-only to preserve internal data integrity.'
+                )}
+              </p>
+            </>
+          )}
         </div>
       </Modal>
 

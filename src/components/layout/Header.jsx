@@ -3,6 +3,7 @@ import { Menu } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { APP_CONFIG } from '../../utils/constants';
 import NotificationCenter from './NotificationCenter';
+import TopUtilityToggles from './TopUtilityToggles';
 
 export default function Header() {
   const navigate = useNavigate();
@@ -46,7 +47,10 @@ export default function Header() {
             </div>
           </div>
 
-          <NotificationCenter compact />
+          <div className="flex items-center gap-2">
+            <TopUtilityToggles />
+            <NotificationCenter compact />
+          </div>
         </div>
       </div>
     </header>

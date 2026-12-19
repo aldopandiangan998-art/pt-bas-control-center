@@ -286,6 +286,11 @@ export function createRo(db, actor, payload) {
       if (!supplier || !supplier.aktif) {
         throw new HttpError(400, 'Supplier tidak ditemukan atau tidak aktif.');
       }
+    } else {
+      supplier = db.prepare('SELECT * FROM suppliers WHERE aktif = 1 ORDER BY id ASC LIMIT 1').get() || null;
+      if (!supplier) {
+        throw new HttpError(400, 'Belum ada data supplier aktif di Master Data.');
+      }
     }
 
     const cleanTaxStatus = jenisWajibPajak

@@ -1358,12 +1358,14 @@ export function createApp({
     const b = req.body || {};
     let customerId = b.customerId;
     if (!customerId && b.customer) {
-      const match = db.prepare('SELECT id FROM customers WHERE name = ? OR alias = ?').get(b.customer, b.customer);
+      const match = db
+        .prepare('SELECT id FROM customers WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) OR LOWER(TRIM(alias)) = LOWER(TRIM(?))')
+        .get(String(b.customer), String(b.customer));
       if (match) customerId = match.id;
     }
     let supplierId = b.supplierId;
     if (!supplierId && b.supplier) {
-      const match = db.prepare('SELECT id FROM suppliers WHERE name = ?').get(b.supplier);
+      const match = db.prepare('SELECT id FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))').get(String(b.supplier));
       if (match) supplierId = match.id;
     }
 
@@ -1373,7 +1375,9 @@ export function createApp({
       supplierId,
       tanggalRO: b.tanggalRO || b.tanggal || getWibDate(),
       tanggalMulaiKontrak: b.tanggalMulaiKontrak || b.tanggalRO || b.tanggal || getWibDate(),
-      nomorPoCustomer: b.nomorPoCustomer || (b.nomorPo && !String(b.nomorPo).startsWith('RO-') ? b.nomorPo : null),
+      nomorPoCustomer:
+        b.nomorPoCustomer ||
+        (b.nomorPo && !String(b.nomorPo).startsWith('RO-') && !String(b.nomorPo).startsWith('RO/') ? b.nomorPo : null),
     };
     const created = roService.createRo(db, req.user, payload);
     res.status(201).json({ success: true, data: created, id: created.id, po: formatRoForFrontend(created) });

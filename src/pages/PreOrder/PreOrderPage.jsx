@@ -1359,8 +1359,9 @@ export default function PreOrderPage() {
 
       await createPreOrder({
         ...formData,
-        supplierId: supCheck.supplierId,
-        supplier: supCheck.supplierName,
+        customerId: custObj?.id || null,
+        supplierId: supCheck.supplierId || null,
+        supplier: supCheck.supplierName || '',
         nomorPo: cleanPoCust,
         nomorPoCustomer: cleanPoCust,
         createdBy: currentUser?.name || 'Admin Gresik',

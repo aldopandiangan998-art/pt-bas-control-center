@@ -24,6 +24,9 @@ import {
   ExternalLink,
   Clock,
   ShieldCheck,
+  XCircle,
+  LogOut,
+  Info,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -34,7 +37,7 @@ import logo from '../../assets/logo.png';
 export default function LoginPage({ defaultMode = null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, register, requestPasswordReset } = useAuth();
+  const { login, register, requestPasswordReset, checkVerificationStatus } = useAuth();
   const { addToast } = useToast();
   const { isDark, setTheme, toggleTheme, language, setLanguage } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
@@ -71,8 +74,10 @@ export default function LoginPage({ defaultMode = null }) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Pending approval state (after registration)
-  const [pendingInfo, setPendingInfo] = useState(null); // { name, email }
+  // Verification progress state (shown after login when PENDING or REJECTED)
+  const [verificationInfo, setVerificationInfo] = useState(null);
+  const [pendingCredentials, setPendingCredentials] = useState(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
 
   // Modals
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
@@ -160,9 +165,18 @@ export default function LoginPage({ defaultMode = null }) {
           'success'
         );
         navigate('/');
-      } else if (res?.isPendingApproval) {
-        // Account registered but not yet approved by Super Admin
-        setPendingInfo({ name: res.userName || loginEmail.split('@')[0], email: res.userEmail || loginEmail });
+      } else if (res?.isPendingApproval || res?.isRejectedApproval) {
+        // Account registered and awaiting Super Admin approval or rejected with reason
+        setPendingCredentials({ email: loginEmail, password: loginPassword });
+        setVerificationInfo({
+          status: res.verificationStatus || (res.isRejectedApproval ? 'REJECTED' : 'PENDING'),
+          name: res.userName || loginEmail.split('@')[0],
+          email: res.userEmail || loginEmail,
+          createdAt: res.createdAt || null,
+          approvedBy: res.approvedBy || null,
+          approvedAt: res.approvedAt || null,
+          rejectionReason: res.rejectionReason || null,
+        });
         setMode('pending');
       } else {
         setErrorMessage(res?.message || tr('Email operasional atau kata sandi tidak valid.', 'Invalid operational email or password.'));
@@ -171,6 +185,86 @@ export default function LoginPage({ defaultMode = null }) {
       setLoading(false);
       setErrorMessage(tr('Kendala koneksi ke server dispatch site. Silakan coba kembali.', 'Connection issue to site dispatch server. Please try again.'));
     }
+  };
+
+  const handleCheckVerificationStatus = async () => {
+    if (!verificationInfo?.email || checkingStatus) return;
+    setCheckingStatus(true);
+    try {
+      const res = await checkVerificationStatus(verificationInfo.email);
+      if (res?.success) {
+        const nextStatus = res.verificationStatus || 'PENDING';
+        setVerificationInfo((prev) => ({
+          ...prev,
+          status: nextStatus,
+          name: res.userName || prev?.name,
+          createdAt: res.createdAt || prev?.createdAt,
+          approvedBy: res.approvedBy || null,
+          approvedAt: res.approvedAt || null,
+          rejectionReason: res.rejectionReason || null,
+        }));
+        if (nextStatus === 'APPROVED') {
+          addToast(
+            tr('Akun Anda telah disetujui Super Admin! Silakan masuk ke Dashboard.', 'Your account has been approved by Super Admin! You can now enter the Dashboard.'),
+            'success'
+          );
+        } else if (nextStatus === 'REJECTED') {
+          addToast(
+            tr('Pendaftaran akun Anda ditolak oleh Super Admin.', 'Your account registration was rejected by Super Admin.'),
+            'error'
+          );
+        } else {
+          addToast(
+            tr('Status masih menunggu persetujuan Super Admin.', 'Status is still awaiting Super Admin approval.'),
+            'info'
+          );
+        }
+      } else {
+        addToast(res?.message || tr('Gagal memeriksa status verifikasi.', 'Failed to check verification status.'), 'error');
+      }
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
+  const handleEnterApprovedDashboard = async () => {
+    if (pendingCredentials?.email && pendingCredentials?.password) {
+      setLoading(true);
+      try {
+        const res = await login(pendingCredentials.email, pendingCredentials.password);
+        if (res?.success) {
+          addToast(
+            tr(
+              `Otorisasi berhasil. Selamat datang, ${res.user.name}!`,
+              `Authorization successful. Welcome, ${res.user.name}!`
+            ),
+            'success'
+          );
+          navigate('/');
+          return;
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+    setVerificationInfo(null);
+    setPendingCredentials(null);
+    switchToMode('login');
+  };
+
+  const handleReRegisterFromRejected = () => {
+    if (!verificationInfo) return;
+    setRegData((prev) => ({
+      ...prev,
+      fullName: verificationInfo.name || prev.fullName,
+      email: verificationInfo.email || prev.email,
+      password: '',
+      confirmPassword: '',
+      agreeTerms: false,
+    }));
+    setVerificationInfo(null);
+    setPendingCredentials(null);
+    switchToMode('register');
   };
 
   // Handle Register Submit
@@ -214,20 +308,18 @@ export default function LoginPage({ defaultMode = null }) {
       setLoading(false);
 
       if (res && res.success) {
-        if (res.pendingApproval) {
-          // Show waiting-for-approval screen
-          setPendingInfo({ name: regData.fullName, email: regData.email });
-          setMode('pending');
-          navigate('/login');
-        } else {
-          addToast(
-            tr('Pendaftaran berhasil! Akun Anda telah aktif.', 'Registration successful! Your account is now active.'),
-            'success'
-          );
-          switchToMode('login');
-          setLoginEmail(regData.email);
-          setLoginPassword(regData.password);
-        }
+        addToast(
+          res.pendingApproval
+            ? tr(
+                'Pendaftaran berhasil! Silakan masuk kembali untuk memantau progres verifikasi Super Admin.',
+                'Registration successful! Please sign in again to track Super Admin verification progress.'
+              )
+            : tr('Pendaftaran berhasil! Akun Anda telah aktif.', 'Registration successful! Your account is now active.'),
+          'success'
+        );
+        setLoginEmail(regData.email);
+        setLoginPassword('');
+        switchToMode('login');
       } else {
         setErrorMessage(res?.message || tr('Pengajuan registrasi gagal.', 'Registration submission failed.'));
       }
@@ -325,98 +417,445 @@ export default function LoginPage({ defaultMode = null }) {
     <MiningPitInteractiveBg topRightAction={topThemeToggle}>
       <div className="w-full flex-1 flex flex-col justify-center py-8 px-4 sm:px-6 relative selection:bg-[#F4511E] selection:text-white font-sans">
         {/* ======================================================== */}
-        {/* PENDING APPROVAL: Full standalone page                   */}
+        {/* VERIFICATION PROGRESS / REJECTION: Full standalone page   */}
         {/* ======================================================== */}
-        {mode === 'pending' && pendingInfo ? (
-          <main className="w-full max-w-[400px] mx-auto flex flex-col items-center">
-            <motion.div
-              key="pending-page"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-              className={`w-full rounded-2xl sm:rounded-3xl border p-7 sm:p-8 shadow-2xl backdrop-blur-xl relative text-center ${isDark
-                ? 'border-[#1E2D44]/90 bg-gradient-to-b from-[#0D1522]/92 via-[#090E17]/92 to-[#060911]/95 text-neutral-200'
-                : 'border-slate-200/90 bg-white/95 text-slate-800'
-                }`}
-            >
-              {/* Top glow */}
-              <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-amber-500 to-transparent shadow-[0_0_12px_theme(colors.amber.500)]" />
+        {mode === 'pending' && verificationInfo ? (() => {
+          const vStatus = String(verificationInfo.status || 'PENDING').toUpperCase();
+          const isApproved = vStatus === 'APPROVED';
+          const isRejected = vStatus === 'REJECTED';
+          const isPending = !isApproved && !isRejected;
+          const progressPct = isApproved ? 100 : 33;
+          const formattedDate = verificationInfo.createdAt
+            ? new Date(verificationInfo.createdAt).toLocaleDateString(language === 'en' ? 'en-GB' : 'id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+            : new Date().toLocaleDateString(language === 'en' ? 'en-GB' : 'id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              });
 
-              {/* PT BAS Logo */}
-              <div className="flex justify-center mb-6">
-                <div className="w-14 h-14 rounded-2xl bg-[#F4511E]/10 border border-[#F4511E]/30 flex items-center justify-center shadow-lg shadow-[#F4511E]/10">
-                  <span className="text-[#F4511E] font-black text-xl font-mono">B</span>
-                </div>
-              </div>
-
-              {/* Animated waiting icon */}
-              <div className="relative inline-flex mb-5">
-                <div className="w-20 h-20 rounded-full bg-amber-500/10 border-2 border-amber-500/40 flex items-center justify-center shadow-lg shadow-amber-500/10">
-                  <Clock className="w-9 h-9 text-amber-400 animate-pulse" />
-                </div>
-                <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#F4511E]/15 border border-[#F4511E]/40 flex items-center justify-center">
-                  <ShieldCheck className="w-4 h-4 text-[#F4511E]" />
-                </div>
-              </div>
-
-              {/* Title */}
-              <h2 className={`text-xl font-black tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {tr('Menunggu Persetujuan', 'Awaiting Approval')}
-              </h2>
-              <p className={`text-xs leading-relaxed mb-5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-                {language === 'en' ? (
-                  <>
-                    Your account registration has been submitted and is awaiting verification from the{' '}
-                    <span className="text-amber-400 font-bold">Super Admin</span> of PT Bintang Andalan Semesta.
-                  </>
-                ) : (
-                  <>
-                    Pendaftaran akun Anda telah berhasil dikirim dan sedang menunggu verifikasi dari{' '}
-                    <span className="text-amber-400 font-bold">Super Admin</span> PT Bintang Andalan Semesta.
-                  </>
-                )}
-              </p>
-
-              {/* Alert note */}
-              <div className={`w-full rounded-xl border p-3.5 flex items-start gap-2.5 text-xs text-left mb-6 ${isDark
-                ? 'bg-amber-500/5 border-amber-500/20 text-amber-300/80'
-                : 'bg-amber-50 border-amber-200 text-amber-700'
-                }`}>
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
-                <span>
-                  {tr(
-                    'Akun Anda akan diaktifkan setelah disetujui oleh Super Admin. Silakan hubungi Super Admin PT BAS untuk mempercepat proses persetujuan.',
-                    'Your account will be activated after being approved by the Super Admin. Please contact PT BAS Super Admin to expedite the approval process.'
-                  )}
-                </span>
-              </div>
-
-              {/* Back to login */}
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingInfo(null);
-                  switchToMode('login');
-                }}
-                className="w-full py-3 px-4 rounded-xl border border-[#F4511E]/40 text-[#F4511E] hover:bg-[#F4511E]/10 font-bold text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+          return (
+            <main className="w-full max-w-[540px] mx-auto flex flex-col items-center">
+              <motion.div
+                key="pending-page"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+                className={`w-full rounded-2xl sm:rounded-3xl border p-6 sm:p-7 shadow-2xl backdrop-blur-xl relative overflow-hidden ${isDark
+                  ? 'border-[#1E2D44]/90 bg-gradient-to-b from-[#0D1522]/94 via-[#090E17]/95 to-[#060911]/97 text-neutral-200'
+                  : 'border-slate-200/90 bg-white/95 text-slate-800'
+                  }`}
               >
-                <ChevronLeft className="w-4 h-4" />
-                {tr('Kembali ke Halaman Login', 'Back to Login Page')}
-              </button>
-            </motion.div>
+                {/* Top Accent Bar */}
+                <div
+                  className={`absolute top-0 left-0 right-0 h-1 ${
+                    isApproved
+                      ? 'bg-emerald-500'
+                      : isRejected
+                        ? 'bg-rose-500'
+                        : 'bg-[#F4511E]'
+                  }`}
+                />
 
-            {/* Footer */}
-            <div className={`text-center text-[11px] font-sans tracking-wide mt-4 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
-              © {new Date().getFullYear()} PT Bintang Andalan Semesta • Dispatch &amp; Logistics
-            </div>
-          </main>
-        ) : (
+                {/* Top Header: Status Icon + Lock Badge + Email Pill */}
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-5 pt-1">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`relative w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
+                        isApproved
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                          : isRejected
+                            ? 'bg-rose-500/15 border-rose-500/40 text-rose-400'
+                            : 'bg-[#F4511E]/15 border-[#F4511E]/40 text-[#F4511E]'
+                      }`}
+                    >
+                      {isApproved ? (
+                        <CheckCircle2 className="w-6 h-6" />
+                      ) : isRejected ? (
+                        <XCircle className="w-6 h-6" />
+                      ) : (
+                        <Lock className="w-6 h-6" />
+                      )}
+                      <span
+                        className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${
+                          isApproved ? 'bg-emerald-400' : isRejected ? 'bg-rose-400' : 'bg-[#F4511E] animate-pulse'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border mb-1 ${
+                          isApproved
+                            ? isDark
+                              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                              : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : isRejected
+                              ? isDark
+                                ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                                : 'bg-rose-50 border-rose-200 text-rose-700'
+                              : isDark
+                                ? 'bg-[#F4511E]/15 border-[#F4511E]/35 text-[#FF8A65]'
+                                : 'bg-orange-50 border-orange-200 text-[#D84315]'
+                        }`}
+                      >
+                        <Lock className="w-2.5 h-2.5" />
+                        {isApproved
+                          ? tr('AKSES DISETUJUI', 'ACCESS APPROVED')
+                          : isRejected
+                            ? tr('PENDAFTARAN DITOLAK', 'REGISTRATION REJECTED')
+                            : tr('AKSES TERKUNCI SEMENTARA', 'ACCESS TEMPORARILY LOCKED')}
+                      </span>
+                      <h2 className={`text-lg sm:text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {isApproved
+                          ? tr('Verifikasi Selesai', 'Verification Complete')
+                          : isRejected
+                            ? tr('Verifikasi Ditolak Super Admin', 'Rejected by Super Admin')
+                            : tr('Menunggu Verifikasi Super Admin', 'Pending Super Admin Verification')}
+                      </h2>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono truncate max-w-full ${
+                      isDark ? 'bg-[#121923] border-[#253245] text-neutral-300' : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                    title={verificationInfo.email}
+                  >
+                    {verificationInfo.email}
+                  </span>
+                </div>
+
+                {/* System Notice Banner */}
+                <div
+                  className={`w-full rounded-xl border p-3.5 flex items-start gap-3 text-xs mb-4 ${
+                    isApproved
+                      ? isDark
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : isRejected
+                        ? isDark
+                          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                        : isDark
+                          ? 'bg-[#111D2D] border-[#253B59] text-sky-200/90'
+                          : 'bg-sky-50 border-sky-200 text-sky-900'
+                  }`}
+                >
+                  {isRejected ? (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                  ) : isApproved ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                  ) : (
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-400" />
+                  )}
+                  <div className="space-y-1">
+                    <div className="font-bold">
+                      {isRejected
+                        ? tr('Pemberitahuan Penolakan:', 'Rejection Notice:')
+                        : isApproved
+                          ? tr('Akun Anda Sudah Aktif:', 'Your Account is Now Active:')
+                          : tr('Pemberitahuan Sistem:', 'System Notice:')}
+                    </div>
+                    <p className="leading-relaxed opacity-90">
+                      {isApproved
+                        ? tr(
+                            'Akun Admin Anda telah diverifikasi dan disetujui oleh Super Admin. Seluruh fitur Control Center kini dapat diakses.',
+                            'Your Admin account has been verified and approved by the Super Admin. All Control Center features are now unlocked.'
+                          )
+                        : isRejected
+                          ? tr(
+                              'Permohonan pendaftaran akun Admin Anda ditolak oleh Super Admin. Silakan tinjau alasan di bawah atau ajukan pendaftaran ulang.',
+                              'Your Admin account registration request was rejected by the Super Admin. Please review the reason below or submit a new registration.'
+                            )
+                          : tr(
+                              'Akun Anda sedang menunggu verifikasi oleh Super Admin PT BAS. Akses aplikasi dikunci sementara hingga pendaftaran disetujui.',
+                              'Your account is awaiting verification by the PT BAS Super Admin. Application access is temporarily locked until your registration is approved.'
+                            )}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Progress Bar Card */}
+                <div
+                  className={`rounded-xl border p-3.5 mb-4 ${
+                    isDark ? 'bg-[#0C121C] border-[#1E2B3E]' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className={isDark ? 'text-neutral-300' : 'text-slate-700'}>
+                      {tr('Progres Verifikasi:', 'Verification Progress:')}{' '}
+                      <span className="font-semibold opacity-80">({verificationInfo.name})</span>
+                    </span>
+                    <span
+                      className={`font-mono font-bold ${
+                        isApproved ? 'text-emerald-400' : isRejected ? 'text-rose-400' : 'text-[#F4511E]'
+                      }`}
+                    >
+                      {progressPct}%
+                    </span>
+                  </div>
+                  <div className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-[#192333]' : 'bg-slate-200'}`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isApproved ? 'bg-emerald-500' : isRejected ? 'bg-rose-500' : 'bg-[#F4511E]'
+                      }`}
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 3-Step Checklist */}
+                <div className="space-y-2.5 mb-4">
+                  <div className={`text-[10px] font-mono font-bold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                    {tr('TAHAPAN VERIFIKASI AKUN', 'REQUIRED VERIFICATION STEPS')}
+                  </div>
+
+                  {/* Step 1: Registration (Always Done) */}
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                      isDark ? 'bg-[#0D141E] border-[#1E2B3E]' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {tr('Pendaftaran Akun Admin', 'Self Account Registration')}
+                        </div>
+                        <div className={`text-[11px] font-mono truncate ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                          {verificationInfo.email} • {formattedDate}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
+                      {tr('Selesai', 'Done')}
+                    </span>
+                  </div>
+
+                  {/* Step 2: Super Admin Verification & Approval */}
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
+                      isApproved
+                        ? isDark
+                          ? 'bg-emerald-950/20 border-emerald-500/40'
+                          : 'bg-emerald-50/70 border-emerald-300'
+                        : isRejected
+                          ? isDark
+                            ? 'bg-rose-950/25 border-rose-500/45'
+                            : 'bg-rose-50 border-rose-300'
+                          : isDark
+                            ? 'bg-[#121D2D] border-[#F4511E]/50'
+                            : 'bg-orange-50/70 border-orange-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+                            isApproved
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                              : isRejected
+                                ? 'bg-rose-500/15 border-rose-500/40 text-rose-400'
+                                : 'bg-[#F4511E]/15 border-[#F4511E]/40 text-[#F4511E]'
+                          }`}
+                        >
+                          {isApproved ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : isRejected ? (
+                            <XCircle className="w-3.5 h-3.5" />
+                          ) : (
+                            <Clock className="w-3.5 h-3.5 animate-pulse" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <div className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {tr('Verifikasi & Persetujuan Super Admin', 'Super Admin Verification & Approval')}
+                          </div>
+                          <div className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                            {isApproved
+                              ? tr(
+                                  `Disetujui oleh ${verificationInfo.approvedBy || 'Super Admin'}${verificationInfo.approvedAt ? ` (${verificationInfo.approvedAt})` : ''}`,
+                                  `Approved by ${verificationInfo.approvedBy || 'Super Admin'}${verificationInfo.approvedAt ? ` (${verificationInfo.approvedAt})` : ''}`
+                                )
+                              : isRejected
+                                ? tr(
+                                    `Ditolak oleh ${verificationInfo.approvedBy || 'Super Admin'}${verificationInfo.approvedAt ? ` (${verificationInfo.approvedAt})` : ''}`,
+                                    `Rejected by ${verificationInfo.approvedBy || 'Super Admin'}${verificationInfo.approvedAt ? ` (${verificationInfo.approvedAt})` : ''}`
+                                  )
+                                : tr('Menunggu peninjauan dan persetujuan oleh Super Admin.', 'Awaiting review and approval by Super Admin.')}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold border shrink-0 whitespace-nowrap ${
+                          isApproved
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : isRejected
+                              ? 'bg-rose-500/15 text-rose-400 border-rose-500/35'
+                              : 'bg-[#F4511E]/15 text-[#FF8A65] border-[#F4511E]/35'
+                        }`}
+                      >
+                        {isApproved
+                          ? tr('Disetujui', 'Approved')
+                          : isRejected
+                            ? tr('Ditolak', 'Rejected')
+                            : tr('Menunggu Super Admin', 'Pending Super Admin')}
+                      </span>
+                    </div>
+
+                    {/* Rejection Reason Box */}
+                    {isRejected && (
+                      <div
+                        className={`mt-2.5 pt-2.5 border-t ${
+                          isDark ? 'border-rose-500/25' : 'border-rose-200'
+                        }`}
+                      >
+                        <div className={`text-[10px] font-mono font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>
+                          {tr('Alasan Penolakan dari Super Admin:', 'Rejection Reason from Super Admin:')}
+                        </div>
+                        <p
+                          className={`text-xs rounded-lg p-2.5 border whitespace-pre-wrap break-words ${
+                            isDark
+                              ? 'bg-rose-950/40 border-rose-500/25 text-rose-100'
+                              : 'bg-white border-rose-200 text-rose-900'
+                          }`}
+                        >
+                          {verificationInfo.rejectionReason || tr('Tidak ada catatan alasan spesifik.', 'No specific reason provided.')}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Step 3: Control Center Access */}
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                      isApproved
+                        ? isDark
+                          ? 'bg-emerald-950/15 border-emerald-500/35'
+                          : 'bg-emerald-50/60 border-emerald-200'
+                        : isDark
+                          ? 'bg-[#0D141E]/60 border-[#1E2B3E]/70 opacity-75'
+                          : 'bg-slate-50 border-slate-200 opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+                          isApproved
+                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+                            : isDark
+                              ? 'bg-neutral-800 border-neutral-700 text-neutral-400'
+                              : 'bg-slate-200 border-slate-300 text-slate-500'
+                        }`}
+                      >
+                        {isApproved ? <ShieldCheck className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      </span>
+                      <div className="min-w-0">
+                        <div className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {tr('Akses Sistem Control Center', 'Control Center Feature Access')}
+                        </div>
+                        <div className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                          {isApproved
+                            ? tr('Akses fitur operasional PT BAS telah dibuka.', 'Access to PT BAS operational features is now unlocked.')
+                            : tr('Otomatis terbuka setelah persetujuan Super Admin selesai.', 'Automatically unlocked after Super Admin approval is complete.')}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold border shrink-0 ${
+                        isApproved
+                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                          : isDark
+                            ? 'bg-neutral-800 text-neutral-400 border-neutral-700'
+                            : 'bg-slate-200 text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      {isApproved ? tr('Terbuka', 'Unlocked') : tr('Terkunci', 'Locked')}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                  {isPending && (
+                    <button
+                      type="button"
+                      onClick={handleCheckVerificationStatus}
+                      disabled={checkingStatus}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#F4511E] hover:bg-[#E64A19] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-[#F4511E]/25"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${checkingStatus ? 'animate-spin' : ''}`} />
+                      <span>{checkingStatus ? tr('Memeriksa...', 'Checking...') : tr('Periksa Status', 'Check Status')}</span>
+                    </button>
+                  )}
+
+                  {isApproved && (
+                    <button
+                      type="button"
+                      onClick={handleEnterApprovedDashboard}
+                      disabled={loading}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                      <span>{tr('Masuk ke Dashboard', 'Enter Dashboard')}</span>
+                    </button>
+                  )}
+
+                  {isRejected && (
+                    <button
+                      type="button"
+                      onClick={handleReRegisterFromRejected}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#F4511E] hover:bg-[#E64A19] text-white font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-[#F4511E]/25"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>{tr('Daftar Ulang', 'Re-Register')}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVerificationInfo(null);
+                      setPendingCredentials(null);
+                      switchToMode('login');
+                    }}
+                    className={`py-2.5 px-4 rounded-xl border font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                      isDark
+                        ? 'border-[#2B3749] text-neutral-300 hover:text-white hover:bg-[#161F2D]'
+                        : 'border-slate-300 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>{tr('Kembali ke Login', 'Back to Login')}</span>
+                  </button>
+                </div>
+
+                <p className={`text-center text-[11px] mt-4 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                  {tr(
+                    'Hubungi Super Admin atau tim IT PT BAS untuk mempercepat proses verifikasi.',
+                    'Contact the Super Admin or PT BAS IT team to expedite verification.'
+                  )}
+                </p>
+              </motion.div>
+
+              {/* Footer */}
+              <div className={`text-center text-[11px] font-sans tracking-wide mt-4 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                © {new Date().getFullYear()} PT Bintang Andalan Semesta • Dispatch &amp; Logistics
+              </div>
+            </main>
+          );
+        })() : (
           <main className="w-full max-w-[430px] mx-auto flex flex-col items-center">
             {/* Brand Logo & System Header */}
             <div className="flex flex-col items-center mb-5 text-center">
-              <div className={`w-16 h-16 rounded-2xl p-2.5 backdrop-blur-md border shadow-xl flex items-center justify-center mb-3 transition-colors ${
-                isDark ? 'bg-black/30 border-white/10 shadow-black/50' : 'bg-white/80 border-slate-200 shadow-slate-200/50'
-              }`}>
+              <div className={`w-16 h-16 rounded-2xl p-2.5 backdrop-blur-md border shadow-xl flex items-center justify-center mb-3 transition-colors ${isDark ? 'bg-black/30 border-white/10 shadow-black/50' : 'bg-white/80 border-slate-200 shadow-slate-200/50'
+                }`}>
                 <img src={logo} alt="PT BAS Logo" className="w-full h-full object-contain drop-shadow" />
               </div>
               <h2 className={`font-black text-lg tracking-wider font-mono uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>

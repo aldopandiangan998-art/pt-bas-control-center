@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import bgImage from '../../assets/mining-pit-bg.jpg';
 import { useApp } from '../../context/AppContext';
 
@@ -6,48 +6,6 @@ export default function MiningPitInteractiveBg({ children, topRightAction }) {
   const { isDark } = useApp();
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
-  
-  // Target mouse coordinates (-1 to 1 normalized, and absolute px)
-  const targetMouse = useRef({ x: 0, y: 0, px: 0, py: 0 });
-  const currentMouse = useRef({ x: 0, y: 0, px: 0, py: 0 });
-
-  // Track user mouse movement for interactive POV
-  const handleMouseMove = useCallback((e) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    
-    // Normalized from -1 to 1
-    const normX = (x / rect.width) * 2 - 1;
-    const normY = (y / rect.height) * 2 - 1;
-
-    targetMouse.current = {
-      x: Math.max(-1, Math.min(1, normX)),
-      y: Math.max(-1, Math.min(1, normY)),
-      px: x,
-      py: y,
-    };
-  }, []);
-
-  // Gyroscope / touch orientation for mobile
-  const handleTouchMove = useCallback((e) => {
-    if (!e.touches || e.touches.length === 0 || !containerRef.current) return;
-    const touch = e.touches[0];
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = touch.clientX - rect.left;
-    const y = touch.clientY - rect.top;
-
-    const normX = (x / rect.width) * 2 - 1;
-    const normY = (y / rect.height) * 2 - 1;
-
-    targetMouse.current = {
-      x: Math.max(-1, Math.min(1, normX)),
-      y: Math.max(-1, Math.min(1, normY)),
-      px: x,
-      py: y,
-    };
-  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -110,26 +68,14 @@ export default function MiningPitInteractiveBg({ children, topRightAction }) {
       const dt = Math.min((time - lastTime) / 1000, 0.1);
       lastTime = time;
 
-      // Smooth mouse interpolation (LERP for inertia camera POV)
-      const lerpFactor = 0.065;
-      currentMouse.current.x += (targetMouse.current.x - currentMouse.current.x) * lerpFactor;
-      currentMouse.current.y += (targetMouse.current.y - currentMouse.current.y) * lerpFactor;
-      currentMouse.current.px += (targetMouse.current.px - currentMouse.current.px) * lerpFactor;
-      currentMouse.current.py += (targetMouse.current.py - currentMouse.current.py) * lerpFactor;
-
       ctx.clearRect(0, 0, width, height);
-
-      const mX = currentMouse.current.x;
-      const mY = currentMouse.current.y;
-      const pX = currentMouse.current.px;
-      const pY = currentMouse.current.py;
 
       // 1. Draw Halogen Floodlights pulsating gently
       floodlights.forEach((f) => {
         f.pulse += dt * 1.5;
         const currentPulse = Math.sin(f.pulse) * 0.15 + 0.85;
-        const fx = f.xRatio * width + mX * -15;
-        const fy = f.yRatio * height + mY * -10;
+        const fx = f.xRatio * width;
+        const fy = f.yRatio * height;
 
         const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, f.size * currentPulse);
         grad.addColorStop(0, f.color);
@@ -146,8 +92,8 @@ export default function MiningPitInteractiveBg({ children, topRightAction }) {
       truckBeacons.forEach((b) => {
         b.t = (b.t + b.speed * 60 * dt) % 1;
         const pt = getHaulRoadPoint(b.t);
-        const bx = pt.x + mX * -20;
-        const by = pt.y + mY * -15;
+        const bx = pt.x;
+        const by = pt.y;
 
         // Headlight beam shining along forward vector
         const angle = 0.75 + Math.sin(b.t * Math.PI * 2) * 0.2;
@@ -190,18 +136,8 @@ export default function MiningPitInteractiveBg({ children, topRightAction }) {
         p.pulse += p.pulseSpeed;
         p.opacity = p.baseOpacity * (Math.sin(p.pulse) * 0.3 + 0.7);
 
-        // Repel gently from cursor
-        const dx = p.x - pX;
-        const dy = p.y - pY;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 120) {
-          const force = (120 - dist) / 120;
-          p.x += (dx / dist) * force * 1.8;
-          p.y += (dy / dist) * force * 1.8;
-        }
-
-        p.x += p.vx + mX * -0.5;
-        p.y += p.vy + mY * -0.3;
+        p.x += p.vx;
+        p.y += p.vy;
 
         // Wrap around boundaries
         if (p.y < 0) {
@@ -241,36 +177,33 @@ export default function MiningPitInteractiveBg({ children, topRightAction }) {
   return (
     <div
       ref={containerRef}
-      onMouseMove={handleMouseMove}
-      onTouchMove={handleTouchMove}
-      className={`relative min-h-screen w-full overflow-hidden selection:bg-[#F4511E] selection:text-white transition-colors duration-300 ${
+      className={`relative h-screen h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-none selection:bg-[#F4511E] selection:text-white transition-colors duration-300 ${
         isDark ? 'bg-[#06090F]' : 'bg-slate-100'
       }`}
     >
       {/* ======================================================== */}
-      {/* LAYER 1: PHOTOREALISTIC PARALLAX MINING PIT IMAGE        */}
+      {/* LAYER 1: STATIC MINING PIT BACKGROUND IMAGE              */}
       {/* ======================================================== */}
       <div
-        className="fixed inset-0 w-full h-full pointer-events-none transition-transform duration-100 ease-out will-change-transform"
+        className="fixed inset-0 w-full h-full pointer-events-none"
         style={{
           backgroundImage: `url(${bgImage})`,
           backgroundPosition: 'center 42%',
           backgroundSize: 'cover',
           backgroundRepeat: 'no-repeat',
-          transform: `scale(1.10) translate3d(${currentMouse.current.x * -24}px, ${currentMouse.current.y * -18}px, 0)`,
           filter: isDark ? 'brightness(0.95) contrast(1.05)' : 'brightness(1.08) saturate(1.12)',
         }}
       />
 
       {/* ======================================================== */}
-      {/* LAYER 2: INTERACTIVE SPOTLIGHT (USER POV CURSOR BEAM)    */}
+      {/* LAYER 2: AMBIENT SPOTLIGHT GLOW                          */}
       {/* ======================================================== */}
       <div
         className="fixed inset-0 pointer-events-none transition-opacity duration-300"
         style={{
           background: isDark
-            ? `radial-gradient(circle 320px at ${currentMouse.current.px}px ${currentMouse.current.py}px, rgba(244, 81, 30, 0.16) 0%, rgba(251, 140, 0, 0.05) 50%, transparent 80%)`
-            : `radial-gradient(circle 320px at ${currentMouse.current.px}px ${currentMouse.current.py}px, rgba(244, 81, 30, 0.10) 0%, rgba(251, 140, 0, 0.03) 50%, transparent 80%)`,
+            ? 'radial-gradient(circle 420px at 50% 35%, rgba(244, 81, 30, 0.14) 0%, rgba(251, 140, 0, 0.04) 50%, transparent 80%)'
+            : 'radial-gradient(circle 420px at 50% 35%, rgba(244, 81, 30, 0.08) 0%, rgba(251, 140, 0, 0.02) 50%, transparent 80%)',
         }}
       />
 

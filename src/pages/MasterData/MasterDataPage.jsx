@@ -1964,10 +1964,10 @@ export default function MasterDataPage() {
       {/* 2. Unified Data Toolbar (Search, Filter, Count & View Mode Toggle) */}
       <div className="master-toolbar bg-[#14171A]/90 backdrop-blur-md border border-[#22262A] rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
         {/* Left: Search with / shortcut hint & Status Filter */}
-        <div className="flex items-center gap-2.5 flex-1 flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2.5 flex-1 flex-wrap sm:flex-nowrap min-w-0">
           <SearchBar
             ref={searchInputRef}
-            containerClassName="flex-1 max-w-md"
+            containerClassName="w-full sm:w-auto sm:flex-1 sm:max-w-md min-w-0"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
@@ -1980,13 +1980,13 @@ export default function MasterDataPage() {
           />
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
             <Select
               icon={Filter}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               size="sm"
-              containerClassName="min-w-[145px]"
+              containerClassName="flex-1 sm:flex-initial sm:min-w-[145px]"
               searchPlaceholder={tr('Cari status...', 'Search status...')}
               className="rounded-xl font-medium"
             >
@@ -2280,7 +2280,6 @@ export default function MasterDataPage() {
                       <motion.div
                         key={sup.id}
                         variants={cardItemVariants}
-                        whileHover={{ y: -3, transition: { duration: 0.15 } }}
                         className="h-full"
                       >
                         <Card
@@ -2646,7 +2645,6 @@ export default function MasterDataPage() {
                       <motion.div
                         key={mat.id}
                         variants={cardItemVariants}
-                        whileHover={{ y: -3, transition: { duration: 0.15 } }}
                         className="h-full"
                       >
                         <Card
@@ -2997,7 +2995,6 @@ export default function MasterDataPage() {
                       <motion.div
                         key={arm.id}
                         variants={cardItemVariants}
-                        whileHover={{ y: -3, transition: { duration: 0.15 } }}
                         className="h-full"
                       >
                         <Card
@@ -3296,7 +3293,6 @@ export default function MasterDataPage() {
                       <motion.div
                         key={cust.id}
                         variants={cardItemVariants}
-                        whileHover={{ y: -3, transition: { duration: 0.15 } }}
                         className="h-full"
                       >
                         <Card
@@ -3579,7 +3575,6 @@ export default function MasterDataPage() {
                       <motion.div
                         key={bank.id}
                         variants={cardItemVariants}
-                        whileHover={{ y: -3, transition: { duration: 0.15 } }}
                         className="h-full"
                       >
                         <Card
@@ -3871,7 +3866,6 @@ export default function MasterDataPage() {
                       <motion.div
                         key={acc.id}
                         variants={cardItemVariants}
-                        whileHover={{ y: -3, transition: { duration: 0.15 } }}
                         className="h-full"
                       >
                         <Card
@@ -4216,7 +4210,6 @@ export default function MasterDataPage() {
                         <motion.div
                           key={user.id}
                           variants={cardItemVariants}
-                          whileHover={{ y: -3, transition: { duration: 0.15 } }}
                           className="h-full"
                         >
                           <Card

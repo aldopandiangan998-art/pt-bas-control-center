@@ -52,7 +52,8 @@ function getFreshMasterDDL() {
       avatar TEXT,
       status TEXT NOT NULL DEFAULT 'PENDING',
       approvedBy TEXT,
-      approvedAt TEXT
+      approvedAt TEXT,
+      rejectionReason TEXT
     );
 
     CREATE TABLE IF NOT EXISTS customers (
@@ -392,6 +393,8 @@ function ensureSchemaUpgrades(conn) {
     conn.prepare("SELECT 1 FROM invoice WHERE nomorInvoice NOT GLOB 'INV/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
     conn.prepare("SELECT 1 FROM pph23_records WHERE noBuktiPotong IS NOT NULL AND noBuktiPotong NOT GLOB 'BUPOT-2[13]/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]' LIMIT 1").get()
   );
+  const userCols = conn.prepare('PRAGMA table_info(users)').all();
+  const needsUserRejectionReason = !userCols.some((c) => c.name === 'rejectionReason');
   const bkkCols = conn.prepare('PRAGMA table_info(bkk)').all();
   const needsBkkSubDetail = !bkkCols.some((c) => c.name === 'subDetail');
   const bkkValidationColDefs = [
@@ -426,7 +429,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsUserRejectionReason && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -778,6 +781,9 @@ function ensureSchemaUpgrades(conn) {
 
     if (needsJurnalRecapCol) {
       conn.exec('ALTER TABLE jurnal ADD COLUMN giRecap TEXT;');
+    }
+    if (needsUserRejectionReason) {
+      conn.exec('ALTER TABLE users ADD COLUMN rejectionReason TEXT;');
     }
     if (needsBkkSubDetail) {
       conn.exec('ALTER TABLE bkk ADD COLUMN subDetail TEXT;');

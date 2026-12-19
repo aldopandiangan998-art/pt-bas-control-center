@@ -63,6 +63,8 @@ const Select = forwardRef(function Select(
     icon: Icon,
     required = false,
     className = '',
+    containerClassName = '',
+    size: _size,
     children,
     id,
     value,
@@ -239,7 +241,7 @@ const Select = forwardRef(function Select(
   };
 
   return (
-    <div ref={containerRef} className="w-full space-y-1 relative">
+    <div ref={containerRef} className={clsx('space-y-1 relative', containerClassName || 'w-full')}>
       {label && (
         <label
           htmlFor={selectId}

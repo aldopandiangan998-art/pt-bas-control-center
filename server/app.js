@@ -333,15 +333,33 @@ export function createApp({
       return res.status(403).json({
         success: false,
         isPendingApproval: true,
+        isRejectedApproval: false,
+        verificationStatus: 'PENDING',
         userName: user.name,
         userEmail: user.email,
+        createdAt: user.created_at || null,
+        approvedBy: user.approvedBy || null,
+        approvedAt: user.approvedAt || null,
+        rejectionReason: null,
         message: 'Akun Anda masih menunggu persetujuan Super Admin.',
       });
     }
     if (user.status === 'REJECTED' || !user.aktif) {
+      const isRejected = user.status === 'REJECTED';
       return res.status(403).json({
         success: false,
-        message: 'Akun Anda dinonaktifkan atau ditolak oleh Super Admin.',
+        isPendingApproval: false,
+        isRejectedApproval: isRejected,
+        verificationStatus: isRejected ? 'REJECTED' : 'INACTIVE',
+        userName: user.name,
+        userEmail: user.email,
+        createdAt: user.created_at || null,
+        approvedBy: user.approvedBy || null,
+        approvedAt: user.approvedAt || null,
+        rejectionReason: user.rejectionReason || null,
+        message: isRejected
+          ? `Pendaftaran akun Anda ditolak oleh Super Admin${user.rejectionReason ? `: ${user.rejectionReason}` : '.'}`
+          : 'Akun Anda dinonaktifkan atau ditolak oleh Super Admin.',
       });
     }
 
@@ -368,14 +386,43 @@ export function createApp({
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(cleanEmail);
-    if (existing) {
+    const existing = db.prepare('SELECT id, status FROM users WHERE LOWER(email) = ?').get(cleanEmail);
+    if (existing && String(existing.status || '').toUpperCase() !== 'REJECTED') {
       return res.status(409).json({ success: false, message: `Email ${cleanEmail} sudah terdaftar.` });
     }
 
-    const id = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const now = getWibDateTime();
     const hashed = hashPassword(String(password));
+
+    if (existing && String(existing.status || '').toUpperCase() === 'REJECTED') {
+      // Allow re-registration for previously rejected account, resetting back to PENDING
+      db.prepare(`
+        UPDATE users
+        SET name = ?, password = ?, role = 'ADMIN', roleLabel = 'Admin',
+            branch = ?, phone = ?, birth_date = ?, gender = ?,
+            aktif = 0, status = 'PENDING', approvedBy = NULL, approvedAt = NULL,
+            rejectionReason = NULL, created_at = ?
+        WHERE id = ?
+      `).run(
+        String(name).trim(),
+        hashed,
+        branch || 'Hub Gresik',
+        phone || '-',
+        birth_date || null,
+        gender || 'Laki-laki',
+        now,
+        existing.id
+      );
+
+      const reRegistered = db.prepare('SELECT * FROM users WHERE id = ?').get(existing.id);
+      return res.status(200).json({
+        success: true,
+        message: 'Pendaftaran ulang berhasil! Akun Admin Anda menunggu persetujuan Super Admin.',
+        user: sanitizeUser(reRegistered),
+      });
+    }
+
+    const id = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 
     // Security requirement R-US-02: all self-registrations are forced to ADMIN / PENDING / aktif=0
     db.prepare(`
@@ -403,6 +450,31 @@ export function createApp({
       user: sanitizeUser(created),
     });
   }));
+
+  app.get('/api/auth/verification-status', (req, res) => {
+    const cleanEmail = String(req.query?.email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      return res.status(400).json({ success: false, message: 'Email wajib disertakan.' });
+    }
+    const user = db.prepare(
+      'SELECT id, name, email, role, branch, aktif, status, created_at, approvedBy, approvedAt, rejectionReason FROM users WHERE LOWER(email) = ?'
+    ).get(cleanEmail);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Akun tidak ditemukan.' });
+    }
+    const normalizedStatus = String(user.status || (user.aktif ? 'APPROVED' : 'PENDING')).toUpperCase();
+    res.json({
+      success: true,
+      verificationStatus: normalizedStatus,
+      userName: user.name,
+      userEmail: user.email,
+      branch: user.branch || 'Hub Gresik',
+      createdAt: user.created_at || null,
+      approvedBy: user.approvedBy || null,
+      approvedAt: user.approvedAt || null,
+      rejectionReason: user.rejectionReason || null,
+    });
+  });
 
   app.post('/api/auth/forgot-password', asyncRoute(async (req, res) => {
     const { email } = req.body || {};
@@ -683,11 +755,19 @@ export function createApp({
     if (user.id === 'usr-1' || user.role === 'SUPERADMIN') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat ditolak.' });
     }
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) {
+      return res.status(400).json({ success: false, message: 'Alasan penolakan wajib diisi.' });
+    }
     const now = getWibDateTime();
     db.prepare(`
-      UPDATE users SET status = 'REJECTED', aktif = 0, approvedBy = ?, approvedAt = ? WHERE id = ?
-    `).run(req.user.name, now, user.id);
-    res.json({ success: true, message: `Pendaftaran ${user.name} ditolak.` });
+      UPDATE users SET status = 'REJECTED', aktif = 0, approvedBy = ?, approvedAt = ?, rejectionReason = ? WHERE id = ?
+    `).run(req.user.name, now, reason, user.id);
+    res.json({
+      success: true,
+      message: `Pendaftaran ${user.name} ditolak.`,
+      user: sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)),
+    });
   });
 
   app.put('/api/users/:id/toggle-status', requireSuperAdmin, (req, res) => {

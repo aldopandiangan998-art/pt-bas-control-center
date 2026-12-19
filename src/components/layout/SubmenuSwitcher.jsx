@@ -100,7 +100,7 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
   const { isDark: appIsDark, language } = useApp();
   const isDark = forceDark || appIsDark;
   const { isSuperAdmin } = useAuth();
-  const { preOrders, bkkList, invoiceList } = useData();
+  const { bkkList, invoiceList } = useData();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -136,11 +136,6 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
     return parentItem.children.filter((child) => isSuperAdmin || !child.superAdminOnly);
   }, [parentItem, isSuperAdmin]);
 
-  const pendingRoCount = useMemo(() => {
-    if (!isSuperAdmin || !preOrders) return 0;
-    return preOrders.filter((po) => po.status === 'MENUNGGU_APPROVAL').length;
-  }, [preOrders, isSuperAdmin]);
-
   const pendingBkkCount = useMemo(() => {
     if (!isSuperAdmin || !bkkList) return 0;
     return bkkList.filter((b) => {
@@ -160,7 +155,6 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
   }, [invoiceList, isSuperAdmin]);
 
   const getBadgeCount = (childPath) => {
-    if (childPath === '/approval-ro') return pendingRoCount;
     if (childPath === '/approval-bkk') return pendingBkkCount;
     if (childPath === '/approval-invoice') return pendingInvoiceCount;
     return 0;

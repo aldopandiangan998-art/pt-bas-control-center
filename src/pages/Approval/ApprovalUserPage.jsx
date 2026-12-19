@@ -36,7 +36,10 @@ export default function ApprovalUserPage() {
   const navigate = useNavigate();
   const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
-  const { users, currentUser, isSuperAdmin, approveUser, deleteUser, toggleUserStatus, refreshUsers } = useAuth();
+  const { users, currentUser, isSuperAdmin, approveUser, rejectUser, toggleUserStatus, refreshUsers } = useAuth();
+
+  const isRejectedUser = (u) => String(u?.status || '').toUpperCase() === 'REJECTED';
+  const isPendingUser = (u) => !isRejectedUser(u) && (!u?.aktif || u?.aktif === 0);
   const { addToast } = useToast();
 
   // Navigation & Filter Tabs: 'pending' | 'approved' | 'all'
@@ -73,8 +76,10 @@ export default function ApprovalUserPage() {
   const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
 
   const [approveConfirmData, setApproveConfirmData] = useState(null); // { id, name }
+  const [approveRole, setApproveRole] = useState('ADMIN');
   const [isApproving, setIsApproving] = useState(false);
   const [batchApproveModalOpen, setBatchApproveModalOpen] = useState(false);
+  const [batchApproveRole, setBatchApproveRole] = useState('ADMIN');
   const [isBatchApproving, setIsBatchApproving] = useState(false);
   const [deactivateConfirmUser, setDeactivateConfirmUser] = useState(null);
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
@@ -92,8 +97,9 @@ export default function ApprovalUserPage() {
 
   // Metric counts
   const metrics = useMemo(() => {
-    const pendingList = nonSuperAdminUsers.filter((u) => !u.aktif || u.aktif === 0);
-    const approvedList = nonSuperAdminUsers.filter((u) => u.aktif === 1 || u.aktif === true);
+    const pendingList = nonSuperAdminUsers.filter(isPendingUser);
+    const approvedList = nonSuperAdminUsers.filter((u) => !isRejectedUser(u) && (u.aktif === 1 || u.aktif === true));
+    const rejectedList = nonSuperAdminUsers.filter(isRejectedUser);
     const superAdminCount = (users || []).filter(
       (u) => u.role === 'superadmin' || u.roleLabel === 'Super Admin' || u.id === 'usr-1'
     ).length;
@@ -105,6 +111,7 @@ export default function ApprovalUserPage() {
     return {
       pending: pendingList.length,
       approved: approvedList.length,
+      rejected: rejectedList.length,
       total: nonSuperAdminUsers.length,
       superAdminCount,
       approvalRate,
@@ -114,11 +121,13 @@ export default function ApprovalUserPage() {
   // Filtered List
   const filteredUsers = useMemo(() => {
     return nonSuperAdminUsers.filter((u) => {
-      const isUserPending = !u.aktif || u.aktif === 0;
+      const isUserPending = isPendingUser(u);
+      const isUserRejected = isRejectedUser(u);
 
       // Tab filter
       if (activeTab === 'pending' && !isUserPending) return false;
-      if (activeTab === 'approved' && isUserPending) return false;
+      if (activeTab === 'approved' && (isUserPending || isUserRejected)) return false;
+      if (activeTab === 'rejected' && !isUserRejected) return false;
 
       // Search query
       if (searchQuery.trim()) {
@@ -126,7 +135,8 @@ export default function ApprovalUserPage() {
         const name = (u.name || '').toLowerCase();
         const email = (u.email || '').toLowerCase();
         const phone = (u.phone || '').toLowerCase();
-        if (!name.includes(q) && !email.includes(q) && !phone.includes(q)) {
+        const reason = (u.rejectionReason || '').toLowerCase();
+        if (!name.includes(q) && !email.includes(q) && !phone.includes(q) && !reason.includes(q)) {
           return false;
         }
       }
@@ -147,7 +157,7 @@ export default function ApprovalUserPage() {
 
   const handleSelectAllPending = () => {
     const pendingIds = filteredUsers
-      .filter((u) => !u.aktif || u.aktif === 0)
+      .filter(isPendingUser)
       .map((u) => u.id);
 
     if (pendingIds.every((id) => selectedIds.has(id))) {
@@ -157,18 +167,30 @@ export default function ApprovalUserPage() {
     }
   };
 
+  const handleOpenApproveModal = (user) => {
+    setApproveRole(String(user?.role || '').toUpperCase() === 'SUPERADMIN' ? 'SUPERADMIN' : 'ADMIN');
+    setApproveConfirmData(user);
+  };
+
   // Handle single approval
   const handleApprove = async (user) => {
     setIsApproving(true);
     try {
-      const res = await approveUser(user.id);
+      const res = await approveUser(user.id, approveRole);
       if (res?.success) {
-        addToast(language === 'en' ? `Admin account ${user.name} officially approved & active!` : `Akun Admin ${user.name} resmi disetujui & aktif!`, 'success');
+        const assignedLabel = approveRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin';
+        addToast(
+          language === 'en'
+            ? `Account ${user.name} officially approved as ${assignedLabel} & active!`
+            : `Akun ${user.name} resmi disetujui sebagai ${assignedLabel} & aktif!`,
+          'success'
+        );
         setSelectedIds((prev) => {
           const next = new Set(prev);
           next.delete(user.id);
           return next;
         });
+        setApproveConfirmData(null);
       } else {
         addToast(res?.message || (language === 'en' ? 'Failed to approve account.' : 'Gagal menyetujui akun.'), 'error');
       }
@@ -190,7 +212,7 @@ export default function ApprovalUserPage() {
     if (!rejectModalData || !rejectionReason.trim()) return;
     setIsSubmittingReject(true);
     try {
-      const res = await deleteUser(rejectModalData.id);
+      const res = await rejectUser(rejectModalData.id, rejectionReason.trim());
       if (res?.success) {
         addToast(language === 'en' ? `Registration application for ${rejectModalData.name} officially rejected. Reason: "${rejectionReason.trim()}"` : `Permohonan pendaftaran akun ${rejectModalData.name} resmi ditolak. Alasan: "${rejectionReason.trim()}"`, 'info');
         setSelectedIds((prev) => {
@@ -213,6 +235,7 @@ export default function ApprovalUserPage() {
   // Handle batch approve
   const handleBatchApprove = () => {
     if (selectedIds.size === 0) return;
+    setBatchApproveRole('ADMIN');
     setBatchApproveModalOpen(true);
   };
 
@@ -223,13 +246,19 @@ export default function ApprovalUserPage() {
     try {
       let successCount = 0;
       for (const id of ids) {
-        const res = await approveUser(id);
+        const res = await approveUser(id, batchApproveRole);
         if (res?.success) successCount++;
       }
 
+      const assignedLabel = batchApproveRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin';
       setSelectedIds(new Set());
       setBatchApproveModalOpen(false);
-      addToast(language === 'en' ? `${successCount} Admin accounts approved at once!` : `${successCount} akun Admin berhasil disetujui sekaligus!`, 'success');
+      addToast(
+        language === 'en'
+          ? `${successCount} accounts approved as ${assignedLabel} at once!`
+          : `${successCount} akun berhasil disetujui sebagai ${assignedLabel} sekaligus!`,
+        'success'
+      );
     } finally {
       setIsBatchApproving(false);
     }
@@ -259,7 +288,7 @@ export default function ApprovalUserPage() {
     try {
       let count = 0;
       for (const id of ids) {
-        const res = await deleteUser(id);
+        const res = await rejectUser(id, batchRejectionReason.trim());
         if (res?.success) count++;
       }
       setSelectedIds(new Set());
@@ -476,6 +505,17 @@ export default function ApprovalUserPage() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('rejected')}
+            className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'rejected'
+              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-xs'
+              : 'text-neutral-400 hover:text-white'
+              }`}
+          >
+            <XCircle className="w-3.5 h-3.5" />
+            <span>{language === 'en' ? `Rejected (${metrics.rejected})` : `Riwayat Ditolak (${metrics.rejected})`}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('all')}
             className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'all'
               ? 'bg-[#F4511E]/20 text-[#FF7043] border border-[#F4511E]/40 shadow-xs'
@@ -600,7 +640,8 @@ export default function ApprovalUserPage() {
             /* ── GRID VIEW: MODERN RESPONSIVE CARDS ── */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {filteredUsers.map((user) => {
-                const isPending = !user.aktif || user.aktif === 0;
+                const isRejected = isRejectedUser(user);
+                const isPending = isPendingUser(user);
                 const isSelected = selectedIds.has(user.id);
 
                 return (
@@ -608,7 +649,9 @@ export default function ApprovalUserPage() {
                     key={user.id}
                     className={`p-4 transition-all relative overflow-hidden flex flex-col justify-between ${isPending
                       ? 'bg-amber-950/10 border-amber-500/40 hover:border-amber-500/60'
-                      : 'bg-[#14171A] border-[#22262A] hover:border-neutral-600'
+                      : isRejected
+                        ? 'bg-rose-950/10 border-rose-500/35 hover:border-rose-500/55'
+                        : 'bg-[#14171A] border-[#22262A] hover:border-neutral-600'
                       } ${isSelected ? 'ring-2 ring-[#F4511E]' : ''}`}
                   >
                     {/* Card Top: Checkbox, Avatar, Status */}
@@ -630,8 +673,12 @@ export default function ApprovalUserPage() {
                           </div>
                         </div>
 
-                        <Badge size="xs" variant={isPending ? 'warning' : 'success'} dot={isPending}>
-                          {isPending ? (language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan') : (language === 'en' ? 'Active' : 'Aktif')}
+                        <Badge size="xs" variant={isPending ? 'warning' : isRejected ? 'error' : 'success'} dot={isPending}>
+                          {isPending
+                            ? (language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan')
+                            : isRejected
+                              ? (language === 'en' ? 'Rejected' : 'Ditolak')
+                              : (language === 'en' ? 'Active' : 'Aktif')}
                         </Badge>
                       </div>
 
@@ -687,6 +734,21 @@ export default function ApprovalUserPage() {
                               : 'Gresik Hub'}
                           </span>
                         </div>
+
+                        {isRejected && (
+                          <div className="mt-2 pt-2 border-t border-rose-500/20 space-y-1 text-[11px]">
+                            <div className="text-rose-300 font-semibold flex items-center justify-between gap-2">
+                              <span>{tr('Alasan Penolakan:', 'Rejection Reason:')}</span>
+                              <span className="text-[10px] text-neutral-400 font-normal">
+                                {user.approvedBy || 'Super Admin'}
+                                {user.approvedAt ? ` • ${user.approvedAt}` : ''}
+                              </span>
+                            </div>
+                            <p className="text-rose-200/90 bg-rose-950/30 border border-rose-500/20 rounded-lg p-2 whitespace-pre-wrap break-words">
+                              {user.rejectionReason || '-'}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -707,12 +769,18 @@ export default function ApprovalUserPage() {
                             size="xs"
                             variant="primary"
                             icon={CheckCircle2}
-                            onClick={() => setApproveConfirmData(user)}
+                            onClick={() => handleOpenApproveModal(user)}
                             className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                           >
                             {language === 'en' ? 'Approve Account' : 'Setujui Akun'}
                           </Button>
                         </>
+                      ) : isRejected ? (
+                        <div className="flex items-center justify-between w-full">
+                          <span className="text-[11px] font-mono text-rose-400 flex items-center gap-1">
+                            <XCircle className="w-3.5 h-3.5" /> {language === 'en' ? 'Registration Rejected' : 'Pendaftaran Ditolak'}
+                          </span>
+                        </div>
                       ) : (
                         <div className="flex items-center justify-between w-full">
                           <span className="text-[11px] font-mono text-emerald-400 flex items-center gap-1">
@@ -767,7 +835,8 @@ export default function ApprovalUserPage() {
                 </thead>
                 <tbody className="divide-y divide-[#22262A]">
                   {filteredUsers.map((user, idx) => {
-                    const isPending = !user.aktif || user.aktif === 0;
+                    const isRejected = isRejectedUser(user);
+                    const isPending = isPendingUser(user);
                     const isSelected = selectedIds.has(user.id);
 
                     return (
@@ -777,9 +846,11 @@ export default function ApprovalUserPage() {
                           ? 'bg-[#F4511E]/10'
                           : isPending
                             ? 'bg-amber-950/5 hover:bg-amber-950/15'
-                            : idx % 2 === 0
-                              ? 'bg-transparent hover:bg-white/[0.02]'
-                              : 'bg-[#111315]/50 hover:bg-white/[0.03]'
+                            : isRejected
+                              ? 'bg-rose-950/5 hover:bg-rose-950/15'
+                              : idx % 2 === 0
+                                ? 'bg-transparent hover:bg-white/[0.02]'
+                                : 'bg-[#111315]/50 hover:bg-white/[0.03]'
                           }`}
                       >
                         {/* Checkbox */}
@@ -805,6 +876,12 @@ export default function ApprovalUserPage() {
                               <div className="text-[11px] text-neutral-400 font-mono truncate" title={user.email}>
                                 {user.email}
                               </div>
+                              {isRejected && user.rejectionReason && (
+                                <div className="text-[10px] text-rose-300 mt-0.5 line-clamp-2" title={user.rejectionReason}>
+                                  {tr('Alasan:', 'Reason:')} {user.rejectionReason}
+                                  {user.approvedBy ? ` • ${user.approvedBy}` : ''}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -858,8 +935,12 @@ export default function ApprovalUserPage() {
 
                         {/* Status */}
                         <td className="py-3 px-3 text-center">
-                          <Badge size="xs" variant={isPending ? 'warning' : 'success'} dot={isPending}>
-                            {isPending ? (language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan') : (language === 'en' ? 'Active' : 'Aktif')}
+                          <Badge size="xs" variant={isPending ? 'warning' : isRejected ? 'error' : 'success'} dot={isPending}>
+                            {isPending
+                              ? (language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan')
+                              : isRejected
+                                ? (language === 'en' ? 'Rejected' : 'Ditolak')
+                                : (language === 'en' ? 'Active' : 'Aktif')}
                           </Badge>
                         </td>
 
@@ -872,7 +953,7 @@ export default function ApprovalUserPage() {
                                   size="xs"
                                   variant="primary"
                                   icon={CheckCircle2}
-                                  onClick={() => setApproveConfirmData(user)}
+                                  onClick={() => handleOpenApproveModal(user)}
                                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                                   title={language === 'en' ? 'Approve account registration' : 'Setujui pendaftaran akun'}
                                 >
@@ -889,6 +970,10 @@ export default function ApprovalUserPage() {
                                   {language === 'en' ? 'Reject' : 'Tolak'}
                                 </Button>
                               </>
+                            ) : isRejected ? (
+                              <span className="text-[11px] font-mono text-rose-400">
+                                {user.approvedAt || tr('Ditolak', 'Rejected')}
+                              </span>
                             ) : (
                               <Button
                                 size="xs"
@@ -938,8 +1023,8 @@ export default function ApprovalUserPage() {
 
               <p className="text-xs text-neutral-300 leading-relaxed mb-4">
                 {language === 'en'
-                  ? `Are you sure you want to reject the registration request for ${rejectModalData.name} (${rejectModalData.email})? This account will be removed from the registration queue.`
-                  : `Apakah Anda yakin ingin menolak permohonan pendaftaran untuk ${rejectModalData.name} (${rejectModalData.email})? Akun ini akan dihapus dari antrean registrasi.`}
+                  ? `Are you sure you want to reject the registration request for ${rejectModalData.name} (${rejectModalData.email})? This account will be recorded in the rejection history.`
+                  : `Apakah Anda yakin ingin menolak permohonan pendaftaran untuk ${rejectModalData.name} (${rejectModalData.email})? Akun ini akan dicatat di riwayat penolakan.`}
               </p>
 
               {/* Alasan Penolakan (Wajib Ditulis Manual - Tanpa Pilihan Opsi) */}
@@ -1062,7 +1147,7 @@ export default function ApprovalUserPage() {
       <Modal
         isOpen={Boolean(approveConfirmData)}
         onClose={() => !isApproving && setApproveConfirmData(null)}
-        title={tr('Konfirmasi Persetujuan Akun Admin', 'Confirm Admin Account Approval')}
+        title={tr('Konfirmasi Persetujuan Akun', 'Confirm Account Approval')}
         subtitle={approveConfirmData ? `${approveConfirmData.name} • ${approveConfirmData.email || '-'}` : ''}
         maxWidth="max-w-md"
       >
@@ -1072,12 +1157,75 @@ export default function ApprovalUserPage() {
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
               <p className="text-neutral-200 leading-relaxed">
                 {language === 'en' ? (
-                  <>Are you sure you want to approve and activate the Admin account for <strong className="text-white">{approveConfirmData.name}</strong>?</>
+                  <>Select the access role and confirm activation for <strong className="text-white">{approveConfirmData.name}</strong>.</>
                 ) : (
-                  <>Apakah Anda yakin ingin menyetujui dan mengaktifkan akun Admin untuk <strong className="text-white">{approveConfirmData.name}</strong>?</>
+                  <>Pilih hak akses role dan konfirmasi aktivasi akun untuk <strong className="text-white">{approveConfirmData.name}</strong>.</>
                 )}
               </p>
             </div>
+
+            <div className="space-y-2">
+              <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                {tr('Tetapkan Hak Akses / Role Akun', 'Assign Account Role / Access')}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {[
+                  {
+                    value: 'ADMIN',
+                    title: 'Admin',
+                    desc: tr('Operasional harian (RO, SJ, Jurnal, BKK, Invoice)', 'Daily operations (RO, GI, Journal, BKK, Invoice)'),
+                    icon: User,
+                  },
+                  {
+                    value: 'SUPERADMIN',
+                    title: 'Super Admin',
+                    desc: tr('Otoritas penuh termasuk persetujuan & manajemen akun', 'Full authority including approvals & user management'),
+                    icon: ShieldCheck,
+                  },
+                ].map((opt) => {
+                  const isSelectedRole = approveRole === opt.value;
+                  const OptIcon = opt.icon;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setApproveRole(opt.value)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                        isSelectedRole
+                          ? opt.value === 'SUPERADMIN'
+                            ? 'bg-purple-500/15 border-purple-500/60 text-white ring-1 ring-purple-500/40'
+                            : 'bg-emerald-500/15 border-emerald-500/60 text-white ring-1 ring-emerald-500/40'
+                          : 'bg-[#111315] border-[#252A31] text-neutral-400 hover:border-neutral-600 hover:text-neutral-200'
+                      }`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                          isSelectedRole
+                            ? opt.value === 'SUPERADMIN'
+                              ? 'bg-purple-500/20 border-purple-500/40 text-purple-300'
+                              : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                            : 'bg-[#181C22] border-[#2A3038] text-neutral-500'
+                        }`}
+                      >
+                        <OptIcon className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold flex items-center gap-1.5">
+                          <span>{opt.title}</span>
+                          {opt.value === 'SUPERADMIN' && (
+                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                              FULL
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-neutral-400 leading-snug mt-0.5">{opt.desc}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#23272D]">
               <Button size="sm" variant="ghost" disabled={isApproving} onClick={() => setApproveConfirmData(null)}>
                 {tr('Batal', 'Cancel')}
@@ -1090,7 +1238,10 @@ export default function ApprovalUserPage() {
                 onClick={() => handleApprove(approveConfirmData)}
                 className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
               >
-                {tr('Ya, Setujui Akun', 'Yes, Approve Account')}
+                {tr(
+                  `Setujui sebagai ${approveRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin'}`,
+                  `Approve as ${approveRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin'}`
+                )}
               </Button>
             </div>
           </div>
@@ -1101,7 +1252,7 @@ export default function ApprovalUserPage() {
       <Modal
         isOpen={batchApproveModalOpen}
         onClose={() => !isBatchApproving && setBatchApproveModalOpen(false)}
-        title={tr('Persetujuan Massal Akun Admin', 'Bulk Admin Account Approval')}
+        title={tr('Persetujuan Massal Akun', 'Bulk Account Approval')}
         subtitle={tr(`${selectedIds.size} akun terpilih`, `${selectedIds.size} accounts selected`)}
         maxWidth="max-w-md"
       >
@@ -1110,10 +1261,73 @@ export default function ApprovalUserPage() {
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
             <p className="text-neutral-200 leading-relaxed">
               {language === 'en'
-                ? `Are you sure you want to approve and activate ${selectedIds.size} Admin registration requests at once?`
-                : `Apakah Anda yakin ingin menyetujui dan mengaktifkan ${selectedIds.size} permohonan pendaftaran Admin sekaligus?`}
+                ? `Select the access role to assign to all ${selectedIds.size} selected registration requests.`
+                : `Pilih hak akses role yang akan diberikan kepada ${selectedIds.size} permohonan pendaftaran terpilih sekaligus.`}
             </p>
           </div>
+
+          <div className="space-y-2">
+            <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+              {tr('Tetapkan Hak Akses / Role Akun', 'Assign Account Role / Access')}
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {[
+                {
+                  value: 'ADMIN',
+                  title: 'Admin',
+                  desc: tr('Operasional harian (RO, SJ, Jurnal, BKK, Invoice)', 'Daily operations (RO, GI, Journal, BKK, Invoice)'),
+                  icon: User,
+                },
+                {
+                  value: 'SUPERADMIN',
+                  title: 'Super Admin',
+                  desc: tr('Otoritas penuh termasuk persetujuan & manajemen akun', 'Full authority including approvals & user management'),
+                  icon: ShieldCheck,
+                },
+              ].map((opt) => {
+                const isSelectedRole = batchApproveRole === opt.value;
+                const OptIcon = opt.icon;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setBatchApproveRole(opt.value)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                      isSelectedRole
+                        ? opt.value === 'SUPERADMIN'
+                          ? 'bg-purple-500/15 border-purple-500/60 text-white ring-1 ring-purple-500/40'
+                          : 'bg-emerald-500/15 border-emerald-500/60 text-white ring-1 ring-emerald-500/40'
+                        : 'bg-[#111315] border-[#252A31] text-neutral-400 hover:border-neutral-600 hover:text-neutral-200'
+                    }`}
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                        isSelectedRole
+                          ? opt.value === 'SUPERADMIN'
+                            ? 'bg-purple-500/20 border-purple-500/40 text-purple-300'
+                            : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                          : 'bg-[#181C22] border-[#2A3038] text-neutral-500'
+                      }`}
+                    >
+                      <OptIcon className="w-3.5 h-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold flex items-center gap-1.5">
+                        <span>{opt.title}</span>
+                        {opt.value === 'SUPERADMIN' && (
+                          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                            FULL
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-neutral-400 leading-snug mt-0.5">{opt.desc}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#23272D]">
             <Button size="sm" variant="ghost" disabled={isBatchApproving} onClick={() => setBatchApproveModalOpen(false)}>
               {tr('Batal', 'Cancel')}
@@ -1126,7 +1340,10 @@ export default function ApprovalUserPage() {
               onClick={handleConfirmBatchApprove}
               className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
             >
-              {tr(`Ya, Setujui ${selectedIds.size} Akun`, `Yes, Approve ${selectedIds.size} Accounts`)}
+              {tr(
+                `Setujui ${selectedIds.size} Akun (${batchApproveRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin'})`,
+                `Approve ${selectedIds.size} Accounts (${batchApproveRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin'})`
+              )}
             </Button>
           </div>
         </div>

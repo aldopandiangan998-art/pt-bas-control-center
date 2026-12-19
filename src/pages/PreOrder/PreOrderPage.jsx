@@ -1530,20 +1530,20 @@ export default function PreOrderPage() {
         <SubmenuSwitcher modulePath="/pre-orders" className="self-start sm:self-auto" />
       </header>
 
-      <div className="px-4 mx-auto max-w-6xl">
+      <div>
         <Breadcrumbs className="mb-0" />
       </div>
 
       {/* ══════════ VIEW 1: DAFTAR PESANAN MASUK ══════════ */}
       {activeTab === 'list' && (
         <>
-          <main className="px-4 space-y-3 mx-auto max-w-6xl">
+          <main className="w-full space-y-3">
             {/* ── TOP TOOLBAR: SEARCH BAR & CONTROLS ── */}
             <div className="bg-[#14171A] border border-[#22262A] rounded-2xl p-3 sm:p-4 space-y-3 font-mono">
               {/* Row 1: Search bar (prominent & primary) + Actions */}
-              <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+              <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
                 {/* Search input — Dominant */}
-                <div className="relative flex-1">
+                <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
                   <input
                     ref={searchInputRef}
@@ -1554,7 +1554,7 @@ export default function PreOrderPage() {
                       if (e.key === 'Escape') setSearchQuery('');
                     }}
                     placeholder={tr('Cari nomor pesanan, PO pelanggan, nama pelanggan, material, status, tanggal...', 'Search Receiver Order no., customer PO, customer name, material, status, date...')}
-                    className="w-full bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-mono"
+                    className="w-full h-9 bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-mono"
                   />
                   <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                     {searchQuery.trim() && (
@@ -1576,27 +1576,27 @@ export default function PreOrderPage() {
                 </div>
 
                 {/* Quick Controls: Customer dropdown, Filter toggle, Date toggle, Refresh, View toggle */}
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
                   {/* Customer Dropdown */}
-                  <Select
-                    value={customerFilter}
-                    onChange={(e) => setCustomerFilter(e.target.value)}
-                    size="sm"
-                    containerClassName="min-w-[175px]"
-                    searchPlaceholder={tr('Cari perusahaan...', 'Search company...')}
-                    className="rounded-xl font-mono"
-                  >
-                    <option value="ALL">{tr('Semua Perusahaan', 'All Companies')}</option>
-                    {availableCustomerOptions.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </Select>
+                  <div className="w-full sm:w-[190px] shrink-0">
+                    <Select
+                      value={customerFilter}
+                      onChange={(e) => setCustomerFilter(e.target.value)}
+                      searchPlaceholder={tr('Cari perusahaan...', 'Search company...')}
+                      className="h-9 rounded-xl font-mono !bg-[#1C1F24] !border-[#2B3037]"
+                    >
+                      <option value="ALL">{tr('Semua Perusahaan', 'All Companies')}</option>
+                      {availableCustomerOptions.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </Select>
+                  </div>
 
                   {/* Filter Lanjutan Button */}
                   <button
                     type="button"
                     onClick={() => setFilterOpen(!filterOpen)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-mono transition-colors cursor-pointer ${
+                    className={`h-9 flex items-center gap-1.5 px-3 rounded-xl border text-xs font-mono transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                       filterOpen || (hasActiveFilters && statusFilter !== 'ALL')
                         ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
                         : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
@@ -1611,7 +1611,7 @@ export default function PreOrderPage() {
                   <button
                     type="button"
                     onClick={handleToggleCalendar}
-                    className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                    className={`w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
                       calendarOpen || startDate || endDate
                         ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
                         : 'border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24]'
@@ -1625,14 +1625,16 @@ export default function PreOrderPage() {
                   <button
                     type="button"
                     onClick={handleRefresh}
-                    className="p-2 rounded-xl border border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24] transition-colors cursor-pointer"
+                    className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24] transition-colors cursor-pointer shrink-0"
                     title={tr('Muat Ulang Data', 'Refresh Data')}
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
 
                   {/* View Mode: List vs Grid */}
-                  <ViewToggle viewMode={viewMode} onChange={handleSetViewMode} />
+                  <div className="shrink-0">
+                    <ViewToggle viewMode={viewMode} onChange={handleSetViewMode} />
+                  </div>
                 </div>
               </div>
 
@@ -2702,7 +2704,7 @@ export default function PreOrderPage() {
 
       {/* ══════════ VIEW 2: FORM BUAT RO (TERSTRUKTUR & RAPI) ══════════ */}
       {activeTab === 'create' && (
-        <div className="px-4 space-y-6 mx-auto max-w-6xl pt-2">
+        <div className="w-full space-y-6 pt-2">
 
           <form onSubmit={handleCreate} noValidate className="space-y-6 pb-6">
 

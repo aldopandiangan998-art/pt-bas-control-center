@@ -588,12 +588,12 @@ export default function ApprovalInvoicePage() {
             )}
           </div>
 
-          <div className="shrink-0 flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <div className="shrink-0 flex items-center gap-2 flex-wrap sm:flex-nowrap w-full md:w-auto">
             <Select
               value={customerFilter}
               onChange={(e) => setCustomerFilter(e.target.value)}
               size="sm"
-              containerClassName="min-w-[165px]"
+              containerClassName="w-full sm:w-auto sm:min-w-[165px]"
               searchPlaceholder={tr('Cari pelanggan...', 'Search customer...')}
               className="rounded-xl font-mono"
             >
@@ -610,7 +610,7 @@ export default function ApprovalInvoicePage() {
               onChange={(e) => setSortBy(e.target.value)}
               size="sm"
               align="right"
-              containerClassName="min-w-[155px]"
+              containerClassName="w-full sm:w-auto sm:min-w-[155px]"
               searchPlaceholder={tr('Cari urutan...', 'Search sort...')}
               className="rounded-xl font-mono"
             >

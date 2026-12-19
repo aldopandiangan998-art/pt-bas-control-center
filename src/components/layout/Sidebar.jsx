@@ -727,31 +727,6 @@ export default function Sidebar() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Profile Key Info (Tanggal Lahir, Gender, No HP) */}
-                  <div
-                    className={`mt-2.5 pt-2 border-t grid grid-cols-2 gap-2 text-[10px] font-mono ${isDark ? 'border-[#222A35] text-neutral-300' : 'border-slate-200 text-slate-700'
-                      }`}
-                  >
-                    <div>
-                      <span className={`block text-[9px] uppercase ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
-                        {language === 'en' ? 'Date of Birth' : 'Tanggal Lahir'}
-                      </span>
-                      <span className="font-semibold">{currentUser?.birth_date || '-'}</span>
-                    </div>
-                    <div>
-                      <span className={`block text-[9px] uppercase ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
-                        {language === 'en' ? 'Gender' : 'Gender'}
-                      </span>
-                      <span className="font-semibold">{currentUser?.gender || (language === 'en' ? 'Male' : 'Laki-laki')}</span>
-                    </div>
-                    <div className="col-span-2">
-                      <span className={`block text-[9px] uppercase ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
-                        {language === 'en' ? 'Phone / WA No.' : 'No. Telepon / WA'}
-                      </span>
-                      <span className="font-semibold">{currentUser?.phone || '-'}</span>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Dropdown Action Menu */}

@@ -16,7 +16,7 @@ export default function MainLayout() {
   const tr = (id, en) => (language === 'en' ? en : id);
 
   return (
-    <div className={`h-screen h-dvh max-h-screen flex flex-col overflow-hidden transition-colors ${isDark ? 'bg-[#111315] text-neutral-100' : 'bg-slate-100 text-slate-800'
+    <div className={`h-screen h-dvh max-h-screen flex flex-col overflow-hidden overscroll-none transition-colors ${isDark ? 'bg-[#111315] text-neutral-100' : 'bg-slate-100 text-slate-800'
       }`}>
       {/* Top Banner Header (Mobile) */}
       <Header />
@@ -63,7 +63,7 @@ export default function MainLayout() {
             </div>
           </div>
 
-          <main className={`flex-1 overflow-y-auto min-w-0 p-0 flex flex-col justify-between transition-colors ${isDark ? 'bg-[#111315]' : 'bg-slate-100'
+          <main className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-none min-w-0 p-0 flex flex-col justify-between transition-colors ${isDark ? 'bg-[#111315]' : 'bg-slate-100'
             }`}>
             <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
               <AnimatePresence mode="wait">

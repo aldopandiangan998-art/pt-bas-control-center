@@ -727,6 +727,12 @@ export function uploadBkkToJournal(db, actor, bkkId) {
     if (bkk.status !== 'PENDING') {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diupload ke Program Jurnal.`);
     }
+    if (!bkk.financeUploaded) {
+      throw new HttpError(
+        400,
+        'Upload ke Program Manajemen Keuangan harus diselesaikan terlebih dahulu sebelum upload ke Program Jurnal.'
+      );
+    }
     if (bkk.journalUploaded) {
       throw new HttpError(400, 'BKK sudah diupload ke Program Jurnal.');
     }
@@ -768,12 +774,6 @@ export function uploadBkkToFinance(db, actor, bkkId) {
     if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
     if (bkk.status !== 'PENDING') {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diupload ke Program Manajemen Keuangan.`);
-    }
-    if (!bkk.journalUploaded) {
-      throw new HttpError(
-        400,
-        'Upload ke Program Jurnal harus diselesaikan terlebih dahulu sebelum upload ke Program Manajemen Keuangan.'
-      );
     }
     if (bkk.financeUploaded) {
       throw new HttpError(400, 'BKK sudah diupload ke Program Manajemen Keuangan.');

@@ -107,8 +107,8 @@ export default function BkkDetailWorkflowModal({
 
   const journalUploaded = Boolean(bkkItem.journalUploaded);
   const financeUploaded = Boolean(bkkItem.financeUploaded);
-  const canUploadJournal = isPendingApproval && !journalUploaded && !isExecutingCommand;
-  const canUploadFinance = isPendingApproval && journalUploaded && !financeUploaded && !isExecutingCommand;
+  const canUploadFinance = isPendingApproval && !financeUploaded && !isExecutingCommand;
+  const canUploadJournal = isPendingApproval && financeUploaded && !journalUploaded && !isExecutingCommand;
 
   const handleCopyRef = async (key, value) => {
     if (!value) return;
@@ -128,13 +128,13 @@ export default function BkkDetailWorkflowModal({
     if (!confirmUploadStep || !bkkItem?.id) return;
     setIsExecutingCommand(true);
     try {
-      if (confirmUploadStep === 'journal') {
-        const res = await uploadBkkToJournal(bkkItem.id);
+      if (confirmUploadStep === 'finance') {
+        const res = await uploadBkkToFinance(bkkItem.id);
         if (res?.success) {
           addToast(
             tr(
-              'Berhasil upload ke Program Jurnal. Langkah 2 (Program Manajemen Keuangan) kini aktif.',
-              'Uploaded to Journal Program successfully. Step 2 (Financial Management Program) is now enabled.'
+              'Berhasil upload ke Program Manajemen Keuangan. Langkah 2 (Program Jurnal) kini aktif.',
+              'Uploaded to Financial Management Program successfully. Step 2 (Journal Program) is now enabled.'
             ),
             'success'
           );
@@ -142,13 +142,13 @@ export default function BkkDetailWorkflowModal({
           await loadAuditTrail();
           if (onBkkUpdated) onBkkUpdated();
         }
-      } else if (confirmUploadStep === 'finance') {
-        const res = await uploadBkkToFinance(bkkItem.id);
+      } else if (confirmUploadStep === 'journal') {
+        const res = await uploadBkkToJournal(bkkItem.id);
         if (res?.success) {
           addToast(
             tr(
-              'Berhasil upload ke Program Manajemen Keuangan. Cashout siap untuk Approval Super Admin.',
-              'Uploaded to Financial Management Program successfully. Cashout is now ready for Super Admin Approval.'
+              'Berhasil upload ke Program Jurnal. Cashout siap untuk Approval Super Admin.',
+              'Uploaded to Journal Program successfully. Cashout is now ready for Super Admin Approval.'
             ),
             'success'
           );
@@ -301,23 +301,23 @@ export default function BkkDetailWorkflowModal({
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${journalUploaded && financeUploaded
                       ? 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
-                      : journalUploaded
+                      : financeUploaded
                         ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                         : 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
                       }`}
                   >
                     {journalUploaded && financeUploaded
                       ? tr('2/2 TERVALIDASI', '2/2 VALIDATED')
-                      : journalUploaded
-                        ? tr('1/2 JURNAL SELESAI', '1/2 JOURNAL DONE')
+                      : financeUploaded
+                        ? tr('1/2 KEUANGAN SELESAI', '1/2 FINANCE DONE')
                         : tr('0/2 MENUNGGU UPLOAD', '0/2 PENDING UPLOAD')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {/* Step 1: Upload to Journal Program */}
+                  {/* Step 1: Upload to Financial Management Program */}
                   <div
-                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${journalUploaded
+                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${financeUploaded
                       ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
                       : 'bg-[#181B1E] border-[#F4511E]/40'
                       }`}
@@ -325,66 +325,11 @@ export default function BkkDetailWorkflowModal({
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
-                          <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('1. Upload ke Program Jurnal', '1. Upload to Journal Program')}</span>
-                        </span>
-                        {journalUploaded ? (
-                          <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        ) : (
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-[11px] font-sans text-neutral-400">
-                        {journalUploaded
-                          ? tr(
-                            `Selesai oleh ${bkkItem.journalUploadedBy || 'Admin'} pada ${formatDate(bkkItem.journalUploadedAt)}`,
-                            `Completed by ${bkkItem.journalUploadedBy || 'Admin'} on ${formatDate(bkkItem.journalUploadedAt)}`
-                          )
-                          : tr(
-                            'Langkah pertama yang wajib dijalankan setelah Cashout dibuat.',
-                            'Mandatory first step after Cashout creation.'
-                          )}
-                      </p>
-                    </div>
-
-                    <Button
-                      size="sm"
-                      variant={journalUploaded ? 'outline' : 'primary'}
-                      icon={journalUploaded ? CheckCircle2 : Send}
-                      disabled={!canUploadJournal}
-                      onClick={() => setConfirmUploadStep('journal')}
-                      data-testid="bkk-upload-journal-btn"
-                      className={
-                        journalUploaded
-                          ? 'w-full border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                          : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                      }
-                    >
-                      {journalUploaded
-                        ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
-                        : tr('Upload ke Program Jurnal', 'Upload to Journal Program')}
-                    </Button>
-                  </div>
-
-                  {/* Step 2: Upload to Financial Management Program */}
-                  <div
-                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${financeUploaded
-                      ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
-                      : journalUploaded
-                        ? 'bg-[#181B1E] border-[#F4511E]/40'
-                        : 'bg-[#16191D] border-[#262A30] opacity-75'
-                      }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
                           <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('2. Upload ke Manajemen Keuangan', '2. Upload to Financial Management')}</span>
+                          <span>{tr('1. Upload ke Manajemen Keuangan', '1. Upload to Financial Management')}</span>
                         </span>
                         {financeUploaded ? (
                           <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        ) : !journalUploaded ? (
-                          <Lock className="w-4 h-4 text-neutral-500 shrink-0" />
                         ) : (
                           <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                         )}
@@ -395,10 +340,65 @@ export default function BkkDetailWorkflowModal({
                             `Selesai oleh ${bkkItem.financeUploadedBy || 'Admin'} pada ${formatDate(bkkItem.financeUploadedAt)}`,
                             `Completed by ${bkkItem.financeUploadedBy || 'Admin'} on ${formatDate(bkkItem.financeUploadedAt)}`
                           )
-                          : !journalUploaded
+                          : tr(
+                            'Langkah pertama yang wajib dijalankan setelah Cashout dibuat.',
+                            'Mandatory first step after Cashout creation.'
+                          )}
+                      </p>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      variant={financeUploaded ? 'outline' : 'primary'}
+                      icon={financeUploaded ? CheckCircle2 : Send}
+                      disabled={!canUploadFinance}
+                      onClick={() => setConfirmUploadStep('finance')}
+                      data-testid="bkk-upload-finance-btn"
+                      className={
+                        financeUploaded
+                          ? 'w-full border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
+                          : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
+                      }
+                    >
+                      {financeUploaded
+                        ? tr('Sudah Upload ke Manajemen Keuangan', 'Uploaded to Financial Management')
+                        : tr('Upload ke Program Manajemen Keuangan', 'Upload to Financial Management Program')}
+                    </Button>
+                  </div>
+
+                  {/* Step 2: Upload to Journal Program */}
+                  <div
+                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${journalUploaded
+                      ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
+                      : financeUploaded
+                        ? 'bg-[#181B1E] border-[#F4511E]/40'
+                        : 'bg-[#16191D] border-[#262A30] opacity-75'
+                      }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
+                          <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
+                          <span>{tr('2. Upload ke Program Jurnal', '2. Upload to Journal Program')}</span>
+                        </span>
+                        {journalUploaded ? (
+                          <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
+                        ) : !financeUploaded ? (
+                          <Lock className="w-4 h-4 text-neutral-500 shrink-0" />
+                        ) : (
+                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[11px] font-sans text-neutral-400">
+                        {journalUploaded
+                          ? tr(
+                            `Selesai oleh ${bkkItem.journalUploadedBy || 'Admin'} pada ${formatDate(bkkItem.journalUploadedAt)}`,
+                            `Completed by ${bkkItem.journalUploadedBy || 'Admin'} on ${formatDate(bkkItem.journalUploadedAt)}`
+                          )
+                          : !financeUploaded
                             ? tr(
-                              'Terkunci: selesaikan Upload ke Program Jurnal terlebih dahulu.',
-                              'Locked: complete Upload to Journal Program first.'
+                              'Terkunci: selesaikan Upload ke Manajemen Keuangan terlebih dahulu.',
+                              'Locked: complete Upload to Financial Management first.'
                             )
                             : tr(
                               'Siap dijalankan untuk menyelesaikan validasi Cashout.',
@@ -409,22 +409,22 @@ export default function BkkDetailWorkflowModal({
 
                     <Button
                       size="sm"
-                      variant={financeUploaded ? 'outline' : 'primary'}
-                      icon={financeUploaded ? CheckCircle2 : !journalUploaded ? Lock : Send}
-                      disabled={!canUploadFinance}
-                      onClick={() => setConfirmUploadStep('finance')}
-                      data-testid="bkk-upload-finance-btn"
+                      variant={journalUploaded ? 'outline' : 'primary'}
+                      icon={journalUploaded ? CheckCircle2 : !financeUploaded ? Lock : Send}
+                      disabled={!canUploadJournal}
+                      onClick={() => setConfirmUploadStep('journal')}
+                      data-testid="bkk-upload-journal-btn"
                       className={
-                        financeUploaded
+                        journalUploaded
                           ? 'w-full border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                          : !journalUploaded
+                          : !financeUploaded
                             ? 'w-full opacity-50 cursor-not-allowed'
                             : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
                       }
                     >
-                      {financeUploaded
-                        ? tr('Sudah Upload ke Manajemen Keuangan', 'Uploaded to Financial Management')
-                        : tr('Upload ke Program Manajemen Keuangan', 'Upload to Financial Management Program')}
+                      {journalUploaded
+                        ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
+                        : tr('Upload ke Program Jurnal', 'Upload to Journal Program')}
                     </Button>
                   </div>
                 </div>
@@ -433,16 +433,16 @@ export default function BkkDetailWorkflowModal({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                   {[
                     {
-                      key: 'journal',
-                      label: tr('ID Transaksi / Referensi Program Jurnal', 'Journal Program Transaction ID / Ref'),
-                      value: bkkItem.journalCommandRef,
-                      testId: 'bkk-journal-ref-value',
-                    },
-                    {
                       key: 'finance',
                       label: tr('ID Transaksi / Referensi Manajemen Keuangan', 'Financial Management Transaction ID / Ref'),
                       value: bkkItem.financeCommandRef,
                       testId: 'bkk-finance-ref-value',
+                    },
+                    {
+                      key: 'journal',
+                      label: tr('ID Transaksi / Referensi Program Jurnal', 'Journal Program Transaction ID / Ref'),
+                      value: bkkItem.journalCommandRef,
+                      testId: 'bkk-journal-ref-value',
                     },
                   ].map((refItem) => (
                     <div
@@ -597,9 +597,9 @@ export default function BkkDetailWorkflowModal({
                           ? tr('DITARIK', 'WITHDRAWN')
                           : journalUploaded && financeUploaded
                             ? tr('SIAP APPROVAL SUPER ADMIN', 'READY FOR SUPER ADMIN APPROVAL')
-                            : journalUploaded
-                              ? tr('MENUNGGU UPLOAD KEUANGAN', 'AWAITING FINANCE UPLOAD')
-                              : tr('MENUNGGU UPLOAD JURNAL', 'AWAITING JOURNAL UPLOAD')}
+                            : financeUploaded
+                              ? tr('MENUNGGU UPLOAD JURNAL', 'AWAITING JOURNAL UPLOAD')
+                              : tr('MENUNGGU UPLOAD KEUANGAN', 'AWAITING FINANCE UPLOAD')}
                   </span>
                 </div>
 
@@ -759,14 +759,14 @@ export default function BkkDetailWorkflowModal({
               <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             )}
             <p className="leading-relaxed">
-              {confirmUploadStep === 'journal'
+              {confirmUploadStep === 'finance'
                 ? tr(
-                  'Jalankan perintah upload data Cashout ini ke Program Jurnal? Setelah berhasil, tombol Upload ke Program Manajemen Keuangan akan diaktifkan.',
-                  'Execute the command to upload this Cashout to the Journal Program? Once completed, the Upload to Financial Management Program button will be enabled.'
+                  'Jalankan perintah upload data Cashout ini ke Program Manajemen Keuangan? Setelah berhasil, tombol Upload ke Program Jurnal akan diaktifkan.',
+                  'Execute the command to upload this Cashout to the Financial Management Program? Once completed, the Upload to Journal Program button will be enabled.'
                 )
                 : tr(
-                  'Jalankan perintah upload data Cashout ini ke Program Manajemen Keuangan? Setelah berhasil, Cashout akan masuk ke antrean Approval Super Admin.',
-                  'Execute the command to upload this Cashout to the Financial Management Program? Once completed, this Cashout will enter the Super Admin Approval queue.'
+                  'Jalankan perintah upload data Cashout ini ke Program Jurnal? Setelah berhasil, Cashout akan masuk ke antrean Approval Super Admin.',
+                  'Execute the command to upload this Cashout to the Journal Program? Once completed, this Cashout will enter the Super Admin Approval queue.'
                 )}
             </p>
           </div>

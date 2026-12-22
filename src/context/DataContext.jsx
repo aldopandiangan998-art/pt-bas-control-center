@@ -2113,7 +2113,7 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/print-data`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data || null;
+        return json.data || json.bkk || null;
       }
     } catch (e) {
       console.error('Error fetching BKK print data:', e);

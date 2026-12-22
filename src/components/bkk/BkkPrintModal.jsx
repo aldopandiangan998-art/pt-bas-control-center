@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X, Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -40,12 +40,18 @@ function buildInitialPrintData(bkkItem) {
     approvedBy: bkkItem.approvedBy,
     approvedAt: bkkItem.approvedAt,
     createdBy: bkkItem.createdBy || 'Admin',
+    financeCommandRef: bkkItem.financeCommandRef || '',
+    journalCommandRef: bkkItem.journalCommandRef || '',
   };
 }
 
-export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
+export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem }) {
   const { currentUser } = useAuth();
-  const { fetchBkkPrintData, recordBkkPrint } = useData();
+  const { bkkList, fetchBkkPrintData, recordBkkPrint } = useData();
+  const bkkItem = useMemo(() => {
+    if (!propBkkItem) return null;
+    return (Array.isArray(bkkList) ? bkkList.find((b) => b.id === propBkkItem.id) : null) || propBkkItem;
+  }, [propBkkItem, bkkList]);
   const { language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
   const [printData, setPrintData] = useState(() => buildInitialPrintData(bkkItem));
@@ -168,6 +174,8 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
   const supplierNoRek = printData?.supplier?.noRekening || '7415250533';
   const atasNama = printData?.supplier?.atasNama || 'EKO WAHYUDI PRAYOGO';
   const penerima = printData?.supplier?.penerima || atasNama;
+  const financeRef = bkkItem?.financeCommandRef || printData?.financeCommandRef || '';
+  const journalRef = bkkItem?.journalCommandRef || printData?.journalCommandRef || '';
   const rekCombined = atasNama === penerima ? `${atasNama} - ${penerima}` : `${atasNama} - ${penerima}`;
 
   // Cash-Out details
@@ -421,25 +429,56 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem }) {
                 </div>
               </div>
 
-              {/* 5. APPROVAL & SIGNATURE SECTION (5 Columns) */}
+              {/* 5. APPROVAL & SIGNATURE SECTION (5 Main Columns, PEMBUKUAN split into 2) */}
               <div className="mb-3">
-                <table className="w-full border border-black border-collapse text-center">
+                <table className="w-full border border-black border-collapse text-center table-fixed">
                   <thead>
                     <tr className="border-b border-black font-extrabold text-[11px] uppercase">
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('PEMBUKUAN', 'ACCOUNTING')}</th>
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('MENGETAHUI', 'ACKNOWLEDGED')}</th>
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('MENYETUJUI', 'APPROVED BY')}</th>
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center">{tr('KASIR', 'CASHIER')}</th>
-                      <th className="py-1 font-black w-[20%] text-center">{tr('PENERIMA', 'RECIPIENT')}</th>
+                      <th colSpan={2} className="py-1 border-r border-black font-black w-[20%] text-center">
+                        {tr('PEMBUKUAN', 'ACCOUNTING')}
+                      </th>
+                      <th rowSpan={2} className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
+                        {tr('MENGETAHUI', 'ACKNOWLEDGED')}
+                      </th>
+                      <th rowSpan={2} className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
+                        {tr('MENYETUJUI', 'APPROVED BY')}
+                      </th>
+                      <th rowSpan={2} className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
+                        {tr('KASIR', 'CASHIER')}
+                      </th>
+                      <th rowSpan={2} className="py-1 font-black w-[20%] text-center align-middle">
+                        {tr('PENERIMA', 'RECIPIENT')}
+                      </th>
+                    </tr>
+                    <tr className="border-b border-black font-bold text-[9px] uppercase">
+                      <th className="py-0.5 border-r border-black font-bold w-[10%] text-center">
+                        {tr('KEUANGAN', 'FINANCE')}
+                      </th>
+                      <th className="py-0.5 border-r border-black font-bold w-[10%] text-center">
+                        {tr('JURNAL', 'JOURNAL')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="h-12 border-r border-black"></td>
-                      <td className="h-12 border-r border-black"></td>
-                      <td className="h-12 border-r border-black"></td>
-                      <td className="h-12 border-r border-black"></td>
-                      <td className="h-12"></td>
+                      <td className="h-12 border-r border-black w-[10%] align-middle text-center px-0.5">
+                        {financeRef ? (
+                          <span className="text-[8px] leading-tight font-mono font-bold text-black break-all block">
+                            {financeRef}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="h-12 border-r border-black w-[10%] align-middle text-center px-0.5">
+                        {journalRef ? (
+                          <span className="text-[8px] leading-tight font-mono font-bold text-black break-all block">
+                            {journalRef}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="h-12 border-r border-black w-[20%]"></td>
+                      <td className="h-12 border-r border-black w-[20%]"></td>
+                      <td className="h-12 border-r border-black w-[20%]"></td>
+                      <td className="h-12 w-[20%]"></td>
                     </tr>
                   </tbody>
                 </table>

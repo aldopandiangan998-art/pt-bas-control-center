@@ -90,15 +90,15 @@ function getBkkStatusBadge(item, tr) {
           <ShieldCheck className="w-3 h-3" />
           <span>{tr('Siap Approval', 'Ready for Approval')}</span>
         </span>
-      ) : isPending && journalUploaded ? (
+      ) : isPending && financeUploaded ? (
         <span className="status-pill status-pill-warning">
           <Clock className="w-3 h-3" />
-          <span>{tr('Upload Keuangan', 'Finance Upload')}</span>
+          <span>{tr('Upload Jurnal', 'Journal Upload')}</span>
         </span>
       ) : isPending ? (
         <span className="status-pill status-pill-primary">
           <Upload className="w-3 h-3" />
-          <span>{tr('Upload Jurnal', 'Journal Upload')}</span>
+          <span>{tr('Upload Keuangan', 'Finance Upload')}</span>
         </span>
       ) : (
         <span className="status-pill status-pill-warning">
@@ -235,6 +235,23 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
               </span>
             </div>
           </div>
+
+          {(item.financeCommandRef || item.journalCommandRef) && (
+            <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+              {item.financeCommandRef && (
+                <span className="inline-flex items-center gap-1 bg-[#16191D] border border-[#F4511E]/30 px-2 py-0.5 rounded-md text-[#F4511E] truncate max-w-full" title={item.financeCommandRef}>
+                  <span className="text-neutral-400">{tr('Keuangan:', 'Finance:')}</span>
+                  <strong className="font-semibold truncate">{item.financeCommandRef}</strong>
+                </span>
+              )}
+              {item.journalCommandRef && (
+                <span className="inline-flex items-center gap-1 bg-[#16191D] border border-blue-500/30 px-2 py-0.5 rounded-md text-blue-300 truncate max-w-full" title={item.journalCommandRef}>
+                  <span className="text-neutral-400">{tr('Jurnal:', 'Journal:')}</span>
+                  <strong className="font-semibold truncate">{item.journalCommandRef}</strong>
+                </span>
+              )}
+            </div>
+          )}
 
           {journals.length > 0 && (
             <div className="pt-1 font-mono text-[11px]">
@@ -419,6 +436,20 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
               <span className="text-neutral-500">Mat:</span>
               <strong className="text-white font-semibold">{material || 'SIRTU'}</strong>
             </span>
+
+            {item.financeCommandRef && (
+              <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#F4511E]/30 px-2.5 py-0.5 rounded-md text-[#F4511E]">
+                <span className="text-neutral-400">{tr('Keuangan:', 'Finance:')}</span>
+                <strong className="font-semibold">{item.financeCommandRef}</strong>
+              </span>
+            )}
+
+            {item.journalCommandRef && (
+              <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-blue-500/30 px-2.5 py-0.5 rounded-md text-blue-300">
+                <span className="text-neutral-400">{tr('Jurnal:', 'Journal:')}</span>
+                <strong className="font-semibold">{item.journalCommandRef}</strong>
+              </span>
+            )}
 
             {journals.length > 0 && (
               <button

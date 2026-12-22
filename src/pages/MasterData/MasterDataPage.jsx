@@ -2502,7 +2502,6 @@ export default function MasterDataPage() {
                             <SortHeader field="status" label={tr('Status', 'Status')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} className="w-24" tr={tr} />
                             <SortHeader field="name" label={tr('Nama Material', 'Material Name')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
                             <SortHeader field="category" label={tr('Kategori & Satuan', 'Category & Unit')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} tr={tr} />
-                            <th className="p-3 font-mono text-[11px] text-neutral-400">{tr('Supplier Penyedia', 'Providing Suppliers')}</th>
                             <SortHeader field="beli" label={tr('Harga Beli', 'Buy Price')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" tr={tr} />
                             <SortHeader field="jual" label={tr('Harga Jual', 'Sell Price')} currentField={sortField} currentOrder={sortOrder} onSort={handleToggleSort} align="right" tr={tr} />
                             <th className="p-3 text-center">{tr('Tarif PPH', 'PPH Rate')}</th>
@@ -2554,50 +2553,7 @@ export default function MasterDataPage() {
                                   <Badge size="xs" variant="neutral">
                                     {mat.category}
                                   </Badge>
-                                  <Badge size="xs" variant="timber">
-                                    {mat.satuan}
-                                  </Badge>
                                 </div>
-                              </td>
-                              <td className="p-3">
-                                {(() => {
-                                  const providingSuppliers = getMaterialProvidingSuppliers(mat);
-                                  return (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenMaterialSuppliers(mat)}
-                                      title={tr('Klik untuk mengatur Supplier Penyedia', 'Click to manage Providing Suppliers')}
-                                      className="group inline-flex items-center gap-1.5 text-left rounded-lg px-2 py-1 -mx-2 -my-1 hover:bg-white/5 border border-transparent hover:border-[#F4511E]/30 transition-all cursor-pointer"
-                                    >
-                                      {providingSuppliers.length > 0 ? (
-                                        <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
-                                          {providingSuppliers.slice(0, 2).map((s) => (
-                                            <span
-                                              key={s.id || s.supplierId}
-                                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/25 uppercase font-mono"
-                                              title={s.bank ? `${s.name} (${s.bank})` : s.name}
-                                            >
-                                              {s.name}
-                                            </span>
-                                          ))}
-                                          {providingSuppliers.length > 2 && (
-                                            <span
-                                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono text-neutral-400 bg-neutral-800 border border-neutral-700"
-                                              title={providingSuppliers.slice(2).map((s) => s.name).join(', ')}
-                                            >
-                                              +{providingSuppliers.length - 2} {tr('vendor', 'vendors')}
-                                            </span>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        <span className="text-[11px] text-neutral-500 italic group-hover:text-neutral-300">
-                                          {tr('Belum terhubung', 'Not linked')}
-                                        </span>
-                                      )}
-                                      <Edit2 className="w-3 h-3 text-neutral-500 opacity-0 group-hover:opacity-100 group-hover:text-[#FF7043] transition-opacity shrink-0" />
-                                    </button>
-                                  );
-                                })()}
                               </td>
                               <td className="p-3 text-right font-mono text-neutral-300">
                                 {Number(mat.beli || 0).toFixed(1)}
@@ -2713,59 +2669,7 @@ export default function MasterDataPage() {
                               <Badge size="xs" variant="neutral">
                                 PPH {mat.pphRate}% ({mat.category})
                               </Badge>
-                              <Badge size="xs" variant="timber">
-                                {mat.satuan}
-                              </Badge>
                             </div>
-
-                            {/* Supplier list */}
-                            {(() => {
-                              const providingSuppliers = getMaterialProvidingSuppliers(mat);
-                              return (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenMaterialSuppliers(mat)}
-                                  title={tr('Klik untuk mengatur Supplier Penyedia', 'Click to manage Providing Suppliers')}
-                                  className="w-full text-left mt-2.5 pt-2 border-t border-white/5 rounded-lg p-1.5 -mx-1.5 hover:bg-white/5 transition-colors cursor-pointer group"
-                                >
-                                  <div className="text-[10px] text-neutral-400 mb-1 flex items-center justify-between gap-1 font-mono">
-                                    <span className="flex items-center gap-1">
-                                      <Truck className="w-3 h-3 text-sky-400" />
-                                      <span>{tr('Supplier Penyedia', 'Providing Suppliers')} ({providingSuppliers.length}):</span>
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 text-[10px] text-[#FF7043] opacity-80 group-hover:opacity-100">
-                                      <Edit2 className="w-2.5 h-2.5" />
-                                      <span>{tr('Atur', 'Edit')}</span>
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 flex-wrap">
-                                    {providingSuppliers.length > 0 ? (
-                                      <>
-                                        {providingSuppliers.slice(0, 3).map((s) => (
-                                          <span
-                                            key={s.id || s.supplierId}
-                                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-sky-500/10 text-sky-300 border border-sky-500/20 truncate max-w-[120px]"
-                                            title={s.bank ? `${s.name} (${s.bank})` : s.name}
-                                          >
-                                            {s.name}
-                                          </span>
-                                        ))}
-                                        {providingSuppliers.length > 3 && (
-                                          <span
-                                            className="text-[9px] text-neutral-400 font-mono"
-                                            title={providingSuppliers.slice(3).map((s) => s.name).join(', ')}
-                                          >
-                                            +{providingSuppliers.length - 3}
-                                          </span>
-                                        )}
-                                      </>
-                                    ) : (
-                                      <span className="text-[10px] text-neutral-500 italic">{tr('Belum terhubung ke supplier', 'Not linked to any supplier')}</span>
-                                    )}
-                                  </div>
-                                </button>
-                              );
-                            })()}
                           </div>
 
                           <div className="mt-4 pt-2.5 border-t border-[#1F2937] flex items-center justify-between text-xs">

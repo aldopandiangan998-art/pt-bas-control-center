@@ -1790,6 +1790,13 @@ export function createApp({
       auditLogs: b.auditLogs || [],
       lines,
       journals: b.journals || [],
+      supplierIdProgram: b.supplierIdProgram || null,
+      rekeningSumberAtasNama: b.rekeningSumberAtasNama || null,
+      nomorReferensiPembukuan: b.nomorReferensiPembukuan || b.financeCommandRef || null,
+      tanggalPembukuanTahap1: b.tanggalPembukuanTahap1 || (b.financeUploadedAt ? String(b.financeUploadedAt).slice(0, 10) : null),
+      tanggalPembukuanTahap2: b.tanggalPembukuanTahap2 || (b.journalUploadedAt ? String(b.journalUploadedAt).slice(0, 10) : null),
+      financeApprovedBy: b.financeApprovedBy || null,
+      financePaidDate: b.financePaidDate || null,
       journalUploaded: Boolean(b.journalUploaded),
       journalUploadedAt: b.journalUploadedAt || null,
       journalUploadedBy: b.journalUploadedBy || null,
@@ -1917,6 +1924,36 @@ export function createApp({
     res.json({
       success: true,
       message: 'BKK berhasil diupload ke Program Manajemen Keuangan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.patch('/api/bkk/:id/supplier', (req, res) => {
+    const updated = bkkService.updateBkkSupplier(db, req.user, req.params.id, req.body?.supplierId);
+    res.json({
+      success: true,
+      message: 'Perubahan supplier BKK berhasil disimpan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.patch('/api/bkk/:id/bookkeeping', (req, res) => {
+    const updated = bkkService.updateBkkBookkeeping(db, req.user, req.params.id, req.body || {});
+    res.json({
+      success: true,
+      message: 'Data pembukuan BKK berhasil diperbarui.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.post('/api/bkk/:id/finance-settlement', (req, res) => {
+    const updated = bkkService.syncBkkFinanceSettlement(db, req.user, req.params.id, req.body || {});
+    res.json({
+      success: true,
+      message: 'Data pelunasan platform keuangan berhasil disinkronkan.',
       data: updated,
       bkk: formatBkkForFrontend(updated),
     });

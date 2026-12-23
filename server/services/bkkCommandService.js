@@ -5,18 +5,22 @@
  * (Journal Program and Financial Management Program) so it can be replaced with
  * HTTP client integration without changing the BKK workflow or validation sequence.
  */
-import { getWibDateTime } from '../timeUtils.js';
+import { getWibDate, getWibDateTime } from '../timeUtils.js';
+import { nextSequenceNumber } from './numberingService.js';
 
-function buildCommandRef(prefix, bkkId) {
+function buildCommandRef(db, jenis, fallbackPrefix, entityId) {
+  if (db) {
+    return nextSequenceNumber(db, jenis).number;
+  }
   const ts = Date.now().toString(36).toUpperCase();
-  return `${prefix}-CMD-${bkkId}-${ts}`;
+  return `${fallbackPrefix}-CMD-${entityId}-${ts}`;
 }
 
 /**
  * Execute dummy command to upload Cashout (BKK) data to the Journal Program.
- * @param {{ bkk: object, actor: object }} params
+ * @param {{ db?: object, bkk: object, actor: object }} params
  */
-export function runUploadToJournalCommand({ bkk, actor }) {
+export function runUploadToJournalCommand({ db, bkk, actor }) {
   const executedAt = getWibDateTime();
   return {
     command: 'UPLOAD_JOURNAL_PROGRAM',
@@ -24,7 +28,7 @@ export function runUploadToJournalCommand({ bkk, actor }) {
     mode: 'DUMMY_COMMAND',
     bkkId: bkk.id,
     nomorBKK: bkk.nomorBKK,
-    externalRef: buildCommandRef('JRN', bkk.id),
+    externalRef: buildCommandRef(db, 'JRN', 'JRN', bkk.id),
     executedAt,
     executedBy: actor?.name || 'System',
   };
@@ -32,27 +36,30 @@ export function runUploadToJournalCommand({ bkk, actor }) {
 
 /**
  * Execute dummy command to upload Cashout (BKK) data to the Financial Management Program.
- * @param {{ bkk: object, actor: object }} params
+ * @param {{ db?: object, bkk: object, actor: object }} params
  */
-export function runUploadToFinanceCommand({ bkk, actor }) {
+export function runUploadToFinanceCommand({ db, bkk, actor }) {
   const executedAt = getWibDateTime();
+  const financePaidDate = getWibDate();
   return {
     command: 'UPLOAD_FINANCIAL_MANAGEMENT',
     status: 'SUCCESS',
     mode: 'DUMMY_COMMAND',
     bkkId: bkk.id,
     nomorBKK: bkk.nomorBKK,
-    externalRef: buildCommandRef('FIN', bkk.id),
+    externalRef: buildCommandRef(db, 'FIN', 'FIN', bkk.id),
     executedAt,
     executedBy: actor?.name || 'System',
+    financeApprovedBy: 'Admin Keuangan (Platform Eksternal)',
+    financePaidDate,
   };
 }
 
 /**
  * Execute dummy command to upload Invoice data to the Journal Program.
- * @param {{ invoice: object, actor: object }} params
+ * @param {{ db?: object, invoice: object, actor: object }} params
  */
-export function runUploadInvoiceToJournalCommand({ invoice, actor }) {
+export function runUploadInvoiceToJournalCommand({ db, invoice, actor }) {
   const executedAt = getWibDateTime();
   return {
     command: 'UPLOAD_JOURNAL_PROGRAM',
@@ -60,7 +67,7 @@ export function runUploadInvoiceToJournalCommand({ invoice, actor }) {
     mode: 'DUMMY_COMMAND',
     invoiceId: invoice.id,
     nomorInvoice: invoice.nomorInvoice,
-    externalRef: buildCommandRef('JRN-INV', invoice.id),
+    externalRef: buildCommandRef(db, 'JRN', 'JRN-INV', invoice.id),
     executedAt,
     executedBy: actor?.name || 'System',
   };
@@ -68,9 +75,9 @@ export function runUploadInvoiceToJournalCommand({ invoice, actor }) {
 
 /**
  * Execute dummy command to upload Invoice data to the Financial Management Program.
- * @param {{ invoice: object, actor: object }} params
+ * @param {{ db?: object, invoice: object, actor: object }} params
  */
-export function runUploadInvoiceToFinanceCommand({ invoice, actor }) {
+export function runUploadInvoiceToFinanceCommand({ db, invoice, actor }) {
   const executedAt = getWibDateTime();
   return {
     command: 'UPLOAD_FINANCIAL_MANAGEMENT',
@@ -78,7 +85,7 @@ export function runUploadInvoiceToFinanceCommand({ invoice, actor }) {
     mode: 'DUMMY_COMMAND',
     invoiceId: invoice.id,
     nomorInvoice: invoice.nomorInvoice,
-    externalRef: buildCommandRef('FIN-INV', invoice.id),
+    externalRef: buildCommandRef(db, 'FIN', 'FIN-INV', invoice.id),
     executedAt,
     executedBy: actor?.name || 'System',
   };

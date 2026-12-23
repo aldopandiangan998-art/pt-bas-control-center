@@ -601,7 +601,7 @@ export function uploadInvoiceToJournal(db, actor, invoiceId) {
       throw new HttpError(400, 'Invoice sudah diupload ke Program Jurnal.');
     }
 
-    const cmdResult = runUploadInvoiceToJournalCommand({ invoice: inv, actor });
+    const cmdResult = runUploadInvoiceToJournalCommand({ db, invoice: inv, actor });
 
     db.prepare(`
       UPDATE invoice
@@ -649,7 +649,7 @@ export function uploadInvoiceToFinance(db, actor, invoiceId) {
       throw new HttpError(400, 'Invoice sudah diupload ke Program Manajemen Keuangan.');
     }
 
-    const cmdResult = runUploadInvoiceToFinanceCommand({ invoice: inv, actor });
+    const cmdResult = runUploadInvoiceToFinanceCommand({ db, invoice: inv, actor });
 
     db.prepare(`
       UPDATE invoice

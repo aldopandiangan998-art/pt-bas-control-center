@@ -140,8 +140,8 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
     if (!isSuperAdmin || !bkkList) return 0;
     return bkkList.filter((b) => {
       const s = String(b.status || '').toLowerCase();
-      const hasDoc = Boolean(b?.hasSignedDocument || b?.latestDocument || (Array.isArray(b?.documents) && b.documents.length > 0));
-      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
+      const hasValidated = Boolean(b?.journalUploaded && b?.financeUploaded);
+      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasValidated;
     }).length;
   }, [bkkList, isSuperAdmin]);
 

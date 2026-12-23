@@ -2384,6 +2384,65 @@ export function DataProvider({ children }) {
     [runBkkValidationUpload, tr]
   );
 
+  const runBkkPatch = useCallback(
+    async (bkkId, suffix, body, fallbackError) => {
+      try {
+        const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/${suffix}`, {
+          method: 'PATCH',
+          headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify(body || {}),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json?.error || json?.message || fallbackError);
+        }
+        const updatedBkk = normalizeBkkItem(json.bkk || json.data);
+        if (updatedBkk?.id) {
+          setBkkList((prev) => {
+            const updated = prev.map((item) => (item.id === updatedBkk.id ? updatedBkk : item));
+            try {
+              localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
+            } catch (e) {}
+            return updated;
+          });
+        }
+        try {
+          const ch = new BroadcastChannel('pt_bas_sync_channel');
+          ch.postMessage({ type: 'SYNC_BKK' });
+          ch.close();
+        } catch (e) {}
+        await fetchBkk();
+        return { success: true, data: updatedBkk, message: json.message };
+      } catch (err) {
+        addToast(err.message || fallbackError, 'error');
+        return { success: false, message: err.message || fallbackError };
+      }
+    },
+    [fetchBkk, addToast]
+  );
+
+  const updateBkkSupplier = useCallback(
+    (bkkId, supplierId) =>
+      runBkkPatch(
+        bkkId,
+        'supplier',
+        { supplierId },
+        tr('Gagal memperbarui supplier BKK.', 'Failed to update BKK supplier.')
+      ),
+    [runBkkPatch, tr]
+  );
+
+  const updateBkkBookkeeping = useCallback(
+    (bkkId, payload) =>
+      runBkkPatch(
+        bkkId,
+        'bookkeeping',
+        payload,
+        tr('Gagal memperbarui pembukuan BKK.', 'Failed to update BKK bookkeeping.')
+      ),
+    [runBkkPatch, tr]
+  );
+
   // Fetch document history & versions for a BKK
   const fetchBkkDocuments = useCallback(async (bkkId) => {
     try {
@@ -3859,6 +3918,8 @@ export function DataProvider({ children }) {
         fetchBkkAuditTrail,
         uploadBkkToJournal,
         uploadBkkToFinance,
+        updateBkkSupplier,
+        updateBkkBookkeeping,
         fetchAvailableOrdersForInvoice,
         createInvoice,
         approveInvoice,

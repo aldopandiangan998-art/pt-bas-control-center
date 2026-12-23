@@ -176,6 +176,10 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
   const penerima = printData?.supplier?.penerima || atasNama;
   const financeRef = bkkItem?.financeCommandRef || printData?.financeCommandRef || '';
   const journalRef = bkkItem?.journalCommandRef || printData?.journalCommandRef || '';
+  const isApproved =
+    ['approved', 'paid'].includes(String(bkkItem?.status || printData?.status || '').toLowerCase()) ||
+    bkkItem?.statusBayar === 'Lunas';
+  const approvedByName = isApproved ? (bkkItem?.approvedBy || printData?.approvedBy || '') : '';
   const rekCombined = atasNama === penerima ? `${atasNama} - ${penerima}` : `${atasNama} - ${penerima}`;
 
   // Cash-Out details
@@ -476,7 +480,13 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                         ) : null}
                       </td>
                       <td className="h-12 border-r border-black w-[20%]"></td>
-                      <td className="h-12 border-r border-black w-[20%]"></td>
+                      <td className="h-12 border-r border-black w-[20%] align-middle text-center px-1">
+                        {approvedByName ? (
+                          <span className="text-[10px] leading-tight font-bold text-black uppercase break-words block">
+                            {approvedByName}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="h-12 border-r border-black w-[20%]"></td>
                       <td className="h-12 w-[20%]"></td>
                     </tr>

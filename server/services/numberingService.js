@@ -14,6 +14,8 @@ const PREFIX_PATTERNS = {
   INV: (year, month, seq) => `INV/BAS/${year}/${month}/${seq}`,
   BP21: (year, month, seq) => `BUPOT-21/BAS/${year}/${month}/${seq}`,
   BP23: (year, month, seq) => `BUPOT-23/BAS/${year}/${month}/${seq}`,
+  FIN: (year, month, seq) => `FIN/BAS/${year}/${month}/${seq}`,
+  JRN: (year, month, seq) => `JRN/BAS/${year}/${month}/${seq}`,
 };
 
 export function getCustomerPrefix(customer) {

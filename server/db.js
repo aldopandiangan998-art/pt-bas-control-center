@@ -384,7 +384,13 @@ function ensureSchemaUpgrades(conn) {
   const sjCols = conn.prepare('PRAGMA table_info(surat_jalan)').all();
   const needsSjNomorCol = !sjCols.some((c) => c.name === 'nomorSuratJalan');
   const docSeqMeta = conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='doc_sequence'").get();
-  const needsDocSeqJenis = Boolean(docSeqMeta?.sql && (!docSeqMeta.sql.includes("'RO'") || !docSeqMeta.sql.includes("'SJ'")));
+  const needsDocSeqJenis = Boolean(
+    docSeqMeta?.sql &&
+    (!docSeqMeta.sql.includes("'RO'") ||
+      !docSeqMeta.sql.includes("'SJ'") ||
+      !docSeqMeta.sql.includes("'FIN'") ||
+      !docSeqMeta.sql.includes("'JRN'"))
+  );
   const needsDocNumberMigration = Boolean(
     conn.prepare("SELECT 1 FROM ro WHERE nomorRO NOT GLOB 'RO/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
     (!needsSjNomorCol && conn.prepare("SELECT 1 FROM surat_jalan WHERE nomorSuratJalan IS NULL OR nomorSuratJalan NOT GLOB 'SJ/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get()) ||
@@ -410,6 +416,17 @@ function ensureSchemaUpgrades(conn) {
   const missingBkkValidationCols = bkkValidationColDefs.filter(
     (col) => !bkkCols.some((c) => c.name === col.name)
   );
+  const bkkBookkeepingColDefs = [
+    { name: 'rekeningSumberAtasNama', ddl: 'TEXT' },
+    { name: 'nomorReferensiPembukuan', ddl: 'TEXT' },
+    { name: 'tanggalPembukuanTahap1', ddl: 'TEXT' },
+    { name: 'tanggalPembukuanTahap2', ddl: 'TEXT' },
+    { name: 'financeApprovedBy', ddl: 'TEXT' },
+    { name: 'financePaidDate', ddl: 'TEXT' },
+  ];
+  const missingBkkBookkeepingCols = bkkBookkeepingColDefs.filter(
+    (col) => !bkkCols.some((c) => c.name === col.name)
+  );
   const invoiceCols = conn.prepare('PRAGMA table_info(invoice)').all();
   const missingInvoiceValidationCols = bkkValidationColDefs.filter(
     (col) => !invoiceCols.some((c) => c.name === col.name)
@@ -429,7 +446,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsUserRejectionReason && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsUserRejectionReason && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingBkkBookkeepingCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -593,7 +610,7 @@ function ensureSchemaUpgrades(conn) {
       const seqRows = conn.prepare('SELECT jenis, periode, lastNumber FROM doc_sequence').all();
       conn.exec(`
         CREATE TABLE doc_sequence_new (
-          jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23')),
+          jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23','FIN','JRN')),
           periode     TEXT    NOT NULL CHECK (length(periode) = 7),
           lastNumber  INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY (jenis, periode)
@@ -789,6 +806,9 @@ function ensureSchemaUpgrades(conn) {
       conn.exec('ALTER TABLE bkk ADD COLUMN subDetail TEXT;');
     }
     for (const col of missingBkkValidationCols) {
+      conn.exec(`ALTER TABLE bkk ADD COLUMN ${col.name} ${col.ddl};`);
+    }
+    for (const col of missingBkkBookkeepingCols) {
       conn.exec(`ALTER TABLE bkk ADD COLUMN ${col.name} ${col.ddl};`);
     }
     for (const col of missingInvoiceValidationCols) {

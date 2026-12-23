@@ -145,7 +145,7 @@ CREATE TABLE surat_jalan (
 );
 
 CREATE TABLE doc_sequence (
-  jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23')),
+  jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23','FIN','JRN')),
   periode     TEXT    NOT NULL CHECK (length(periode) = 7),
   lastNumber  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (jenis, periode)

@@ -45,8 +45,28 @@ export default function BkkDetailWorkflowModal({
   }, [propBkkItem, bkkList]);
 
   const { addToast } = useToast();
-  const { language } = useApp();
+  const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
+
+  // Shared visual tokens (Single-tone #F4511E + neutral grays/slate, Dark/Light aware)
+  const cardSurface = isDark
+    ? 'bg-[#171A1E] border-[#252A32]'
+    : 'bg-slate-50 border-slate-200';
+  const tileSurface = isDark
+    ? 'bg-[#121518] border-[#252A32]'
+    : 'bg-white border-slate-200';
+  const dividerClass = isDark ? 'border-[#252A32]' : 'border-slate-200';
+  const mutedText = isDark ? 'text-neutral-400' : 'text-slate-500';
+  const strongText = isDark ? 'text-white' : 'text-slate-900';
+  const accentNotice = isDark
+    ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+    : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]';
+  const neutralPill = isDark
+    ? 'bg-neutral-500/15 border-neutral-500/35 text-neutral-300'
+    : 'bg-slate-100 border-slate-300 text-slate-700';
+  const inputSurface = isDark
+    ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+    : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400';
 
   // Navigation tab state: 'summary' | 'audit'
   const [activeTab, setActiveTab] = useState('summary');
@@ -208,15 +228,16 @@ export default function BkkDetailWorkflowModal({
   };
 
   const renderRefBox = ({ key, label, value, testId }) => (
-    <div className="bg-[#14171A] border border-[#262A30] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+    <div className={`border rounded-lg px-3 py-2 flex items-center justify-between gap-2 ${tileSurface}`}>
       <div className="min-w-0 flex-1">
-        <span className="text-[10px] text-neutral-500 uppercase font-bold block mb-0.5">
+        <span className={`text-[10px] uppercase font-semibold tracking-wider block mb-0.5 ${mutedText}`}>
           {label}
         </span>
         <span
           data-testid={testId}
-          className={`font-mono text-xs font-bold block truncate ${value ? 'text-[#F4511E]' : 'text-neutral-500'
-            }`}
+          className={`font-mono tabular-nums text-xs font-bold block truncate ${
+            value ? 'text-[#F4511E]' : mutedText
+          }`}
         >
           {value || '-'}
         </span>
@@ -227,10 +248,13 @@ export default function BkkDetailWorkflowModal({
         onClick={() => handleCopyRef(key, value)}
         data-testid={`bkk-copy-${key}-ref-btn`}
         title={tr('Salin ID Transaksi', 'Copy Transaction ID')}
-        className={`p-1.5 rounded-lg border transition-colors shrink-0 ${value
-          ? 'bg-[#181B1E] hover:bg-neutral-800 border-[#2B3037] text-neutral-300 hover:text-white cursor-pointer'
-          : 'bg-[#181B1E] border-[#24282E] text-neutral-600 cursor-not-allowed opacity-50'
-          }`}
+        className={`p-1.5 rounded-md border transition-colors shrink-0 ${
+          value
+            ? isDark
+              ? 'bg-[#171A1E] hover:bg-[#22262B] border-[#2A2E35] text-neutral-300 hover:text-[#F4511E] cursor-pointer'
+              : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-[#F4511E] cursor-pointer'
+            : `${tileSurface} ${mutedText} cursor-not-allowed opacity-40`
+        }`}
       >
         {copiedRefKey === key ? (
           <Check className="w-3.5 h-3.5 text-[#F4511E]" />
@@ -248,7 +272,11 @@ export default function BkkDetailWorkflowModal({
         type="button"
         onClick={() => handleCopyRef(key, value)}
         title={tr('Salin ID', 'Copy ID')}
-        className="p-1 rounded bg-[#14171A] hover:bg-neutral-800 border border-[#2B3037] text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0"
+        className={`p-1 rounded border transition-colors cursor-pointer shrink-0 ${
+          isDark
+            ? 'bg-[#121518] hover:bg-[#22262B] border-[#2A2E35] text-neutral-400 hover:text-[#F4511E]'
+            : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-400 hover:text-[#F4511E]'
+        }`}
       >
         {copiedRefKey === key ? (
           <Check className="w-3 h-3 text-[#F4511E]" />
@@ -322,16 +350,18 @@ export default function BkkDetailWorkflowModal({
         className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
           checked
             ? 'bg-[#F4511E] border-[#F4511E]'
-            : 'bg-[#101215] border-[#323842]'
+            : isDark
+              ? 'bg-[#101215] border-[#323842]'
+              : 'bg-slate-200 border-slate-300'
         }`}
       >
         <span
-          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
             checked ? 'translate-x-4' : 'translate-x-0.5'
           }`}
         />
       </span>
-      <span className={checked ? 'text-[#F4511E]' : 'text-neutral-400'}>
+      <span className={checked ? 'text-[#F4511E]' : mutedText}>
         {checked ? labelOn : labelOff}
       </span>
     </button>
@@ -346,223 +376,224 @@ export default function BkkDetailWorkflowModal({
         subtitle={`${bkkItem.kodeTransaksi || bkkItem.id} • ${bkkItem.nomorRO || '-'}`}
         maxWidth="max-w-4xl"
       >
-        <div className="space-y-5 pt-2">
+        <div className="p-5 space-y-5 font-sans text-xs">
           {/* TABS NAVIGATION */}
-          <div className="flex items-center gap-2.5 border-b border-[#24282E] pt-1 pb-3.5 mb-2 overflow-x-auto">
+          <div className={`flex items-center gap-2 border-b pb-3 overflow-x-auto ${dividerClass}`}>
             <button
               type="button"
               onClick={() => setActiveTab('summary')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'summary'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-                }`}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${
+                activeTab === 'summary'
+                  ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                  : isDark
+                    ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Rincian Finansial', 'Financial Details')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('audit')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'audit'
-                ? 'bg-[#F4511E] text-white shadow-sm'
-                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-                }`}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${
+                activeTab === 'audit'
+                  ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                  : isDark
+                    ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <History className="w-3.5 h-3.5" />
-              <span>{tr('Jejak Audit', 'Audit Trail')} ({auditLogs.length})</span>
+              <History className="w-3.5 h-3.5 shrink-0" />
+              <span>{tr('Jejak Audit', 'Audit Trail')}</span>
+              <span className="font-mono tabular-nums opacity-85">({auditLogs.length})</span>
             </button>
           </div>
 
-          {/* TAB 1: RINCIAN FINANSIAL & VALIDASI */}
+          {/* TAB 1: FLATTENED, SYMMETRICAL 5-BLOCK LAYOUT */}
           {activeTab === 'summary' && (
-            <div className="space-y-4 font-mono text-xs text-neutral-300">
-              {/* Rincian Data & Rincian Tagihan */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
-                  <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider border-b border-[#262A2F] pb-1.5">
+            <div className="space-y-4">
+              {/* BLOCK 1: Hero 3-Column KPI Strip (single source of truth for totals) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className={`border rounded-xl p-3.5 ${cardSurface}`}>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                    {tr('Volume Kirim', 'Delivery Volume')}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className={`text-lg font-mono tabular-nums font-bold ${strongText}`}>
+                      {(Number(bkkItem.volume ?? bkkItem.kubikasi) || 0).toFixed(2)}
+                    </span>
+                    <span className={`text-xs font-medium ${mutedText}`}>
+                      {bkkItem.satuan || 'm³'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className={`border rounded-xl p-3.5 ${cardSurface}`}>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                    {tr('Harga Satuan Beli', 'Purchase Unit Price')}
+                  </span>
+                  <div className={`mt-1 text-lg font-mono tabular-nums font-bold ${strongText}`}>
+                    Rp {(Number(bkkItem.hargaSatuan) || 0).toLocaleString('id-ID')}
+                  </div>
+                </div>
+
+                <div className={`border rounded-xl p-3.5 ${accentNotice}`}>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider block">
+                    {tr('Total Nilai Kas Keluar', 'Total Cash-Out Value')}
+                  </span>
+                  <div className="mt-1 text-lg font-mono tabular-nums font-bold text-[#F4511E]">
+                    {formatCurrency(bkkItem.amount)}
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCK 2: Single Unified Order & Document Info Card (Balanced 2-col) */}
+              <div className={`border rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 ${cardSurface}`}>
+                {/* Left: Data Details */}
+                <div className="space-y-3">
+                  <span className={`text-[10px] font-bold uppercase tracking-wider block pb-1.5 border-b ${dividerClass} ${mutedText}`}>
                     {tr('Rincian Data', 'Data Details')}
                   </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('ID Cash Out:', 'Cash Out ID:')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-neutral-200 font-bold font-mono truncate">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Cash Out', 'Cash Out ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`font-mono tabular-nums font-semibold truncate ${strongText}`}>
                           {bkkItem.kodeTransaksi || bkkItem.id || '-'}
                         </span>
                         {renderInlineCopy('bkkCode', bkkItem.kodeTransaksi || bkkItem.id)}
                       </div>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Dibuat Oleh:', 'Created By:')}</span>
-                      <span className="text-neutral-200 font-medium truncate block">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Dibuat Oleh', 'Created By')}</span>
+                      <span className={`font-medium truncate block mt-0.5 ${strongText}`}>
                         {bkkItem.createdBy || 'Admin'}
                       </span>
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Tgl-Wkt Dibuat:', 'Created At:')}</span>
-                      <span className="text-neutral-200 font-mono">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Tgl-Wkt Dibuat', 'Created At')}</span>
+                      <span className={`font-mono tabular-nums block mt-0.5 ${strongText}`}>
                         {bkkItem.createdAt || bkkItem.timestamp || bkkItem.tanggal || '-'}
                       </span>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Customer:', 'Customer:')}</span>
-                      <span className="text-white font-bold block truncate">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Pelanggan', 'Customer')}</span>
+                      <span className={`font-bold truncate block mt-0.5 ${strongText}`} title={bkkItem.customer || '-'}>
                         {bkkItem.customer || '-'}
                       </span>
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('ID Purchase Order:', 'Purchase Order ID:')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-neutral-200 font-mono truncate">{bkkItem.poNumber || '-'}</span>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Purchase Order', 'Purchase Order ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`font-mono tabular-nums truncate ${strongText}`}>{bkkItem.poNumber || '-'}</span>
                         {renderInlineCopy('poNumber', bkkItem.poNumber)}
                       </div>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('ID Received Order:', 'Received Order ID:')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-neutral-200 font-bold font-mono truncate">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Received Order', 'Received Order ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`font-mono tabular-nums font-semibold truncate ${strongText}`}>
                           {bkkItem.nomorRO || '-'}
                         </span>
                         {renderInlineCopy('roNumber', bkkItem.nomorRO)}
                       </div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('ID UMH Jurnal:', 'Journal UMH ID:')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[#F4511E] font-mono truncate">{bkkItem.journalCommandRef || '-'}</span>
+                </div>
+
+                {/* Right: Billing & Reference IDs (no duplicate Volume / Total!) */}
+                <div className={`space-y-3 md:border-l md:pl-6 ${dividerClass}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider block pb-1.5 border-b ${dividerClass} ${mutedText}`}>
+                    {tr('Rincian Tagihan & Referensi', 'Billing & Reference IDs')}
+                  </span>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div className="col-span-2 min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Periode Pengiriman', 'Delivery Period')}</span>
+                      <span className={`font-mono tabular-nums break-words block mt-0.5 ${strongText}`}>
+                        {deliveryPeriodText}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Nama Material', 'Material Name')}</span>
+                      <span className={`font-bold uppercase truncate block mt-0.5 ${strongText}`}>
+                        {bkkItem.material || '-'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Jenis Layanan', 'Service Type')}</span>
+                      <span className={`font-medium truncate block mt-0.5 ${strongText}`} title={bkkItem.jenis || 'CURAH | JASA ANGKUT + MATERIAL'}>
+                        {bkkItem.jenis || 'CURAH | JASA ANGKUT + MATERIAL'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID UMH Jurnal', 'Journal UMH ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[#F4511E] font-mono tabular-nums font-semibold truncate">{bkkItem.journalCommandRef || '-'}</span>
                         {renderInlineCopy('umhJournal', bkkItem.journalCommandRef)}
                       </div>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('ID Transaksi Keuangan:', 'Finance Tx ID:')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[#F4511E] font-mono truncate">{bkkItem.financeCommandRef || '-'}</span>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Transaksi Keuangan', 'Finance Tx ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[#F4511E] font-mono tabular-nums font-semibold truncate">{bkkItem.financeCommandRef || '-'}</span>
                         {renderInlineCopy('finTx', bkkItem.financeCommandRef)}
                       </div>
                     </div>
-                  </div>
-                </div>
-
-                <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
-                  <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider border-b border-[#262A2F] pb-1.5">
-                    {tr('Rincian Tagihan', 'Billing Details')}
-                  </span>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Periode Pengiriman:', 'Delivery Period:')}</span>
-                    <span className="text-neutral-200 font-mono break-words">
-                      {deliveryPeriodText}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Nama Material:', 'Material Name:')}</span>
-                    <span className="text-white font-bold uppercase">
-                      {bkkItem.material || '-'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Total Kubikasi:', 'Total Volume:')}</span>
-                      <span className="text-white font-bold">
-                        {(Number(bkkItem.volume ?? bkkItem.kubikasi) || 0).toFixed(2)}{' '}
-                        {bkkItem.satuan || 'm³'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Total Tagihan:', 'Total Billing:')}</span>
-                      <span className="text-[#F4511E] font-black">
-                        {formatCurrency(bkkItem.amount)}
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Jenis Layanan / Keterangan:', 'Service Type / Notes:')}</span>
-                    <span className="text-neutral-300 text-[11px] block">
-                      {bkkItem.jenis || 'CURAH | JASA ANGKUT + MATERIAL'}
-                      {bkkItem.subDetail && bkkItem.subDetail !== '-' && ` • ${bkkItem.subDetail}`}
-                    </span>
+                    {bkkItem.subDetail && bkkItem.subDetail !== '-' && (
+                      <div className="col-span-2 min-w-0">
+                        <span className={`text-[10px] block ${mutedText}`}>{tr('Keterangan', 'Notes')}</span>
+                        <span className={`text-[11px] block mt-0.5 ${mutedText}`}>{bkkItem.subDetail}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Amount & Key Metrics (Symmetrical 3-column layout) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] items-center">
-                <div className="sm:text-left">
-                  <span className="text-neutral-500 block text-[10px] uppercase font-bold mb-1">
-                    {tr('Volume Kirim', 'Delivery Volume')}
-                  </span>
-                  <span className="text-white font-black text-base">
-                    {(Number(bkkItem.volume ?? bkkItem.kubikasi) || 0).toFixed(2)}{' '}
-                    {bkkItem.satuan || 'm³'}
-                  </span>
-                </div>
-                <div className="sm:text-center sm:border-x sm:border-[#262A2F] sm:px-4">
-                  <span className="text-neutral-500 block text-[10px] uppercase font-bold mb-1">
-                    {tr('Harga Satuan Beli', 'Purchase Unit Price')}
-                  </span>
-                  <span className="text-neutral-200 font-bold text-base">
-                    Rp {(Number(bkkItem.hargaSatuan) || 0).toLocaleString('id-ID')}
-                  </span>
-                </div>
-                <div className="sm:text-right">
-                  <span className="text-neutral-500 block text-[10px] uppercase font-bold mb-1">
-                    {tr('Total Nilai Kas Keluar', 'Total Cash-Out Value')}
-                  </span>
-                  <span className="text-[#F4511E] font-black text-lg sm:text-xl">
-                    {formatCurrency(bkkItem.amount)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Rincian Kalkulasi per Jurnal & Item */}
+              {/* BLOCK 3: Journal Calculation Table */}
               {Array.isArray(bkkItem.lines) && bkkItem.lines.length > 0 && (
-                <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
-                  <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between">
-                    <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">
+                <div className={`border rounded-xl overflow-hidden ${cardSurface}`}>
+                  <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 ${dividerClass}`}>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
                       {tr(`Rincian Kalkulasi Jurnal (${bkkItem.lines.length} Baris)`, `Journal Calculation Details (${bkkItem.lines.length} Rows)`)}
                     </span>
                     {Number(bkkItem.totalPotonganPph) > 0 && (
-                      <span className="text-[10px] text-amber-400 font-semibold">
+                      <span className={`text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-full border ${accentNotice}`}>
                         {tr('Potongan PPh:', 'PPh Deduction:')} -{formatCurrency(bkkItem.totalPotonganPph)}
                       </span>
                     )}
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-[11px] font-mono">
+                    <table className="w-full text-left border-collapse text-xs font-sans">
                       <thead>
-                        <tr className="bg-[#14171A] text-[10px] text-neutral-500 uppercase border-b border-[#262A2F]">
-                          <th className="py-2 px-3">{tr('Tgl Jurnal', 'Journal Date')}</th>
-                          <th className="py-2 px-3">{tr('Item / Layanan', 'Item / Service')}</th>
-                          <th className="py-2 px-3 text-right">{tr('Volume', 'Volume')}</th>
-                          <th className="py-2 px-3 text-right">{tr('Harga Beli', 'Purchase Price')}</th>
-                          <th className="py-2 px-3 text-right">{tr('Subtotal', 'Subtotal')}</th>
+                        <tr className={`text-[10px] font-semibold uppercase tracking-wider border-b ${dividerClass} ${isDark ? 'bg-[#121518] text-neutral-400' : 'bg-white text-slate-500'}`}>
+                          <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Jurnal', 'Journal Date')}</th>
+                          <th className="py-2.5 px-3.5">{tr('Item / Layanan', 'Item / Service')}</th>
+                          <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
+                          <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Harga Beli', 'Purchase Price')}</th>
+                          <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Subtotal', 'Subtotal')}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#22262A]">
+                      <tbody className={`divide-y ${isDark ? 'divide-[#22262A]' : 'divide-slate-200'}`}>
                         {bkkItem.lines.map((ln, idx) => (
-                          <tr key={ln.id || idx} className="hover:bg-[#1E2226]/60">
-                            <td className="py-2 px-3 text-neutral-300">{ln.tanggalJurnal}</td>
-                            <td className="py-2 px-3 text-white font-semibold">
+                          <tr key={ln.id || idx} className={isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-white/80'}>
+                            <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${mutedText}`}>{ln.tanggalJurnal}</td>
+                            <td className={`py-2.5 px-3.5 font-semibold ${strongText}`}>
                               {ln.materialNama}
                               {ln.jenisPajak && ln.jenisPajak !== 'NONE' && (
-                                <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                <span className={`ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full border font-semibold ${neutralPill}`}>
                                   {ln.jenisPajak}
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 px-3 text-right text-neutral-300">
+                            <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
                               {Number(ln.volume || 0).toFixed(2)} m³
                             </td>
-                            <td className="py-2 px-3 text-right text-neutral-300">
+                            <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
                               {formatCurrency(ln.hargaSatuan)}
                             </td>
-                            <td className="py-2 px-3 text-right font-bold text-amber-400">
+                            <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
                               {formatCurrency(ln.jumlahBruto)}
                             </td>
                           </tr>
@@ -573,14 +604,14 @@ export default function BkkDetailWorkflowModal({
                 </div>
               )}
 
-              {/* Two-Step Sequential Validation Panel (Directly below Journal Calculation Details) */}
-              <div className="bg-[#14171A] border border-[#262A30] rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#24282E] pb-2.5">
+              {/* BLOCK 4: External Sync Validation (Equal-height 2-col steps + full-width Settlement strip below) */}
+              <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
+                <div className={`flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b ${dividerClass}`}>
                   <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-white block">
+                    <span className={`text-xs font-bold uppercase tracking-wider block ${strongText}`}>
                       {tr('Validasi Sinkronisasi Sistem Eksternal', 'External System Sync Validation')}
                     </span>
-                    <span className="text-[11px] font-sans text-neutral-400">
+                    <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
                       {tr(
                         'Selesaikan kedua langkah secara berurutan sebelum Cashout diajukan untuk Approval Super Admin.',
                         'Complete both steps in order before this Cashout enters Super Admin Approval.'
@@ -588,42 +619,41 @@ export default function BkkDetailWorkflowModal({
                     </span>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold border ${journalUploaded && financeUploaded
-                      ? 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
-                      : financeUploaded
-                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                        : 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
-                      }`}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
+                      journalUploaded && financeUploaded
+                        ? 'bg-[#F4511E] border-[#F4511E] text-white'
+                        : accentNotice
+                    }`}
                   >
                     {journalUploaded && financeUploaded
-                      ? tr('2/2 TERVALIDASI', '2/2 VALIDATED')
+                      ? tr('2/2 Tervalidasi', '2/2 Validated')
                       : financeUploaded
-                        ? tr('1/2 KEUANGAN SELESAI', '1/2 FINANCE DONE')
-                        : tr('0/2 MENUNGGU UPLOAD', '0/2 PENDING UPLOAD')}
+                        ? tr('1/2 Keuangan Selesai', '1/2 Finance Done')
+                        : tr('0/2 Menunggu Upload', '0/2 Pending Upload')}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {/* Step 1: Upload to Financial Management Program */}
+                {/* Equal-Height Step 1 & Step 2 Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+                  {/* Step 1 */}
                   <div
-                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${financeUploaded
-                      ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
-                      : 'bg-[#181B1E] border-[#F4511E]/40'
-                      }`}
+                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
+                      financeUploaded ? `${tileSurface} border-[#F4511E]/40` : tileSurface
+                    }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
+                        <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
                           <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('1. Upload ke Manajemen Keuangan', '1. Upload to Financial Management')}</span>
+                          <span>{tr('1. Manajemen Keuangan', '1. Financial Management')}</span>
                         </span>
                         {financeUploaded ? (
                           <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
                         ) : (
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                          <Clock className={`w-4 h-4 shrink-0 ${mutedText}`} />
                         )}
                       </div>
-                      <p className="text-[11px] font-sans text-neutral-400">
+                      <p className={`text-[11px] leading-relaxed ${mutedText}`}>
                         {financeUploaded
                           ? tr(
                             `Selesai oleh ${bkkItem.financeUploadedBy || 'Admin'} pada ${formatDate(bkkItem.financeUploadedAt)}`,
@@ -636,112 +666,59 @@ export default function BkkDetailWorkflowModal({
                       </p>
                     </div>
 
-                    {renderRefBox({
-                      key: 'finance',
-                      label: tr('ID Transaksi / Referensi Manajemen Keuangan', 'Financial Management Transaction ID / Ref'),
-                      value: bkkItem.financeCommandRef,
-                      testId: 'bkk-finance-ref-value',
-                    })}
+                    <div className="space-y-2.5">
+                      {renderRefBox({
+                        key: 'finance',
+                        label: tr('ID Transaksi Manajemen Keuangan', 'Financial Management Tx ID'),
+                        value: bkkItem.financeCommandRef,
+                        testId: 'bkk-finance-ref-value',
+                      })}
 
-                    <Button
-                      size="sm"
-                      variant={financeUploaded ? 'outline' : 'primary'}
-                      icon={financeUploaded ? CheckCircle2 : Send}
-                      disabled={!canUploadFinance}
-                      onClick={() => setConfirmUploadStep('finance')}
-                      data-testid="bkk-upload-finance-btn"
-                      className={
-                        financeUploaded
-                          ? 'w-full border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                          : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                      }
-                    >
-                      {financeUploaded
-                        ? tr('Sudah Upload ke Manajemen Keuangan', 'Uploaded to Financial Management')
-                        : tr('Upload ke Program Manajemen Keuangan', 'Upload to Financial Management Program')}
-                    </Button>
-
-                    {/* Rincian Pelunasan (Sinkronisasi Platform Keuangan Eksternal) */}
-                    <div className="pt-3 mt-1 border-t border-[#262A30] space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-300">
-                          {tr('Rincian Pelunasan', 'Settlement Details')}
-                        </span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#14171A] border border-[#2B3037] text-neutral-400">
-                          {bkkItem.financeApprovedBy
-                            ? tr('Platform Keuangan', 'Finance Platform')
-                            : tr('Menunggu Sync', 'Awaiting Sync')}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] text-neutral-400 block mb-1">
-                          {tr('Disahkan Oleh (Auto)', 'Approved By (Auto)')}
-                        </span>
-                        <div
-                          data-testid="bkk-finance-approved-by"
-                          className="px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#24282E] text-xs text-neutral-200 font-medium"
-                        >
-                          {settlementApprovedBy || '-'}
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] text-neutral-400 block mb-1">
-                          {tr('Tanggal Lunas (Auto)', 'Paid Date (Auto)')}
-                        </span>
-                        <div
-                          data-testid="bkk-finance-paid-date"
-                          className="px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#24282E] text-xs text-neutral-200 font-mono"
-                        >
-                          {settlementPaidDate ? formatDate(settlementPaidDate) : '-'}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-neutral-300 font-sans font-semibold">
-                          {tr('Validasi Status :', 'Status Validation :')}
-                        </span>
-                        {renderToggleSwitch({
-                          checked: isFinanceSettled,
-                          disabled: true,
-                          onClick: () => {},
-                          labelOn: tr('Lunas', 'Paid'),
-                          labelOff: isRejected
-                            ? tr('Ditolak', 'Rejected')
-                            : isWithdrawn
-                              ? tr('Ditarik', 'Withdrawn')
-                              : tr('Belum Lunas', 'Unpaid'),
-                          testId: 'bkk-status-validation-indicator',
-                        })}
-                      </div>
+                      <Button
+                        size="sm"
+                        variant={financeUploaded ? 'outline' : 'primary'}
+                        icon={financeUploaded ? CheckCircle2 : Send}
+                        disabled={!canUploadFinance}
+                        onClick={() => setConfirmUploadStep('finance')}
+                        data-testid="bkk-upload-finance-btn"
+                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${
+                          financeUploaded
+                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
+                            : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                        }`}
+                      >
+                        {financeUploaded
+                          ? tr('Sudah Upload ke Keuangan', 'Uploaded to Finance')
+                          : tr('Upload ke Manajemen Keuangan', 'Upload to Financial Management')}
+                      </Button>
                     </div>
                   </div>
 
-                  {/* Step 2: Upload to Journal Program */}
+                  {/* Step 2 */}
                   <div
-                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${journalUploaded
-                      ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
-                      : financeUploaded
-                        ? 'bg-[#181B1E] border-[#F4511E]/40'
-                        : 'bg-[#16191D] border-[#262A30] opacity-75'
-                      }`}
+                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
+                      journalUploaded
+                        ? `${tileSurface} border-[#F4511E]/40`
+                        : financeUploaded
+                          ? tileSurface
+                          : `${tileSurface} opacity-75`
+                    }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
+                        <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
                           <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('2. Upload ke Program Jurnal', '2. Upload to Journal Program')}</span>
+                          <span>{tr('2. Program Jurnal', '2. Journal Program')}</span>
                         </span>
                         {journalUploaded ? (
                           <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
                         ) : !financeUploaded ? (
-                          <Lock className="w-4 h-4 text-neutral-500 shrink-0" />
+                          <Lock className={`w-4 h-4 shrink-0 ${mutedText}`} />
                         ) : (
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                          <Clock className={`w-4 h-4 shrink-0 ${mutedText}`} />
                         )}
                       </div>
-                      <p className="text-[11px] font-sans text-neutral-400">
+                      <p className={`text-[11px] leading-relaxed ${mutedText}`}>
                         {journalUploaded
                           ? tr(
                             `Selesai oleh ${bkkItem.journalUploadedBy || 'Admin'} pada ${formatDate(bkkItem.journalUploadedAt)}`,
@@ -759,70 +736,128 @@ export default function BkkDetailWorkflowModal({
                       </p>
                     </div>
 
-                    {renderRefBox({
-                      key: 'journal',
-                      label: tr('ID Transaksi / Referensi Program Jurnal', 'Journal Program Transaction ID / Ref'),
-                      value: bkkItem.journalCommandRef,
-                      testId: 'bkk-journal-ref-value',
-                    })}
+                    <div className="space-y-2.5">
+                      {renderRefBox({
+                        key: 'journal',
+                        label: tr('ID Transaksi Program Jurnal', 'Journal Program Tx ID'),
+                        value: bkkItem.journalCommandRef,
+                        testId: 'bkk-journal-ref-value',
+                      })}
 
-                    <Button
-                      size="sm"
-                      variant={journalUploaded ? 'outline' : 'primary'}
-                      icon={journalUploaded ? CheckCircle2 : !financeUploaded ? Lock : Send}
-                      disabled={!canUploadJournal}
-                      onClick={() => setConfirmUploadStep('journal')}
-                      data-testid="bkk-upload-journal-btn"
-                      className={
-                        journalUploaded
-                          ? 'w-full border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                          : !financeUploaded
-                            ? 'w-full opacity-50 cursor-not-allowed'
-                            : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                      }
-                    >
-                      {journalUploaded
-                        ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
-                        : tr('Upload ke Program Jurnal', 'Upload to Journal Program')}
-                    </Button>
+                      <Button
+                        size="sm"
+                        variant={journalUploaded ? 'outline' : 'primary'}
+                        icon={journalUploaded ? CheckCircle2 : !financeUploaded ? Lock : Send}
+                        disabled={!canUploadJournal}
+                        onClick={() => setConfirmUploadStep('journal')}
+                        data-testid="bkk-upload-journal-btn"
+                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${
+                          journalUploaded
+                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
+                            : !financeUploaded
+                              ? 'opacity-50 cursor-not-allowed'
+                              : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                        }`}
+                      >
+                        {journalUploaded
+                          ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
+                          : tr('Upload ke Program Jurnal', 'Upload to Journal Program')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Settlement Details — Full-Width Symmetrical 3-Column Strip */}
+                <div className={`border rounded-xl p-3.5 space-y-2.5 ${tileSurface}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                      {tr('Rincian Pelunasan', 'Settlement Details')}
+                    </span>
+                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${neutralPill}`}>
+                      {bkkItem.financeApprovedBy
+                        ? tr('Platform Keuangan', 'Finance Platform')
+                        : tr('Menunggu Sync', 'Awaiting Sync')}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                    <div>
+                      <span className={`text-[10px] block ${mutedText}`}>
+                        {tr('Disahkan Oleh (Auto)', 'Approved By (Auto)')}
+                      </span>
+                      <div
+                        data-testid="bkk-finance-approved-by"
+                        className={`text-xs font-semibold mt-0.5 truncate ${strongText}`}
+                      >
+                        {settlementApprovedBy || '-'}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className={`text-[10px] block ${mutedText}`}>
+                        {tr('Tanggal Lunas (Auto)', 'Paid Date (Auto)')}
+                      </span>
+                      <div
+                        data-testid="bkk-finance-paid-date"
+                        className={`text-xs font-mono tabular-nums font-semibold mt-0.5 ${strongText}`}
+                      >
+                        {settlementPaidDate ? formatDate(settlementPaidDate) : '-'}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center sm:justify-end gap-2">
+                      <span className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+                        {tr('Status', 'Status')}
+                      </span>
+                      {renderToggleSwitch({
+                        checked: isFinanceSettled,
+                        disabled: true,
+                        onClick: () => {},
+                        labelOn: tr('Lunas', 'Paid'),
+                        labelOff: isRejected
+                          ? tr('Ditolak', 'Rejected')
+                          : isWithdrawn
+                            ? tr('Ditarik', 'Withdrawn')
+                            : tr('Belum Lunas', 'Unpaid'),
+                        testId: 'bkk-status-validation-indicator',
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Pembukuan Tahap 3 & Tahap 4 (Terpisah dari kolom Upload) */}
-              <div className="bg-[#14171A] border border-[#262A30] rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#24282E] pb-2.5">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-white block">
-                      {tr('Pembukuan Tahap 3 & 4', 'Bookkeeping Stages 3 & 4')}
-                    </span>
-                    <span className="text-[11px] font-sans text-neutral-400">
-                      {tr(
-                        'Isi rincian pembukuan keuangan dan jurnal lalu aktifkan toggle Selesai.',
-                        'Fill in finance and journal bookkeeping details, then toggle Completed.'
-                      )}
-                    </span>
-                  </div>
+              {/* BLOCK 5: Bookkeeping Stages 3 & 4 (Clean Symmetrical Cards) */}
+              <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
+                <div className={`pb-2.5 border-b ${dividerClass}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wider block ${strongText}`}>
+                    {tr('Pembukuan Tahap 3 & 4', 'Bookkeeping Stages 3 & 4')}
+                  </span>
+                  <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
+                    {tr(
+                      'Isi rincian pembukuan keuangan dan jurnal lalu aktifkan toggle Selesai.',
+                      'Fill in finance and journal bookkeeping details, then toggle Completed.'
+                    )}
+                  </span>
                 </div>
 
                 <div className="space-y-3">
-                  {/* 3. Pembukuan Tahap 1 */}
-                  <div className="p-3.5 rounded-xl border bg-[#181B1E] border-[#262A2F] space-y-3">
-                    <div className="flex items-center justify-between gap-2 border-b border-[#262A30] pb-2">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
+                  {/* 3. Bookkeeping Stage 1 (Balanced 2-col grid, no orphan field) */}
+                  <div className={`p-3.5 rounded-xl border space-y-3 ${tileSurface}`}>
+                    <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
                         <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
                         <span>{tr('3. Pembukuan Tahap 1', '3. Bookkeeping Stage 1')}</span>
                       </span>
                       {financeUploaded ? (
                         <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
                       ) : (
-                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                        <Clock className={`w-4 h-4 shrink-0 ${mutedText}`} />
                       )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[10px] text-neutral-400 block mb-1">
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
                           {tr('Tanggal Pembukuan', 'Bookkeeping Date')}
                         </label>
                         <input
@@ -835,12 +870,12 @@ export default function BkkDetailWorkflowModal({
                               tanggalPembukuanTahap1: e.target.value,
                             }))
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 ${inputSurface}`}
                         />
                       </div>
 
                       <div>
-                        <label className="text-[10px] text-neutral-400 block mb-1">
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
                           {tr('Nomor Referensi', 'Reference Number')}
                         </label>
                         <input
@@ -854,19 +889,19 @@ export default function BkkDetailWorkflowModal({
                             }))
                           }
                           placeholder={tr('Masukkan nomor referensi...', 'Enter reference number...')}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 ${inputSurface}`}
                         />
                       </div>
 
                       <div>
-                        <label className="text-[10px] text-neutral-400 block mb-1">
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
                           {tr('Kirim dari Rekening', 'Send from Account')}
                         </label>
                         <select
                           disabled={!isPendingApproval || isSavingBookkeeping}
                           value={bookkeepingForm.rekeningSumber}
                           onChange={(e) => handleSourceBankChange(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 ${inputSurface}`}
                         >
                           <option value="">{tr('-- Pilih Rekening PT BAS --', '-- Select PT BAS Account --')}</option>
                           {(Array.isArray(bankAccounts) ? bankAccounts : []).map((acc) => {
@@ -881,25 +916,20 @@ export default function BkkDetailWorkflowModal({
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-neutral-400 block mb-1">
-                          {tr('Tahap 1 Dibukukan Oleh (Auto)', 'Stage 1 Booked By (Auto)')}
-                        </span>
-                        <div className="px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#24282E] text-xs text-neutral-200 font-medium">
-                          {bkkItem.financeUploadedBy || '-'}
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] text-neutral-400 block mb-1">
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
                           {tr('Rekening Atas Nama (Auto)', 'Account Holder (Auto)')}
                         </span>
-                        <div className="px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#24282E] text-xs text-neutral-200 font-mono">
+                        <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
                           {bookkeepingForm.rekeningSumberAtasNama || '-'}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end pt-2 border-t border-[#262A30]">
+                    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t ${dividerClass}`}>
+                      <div className={`text-[11px] ${mutedText}`}>
+                        {tr('Tahap 1 Dibukukan Oleh:', 'Stage 1 Booked By:')}{' '}
+                        <strong className={strongText}>{bkkItem.financeUploadedBy || '-'}</strong>
+                      </div>
                       <Button
                         size="sm"
                         variant="primary"
@@ -908,34 +938,34 @@ export default function BkkDetailWorkflowModal({
                         disabled={!isPendingApproval || isSavingBookkeeping}
                         onClick={() => handleSaveBookkeepingStage(1)}
                         data-testid="bkk-save-stage-1-btn"
-                        className={
+                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${
                           isPendingApproval
-                            ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
+                            ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
                             : 'opacity-60 cursor-not-allowed'
-                        }
+                        }`}
                       >
                         {tr('Simpan Pembukuan Tahap 1', 'Save Stage 1 Bookkeeping')}
                       </Button>
                     </div>
                   </div>
 
-                  {/* 4. Pembukuan Tahap 2 (di bawah Pembukuan Tahap 1) */}
-                  <div className="p-3.5 rounded-xl border bg-[#181B1E] border-[#262A2F] space-y-3">
-                    <div className="flex items-center justify-between gap-2 border-b border-[#262A30] pb-2">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
+                  {/* 4. Bookkeeping Stage 2 (Balanced 2-col row) */}
+                  <div className={`p-3.5 rounded-xl border space-y-3 ${tileSurface}`}>
+                    <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
                         <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
                         <span>{tr('4. Pembukuan Tahap 2', '4. Bookkeeping Stage 2')}</span>
                       </span>
                       {journalUploaded ? (
                         <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
                       ) : (
-                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                        <Clock className={`w-4 h-4 shrink-0 ${mutedText}`} />
                       )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[10px] text-neutral-400 block mb-1">
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
                           {tr('Tanggal Pembukuan', 'Bookkeeping Date')}
                         </label>
                         <input
@@ -948,21 +978,21 @@ export default function BkkDetailWorkflowModal({
                               tanggalPembukuanTahap2: e.target.value,
                             }))
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 ${inputSurface}`}
                         />
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-neutral-400 block mb-1">
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
                           {tr('Tahap 2 Dibukukan Oleh (Auto)', 'Stage 2 Booked By (Auto)')}
                         </span>
-                        <div className="px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#24282E] text-xs text-neutral-200 font-medium">
+                        <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
                           {bkkItem.journalUploadedBy || '-'}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end pt-2 border-t border-[#262A30]">
+                    <div className={`flex items-center justify-end pt-2.5 border-t ${dividerClass}`}>
                       <Button
                         size="sm"
                         variant="primary"
@@ -971,11 +1001,11 @@ export default function BkkDetailWorkflowModal({
                         disabled={!isPendingApproval || isSavingBookkeeping}
                         onClick={() => handleSaveBookkeepingStage(2)}
                         data-testid="bkk-save-stage-2-btn"
-                        className={
+                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${
                           isPendingApproval
-                            ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
+                            ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
                             : 'opacity-60 cursor-not-allowed'
-                        }
+                        }`}
                       >
                         {tr('Simpan Pembukuan Tahap 2', 'Save Stage 2 Bookkeeping')}
                       </Button>
@@ -986,80 +1016,89 @@ export default function BkkDetailWorkflowModal({
             </div>
           )}
 
-          {/* TAB 2: JEJAK AUDIT LENGKAP */}
+          {/* TAB 2: AUDIT TRAIL (Single-tone clean timeline) */}
           {activeTab === 'audit' && (
-            <div className="space-y-3 font-mono text-xs">
+            <div className="space-y-3 font-sans text-xs">
               {loadingAudit ? (
-                <div className="p-8 text-center text-neutral-500">{tr('Memuat jejak audit...', 'Loading audit trail...')}</div>
+                <div className={`p-10 text-center rounded-xl border ${cardSurface} ${mutedText}`}>
+                  {tr('Memuat jejak audit...', 'Loading audit trail...')}
+                </div>
               ) : (!Array.isArray(auditLogs) || auditLogs.length === 0) ? (
-                <div className="p-8 text-center bg-[#14171A] border border-[#24282E] rounded-xl text-neutral-400 space-y-2">
-                  <History className="w-8 h-8 mx-auto text-neutral-500" />
+                <div className={`p-10 text-center rounded-xl border border-dashed space-y-2 ${cardSurface} ${mutedText}`}>
+                  <History className="w-7 h-7 mx-auto opacity-40" />
                   <p>{tr('Belum ada rekaman jejak audit untuk Bukti Kas Keluar ini.', 'No audit trail records for this Cash Out yet.')}</p>
                 </div>
               ) : (
-                <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#282D35]">
+                <div className={`relative pl-6 space-y-3 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-px ${isDark ? 'before:bg-[#282D35]' : 'before:bg-slate-200'}`}>
                   {auditLogs.map((log) => {
-                    let badgeColor = 'bg-neutral-800 text-neutral-300 border-neutral-700';
-                    let icon = <Info className="w-3.5 h-3.5" />;
+                    const isAccentAction =
+                      log.action === 'BKK_CREATED' ||
+                      log.action === 'SUBMIT' ||
+                      log.action === 'UPLOAD_JOURNAL_PROGRAM' ||
+                      log.action === 'UPLOAD_FINANCIAL_MANAGEMENT' ||
+                      log.action === 'BKK_APPROVED' ||
+                      log.action === 'APPROVE';
 
+                    let icon = <Info className={`w-3.5 h-3.5 ${mutedText}`} />;
                     if (log.action === 'BKK_CREATED' || log.action === 'SUBMIT') {
-                      badgeColor = 'bg-[#F4511E]/20 text-[#F4511E] border-[#F4511E]/40';
                       icon = <FileText className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'UPLOAD_JOURNAL_PROGRAM') {
-                      badgeColor = 'bg-blue-500/20 text-blue-300 border-blue-500/40';
-                      icon = <Database className="w-3.5 h-3.5 text-blue-400" />;
+                      icon = <Database className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'UPLOAD_FINANCIAL_MANAGEMENT') {
-                      badgeColor = 'bg-[#F4511E]/20 text-[#F4511E] border-[#F4511E]/40';
                       icon = <Landmark className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'BKK_APPROVED' || log.action === 'APPROVE') {
-                      badgeColor = 'bg-[#F4511E]/20 text-[#F4511E] border-[#F4511E]/40';
                       icon = <ShieldCheck className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'DOCUMENT_PRINTED' || log.action === 'PRINT') {
-                      badgeColor = 'bg-neutral-800 text-neutral-200 border-neutral-600';
-                      icon = <Printer className="w-3.5 h-3.5 text-neutral-300" />;
+                      icon = <Printer className={`w-3.5 h-3.5 ${mutedText}`} />;
                     } else if (log.action === 'BKK_REJECTED' || log.action === 'REJECT') {
-                      badgeColor = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
-                      icon = <XCircle className="w-3.5 h-3.5 text-rose-400" />;
+                      icon = <XCircle className={`w-3.5 h-3.5 ${mutedText}`} />;
                     }
 
                     return (
                       <div key={log.id} className="relative">
-                        <div className="absolute -left-6 top-1 w-5 h-5 rounded-full bg-[#181B1E] border border-[#3A404A] flex items-center justify-center text-neutral-300">
+                        <div className={`absolute -left-6 top-2 w-5 h-5 rounded-full border flex items-center justify-center ${tileSurface}`}>
                           {icon}
                         </div>
 
-                        <div className="p-3 rounded-xl bg-[#181B1E] border border-[#262A30] space-y-1">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}`}>
+                        <div className={`p-3.5 rounded-xl border space-y-2 ${cardSurface}`}>
+                          <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${isAccentAction ? accentNotice : neutralPill}`}>
                               {log.action}
                             </span>
-                            <span className="text-[10px] text-neutral-400">
+                            <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
                               {log.timestamp ? formatDate(log.timestamp) : '-'}
                             </span>
                           </div>
 
-                          <div className="text-xs text-white">
-                            {tr('Oleh:', 'By:')} <strong className="text-neutral-200">{log.actorName || tr('Sistem', 'System')}</strong>{' '}
-                            <span className="text-[10px] text-neutral-400">({log.actorRole || 'System'})</span>
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className={mutedText}>
+                              {tr('Oleh:', 'By:')}{' '}
+                              <strong className={strongText}>{log.actorName || tr('Sistem', 'System')}</strong>
+                            </span>
+                            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${neutralPill}`}>
+                              {log.actorRole || 'System'}
+                            </span>
                           </div>
 
                           {log.details != null && (
-                            <div className="text-[11px] text-neutral-300 font-sans mt-1 bg-[#14171A] p-2 rounded-lg border border-[#24282E]">
+                            <div className={`p-2.5 rounded-lg border text-[11px] ${tileSurface}`}>
                               {typeof log.details === 'string' ? (
-                                <span>{log.details}</span>
+                                <span className={mutedText}>{log.details}</span>
                               ) : typeof log.details === 'object' ? (
-                                <div className="space-y-0.5 font-mono text-[10px]">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
                                   {Object.entries(log.details).map(([k, v]) => (
-                                    <div key={k} className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-neutral-500 uppercase">{k}:</span>
-                                      <span className="text-neutral-200">
+                                    <div key={k} className="flex items-start justify-between gap-2 min-w-0">
+                                      <span className={`shrink-0 capitalize ${mutedText}`}>
+                                        {k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ')}
+                                      </span>
+                                      <span className={`font-mono tabular-nums text-right truncate ${strongText}`}>
                                         {typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}
                                       </span>
                                     </div>
                                   ))}
                                 </div>
                               ) : (
-                                <span>{String(log.details)}</span>
+                                <span className={mutedText}>{String(log.details)}</span>
                               )}
                             </div>
                           )}
@@ -1072,30 +1111,32 @@ export default function BkkDetailWorkflowModal({
             </div>
           )}
 
-          {/* BOTTOM CONTROLS (Keep existing Print functionality) */}
-          <div className="flex items-center justify-between pt-3 border-t border-[#24282E] gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onOpenPrintModal && onOpenPrintModal(bkkItem)}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#181B1E] hover:bg-neutral-800 border border-[#2B3037] text-neutral-300 hover:text-white transition-colors cursor-pointer flex items-center gap-2 group text-xs font-mono"
-                title={tr('Cetak Dokumen Fisik A4', 'Print Physical A4 Document')}
-              >
-                <Printer className="w-4 h-4 text-[#F4511E]" />
-                <span className="hidden sm:inline">{tr('Cetak Dokumen Fisik', 'Print Physical Document')}</span>
-              </button>
-            </div>
+          {/* BOTTOM CONTROLS: Close left, Print right */}
+          <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-3.5 border-t gap-2 ${dividerClass}`}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+            >
+              {tr('Tutup', 'Close')}
+            </Button>
 
-            <div className="flex items-center gap-2">
-              <Button variant="primary" size="sm" onClick={onClose}>
-                {tr('Tutup', 'Close')}
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={Printer}
+              onClick={() => onOpenPrintModal && onOpenPrintModal(bkkItem)}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto hover:border-[#F4511E] hover:text-[#F4511E]"
+              title={tr('Cetak Dokumen Fisik A4', 'Print Physical A4 Document')}
+            >
+              {tr('Cetak Dokumen Fisik', 'Print Physical Document')}
+            </Button>
           </div>
         </div>
       </Modal>
 
-      {/* Confirmation Modal for Step 1 (Journal Program) / Step 2 (Financial Management Program) */}
+      {/* Confirmation Modal for Step 1 / Step 2 Upload */}
       <Modal
         isOpen={Boolean(confirmUploadStep)}
         onClose={() => !isExecutingCommand && setConfirmUploadStep(null)}
@@ -1107,14 +1148,14 @@ export default function BkkDetailWorkflowModal({
         subtitle={`${bkkItem.kodeTransaksi || bkkItem.id} • ${bkkItem.perusahaan || '-'}`}
         maxWidth="max-w-md"
       >
-        <div className="p-4 space-y-4 font-sans text-xs">
-          <div className="p-3 rounded-lg bg-[#14171A] border border-[#F4511E]/30 text-neutral-200 flex items-start gap-2.5">
+        <div className="p-5 space-y-4 font-sans text-xs">
+          <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 leading-relaxed ${accentNotice}`}>
             {confirmUploadStep === 'journal' ? (
               <Database className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             ) : (
               <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             )}
-            <p className="leading-relaxed">
+            <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
               {confirmUploadStep === 'finance'
                 ? tr(
                   'Jalankan perintah upload data Cashout ini ke Program Manajemen Keuangan? Setelah berhasil, tombol Upload ke Program Jurnal akan diaktifkan.',
@@ -1126,12 +1167,13 @@ export default function BkkDetailWorkflowModal({
                 )}
             </p>
           </div>
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
+          <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t ${dividerClass}`}>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               disabled={isExecutingCommand}
               onClick={() => setConfirmUploadStep(null)}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
             >
               {tr('Batal', 'Cancel')}
             </Button>
@@ -1142,11 +1184,11 @@ export default function BkkDetailWorkflowModal({
               isLoading={isExecutingCommand}
               onClick={handleConfirmUploadCommand}
               data-testid="bkk-confirm-upload-command-btn"
-              className="bg-[#F4511E] hover:bg-[#E04418] text-white font-bold"
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold"
             >
               {confirmUploadStep === 'journal'
-                ? tr('Ya, Upload ke Program Jurnal', 'Yes, Upload to Journal Program')
-                : tr('Ya, Upload ke Manajemen Keuangan', 'Yes, Upload to Financial Management')}
+                ? tr('Ya, Upload ke Jurnal', 'Yes, Upload to Journal')
+                : tr('Ya, Upload ke Keuangan', 'Yes, Upload to Finance')}
             </Button>
           </div>
         </div>

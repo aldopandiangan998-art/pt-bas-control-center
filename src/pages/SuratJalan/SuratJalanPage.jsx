@@ -833,77 +833,107 @@ export default function SuratJalanPage() {
     }
   };
 
+  // Shared visual tokens (Single-tone #F4511E + neutral grays, Dark/Light aware)
+  const sectionCardClass = isDark
+    ? 'bg-[#14171A] border-[#22262A]'
+    : 'bg-white border-slate-200 shadow-xs';
+  const subSurfaceClass = isDark
+    ? 'bg-[#171A1E] border-[#252A32]'
+    : 'bg-slate-50 border-slate-200';
+  const tileClass = isDark
+    ? 'bg-[#121518] border-[#252A32]'
+    : 'bg-white border-slate-200';
+  const labelMutedClass = isDark ? 'text-neutral-400' : 'text-slate-500';
+  const textStrongClass = isDark ? 'text-white' : 'text-slate-900';
+  const dividerLineClass = isDark ? 'border-[#22262A]' : 'border-slate-200';
+  const accentNoticeClass = isDark
+    ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+    : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]';
+
   return (
-    <div className="w-full space-y-5 sm:space-y-6 pb-6 select-none">
+    <div className="w-full space-y-5 pb-8 font-sans select-none">
       {/* Top Header */}
-      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b transition-colors ${isDark ? 'border-[#24282C]' : 'border-slate-200'
-        }`}>
-        <div className="flex items-center gap-2.5">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b transition-colors ${dividerLineClass}`}>
+        <div className="flex items-center gap-3 min-w-0">
           <Button
             size="sm"
             variant="ghost"
             icon={ArrowLeft}
             onClick={() => navigate('/')}
+            className="h-9 w-9 p-0 shrink-0"
             title={tr('Kembali ke Dasbor', 'Back to Dashboard')}
           />
-          <div>
-            <h1 className={`text-base sm:text-lg font-bold tracking-tight flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'
-              }`}>
+          <div className="min-w-0">
+            <h1 className={`text-base sm:text-lg font-bold tracking-tight flex items-center gap-2 flex-wrap ${textStrongClass}`}>
               <span>{tr('Buat Surat Jalan', 'Create Good Issue')}</span>
-              <Badge size="xs" variant="primary">{tr('Pencatatan Ritase', 'Trip Recording')}</Badge>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${accentNoticeClass}`}
+              >
+                {tr('Pencatatan Ritase', 'Trip Recording')}
+              </span>
             </h1>
-            <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+            <p className={`text-xs mt-0.5 ${labelMutedClass}`}>
               {language === 'en' ? (
-                <>Automatic dump truck bed volume calculator L &times; W &times; (H + C) / 1,000,000</>
+                <>Automatic dump truck bed volume calculator <span className="font-mono tabular-nums">L &times; W &times; (H + C) / 1,000,000</span></>
               ) : (
-                <>Kalkulator kubikasi bak dump truck otomatis P &times; L &times; (T + K) / 1.000.000</>
+                <>Kalkulator kubikasi bak dump truck otomatis <span className="font-mono tabular-nums">P &times; L &times; (T + K) / 1.000.000</span></>
               )}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          {/* Reset to Blank Form Button */}
+        {/* Equal-height header controls (h-9) */}
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             icon={RotateCcw}
             onClick={handleResetFormToBlank}
+            className="h-9 px-3.5 text-xs whitespace-nowrap"
             title={tr('Kosongkan Semua Isian', 'Clear All Fields')}
           >
             {tr('Kosongkan Formulir', 'Clear Form')}
           </Button>
 
-          {/* PPN Toggle Switch matching screenshot */}
-          <div className={`flex items-center gap-2 border px-3 py-1.5 rounded-md transition-colors ${isDark ? 'bg-[#131517] border-[#24282C]' : 'bg-white border-slate-300 shadow-2xs'
-            }`}>
-            <span className={`text-[11px] font-mono font-medium ${isDark ? 'text-neutral-300' : 'text-slate-700'
-              }`}>{tr('Format PPN:', 'VAT Format:')}</span>
+          <div
+            className={`h-9 flex items-center gap-2.5 border px-3 rounded-md transition-colors shrink-0 ${
+              isDark
+                ? 'bg-[#14171A] border-[#2A2E33]'
+                : 'bg-white border-slate-300 shadow-xs'
+            }`}
+          >
+            <span className={`text-xs font-medium whitespace-nowrap ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}>
+              {tr('Format PPN', 'VAT Format')}
+            </span>
             <button
               type="button"
               onClick={() => setFormData({ ...formData, isPpn: !formData.isPpn })}
-              className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${formData.isPpn ? 'bg-[#F4511E]' : isDark ? 'bg-[#2A2E33]' : 'bg-slate-300'
-                }`}
+              className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
+                formData.isPpn ? 'bg-[#F4511E]' : isDark ? 'bg-[#2A2E33]' : 'bg-slate-300'
+              }`}
+              aria-pressed={formData.isPpn}
+              aria-label={tr('Ubah Format PPN', 'Toggle VAT Format')}
             >
               <div
-                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${formData.isPpn ? 'translate-x-4' : 'translate-x-0'
-                  }`}
+                className={`bg-white w-4 h-4 rounded-full shadow-sm transform transition-transform ${
+                  formData.isPpn ? 'translate-x-4' : 'translate-x-0'
+                }`}
               />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Banner Informasi Asal Pre Order / Auto-Populated vs Blank Notification */}
+      {/* Status Banners (Single-tone #F4511E + neutral grays) */}
       {isNavPoUnapproved && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono shadow-sm">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+        <div className={`px-4 py-3 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${accentNoticeClass}`}>
+          <div className="flex items-start sm:items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#F4511E] shrink-0 mt-0.5 sm:mt-0" />
             <span>
               {language === 'en' ? (
-                <>Receiver Order <strong>{navPo?.customer || formData.customer}</strong> ({navPo?.nomorRO || navPo?.id || 'DRAFT'}) is still in <strong>PENDING APPROVAL</strong> status from Super Admin. Good Issue cannot be issued!</>
+                <>Receiver Order <strong>{navPo?.customer || formData.customer}</strong> (<span className="font-mono tabular-nums">{navPo?.nomorRO || navPo?.id || 'DRAFT'}</span>) is still in <strong>PENDING APPROVAL</strong> status from Super Admin. Good Issue cannot be issued.</>
               ) : (
-                <>Pesanan Masuk <strong>{navPo?.customer || formData.customer}</strong> ({navPo?.nomorRO || navPo?.id || 'DRAF'}) masih berstatus <strong>MENUNGGU PERSETUJUAN</strong> Super Admin. Surat Jalan tidak dapat diterbitkan!</>
+                <>Pesanan Masuk <strong>{navPo?.customer || formData.customer}</strong> (<span className="font-mono tabular-nums">{navPo?.nomorRO || navPo?.id || 'DRAF'}</span>) masih berstatus <strong>MENUNGGU PERSETUJUAN</strong> Super Admin. Surat Jalan tidak dapat diterbitkan.</>
               )}
             </span>
           </div>
@@ -911,46 +941,58 @@ export default function SuratJalanPage() {
       )}
 
       {isFromCreateGi && !isNavPoUnapproved && (
-        <div className="p-3 rounded-xl bg-orange-500/10 border border-[#F4511E]/40 text-[#F4511E] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono shadow-sm">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
+        <div className={`px-4 py-3 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${accentNoticeClass}`}>
+          <div className="flex items-start sm:items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0 mt-0.5 sm:mt-0" />
             <span>
               {language === 'en' ? (
-                <>Auto-populated from Receiver Order: <strong>{formData.customer}</strong> &bull; [{formData.nomorRo || 'RO'}] &bull; PO No.: <strong>{formData.poNumber || 'No PO (Optional)'}</strong></>
+                <>Auto-populated from Receiver Order: <strong>{formData.customer}</strong> &bull; <span className="font-mono tabular-nums">{formData.nomorRo || 'RO'}</span> &bull; PO No.: <strong className="font-mono tabular-nums">{formData.poNumber || 'No PO (Optional)'}</strong></>
               ) : (
-                <>Data terisi otomatis dari Pesanan Masuk: <strong>{formData.customer}</strong> &bull; [{formData.nomorRo || 'Pesanan'}] &bull; No. PO: <strong>{formData.poNumber || 'Tanpa PO (Opsional)'}</strong></>
+                <>Data terisi otomatis dari Pesanan Masuk: <strong>{formData.customer}</strong> &bull; <span className="font-mono tabular-nums">{formData.nomorRo || 'Pesanan'}</span> &bull; No. PO: <strong className="font-mono tabular-nums">{formData.poNumber || 'Tanpa PO (Opsional)'}</strong></>
               )}
             </span>
           </div>
-          <span className="text-[11px] text-neutral-400 font-sans hidden sm:inline">
-            {tr('Semua kolom terisi otomatis', 'All fields auto-populated')} &bull; {tr('Siap diterbitkan', 'Ready to issue')}
+          <span className={`text-[11px] shrink-0 hidden sm:inline ${labelMutedClass}`}>
+            {tr('Siap diterbitkan', 'Ready to issue')}
           </span>
         </div>
       )}
 
       {!isFromCreateGi && (
-        <div className={`p-3 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono shadow-sm transition-colors ${isDark ? 'bg-[#14171A] border-[#262A2E] text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'
-          }`}>
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#F4511E] shrink-0" />
-            <span>
-              {language === 'en' ? (
-                <>Blank Default Good Issue Form. Please select an approved Customer &amp; PO, or create directly via the <strong>&ldquo;Create Good Issue&rdquo;</strong> button on the Receiver Order page.</>
-              ) : (
-                <>Formulir Surat Jalan Bawaan Kosong. Silakan pilih Pelanggan &amp; PO yang telah disetujui, atau buat langsung melalui tombol <strong>&ldquo;Buat Surat Jalan&rdquo;</strong> di halaman Pesanan Masuk.</>
-              )}
-            </span>
-          </div>
+        <div className={`px-4 py-3 rounded-xl border text-xs flex items-start sm:items-center gap-2.5 transition-colors ${subSurfaceClass} ${labelMutedClass}`}>
+          <FileText className="w-4 h-4 text-[#F4511E] shrink-0 mt-0.5 sm:mt-0" />
+          <span>
+            {language === 'en' ? (
+              <>Blank Default Good Issue Form. Please select an approved Customer &amp; Receiver Order, or create directly via <strong>&ldquo;Create Good Issue&rdquo;</strong> on the Receiver Order page.</>
+            ) : (
+              <>Formulir Surat Jalan Bawaan Kosong. Silakan pilih Pelanggan &amp; Pesanan Masuk yang telah disetujui, atau buat langsung melalui <strong>&ldquo;Buat Surat Jalan&rdquo;</strong> di halaman Pesanan Masuk.</>
+            )}
+          </span>
         </div>
       )}
 
-      {/* Main 2-Column Responsive Layout (Bounded Grid for Clean Sticky Behavior) */}
+      {/* Main 2-Column Responsive Layout (7 / 5 split with sticky right panel) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Form Column (7 cols) - Replicating Screenshot 1 */}
+        {/* Left Form Column (7 cols) — Symmetrical 4-Section Form */}
         <div className="lg:col-span-7">
-          <Card className="p-4 sm:p-5">
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              {/* Field 1: Pilih Customer */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* ── SECTION 1: ORDER & CUSTOMER REFERENCE ── */}
+            <div className={`border rounded-xl p-4 sm:p-5 space-y-4 transition-colors ${sectionCardClass}`}>
+              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
+                    {tr('Referensi Pelanggan & Pesanan', 'Customer & Order Reference')}
+                  </h2>
+                </div>
+                <span className={`text-[11px] ${labelMutedClass}`}>
+                  {tr('Wajib Disetujui', 'Approval Required')}
+                </span>
+              </div>
+
+              {/* Row 1: Select Customer (Full Width) */}
               <Select
                 label={tr('Pilih Pelanggan', 'Select Customer')}
                 icon={User}
@@ -970,8 +1012,8 @@ export default function SuratJalanPage() {
                 )}
               </Select>
 
-              {/* Field 2: Referensi Pre Order / RO (Wajib Berstatus APPROVED) */}
-              <div className="space-y-1">
+              {/* Row 2: Receiver Order Reference (Full Width) */}
+              <div className="space-y-1.5">
                 <Select
                   label={tr('Referensi Pesanan Masuk (Wajib Disetujui)', 'Receiver Order Reference (Must Be Approved)')}
                   icon={Ticket}
@@ -1002,62 +1044,57 @@ export default function SuratJalanPage() {
                   )}
                 </Select>
                 {formData.customer && customerApprovedPos.length > 0 && formData.preOrderId && (
-                  <p className="text-[11px] text-emerald-400 font-mono flex items-center gap-1.5 pt-0.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                  <p className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#F4511E]" />
                     <span>{tr('Pesanan Masuk terverifikasi', 'Receiver Order verified')} &bull; {tr('Disetujui oleh Super Admin.', 'Approved by Super Admin.')}</span>
                   </p>
                 )}
                 {formData.customer && customerApprovedPos.length === 0 && (
-                  <p className="text-[11px] text-amber-400 font-mono flex items-center gap-1.5 pt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-[#FF8A65]' : 'text-[#C2410C]'}`}>
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#F4511E]" />
                     <span>{tr('Pelanggan ini belum memiliki Pesanan Masuk yang disetujui Super Admin.', 'This customer does not have a Receiver Order approved by Super Admin yet.')}</span>
                   </p>
                 )}
               </div>
 
-              {/* Field 3: Nomor PO Customer (Manual Input by Admin) */}
-              <div>
+              {/* Row 3: Customer PO Number | Order Number (2-col symmetrical) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <Input
                   label={tr('Nomor PO Pelanggan', 'Customer PO Number')}
                   icon={Ticket}
                   placeholder={
                     formData.customer
-                      ? tr('Masukkan Nomor PO dari Pelanggan (contoh: PO-CUST-001)', 'Enter Customer PO Number (e.g. PO-CUST-001)')
-                      : tr('Pilih Pelanggan & Pesanan Masuk terlebih dahulu', 'Select Customer & Receiver Order first')
+                      ? tr('Contoh: PO-CUST-001', 'e.g. PO-CUST-001')
+                      : tr('Pilih Pelanggan terlebih dahulu', 'Select Customer first')
                   }
                   value={formData.poNumber || ''}
                   onChange={(e) => setFormData({ ...formData, poNumber: e.target.value.slice(0, 50) })}
-                  helperText={tr('Nomor pesanan pembelian unik dari pelanggan (diisi manual oleh Admin)', 'Unique Purchase Order number from customer (manually entered by Admin)')}
-                  className="font-mono font-bold"
+                  helperText={tr('Diisi manual oleh Admin (opsional)', 'Manually entered by Admin (optional)')}
+                  className="font-mono tabular-nums font-semibold"
                 />
-              </div>
 
-              {/* Field 4: Nomor RO (Disabled, Terkunci Sesuai Pre Order Terpilih) */}
-              <div>
                 <Input
-                  label={tr('Nomor Pesanan (Terkunci Sesuai Kontrak Terpilih)', 'Order Number (Locked to Selected Contract)')}
-                  icon={Ticket}
+                  label={tr('Nomor Pesanan (Terkunci)', 'Order Number (Locked)')}
+                  icon={Lock}
                   disabled
                   readOnly
                   placeholder={
                     formData.customer
-                      ? tr('Pilih Pesanan Masuk di atas untuk menampilkan Nomor Pesanan', 'Select Receiver Order above to display Order Number')
-                      : tr('Pilih Pelanggan & Pesanan Masuk terlebih dahulu', 'Select Customer & Receiver Order first')
+                      ? tr('Pilih Pesanan Masuk di atas', 'Select Receiver Order above')
+                      : tr('Menunggu pilihan pesanan', 'Awaiting order selection')
                   }
                   value={formData.nomorRo}
                   helperText={
                     formData.nomorRo
-                      ? tr('Nomor Pesanan terkunci dari Pesanan Masuk yang disetujui.', 'Order number is locked from the selected approved Receiver Order.')
-                      : formData.customer
-                        ? tr('Pilih Pesanan Masuk di atas untuk memuat Nomor Pesanan', 'Select Receiver Order above to load Order Number')
-                        : tr('Pilih Pelanggan & Pesanan Masuk terlebih dahulu untuk memuat Nomor Pesanan', 'Select Customer & Receiver Order first to load Order Number')
+                      ? tr('Terkunci dari Pesanan Masuk terpilih', 'Locked from selected Receiver Order')
+                      : tr('Terisi otomatis setelah memilih pesanan', 'Auto-filled after selecting order')
                   }
-                  className="font-mono font-bold text-[#F4511E] cursor-not-allowed select-all"
+                  className="font-mono tabular-nums font-semibold text-[#F4511E] cursor-not-allowed select-all"
                 />
               </div>
 
-              {/* Row 4: Material & Jenis */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Row 4: Material | Delivery Type (2-col symmetrical) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <div className="space-y-1">
                   <Select
                     label={tr('Material', 'Material')}
@@ -1068,10 +1105,10 @@ export default function SuratJalanPage() {
                     value={formData.materialId}
                     onChange={(e) => setFormData({ ...formData, materialId: e.target.value })}
                     title={tr('Material dikunci otomatis sesuai kontrak Pesanan Masuk terpilih', 'Material is automatically locked according to the selected Receiver Order contract')}
-                    className="cursor-not-allowed opacity-80"
+                    className="cursor-not-allowed opacity-85"
                   >
                     {!currentPo || !formData.materialId ? (
-                      <option value="">{tr('-- Terkunci Sesuai Kontrak Terpilih --', '-- Locked to Selected Contract --')}</option>
+                      <option value="">{tr('-- Terkunci Sesuai Kontrak --', '-- Locked to Contract --')}</option>
                     ) : (
                       selectableMaterials.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -1080,15 +1117,15 @@ export default function SuratJalanPage() {
                       ))
                     )}
                   </Select>
-                  <p className="text-[11px] text-neutral-400 font-mono flex items-center gap-1.5 pt-0.5">
-                    <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>
+                  <p className={`text-[10px] flex items-center gap-1 pt-0.5 ${labelMutedClass}`}>
+                    <Lock className="w-3 h-3 text-[#F4511E] shrink-0" />
+                    <span className="truncate">
                       {currentPo && formData.materialId
                         ? tr(
-                          `Terkunci: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (sesuai kontrak)`,
-                          `Locked: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'} (per contract)`
+                          `Terkunci: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'}`,
+                          `Locked: ${(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo.materialName || '-'}`
                         )
-                        : tr('Otomatis terkunci sesuai material Pesanan Masuk', 'Automatically locked per Receiver Order material')}
+                        : tr('Otomatis sesuai kontrak Pesanan Masuk', 'Auto-locked per Receiver Order')}
                     </span>
                   </p>
                 </div>
@@ -1103,10 +1140,10 @@ export default function SuratJalanPage() {
                     value={formData.jenis}
                     onChange={(e) => setFormData({ ...formData, jenis: e.target.value })}
                     title={tr('Jenis Pengiriman dikunci otomatis sesuai kontrak Pesanan Masuk', 'Delivery Type is automatically locked according to the Receiver Order contract')}
-                    className="cursor-not-allowed opacity-80"
+                    className="cursor-not-allowed opacity-85"
                   >
                     {!formData.jenis ? (
-                      <option value="">{tr('-- Terkunci Sesuai Kontrak Terpilih --', '-- Locked to Selected Contract --')}</option>
+                      <option value="">{tr('-- Terkunci Sesuai Kontrak --', '-- Locked to Contract --')}</option>
                     ) : (
                       <>
                         <option value="BORONG">{tr('BORONG', 'Lump Sum')}</option>
@@ -1117,22 +1154,39 @@ export default function SuratJalanPage() {
                       </>
                     )}
                   </Select>
-                  <p className="text-[11px] text-neutral-400 font-mono flex items-center gap-1.5 pt-0.5">
-                    <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>
+                  <p className={`text-[10px] flex items-center gap-1 pt-0.5 ${labelMutedClass}`}>
+                    <Lock className="w-3 h-3 text-[#F4511E] shrink-0" />
+                    <span className="truncate">
                       {formData.jenis
                         ? tr(
-                          `Terkunci: ${formData.jenis} (sesuai kontrak)`,
-                          `Locked: ${formData.jenis === 'BORONG' ? 'Lump Sum' : formData.jenis === 'CURAH' ? 'Bulk' : formData.jenis} (per contract)`
+                          `Terkunci: ${formData.jenis}`,
+                          `Locked: ${formData.jenis === 'BORONG' ? 'Lump Sum' : formData.jenis === 'CURAH' ? 'Bulk' : formData.jenis}`
                         )
-                        : tr('Otomatis terkunci sesuai kontrak Pesanan Masuk', 'Automatically locked per Receiver Order contract')}
+                        : tr('Otomatis sesuai kontrak Pesanan Masuk', 'Auto-locked per Receiver Order')}
                     </span>
                   </p>
                 </div>
               </div>
+            </div>
 
-              {/* Row 5: Tanggal Pengiriman & Waktu Muat (Input Sistem terintegrasi) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* ── SECTION 2: SCHEDULE & FLEET ── */}
+            <div className={`border rounded-xl p-4 sm:p-5 space-y-4 transition-colors ${sectionCardClass}`}>
+              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
+                    {tr('Jadwal & Armada', 'Schedule & Fleet')}
+                  </h2>
+                </div>
+                <span className={`text-[11px] font-mono tabular-nums ${labelMutedClass}`}>
+                  {formData.tanggalDibuat || getWibDateString()}
+                </span>
+              </div>
+
+              {/* Row 1: Delivery Date | Loading Time */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 {(() => {
                   const minDate = currentPo?.tanggalMulaiKontrak || currentPo?.tanggal || '';
                   const maxDate = getWibDateString();
@@ -1190,15 +1244,19 @@ export default function SuratJalanPage() {
                         placeholder={tr('Pilih tanggal pengiriman...', 'Select delivery date...')}
                         value={formData.tanggalJadwal}
                         onClick={() => setDeliveryCalOpen((prev) => !prev)}
-                        className="cursor-pointer font-mono"
+                        className="cursor-pointer font-mono tabular-nums"
                         rightElement={
                           <button
                             type="button"
                             onClick={() => setDeliveryCalOpen((prev) => !prev)}
-                            className="p-1 rounded hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                            className={`p-1 rounded transition-colors cursor-pointer ${
+                              isDark
+                                ? 'hover:bg-white/10 text-neutral-400 hover:text-[#F4511E]'
+                                : 'hover:bg-slate-100 text-slate-400 hover:text-[#F4511E]'
+                            }`}
                             title={tr('Buka Kalender', 'Open Calendar')}
                           >
-                            <Calendar className="w-4 h-4" />
+                            <Calendar className="w-3.5 h-3.5" />
                           </button>
                         }
                         error={
@@ -1213,23 +1271,28 @@ export default function SuratJalanPage() {
                           !isSelectedDateLocked
                             ? minDate
                               ? tr(
-                                  `Rentang tanggal valid: ${minDate} s/d ${maxDate}`,
-                                  `Valid date range: ${minDate} to ${maxDate}`
+                                  `Rentang valid: ${minDate} s/d ${maxDate}`,
+                                  `Valid range: ${minDate} to ${maxDate}`
                                 )
                               : tr(
-                                  `Maksimal tanggal hari ini (${maxDate})`,
-                                  `Maximum date is today (${maxDate})`
+                                  `Maksimal hari ini (${maxDate})`,
+                                  `Max today (${maxDate})`
                                 )
                             : undefined
                         }
                       />
 
                       {deliveryCalOpen && (
-                        <div className="absolute left-0 top-full mt-1.5 z-50 w-[264px] p-3 rounded-md bg-[#2B2B2B] border border-[#454545] shadow-2xl select-none">
-                          <div className="flex items-center justify-between mb-3 px-1">
-                            <span className="text-xs font-semibold text-white inline-flex items-center gap-1">
+                        <div
+                          className={`absolute left-0 top-full mt-1.5 z-50 w-[268px] p-3.5 rounded-xl border shadow-2xl select-none font-sans ${
+                            isDark
+                              ? 'bg-[#171A1E] border-[#2C323B]'
+                              : 'bg-white border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-3 px-0.5">
+                            <span className={`text-xs font-bold ${textStrongClass}`}>
                               {monthNames[deliveryCalMonth.month]} {deliveryCalMonth.year}
-                              <span className="text-[10px] text-neutral-300">&#9662;</span>
                             </span>
                             <div className="flex items-center gap-1">
                               <button
@@ -1241,10 +1304,14 @@ export default function SuratJalanPage() {
                                       : { year: prev.year, month: prev.month - 1 }
                                   )
                                 }
-                                className="p-1 rounded hover:bg-white/10 text-neutral-300 hover:text-white cursor-pointer"
+                                className={`w-6 h-6 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                                  isDark
+                                    ? 'border-[#2B3037] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                    : 'border-slate-200 text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                }`}
                                 title={tr('Bulan Sebelumnya', 'Previous Month')}
                               >
-                                <ArrowUp className="w-3.5 h-3.5" />
+                                <ArrowUp className="w-3 h-3" />
                               </button>
                               <button
                                 type="button"
@@ -1255,17 +1322,21 @@ export default function SuratJalanPage() {
                                       : { year: prev.year, month: prev.month + 1 }
                                   )
                                 }
-                                className="p-1 rounded hover:bg-white/10 text-neutral-300 hover:text-white cursor-pointer"
+                                className={`w-6 h-6 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                                  isDark
+                                    ? 'border-[#2B3037] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                    : 'border-slate-200 text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                }`}
                                 title={tr('Bulan Berikutnya', 'Next Month')}
                               >
-                                <ArrowDown className="w-3.5 h-3.5" />
+                                <ArrowDown className="w-3 h-3" />
                               </button>
                             </div>
                           </div>
 
                           <div className="grid grid-cols-7 gap-0.5 text-center mb-1.5">
                             {dayLabels.map((d) => (
-                              <div key={d} className="text-[11px] font-medium text-neutral-200 py-0.5">
+                              <div key={d} className={`text-[10px] font-semibold uppercase py-1 ${labelMutedClass}`}>
                                 {d}
                               </div>
                             ))}
@@ -1299,16 +1370,24 @@ export default function SuratJalanPage() {
                                     setFormData({ ...formData, tanggalJadwal: dateStr });
                                     setDeliveryCalOpen(false);
                                   }}
-                                  className={`h-8 w-8 mx-auto rounded-xs text-xs flex items-center justify-center transition-colors ${
+                                  className={`h-8 w-8 mx-auto rounded-md text-xs font-mono tabular-nums flex items-center justify-center transition-colors ${
                                     isSelected
-                                      ? 'bg-[#90CAF9] text-[#111111] font-semibold cursor-pointer'
+                                      ? 'bg-[#F4511E] text-white font-bold cursor-pointer'
                                       : isDisabled
-                                      ? 'text-neutral-500/55 cursor-not-allowed'
+                                      ? isDark
+                                        ? 'text-neutral-600 cursor-not-allowed'
+                                        : 'text-slate-300 cursor-not-allowed'
                                       : isToday
-                                      ? 'border border-neutral-400 text-white font-medium hover:bg-white/10 cursor-pointer'
+                                      ? isDark
+                                        ? 'border border-[#F4511E]/60 text-[#FF8A65] font-semibold hover:bg-[#F4511E]/15 cursor-pointer'
+                                        : 'border border-[#F4511E]/60 text-[#C2410C] font-semibold hover:bg-[#F4511E]/10 cursor-pointer'
                                       : inCurrentMonth
-                                      ? 'text-white hover:bg-white/10 cursor-pointer'
-                                      : 'text-neutral-400 hover:bg-white/10 cursor-pointer'
+                                      ? isDark
+                                        ? 'text-neutral-100 hover:bg-white/10 cursor-pointer'
+                                        : 'text-slate-800 hover:bg-slate-100 cursor-pointer'
+                                      : isDark
+                                      ? 'text-neutral-500 hover:bg-white/5 cursor-pointer'
+                                      : 'text-slate-400 hover:bg-slate-50 cursor-pointer'
                                   }`}
                                 >
                                   {day}
@@ -1317,14 +1396,16 @@ export default function SuratJalanPage() {
                             })}
                           </div>
 
-                          <div className="mt-2.5 pt-2 flex items-center justify-between px-1.5 text-xs">
+                          <div className={`mt-2.5 pt-2.5 border-t flex items-center justify-between px-1 text-xs ${dividerLineClass}`}>
                             <button
                               type="button"
                               onClick={() => {
                                 setFormData({ ...formData, tanggalJadwal: '' });
                                 setDeliveryCalOpen(false);
                               }}
-                              className="text-[#60A5FA] hover:text-[#93C5FD] font-medium cursor-pointer"
+                              className={`font-medium cursor-pointer transition-colors ${
+                                isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'
+                              }`}
                             >
                               {tr('Hapus', 'Clear')}
                             </button>
@@ -1336,10 +1417,12 @@ export default function SuratJalanPage() {
                                 setFormData({ ...formData, tanggalJadwal: maxDate });
                                 setDeliveryCalOpen(false);
                               }}
-                              className={`font-medium ${
+                              className={`font-semibold transition-colors ${
                                 isTodayDisabled
-                                  ? 'text-neutral-500 cursor-not-allowed'
-                                  : 'text-[#60A5FA] hover:text-[#93C5FD] cursor-pointer'
+                                  ? isDark
+                                    ? 'text-neutral-600 cursor-not-allowed'
+                                    : 'text-slate-300 cursor-not-allowed'
+                                  : 'text-[#F4511E] hover:underline cursor-pointer'
                               }`}
                             >
                               {tr('Hari Ini', 'Today')}
@@ -1361,19 +1444,20 @@ export default function SuratJalanPage() {
                     `Tanggal input sistem: ${formData.tanggalDibuat || getWibDateString()}`,
                     `System entry date: ${formData.tanggalDibuat || getWibDateString()}`
                   )}
+                  className="font-mono tabular-nums"
                 />
               </div>
 
-              {/* Row 6: Nomor Nota & Nomor Polisi */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Row 2: Pickup Note Number | Fleet Plate Number */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <Input
                   label={tr('Nomor Nota Pengambilan (Opsional)', 'Pickup Note Number (Optional)')}
                   icon={FileText}
-                  placeholder={tr('Opsional (contoh: NT-88921)', 'Optional (e.g. NT-88921)')}
-                  helperText={tr('Kosongkan jika tidak ada nota pengambilan dari lokasi muat', 'Leave blank if there is no pickup note from the loading site')}
+                  placeholder={tr('Contoh: NT-88921', 'e.g. NT-88921')}
+                  helperText={tr('Kosongkan jika tidak ada nota dari lokasi muat', 'Leave blank if no pickup note from loading site')}
                   value={formData.nomorNota}
                   onChange={(e) => setFormData({ ...formData, nomorNota: e.target.value })}
-                  className="font-mono"
+                  className="font-mono tabular-nums"
                 />
 
                 <Select
@@ -1383,7 +1467,7 @@ export default function SuratJalanPage() {
                   searchPlaceholder={tr('Cari nopol atau tipe armada...', 'Search plate number or fleet type...')}
                   value={formData.nomorPolisi}
                   onChange={(e) => handleArmadaChange(e.target.value)}
-                  className="font-mono font-bold"
+                  className="font-mono tabular-nums font-semibold"
                 >
                   <option value="">{tr('-- Pilih Armada / Nopol --', '-- Select Fleet / Plate No. --')}</option>
                   {armadaList.map((a) => (
@@ -1393,235 +1477,308 @@ export default function SuratJalanPage() {
                   ))}
                 </Select>
               </div>
+            </div>
 
-              {/* TRUCK DIMENSIONS SECTION */}
-              <div className="pt-3 border-t border-[#24282C] space-y-3">
-                {/* Dimension Lock / Unlock Toggle */}
-                <div className="flex items-center justify-between p-2.5 rounded-md bg-[#181B1E] border border-[#2B3036]">
-                  <div className="flex items-center gap-2 text-xs">
-                    {dimensionsUnlocked && formData.nomorPolisi ? (
-                      <Unlock className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
-                    ) : (
-                      <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                    )}
-                    <div>
-                      <span className="font-semibold text-neutral-200 block">
-                        {tr('Koreksi Dimensi Armada', 'Fleet Dimension Correction')}
-                      </span>
-                      <span className="text-[10px] text-neutral-400">
-                        {!formData.nomorPolisi
-                          ? tr('Pilih armada terlebih dahulu untuk mengaktifkan koreksi', 'Select fleet first to enable correction')
-                          : dimensionsUnlocked
-                            ? tr('Terbuka — ubah P, L, T atau Koreksi Tinggi untuk menghitung ulang Kubikasi Akhir', 'Unlocked — adjust L, W, H or Height Correction to recalculate Final Volume')
-                            : tr('Terkunci — aktifkan sakelar untuk mengoreksi dimensi armada', 'Locked — enable toggle to correct fleet dimensions')}
-                      </span>
-                    </div>
+            {/* ── SECTION 3: TRUCK DIMENSIONS & VOLUME ── */}
+            <div className={`border rounded-xl p-4 sm:p-5 space-y-3.5 transition-colors ${sectionCardClass}`}>
+              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
+                    {tr('Dimensi Bak & Kubikasi', 'Truck Dimensions & Volume')}
+                  </h2>
+                </div>
+                <span className={`text-[11px] font-mono tabular-nums ${labelMutedClass}`}>cm &rarr; m³</span>
+              </div>
+
+              {/* Dimension Lock / Unlock Toggle Bar */}
+              <div className={`flex items-center justify-between gap-3 p-3 rounded-lg border transition-colors ${subSurfaceClass}`}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {dimensionsUnlocked && formData.nomorPolisi ? (
+                    <Unlock className="w-4 h-4 text-[#F4511E] shrink-0" />
+                  ) : (
+                    <Lock className={`w-4 h-4 shrink-0 ${labelMutedClass}`} />
+                  )}
+                  <div className="min-w-0">
+                    <span className={`text-xs font-semibold block ${textStrongClass}`}>
+                      {tr('Koreksi Dimensi Armada', 'Fleet Dimension Correction')}
+                    </span>
+                    <span className={`text-[11px] block leading-snug ${labelMutedClass}`}>
+                      {!formData.nomorPolisi
+                        ? tr('Pilih armada terlebih dahulu untuk mengaktifkan koreksi', 'Select fleet first to enable correction')
+                        : dimensionsUnlocked
+                          ? tr('Terbuka — ubah P, L, T atau Koreksi Tinggi', 'Unlocked — adjust L, W, H or Height Correction')
+                          : tr('Terkunci — aktifkan sakelar untuk mengoreksi dimensi', 'Locked — enable toggle to correct dimensions')}
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={dimensionsUnlocked && Boolean(formData.nomorPolisi)}
-                    disabled={!formData.nomorPolisi}
-                    onClick={() => setDimensionsUnlocked((prev) => !prev)}
-                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none ${!formData.nomorPolisi
-                      ? 'bg-[#262A30] opacity-40 cursor-not-allowed'
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dimensionsUnlocked && Boolean(formData.nomorPolisi)}
+                  disabled={!formData.nomorPolisi}
+                  onClick={() => setDimensionsUnlocked((prev) => !prev)}
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
+                    !formData.nomorPolisi
+                      ? isDark
+                        ? 'bg-[#262A30] opacity-40 cursor-not-allowed'
+                        : 'bg-slate-200 opacity-50 cursor-not-allowed'
                       : dimensionsUnlocked
                         ? 'bg-[#F4511E] cursor-pointer'
-                        : 'bg-[#323840] cursor-pointer'
-                      }`}
-                    title={dimensionsUnlocked ? tr('Kunci koreksi dimensi', 'Lock dimension correction') : tr('Buka kunci koreksi dimensi', 'Unlock dimension correction')}
-                  >
-                    <span
-                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${dimensionsUnlocked && formData.nomorPolisi ? 'translate-x-4.5' : 'translate-x-1'
-                        }`}
-                    />
-                  </button>
-                </div>
+                        : isDark
+                          ? 'bg-[#323840] cursor-pointer'
+                          : 'bg-slate-300 cursor-pointer'
+                  }`}
+                  title={dimensionsUnlocked ? tr('Kunci koreksi dimensi', 'Lock dimension correction') : tr('Buka kunci koreksi dimensi', 'Unlock dimension correction')}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      dimensionsUnlocked && formData.nomorPolisi ? 'translate-x-4.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
 
-                {/* Koreksi Tinggi Stepper */}
-                <div className={`flex items-center justify-between p-2.5 rounded-md bg-[#181B1E] border border-[#2B3036] ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-60' : ''}`}>
-                  <div className="text-xs text-neutral-300 font-medium flex items-center">
-                    <span>{tr('Koreksi Tinggi (K):', 'Height Correction (C):')}</span>
-                    <input
-                      type="number"
-                      placeholder="0"
-                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
-                      value={formData.koreksiTinggiCm === 0 ? '' : formData.koreksiTinggiCm}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          koreksiTinggiCm: e.target.value === '' ? 0 : Number(e.target.value),
-                        }))
-                      }
-                      style={{
-                        width: `${Math.max(1, String(formData.koreksiTinggiCm === 0 ? 0 : formData.koreksiTinggiCm).length)}ch`,
-                      }}
-                      className="ml-1.5 p-0 bg-transparent border-none text-white placeholder:text-white font-mono font-bold text-xs text-center focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    />
-                    <span className="text-white font-mono font-bold ml-1">cm</span>
+              {/* Symmetrical 2-col row: Height Correction Stepper | Corrected Height Readout */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border transition-colors ${subSurfaceClass} ${
+                    !dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className={`block text-[10px] uppercase font-semibold tracking-wider ${labelMutedClass}`}>
+                      {tr('Koreksi Tinggi (K)', 'Height Correction (C)')}
+                    </span>
+                    <div className="flex items-baseline gap-1 mt-0.5">
+                      <input
+                        type="number"
+                        placeholder="0"
+                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
+                        value={formData.koreksiTinggiCm === 0 ? '' : formData.koreksiTinggiCm}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            koreksiTinggiCm: e.target.value === '' ? 0 : Number(e.target.value),
+                          }))
+                        }
+                        style={{
+                          width: `${Math.max(2, String(formData.koreksiTinggiCm === 0 ? 0 : formData.koreksiTinggiCm).length + 0.5)}ch`,
+                        }}
+                        className={`p-0 bg-transparent border-none font-mono tabular-nums font-bold text-sm text-left focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${textStrongClass}`}
+                      />
+                      <span className={`text-[11px] font-mono ${labelMutedClass}`}>cm</span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <Button
                       size="xs"
-                      variant="secondary"
+                      variant="outline"
                       icon={Minus}
                       disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       onClick={() => handleKoreksiChange(-5)}
+                      className="h-7 w-7 p-0"
                       title={tr('Kurangi 5 cm', 'Decrease by 5 cm')}
                     />
                     <Button
                       size="xs"
-                      variant="secondary"
+                      variant="outline"
                       icon={Plus}
                       disabled={!dimensionsUnlocked || !formData.nomorPolisi}
                       onClick={() => handleKoreksiChange(5)}
+                      className="h-7 w-7 p-0"
                       title={tr('Tambah 5 cm', 'Increase by 5 cm')}
                     />
                   </div>
                 </div>
 
-                {/* Tinggi Hasil Koreksi (TK) Header */}
-                <div className="text-xs font-semibold text-neutral-300 flex items-center justify-between">
-                  <span>{tr('Tinggi Hasil Koreksi (TK):', 'Corrected Height (CH):')}</span>
-                  <span className="text-[#F4511E] font-mono font-bold text-sm">
+                <div className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border transition-colors ${subSurfaceClass}`}>
+                  <span className={`text-[10px] uppercase font-semibold tracking-wider ${labelMutedClass}`}>
+                    {tr('Tinggi Hasil Koreksi (TK)', 'Corrected Height (CH)')}
+                  </span>
+                  <span className="text-[#F4511E] font-mono tabular-nums font-bold text-sm whitespace-nowrap">
                     {kubikasi.tinggiHasilKoreksi} cm
                   </span>
                 </div>
+              </div>
 
-                {/* 3 Dimension Inputs: P, L, T */}
-                <div className="grid grid-cols-3 gap-2">
-                  <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
-                    <span className="block text-[10px] text-neutral-400 mb-0.5">{tr('Panjang (P) *', 'Length (L) *')}</span>
-                    <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
-                      <input
-                        type="number"
-                        placeholder="0"
-                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
-                        value={formData.panjangCm === '' ? '' : formData.panjangCm}
-                        onFocus={(e) => {
-                          if (e.target.value === '0') e.target.select();
-                        }}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
-                          setFormData({ ...formData, panjangCm: clean });
-                        }}
-                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E] disabled:cursor-not-allowed"
-                      />
-                      <span className="text-[10px] text-neutral-500 font-normal">cm</span>
-                    </div>
-                  </div>
-
-                  <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
-                    <span className="block text-[10px] text-neutral-400 mb-0.5">{tr('Lebar (L) *', 'Width (W) *')}</span>
-                    <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
-                      <input
-                        type="number"
-                        placeholder="0"
-                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
-                        value={formData.lebarCm === '' ? '' : formData.lebarCm}
-                        onFocus={(e) => {
-                          if (e.target.value === '0') e.target.select();
-                        }}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
-                          setFormData({ ...formData, lebarCm: clean });
-                        }}
-                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E] disabled:cursor-not-allowed"
-                      />
-                      <span className="text-[10px] text-neutral-500 font-normal">cm</span>
-                    </div>
-                  </div>
-
-                  <div className={`bg-[#181B1E] border border-[#2B3036] rounded-md p-2 text-center ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
-                    <span className="block text-[10px] text-neutral-400 mb-0.5">{tr('Tinggi (T) *', 'Height (H) *')}</span>
-                    <div className="flex items-center justify-center gap-1 font-mono font-bold text-neutral-100 text-sm">
-                      <input
-                        type="number"
-                        placeholder="0"
-                        disabled={!dimensionsUnlocked || !formData.nomorPolisi}
-                        value={formData.tinggiCm === '' ? '' : formData.tinggiCm}
-                        onFocus={(e) => {
-                          if (e.target.value === '0') e.target.select();
-                        }}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
-                          setFormData({ ...formData, tinggiCm: clean });
-                        }}
-                        className="w-16 bg-transparent text-center focus:outline-none border-b border-[#3E454D] focus:border-[#F4511E] disabled:cursor-not-allowed"
-                      />
-                      <span className="text-[10px] text-neutral-500 font-normal">cm</span>
-                    </div>
+              {/* Equal 3-Column Dimension Inputs: L, W, H */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className={`border rounded-lg p-3 text-center transition-colors ${tileClass} ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
+                  <span className={`block text-[10px] uppercase font-semibold tracking-wider mb-1 ${labelMutedClass}`}>
+                    {tr('Panjang (P)', 'Length (L)')} <span className="text-[#F4511E]">*</span>
+                  </span>
+                  <div className="flex items-baseline justify-center gap-1">
+                    <input
+                      type="number"
+                      placeholder="0"
+                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
+                      value={formData.panjangCm === '' ? '' : formData.panjangCm}
+                      onFocus={(e) => {
+                        if (e.target.value === '0') e.target.select();
+                      }}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
+                        setFormData({ ...formData, panjangCm: clean });
+                      }}
+                      className={`w-16 bg-transparent text-center font-mono tabular-nums font-bold text-sm pb-0.5 border-b focus:outline-none focus:border-[#F4511E] disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                        isDark ? 'text-white border-[#343A42]' : 'text-slate-900 border-slate-300'
+                      }`}
+                    />
+                    <span className={`text-[10px] font-mono ${labelMutedClass}`}>cm</span>
                   </div>
                 </div>
 
-                {/* Results: Kubikasi Default & Akhir */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className={`border rounded-md p-2.5 transition-colors ${isDark ? 'bg-[#181B1E] border-[#2B3036]' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                    <span className={`block text-[10px] mb-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>{tr('Kubikasi Bawaan', 'Default Volume')}</span>
-                    <div className={`text-base font-bold font-mono ${isDark ? 'text-neutral-300' : 'text-slate-800'}`}>
-                      {kubikasi.volumeDefault} <span className={`text-[10px] font-normal ${isDark ? 'text-neutral-500' : 'text-slate-500'}`}>m³</span>
-                    </div>
+                <div className={`border rounded-lg p-3 text-center transition-colors ${tileClass} ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
+                  <span className={`block text-[10px] uppercase font-semibold tracking-wider mb-1 ${labelMutedClass}`}>
+                    {tr('Lebar (L)', 'Width (W)')} <span className="text-[#F4511E]">*</span>
+                  </span>
+                  <div className="flex items-baseline justify-center gap-1">
+                    <input
+                      type="number"
+                      placeholder="0"
+                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
+                      value={formData.lebarCm === '' ? '' : formData.lebarCm}
+                      onFocus={(e) => {
+                        if (e.target.value === '0') e.target.select();
+                      }}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
+                        setFormData({ ...formData, lebarCm: clean });
+                      }}
+                      className={`w-16 bg-transparent text-center font-mono tabular-nums font-bold text-sm pb-0.5 border-b focus:outline-none focus:border-[#F4511E] disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                        isDark ? 'text-white border-[#343A42]' : 'text-slate-900 border-slate-300'
+                      }`}
+                    />
+                    <span className={`text-[10px] font-mono ${labelMutedClass}`}>cm</span>
                   </div>
+                </div>
 
-                  <div className={`border rounded-md p-2.5 transition-colors ${isDark ? 'bg-[#1C1511] border-[#F4511E]/40' : 'bg-orange-50/70 border-orange-200'
-                    }`}>
-                    <span className={`block text-[10px] mb-0.5 font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>{tr('Kubikasi Akhir', 'Final Volume')}</span>
-                    <div className="text-base font-bold font-mono text-[#F4511E]">
-                      {kubikasi.volumeAkhir} <span className={`text-[10px] font-normal ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>m³</span>
-                    </div>
+                <div className={`border rounded-lg p-3 text-center transition-colors ${tileClass} ${!dimensionsUnlocked || !formData.nomorPolisi ? 'opacity-65' : ''}`}>
+                  <span className={`block text-[10px] uppercase font-semibold tracking-wider mb-1 ${labelMutedClass}`}>
+                    {tr('Tinggi (T)', 'Height (H)')} <span className="text-[#F4511E]">*</span>
+                  </span>
+                  <div className="flex items-baseline justify-center gap-1">
+                    <input
+                      type="number"
+                      placeholder="0"
+                      disabled={!dimensionsUnlocked || !formData.nomorPolisi}
+                      value={formData.tinggiCm === '' ? '' : formData.tinggiCm}
+                      onFocus={(e) => {
+                        if (e.target.value === '0') e.target.select();
+                      }}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const clean = raw === '' ? '' : raw.replace(/^0+(?=\d)/, '');
+                        setFormData({ ...formData, tinggiCm: clean });
+                      }}
+                      className={`w-16 bg-transparent text-center font-mono tabular-nums font-bold text-sm pb-0.5 border-b focus:outline-none focus:border-[#F4511E] disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                        isDark ? 'text-white border-[#343A42]' : 'text-slate-900 border-slate-300'
+                      }`}
+                    />
+                    <span className={`text-[10px] font-mono ${labelMutedClass}`}>cm</span>
                   </div>
                 </div>
               </div>
 
-              {/* Upload Foto Surat Jalan */}
-              <div className="pt-2">
-                <label className={`block text-[11px] font-medium mb-1 flex items-center gap-1 ${isDark ? 'text-neutral-400' : 'text-slate-600'
-                  }`}>
-                  <Camera className={`w-3.5 h-3.5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`} />
-                  {tr('Foto Bukti Fisik Surat Jalan', 'Physical Good Issue Photo Proof')}
-                </label>
-                <div className={`border border-dashed hover:border-[#F4511E] rounded-md p-3 text-center cursor-pointer transition-colors ${isDark ? 'border-[#333940] bg-[#101214]' : 'border-slate-300 bg-slate-50'
-                  }`}>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    id="foto-sj-input"
-                    onChange={handlePhotoUpload}
-                  />
-                  <label htmlFor="foto-sj-input" className="cursor-pointer block text-xs">
-                    {formData.fotoPreview ? (
-                      <div className="flex items-center justify-center gap-3">
-                        <img
-                          src={formData.fotoPreview}
-                          alt={tr('Bukti Surat Jalan', 'Good Issue Proof')}
-                          className={`w-12 h-12 object-cover rounded border ${isDark ? 'border-[#333]' : 'border-slate-300'}`}
-                        />
-                        <div className="text-left font-mono text-xs">
-                          <span className="text-emerald-500 font-bold block">✓ {formData.fotoSuratJalan}</span>
-                          <span className={`text-[10px] ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>{tr('Klik untuk mengganti berkas', 'Click to replace file')}</span>
-                        </div>
+              {/* Equal 2-Column Results: Default Volume | Final Volume */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className={`border rounded-lg p-3 transition-colors ${subSurfaceClass}`}>
+                  <span className={`block text-[10px] uppercase font-semibold tracking-wider ${labelMutedClass}`}>
+                    {tr('Kubikasi Bawaan', 'Default Volume')}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className={`text-lg font-bold font-mono tabular-nums ${textStrongClass}`}>
+                      {kubikasi.volumeDefault}
+                    </span>
+                    <span className={`text-[11px] font-medium ${labelMutedClass}`}>m³</span>
+                  </div>
+                </div>
+
+                <div className={`border rounded-lg p-3 transition-colors ${accentNoticeClass}`}>
+                  <span className="block text-[10px] uppercase font-semibold tracking-wider">
+                    {tr('Kubikasi Akhir', 'Final Volume')}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-lg font-bold font-mono tabular-nums text-[#F4511E]">
+                      {kubikasi.volumeAkhir}
+                    </span>
+                    <span className={`text-[11px] font-medium ${isDark ? 'text-[#FF8A65]' : 'text-[#C2410C]'}`}>m³</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ── SECTION 4: PHYSICAL PROOF UPLOAD ── */}
+            <div className={`border rounded-xl p-4 sm:p-5 space-y-3 transition-colors ${sectionCardClass}`}>
+              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
+                    4
+                  </span>
+                  <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
+                    {tr('Foto Bukti Fisik Surat Jalan', 'Physical Good Issue Photo Proof')}
+                  </h2>
+                </div>
+                <span className={`text-[11px] ${labelMutedClass}`}>
+                  {tr('Opsional', 'Optional')}
+                </span>
+              </div>
+
+              <div
+                className={`border border-dashed hover:border-[#F4511E] rounded-lg p-4 text-center cursor-pointer transition-colors ${
+                  isDark
+                    ? 'border-[#333940] bg-[#101214]'
+                    : 'border-slate-300 bg-slate-50'
+                }`}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  id="foto-sj-input"
+                  onChange={handlePhotoUpload}
+                />
+                <label htmlFor="foto-sj-input" className="cursor-pointer block text-xs">
+                  {formData.fotoPreview ? (
+                    <div className="flex items-center justify-center gap-3">
+                      <img
+                        src={formData.fotoPreview}
+                        alt={tr('Bukti Surat Jalan', 'Good Issue Proof')}
+                        className={`w-12 h-12 object-cover rounded-lg border shrink-0 ${isDark ? 'border-[#333940]' : 'border-slate-300'}`}
+                      />
+                      <div className="text-left min-w-0">
+                        <span className="text-[#F4511E] font-semibold font-mono text-xs flex items-center gap-1 truncate">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{formData.fotoSuratJalan}</span>
+                        </span>
+                        <span className={`text-[11px] block mt-0.5 ${labelMutedClass}`}>
+                          {tr('Klik untuk mengganti berkas', 'Click to replace file')}
+                        </span>
                       </div>
-                    ) : (
-                      <span className={isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'}>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1.5 py-1">
+                      <Camera className={`w-5 h-5 ${labelMutedClass}`} />
+                      <span className={`font-medium ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
                         {tr('Ambil Foto / Unggah Bukti Fisik Surat Jalan', 'Take Photo / Upload Physical Good Issue Proof')}
                       </span>
-                    )}
-                  </label>
-                </div>
+                    </div>
+                  )}
+                </label>
               </div>
-            </form>
-          </Card>
+            </div>
+          </form>
         </div>
 
-        {/* Right Column (5 cols) - Technical Blueprint & Dispatch Summary (Follows page scroll, adjusts alongside left form) */}
+        {/* Right Column (5 cols) — Sticky Blueprint & Verification Summary */}
         <div className="lg:col-span-5 relative">
-          <div className="lg:sticky lg:top-4 space-y-3">
+          <div className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto custom-scrollbar lg:pr-0.5 space-y-4">
             <TruckVisualizer
               panjangCm={Number(formData.panjangCm) || 0}
               lebarCm={Number(formData.lebarCm) || 0}
@@ -1629,50 +1786,61 @@ export default function SuratJalanPage() {
               koreksiCm={formData.koreksiTinggiCm}
             />
 
-            <Card className={`p-4 space-y-3 shadow-md border transition-colors ${isDark ? 'bg-[#14171A] border-[#22262A]' : 'bg-white border-slate-200'
-              }`}>
-              <div className={`flex items-center justify-between pb-2 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
-                }`}>
-                <div className={`flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider font-mono ${isDark ? 'text-neutral-200' : 'text-slate-800'
-                  }`}>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{tr('Verifikasi Kiriman Harian', 'Daily Delivery Verification')}</span>
+            <div className={`border rounded-xl p-4 sm:p-5 space-y-4 transition-colors ${sectionCardClass}`}>
+              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
+                  <h2 className={`text-xs font-bold uppercase tracking-wider truncate ${textStrongClass}`}>
+                    {tr('Verifikasi Kiriman Harian', 'Daily Delivery Verification')}
+                  </h2>
                 </div>
-                <Badge size="xs" variant={formData.isPpn ? 'primary' : 'outline'}>
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap shrink-0 ${
+                    formData.isPpn
+                      ? 'bg-[#F4511E] border-[#F4511E] text-white'
+                      : isDark
+                        ? 'bg-neutral-500/15 border-neutral-500/35 text-neutral-300'
+                        : 'bg-slate-100 border-slate-300 text-slate-700'
+                  }`}
+                >
                   {formData.isPpn ? tr('Format PPN', 'VAT Format') : tr('Non-PPN', 'Non-VAT')}
-                </Badge>
+                </span>
               </div>
 
-              <div className="space-y-1.5 text-xs font-mono">
-                <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
-                  }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('Nopol Armada:', 'Fleet Plate No.:')}</span>
-                  <span className={`font-bold ${isDark ? 'text-neutral-200' : 'text-slate-900'}`}>{formData.nomorPolisi || '-'}</span>
+              <div className="space-y-0.5 text-xs">
+                <div className={`flex items-center justify-between gap-3 py-2 border-b ${dividerLineClass}`}>
+                  <span className={`shrink-0 ${labelMutedClass}`}>{tr('Nopol Armada', 'Fleet Plate No.')}</span>
+                  <span className={`font-mono tabular-nums font-bold truncate ${textStrongClass}`}>
+                    {formData.nomorPolisi || '-'}
+                  </span>
                 </div>
-                <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
-                  }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('Pelanggan:', 'Customer:')}</span>
-                  <span className={`truncate max-w-[180px] font-medium ${isDark ? 'text-neutral-200' : 'text-slate-900'}`} title={formData.customer}>{formData.customer || '-'}</span>
+                <div className={`flex items-center justify-between gap-3 py-2 border-b ${dividerLineClass}`}>
+                  <span className={`shrink-0 ${labelMutedClass}`}>{tr('Pelanggan', 'Customer')}</span>
+                  <span className={`truncate max-w-[190px] font-semibold ${textStrongClass}`} title={formData.customer}>
+                    {formData.customer || '-'}
+                  </span>
                 </div>
-                <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
-                  }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('No. PO:', 'PO No.:')}</span>
-                  <span className={isDark ? 'text-neutral-300' : 'text-slate-700'}>{formData.poNumber || '-'}</span>
+                <div className={`flex items-center justify-between gap-3 py-2 border-b ${dividerLineClass}`}>
+                  <span className={`shrink-0 ${labelMutedClass}`}>{tr('No. PO', 'PO No.')}</span>
+                  <span className={`font-mono tabular-nums truncate max-w-[190px] ${isDark ? 'text-neutral-200' : 'text-slate-700'}`}>
+                    {formData.poNumber || '-'}
+                  </span>
                 </div>
-                <div className={`flex justify-between py-1 border-b ${isDark ? 'border-[#202326]' : 'border-slate-200'
-                  }`}>
-                  <span className={isDark ? 'text-neutral-500' : 'text-slate-500'}>{tr('Material:', 'Material:')}</span>
-                  <span className={`font-semibold truncate max-w-[180px] ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
+                <div className={`flex items-center justify-between gap-3 py-2 border-b ${dividerLineClass}`}>
+                  <span className={`shrink-0 ${labelMutedClass}`}>{tr('Material', 'Material')}</span>
+                  <span className={`font-semibold truncate max-w-[190px] ${textStrongClass}`}>
                     {(materials || []).find((m) => String(m.id) === String(formData.materialId))?.name || currentPo?.materialName || '-'}
                   </span>
                 </div>
-                <div className={`flex justify-between py-2.5 px-3 border rounded-lg items-baseline font-mono mt-1 shadow-2xs ${isDark ? 'border-[#F4511E]/30 bg-[#1C1511]' : 'border-orange-200 bg-orange-50/70'
-                  }`}>
-                  <span className={`font-semibold text-xs ${isDark ? 'text-neutral-200' : 'text-slate-800'}`}>{tr('Volume Riil Diterima:', 'Actual Received Volume:')}</span>
-                  <span className="text-lg sm:text-xl font-black text-[#F4511E] tracking-tight">
-                    {formatVolume(kubikasi.volumeAkhir)}
-                  </span>
-                </div>
+              </div>
+
+              <div className={`flex items-center justify-between gap-3 py-3 px-3.5 border rounded-lg ${accentNoticeClass}`}>
+                <span className="font-semibold text-xs uppercase tracking-wide">
+                  {tr('Volume Riil Diterima', 'Actual Received Volume')}
+                </span>
+                <span className="text-lg font-mono tabular-nums font-bold text-[#F4511E] tracking-tight whitespace-nowrap">
+                  {formatVolume(kubikasi.volumeAkhir)}
+                </span>
               </div>
 
               {(() => {
@@ -1699,14 +1867,13 @@ export default function SuratJalanPage() {
                   <Button
                     type="button"
                     variant="primary"
-                    size="md"
+                    size="sm"
                     icon={Save}
                     onClick={handleSubmit}
                     disabled={isSaveDisabled}
-                    className={`w-full py-2.5 font-bold shadow-md shadow-[#F4511E]/20 transition-all ${isSaveDisabled
-                      ? 'opacity-50 cursor-not-allowed border border-[#2B3037]'
-                      : 'cursor-pointer hover:brightness-110 active:scale-[0.99]'
-                      }`}
+                    className={`w-full h-10 text-xs font-semibold justify-center bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white transition-all ${
+                      isSaveDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                    }`}
                     title={
                       missingOrder
                         ? tr('Pesanan Masuk harus dipilih dan disetujui Super Admin sebelum Surat Jalan dapat disimpan', 'Receiver Order must be selected and approved by Super Admin before Good Issue can be saved')
@@ -1719,7 +1886,7 @@ export default function SuratJalanPage() {
                   </Button>
                 );
               })()}
-            </Card>
+            </div>
           </div>
         </div>
       </div>
@@ -1732,20 +1899,23 @@ export default function SuratJalanPage() {
         onClose={() => setUnlockModalOpen(false)}
         title={tr('Konfirmasi Buka Kunci Jurnal Terjadwal', 'Confirm Scheduled Journal Unlock')}
         subtitle={tr('Jurnal untuk tanggal input sistem ini telah dikunci', 'The journal for this system entry date is locked')}
+        maxWidth="max-w-lg"
       >
-        <div className="p-4 space-y-4">
-          <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-3 text-amber-300 text-xs">
-            <Lock className="w-5 h-5 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <div className="font-bold">{tr('Jurnal Tanggal Input Sistem Sudah Terkunci', 'System Entry Date Journal is Locked')}</div>
-              <p className="text-neutral-300">
+        <div className="p-5 space-y-4 font-sans text-xs">
+          <div className={`p-3.5 border rounded-xl flex items-start gap-2.5 leading-relaxed ${accentNoticeClass}`}>
+            <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#F4511E]" />
+            <div className="space-y-1.5">
+              <div className={`font-bold ${textStrongClass}`}>
+                {tr('Jurnal Tanggal Input Sistem Sudah Terkunci', 'System Entry Date Journal is Locked')}
+              </div>
+              <p className={isDark ? 'text-neutral-300' : 'text-slate-700'}>
                 {language === 'en' ? (
-                  <>The journal for Good Issue creation date (<strong>{conflictData?.tanggalDibuat}</strong>) is <strong>LOCKED</strong>. Regular Good Issue additions are rejected; however, this Good Issue has a future delivery schedule (<strong>{conflictData?.tanggalJadwal}</strong>).</>
+                  <>The journal for Good Issue creation date (<strong className="font-mono tabular-nums">{conflictData?.tanggalDibuat}</strong>) is <strong>LOCKED</strong>. Regular Good Issue additions are rejected; however, this Good Issue has a future delivery schedule (<strong className="font-mono tabular-nums">{conflictData?.tanggalJadwal}</strong>).</>
                 ) : (
-                  <>Jurnal untuk tanggal pembuatan Surat Jalan (<strong>{conflictData?.tanggalDibuat}</strong>) berstatus <strong>TERKUNCI</strong>. Penambahan Surat Jalan reguler ditolak, namun Surat Jalan ini memiliki jadwal pengiriman di masa depan (<strong>{conflictData?.tanggalJadwal}</strong>).</>
+                  <>Jurnal untuk tanggal pembuatan Surat Jalan (<strong className="font-mono tabular-nums">{conflictData?.tanggalDibuat}</strong>) berstatus <strong>TERKUNCI</strong>. Penambahan Surat Jalan reguler ditolak, namun Surat Jalan ini memiliki jadwal pengiriman di masa depan (<strong className="font-mono tabular-nums">{conflictData?.tanggalJadwal}</strong>).</>
                 )}
               </p>
-              <p className="text-neutral-400">
+              <p className={`text-[11px] ${labelMutedClass}`}>
                 {tr(
                   'Sesuai aturan pengecualian Surat Jalan terjadwal, sistem dapat membuka kunci sementara secara atomik untuk mendaftarkan Surat Jalan terjadwal ini, lalu langsung mengunci kembali Jurnal secara otomatis beserta jejak audit.',
                   'Per the scheduled Good Issue exception rule, the system can atomically unlock temporarily to register this scheduled Good Issue, then automatically re-lock the Journal with an audit log trail.'
@@ -1754,18 +1924,21 @@ export default function SuratJalanPage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
+          <div className={`pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 border-t ${dividerLineClass}`}>
             <Button
-              variant="ghost"
+              variant="outline"
+              size="sm"
               onClick={() => setUnlockModalOpen(false)}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
             >
               {tr('Batal', 'Cancel')}
             </Button>
             <Button
               variant="primary"
+              size="sm"
               isLoading={submittingUnlock}
               onClick={handleConfirmScheduledUnlock}
-              className="bg-amber-600 hover:bg-amber-700 text-white"
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
             >
               {tr('Buka Kunci Sementara & Simpan', 'Temporarily Unlock & Save')}
             </Button>
@@ -1782,21 +1955,32 @@ export default function SuratJalanPage() {
         title={tr('Konfirmasi Kosongkan Formulir', 'Confirm Clear Form')}
         maxWidth="max-w-md"
       >
-        <div className="p-4 space-y-4 font-sans text-xs">
-          <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-2.5 text-amber-200">
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
-            <p className="text-neutral-200 leading-relaxed">
+        <div className="p-5 space-y-4 font-sans text-xs">
+          <div className={`p-3.5 border rounded-xl flex items-start gap-2.5 leading-relaxed ${accentNoticeClass}`}>
+            <AlertCircle className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
+            <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
               {tr(
                 'Apakah Anda yakin ingin mengosongkan seluruh isian formulir Surat Jalan ini? Data yang telah Anda pilih/isi akan direset.',
                 'Are you sure you want to clear all fields on this Good Issue form? Selected and entered values will be reset.'
               )}
             </p>
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#24282C]">
-            <Button variant="ghost" size="sm" onClick={() => setClearFormModalOpen(false)}>
+          <div className={`pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 border-t ${dividerLineClass}`}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setClearFormModalOpen(false)}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+            >
               {tr('Batal', 'Cancel')}
             </Button>
-            <Button variant="danger" size="sm" icon={RotateCcw} onClick={handleConfirmResetFormToBlank}>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={RotateCcw}
+              onClick={handleConfirmResetFormToBlank}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
+            >
               {tr('Ya, Kosongkan Formulir', 'Yes, Clear Form')}
             </Button>
           </div>

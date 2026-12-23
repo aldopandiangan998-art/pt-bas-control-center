@@ -500,6 +500,34 @@ export default function PreOrderPage() {
     if (s === 'CURAH') return tr('CURAH', 'BULK (CURAH)');
     return val;
   };
+
+  // Single-tone status pill helper: #F4511E intensity hierarchy + neutral grays only
+  const getRoStatusPillClass = (status) => {
+    const s = String(status || '').toUpperCase().trim();
+    const base = 'inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-none tracking-tight whitespace-nowrap shrink-0';
+    if (s === 'MENUNGGU_APPROVAL' || s === 'PENDING' || s === 'MENUNGGU APPROVAL') {
+      return isDark
+        ? `${base} bg-[#F4511E]/12 border-[#F4511E]/40 text-[#FF8A65]`
+        : `${base} bg-[#F4511E]/10 border-[#F4511E]/35 text-[#C2410C]`;
+    }
+    if (s === 'SELESAI' || s === 'SELESAI_KIRIM' || s === 'COMPLETED') {
+      return isDark
+        ? `${base} bg-neutral-500/15 border-neutral-500/35 text-neutral-300`
+        : `${base} bg-slate-100 border-slate-300 text-slate-700`;
+    }
+    if (s === 'OVER') {
+      return isDark
+        ? `${base} bg-transparent border-[#F4511E]/60 text-[#FF8A65]`
+        : `${base} bg-white border-[#F4511E]/60 text-[#C2410C]`;
+    }
+    if (s === 'REJECTED' || s === 'DITOLAK') {
+      return isDark
+        ? `${base} bg-neutral-800/60 border-neutral-600/50 text-neutral-400`
+        : `${base} bg-slate-100 border-slate-300 text-slate-500`;
+    }
+    // APPROVED / AKTIF / ACTIVE
+    return `${base} bg-[#F4511E] border-[#F4511E] text-white`;
+  };
   const { currentUser, isSuperAdmin, roleLabel, permissions } = useAuth();
   const { preOrders, createPreOrder, approvePreOrder, rejectPreOrder, updatePreOrderCustomerPo, deletePreOrder, materials, customers, currencies, generateNomorRO, closePreOrder } = useData();
   const { addToast } = useToast();
@@ -1555,11 +1583,11 @@ export default function PreOrderPage() {
                       if (e.key === 'Escape') setSearchQuery('');
                     }}
                     placeholder={tr('Cari nomor pesanan, PO pelanggan, nama pelanggan, material, status, tanggal...', 'Search Receiver Order no., customer PO, customer name, material, status, date...')}
-                    className="w-full h-9 bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-mono"
+                    className="w-full h-9 bg-[#1C1F24] border border-[#2B3037] focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 text-xs text-white placeholder-neutral-500 focus:outline-none transition-all shadow-inner font-sans"
                   />
                   <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                     {searchQuery.trim() && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#F4511E]/10 text-[#F4511E] border border-[#F4511E]/30 hidden sm:inline">
+                      <span className="text-[10px] font-sans font-medium tabular-nums px-2 py-0.5 rounded-md bg-[#F4511E]/10 text-[#F4511E] border border-[#F4511E]/30 hidden sm:inline">
                         {filteredPreOrders.length} {tr('ditemukan', 'found')}
                       </span>
                     )}
@@ -1597,7 +1625,7 @@ export default function PreOrderPage() {
                   <button
                     type="button"
                     onClick={() => setFilterOpen(!filterOpen)}
-                    className={`h-9 flex items-center gap-1.5 px-3 rounded-xl border text-xs font-mono transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                    className={`h-9 flex items-center gap-1.5 px-3 rounded-xl border text-xs font-sans font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                       filterOpen || (hasActiveFilters && statusFilter !== 'ALL')
                         ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
                         : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
@@ -1880,218 +1908,338 @@ export default function PreOrderPage() {
                   };
 
                   return (
-                    <div key={customer} className="bg-[#121417] border border-[#20242A] rounded-xl overflow-hidden shadow-md">
+                    <div
+                      key={customer}
+                      className={`rounded-xl border overflow-hidden transition-colors ${
+                        isDark
+                          ? 'bg-[#121417] border-[#22262A] shadow-md'
+                          : 'bg-white border-slate-200 shadow-sm'
+                      }`}
+                    >
                       {/* ── Group Header Row ── */}
-                      <div className="flex items-center gap-2 px-3 py-2.5 bg-[#14171B] border-b border-[#20242A]">
-                        {/* Group select checkbox */}
-                        {/* Group select checkbox */}
-                        <Checkbox
-                          checked={allGroupSelected}
-                          indeterminate={!allGroupSelected && someGroupSelected}
-                          onChange={handleToggleGroup}
-                          title={allGroupSelected ? tr('Batal pilih grup', 'Deselect group') : someGroupSelected ? tr('Pilih semua di grup ini', 'Select all in this group') : tr('Pilih semua', 'Select all')}
-                        />
+                      <div
+                        className={`flex items-center justify-between gap-3 px-4 py-3 border-b ${
+                          isDark
+                            ? 'bg-[#15181C] border-[#22262A]'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {/* Group select checkbox */}
+                          <Checkbox
+                            checked={allGroupSelected}
+                            indeterminate={!allGroupSelected && someGroupSelected}
+                            onChange={handleToggleGroup}
+                            title={allGroupSelected ? tr('Batal pilih grup', 'Deselect group') : someGroupSelected ? tr('Pilih semua di grup ini', 'Select all in this group') : tr('Pilih semua', 'Select all')}
+                          />
 
-                        {/* Collapse toggle */}
-                        <button
-                          type="button"
-                          onClick={() => toggleGroupCollapse(customer)}
-                          className="text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0"
-                        >
-                          {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
+                          {/* Collapse toggle */}
+                          <button
+                            type="button"
+                            onClick={() => toggleGroupCollapse(customer)}
+                            className={`w-6 h-6 flex items-center justify-center rounded-md transition-colors cursor-pointer shrink-0 ${
+                              isDark
+                                ? 'text-neutral-400 hover:text-white hover:bg-white/5'
+                                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/70'
+                            }`}
+                          >
+                            {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          </button>
 
-                        {/* Customer name */}
-                        <span className="text-sm font-bold text-white uppercase tracking-wide flex-1 truncate">{customer}</span>
+                          {/* Customer name */}
+                          <span
+                            className={`text-sm font-bold uppercase tracking-wide truncate ${
+                              isDark ? 'text-white' : 'text-slate-900'
+                            }`}
+                          >
+                            {customer}
+                          </span>
+                        </div>
 
-                        {/* Summary badges */}
-                        <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
-                          <span className="text-neutral-400">{orders.length} {tr('pesanan', orders.length === 1 ? 'order' : 'orders')}</span>
+                        {/* Summary badges (single-tone neutral + #F4511E) */}
+                        <div className="flex items-center gap-2 sm:gap-3 shrink-0 font-sans text-xs">
+                          <span className={isDark ? 'text-neutral-400' : 'text-slate-500'}>
+                            <span className="font-mono tabular-nums font-medium">{orders.length}</span> {tr('pesanan', orders.length === 1 ? 'order' : 'orders')}
+                          </span>
                           {approvedCount > 0 && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-bold">
-                              {approvedCount} {tr('disetujui', 'approved')}
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
+                                isDark
+                                  ? 'bg-[#F4511E]/12 text-[#FF8A65] border-[#F4511E]/35'
+                                  : 'bg-[#F4511E]/10 text-[#C2410C] border-[#F4511E]/30'
+                              }`}
+                            >
+                              <span className="font-mono tabular-nums mr-1">{approvedCount}</span>
+                              {tr('disetujui', 'approved')}
                             </span>
                           )}
-                          <span className="text-white font-bold">
+                          <span
+                            className={`font-mono tabular-nums font-bold ${
+                              isDark ? 'text-white' : 'text-slate-900'
+                            }`}
+                          >
                             IDR {formatNumber(totalNilai)}
                           </span>
-                          <span className="text-neutral-400">{formatNumber(totalVolume)} {satuan}</span>
+                          <span
+                            className={`font-mono tabular-nums text-[11px] hidden sm:inline ${
+                              isDark ? 'text-neutral-400' : 'text-slate-500'
+                            }`}
+                          >
+                            {formatNumber(totalVolume)} {satuan}
+                          </span>
                         </div>
                       </div>
 
                       {/* ── Table ── */}
                       {!isCollapsed && (
                         <div className="overflow-x-auto">
-                          <table className="w-full text-xs font-mono">
+                          <table className="w-full text-xs font-sans">
                             <thead>
-                              <tr className="border-b border-[#1C2026] text-[10px] text-neutral-500 uppercase tracking-wider">
-                                <th className="w-8 px-3 py-2 text-center">
-                                  <Checkbox
-                                    checked={orders.length > 0 && orders.every((po) => selectedIds.has(po.id))}
-                                    indeterminate={!orders.every((po) => selectedIds.has(po.id)) && orders.some((po) => selectedIds.has(po.id))}
-                                    onChange={() => {
-                                      if (orders.every((po) => selectedIds.has(po.id))) {
-                                        setSelectedIds((prev) => {
-                                          const next = new Set(prev);
-                                          orders.forEach((po) => next.delete(po.id));
-                                          return next;
-                                        });
-                                      } else {
-                                        setSelectedIds((prev) => {
-                                          const next = new Set(prev);
-                                          orders.forEach((po) => next.add(po.id));
-                                          return next;
-                                        });
-                                      }
-                                    }}
-                                    title={tr('Pilih semua di grup ini', 'Select all in this group')}
-                                  />
-                                </th>
-                                <th className="px-3 py-2 text-left min-w-[90px]">{tr('Tanggal', 'Date')}</th>
-                                <th className="px-3 py-2 text-left min-w-[150px]">{tr('No. Dokumen', 'Document No.')}</th>
-                                <th className="px-3 py-2 text-left min-w-[140px]">{tr('Material', 'Material')}</th>
-                                <th className="px-3 py-2 text-right min-w-[90px]">{tr('Volume', 'Volume')}</th>
-                                <th className="px-3 py-2 text-right min-w-[160px]">{tr('Harga / Nilai (IDR)', 'Price / Value (IDR)')}</th>
-                                <th className="px-3 py-2 text-center min-w-[90px]">{tr('Status', 'Status')}</th>
-                                <th className="px-3 py-2 text-left min-w-[140px]">{tr('Pelanggan', 'Customer')}</th>
-                                <th className="px-3 py-2 text-center min-w-[70px]">{tr('Aksi', 'Actions')}</th>
+                              <tr
+                                className={`border-b text-[10px] font-semibold uppercase tracking-wider ${
+                                  isDark
+                                    ? 'border-[#1F2329] text-neutral-400 bg-[#13161A]'
+                                    : 'border-slate-200 text-slate-500 bg-slate-50/70'
+                                }`}
+                              >
+                                <th className="w-10 px-4 py-2.5 text-center" aria-label={tr('Pilih', 'Select')} />
+                                <th className="px-3 py-2.5 text-left min-w-[96px]">{tr('Tanggal', 'Date')}</th>
+                                <th className="px-3 py-2.5 text-left min-w-[165px]">{tr('No. Dokumen', 'Document No.')}</th>
+                                <th className="px-3 py-2.5 text-left min-w-[150px]">{tr('Material', 'Material')}</th>
+                                <th className="px-3 py-2.5 text-right min-w-[100px]">{tr('Volume', 'Volume')}</th>
+                                <th className="px-3 py-2.5 text-right min-w-[165px]">{tr('Harga / Nilai (IDR)', 'Price / Value (IDR)')}</th>
+                                <th className="px-3 py-2.5 text-center min-w-[105px]">{tr('Status', 'Status')}</th>
+                                <th className="px-3 py-2.5 text-left min-w-[140px]">{tr('Pelanggan', 'Customer')}</th>
+                                <th className="px-4 py-2.5 text-center min-w-[104px]">{tr('Aksi', 'Actions')}</th>
                               </tr>
                             </thead>
                             <tbody>
                               {orders.map((po, idx) => {
                                 const isSelected = selectedIds.has(po.id);
                                 const hargaJual = po.hargaJual || po.items?.[0]?.hargaJual || 0;
-                                const hargaBeli = po.hargaBeli || po.items?.[0]?.hargaBeli || 0;
                                 const nilaiTotal = (Number(po.totalOrder) || 0) * Number(hargaJual);
-                                const isApproved = po.status === 'APPROVED';
-                                const isPending = po.status === 'MENUNGGU_APPROVAL' || po.status === 'PENDING' || po.status === 'MENUNGGU APPROVAL';
-                                const isSelesai = po.status === 'SELESAI';
                                 const statusLabel = getStatusLabel(po.status);
-                                const statusColor =
-                                  isApproved
-                                    ? 'status-pill-success'
-                                    : isPending
-                                      ? 'status-pill-warning'
-                                      : isSelesai
-                                        ? 'status-pill-info'
-                                        : 'status-pill-neutral';
+                                const statusClass = getRoStatusPillClass(po.status);
                                 return (
                                   <tr
                                     key={po.id}
-                                    className={`border-b border-[#1A1D22] transition-colors ${isSelected ? 'bg-[#F4511E]/5' : idx % 2 === 0 ? 'bg-transparent' : 'bg-[#0E1012]/40'
-                                      } hover:bg-white/[0.03]`}
+                                    className={`border-b transition-colors align-middle ${
+                                      isDark
+                                        ? `border-[#1A1D22] ${
+                                            isSelected
+                                              ? 'bg-[#F4511E]/8'
+                                              : idx % 2 === 0
+                                              ? 'bg-transparent'
+                                              : 'bg-white/[0.015]'
+                                          } hover:bg-white/[0.035]`
+                                        : `border-slate-100 ${
+                                            isSelected
+                                              ? 'bg-[#F4511E]/6'
+                                              : idx % 2 === 0
+                                              ? 'bg-white'
+                                              : 'bg-slate-50/50'
+                                          } hover:bg-slate-50`
+                                    }`}
                                   >
                                     {/* Checkbox */}
-                                    <td className="px-3 py-2.5 text-center">
+                                    <td className="px-4 py-3 text-center">
                                       <input
                                         type="checkbox"
                                         checked={isSelected}
                                         onChange={() => toggleSelect(po.id)}
+                                        className="accent-[#F4511E] w-3.5 h-3.5 rounded cursor-pointer"
                                         title={isSelected ? tr('Batalkan pilihan', 'Deselect') : tr('Pilih pesanan ini', 'Select this order')}
                                       />
                                     </td>
 
                                     {/* Tanggal */}
-                                    <td className="px-3 py-2.5 text-neutral-300 whitespace-nowrap">{po.tanggal || '-'}</td>
+                                    <td
+                                      className={`px-3 py-3 whitespace-nowrap font-mono tabular-nums text-[11px] ${
+                                        isDark ? 'text-neutral-300' : 'text-slate-600'
+                                      }`}
+                                    >
+                                      {po.tanggal || '-'}
+                                    </td>
 
                                     {/* No. Dokumen */}
-                                    <td className="px-3 py-2.5">
-                                      <div className="text-white font-mono font-bold">{po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}</div>
-                                      {po.nomorPo ? (
-                                        <div className="flex items-center gap-1.5 text-[10px]">
-                                          <span className="text-neutral-400 font-mono">PO: {po.nomorPo}</span>
+                                    <td className="px-3 py-3">
+                                      <div
+                                        className={`font-mono tabular-nums font-semibold text-xs ${
+                                          isDark ? 'text-white' : 'text-slate-900'
+                                        }`}
+                                      >
+                                        {po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}
+                                      </div>
+                                      <div className="flex items-center gap-1.5 mt-1 min-h-[20px]">
+                                        {po.nomorPo ? (
+                                          <>
+                                            <span
+                                              className={`font-mono tabular-nums text-[11px] truncate max-w-[140px] ${
+                                                isDark ? 'text-neutral-400' : 'text-slate-500'
+                                              }`}
+                                            >
+                                              PO: {po.nomorPo}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleOpenPoModal(po);
+                                              }}
+                                              className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
+                                                isDark
+                                                  ? 'text-neutral-500 hover:text-[#F4511E]'
+                                                  : 'text-slate-400 hover:text-[#F4511E]'
+                                              }`}
+                                              title={tr('Ubah Nomor PO Pelanggan', 'Edit Customer PO Number')}
+                                            >
+                                              <Edit3 className="w-3 h-3" />
+                                            </button>
+                                          </>
+                                        ) : (
                                           <button
                                             type="button"
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               handleOpenPoModal(po);
                                             }}
-                                            className="text-neutral-500 hover:text-[#D4AF37] transition-colors p-0.5 cursor-pointer"
-                                            title={tr('Ubah Nomor PO Pelanggan', 'Edit Customer PO Number')}
-                                          >
-                                            <Edit3 className="w-2.5 h-2.5" />
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <div className="flex items-center gap-1.5 pt-0.5">
-                                          <span className="text-amber-400 text-[9px] font-mono flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                                            {tr('Tanpa PO', 'No PO')}
-                                          </span>
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              handleOpenPoModal(po);
-                                            }}
-                                            className="text-[9px] font-mono text-[#D4AF37] hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30 transition-colors flex items-center gap-0.5 cursor-pointer"
+                                            className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                                              isDark
+                                                ? 'text-[#FF8A65] bg-[#F4511E]/10 border-[#F4511E]/30 hover:bg-[#F4511E]/20'
+                                                : 'text-[#C2410C] bg-[#F4511E]/8 border-[#F4511E]/25 hover:bg-[#F4511E]/15'
+                                            }`}
                                             title={tr('Masukkan Nomor PO Pelanggan', 'Enter Customer PO Number')}
                                           >
                                             <Plus className="w-2.5 h-2.5" />
                                             <span>{tr('Tambah PO', 'Add PO')}</span>
                                           </button>
-                                        </div>
-                                      )}
+                                        )}
+                                      </div>
                                     </td>
 
                                     {/* Material */}
-                                    <td className="px-3 py-2.5">
-                                      <div className="text-white font-bold uppercase">{po.materialName || po.items?.[0]?.nama || '-'}</div>
-                                      <div className="text-neutral-400 text-[10px] uppercase">{getJenisRoLabel(po.jenisRO || po.jenis || '-')}</div>
+                                    <td className="px-3 py-3">
+                                      <div
+                                        className={`font-semibold uppercase text-xs ${
+                                          isDark ? 'text-white' : 'text-slate-900'
+                                        }`}
+                                      >
+                                        {po.materialName || po.items?.[0]?.nama || '-'}
+                                      </div>
+                                      <div
+                                        className={`text-[10px] uppercase mt-0.5 ${
+                                          isDark ? 'text-neutral-400' : 'text-slate-500'
+                                        }`}
+                                      >
+                                        {getJenisRoLabel(po.jenisRO || po.jenis || '-')}
+                                      </div>
                                     </td>
 
                                     {/* Volume */}
-                                    <td className="px-3 py-2.5 text-right">
-                                      <span className="text-white font-bold">{formatNumber(po.totalOrder || 0)}</span>
-                                      <span className="text-neutral-400 ml-1">{po.satuan || 'm³'}</span>
+                                    <td className="px-3 py-3 text-right whitespace-nowrap">
+                                      <span
+                                        className={`font-mono tabular-nums font-bold ${
+                                          isDark ? 'text-white' : 'text-slate-900'
+                                        }`}
+                                      >
+                                        {formatNumber(po.totalOrder || 0)}
+                                      </span>
+                                      <span
+                                        className={`ml-1 text-[11px] ${
+                                          isDark ? 'text-neutral-400' : 'text-slate-500'
+                                        }`}
+                                      >
+                                        {po.satuan || 'm³'}
+                                      </span>
                                     </td>
 
                                     {/* Harga / Nilai */}
-                                    <td className="px-3 py-2.5 text-right">
-                                      <div className="text-white font-bold">IDR {formatNumber(nilaiTotal)}</div>
-                                      <div className="text-neutral-400 text-[10px]">{tr('HJ', 'Sell')}: IDR {formatNumber(hargaJual)}/{po.satuan || 'm³'}</div>
+                                    <td className="px-3 py-3 text-right whitespace-nowrap">
+                                      <div
+                                        className={`font-mono tabular-nums font-bold ${
+                                          isDark ? 'text-white' : 'text-slate-900'
+                                        }`}
+                                      >
+                                        IDR {formatNumber(nilaiTotal)}
+                                      </div>
+                                      <div
+                                        className={`font-mono tabular-nums text-[10px] mt-0.5 ${
+                                          isDark ? 'text-neutral-400' : 'text-slate-500'
+                                        }`}
+                                      >
+                                        {tr('HJ', 'Sell')}: IDR {formatNumber(hargaJual)}/{po.satuan || 'm³'}
+                                      </div>
                                     </td>
 
                                     {/* Status */}
-                                    <td className="px-3 py-2.5 text-center">
-                                      <span className={`status-pill ${statusColor}`}>
+                                    <td className="px-3 py-3 text-center">
+                                      <span className={statusClass}>
                                         {statusLabel}
                                       </span>
                                     </td>
 
                                     {/* Customer */}
-                                    <td className="px-3 py-2.5">
-                                      <div className="text-white font-bold uppercase truncate max-w-[130px]" title={po.customer}>{po.customer}</div>
-                                      <div className="text-neutral-500 text-[10px]">
-                                        {po.jenisPajak || 'PKP'} + TOP: {po.top || '-'}
+                                    <td className="px-3 py-3">
+                                      <div
+                                        className={`font-semibold uppercase truncate max-w-[140px] ${
+                                          isDark ? 'text-white' : 'text-slate-900'
+                                        }`}
+                                        title={po.customer}
+                                      >
+                                        {po.customer}
+                                      </div>
+                                      <div
+                                        className={`text-[10px] mt-0.5 ${
+                                          isDark ? 'text-neutral-400' : 'text-slate-500'
+                                        }`}
+                                      >
+                                        {po.jenisPajak || 'PKP'} · TOP: {po.top || '-'}
                                       </div>
                                     </td>
 
-                                    {/* Aksi */}
-                                    <td className="px-3 py-2.5 text-center">
-                                      <div className="flex items-center justify-center gap-2">
+                                    {/* Aksi (uniform fixed-size buttons) */}
+                                    <td className="px-4 py-3 text-center">
+                                      <div className="inline-flex items-center justify-center gap-1.5">
                                         {po.status === 'APPROVED' && (
                                           <button
                                             type="button"
                                             onClick={() => handleBuatSuratJalan(po)}
-                                            className="text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer p-0.5"
+                                            className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                                              isDark
+                                                ? 'border-[#F4511E]/35 bg-[#F4511E]/10 text-[#FF8A65] hover:bg-[#F4511E] hover:text-white hover:border-[#F4511E]'
+                                                : 'border-[#F4511E]/30 bg-[#F4511E]/8 text-[#C2410C] hover:bg-[#F4511E] hover:text-white hover:border-[#F4511E]'
+                                            }`}
                                             title={tr('Buat Surat Jalan', 'Create Good Issue')}
-                                          ><Truck className="w-4 h-4" /></button>
-                                        )}
-                                        {isSuperAdmin && (
-                                          <button
-                                            type="button"
-                                            onClick={() => { setPoToDelete(po); setDeleteModalOpen(true); }}
-                                            className="text-[#F4511E] hover:text-red-400 transition-colors cursor-pointer p-0.5"
-                                            title={tr('Hapus', 'Delete')}
-                                          ><Trash2 className="w-4 h-4" /></button>
+                                          >
+                                            <Truck className="w-3.5 h-3.5" />
+                                          </button>
                                         )}
                                         <button
                                           type="button"
                                           onClick={() => { setSelectedDetailPo(po); setDetailModalOpen(true); }}
-                                          className="text-[#F4511E] hover:text-orange-300 transition-colors cursor-pointer p-0.5"
+                                          className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                                            isDark
+                                              ? 'border-[#2B3037] bg-[#1A1D22] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                              : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                          }`}
                                           title={tr('Detail', 'Details')}
-                                        ><Info className="w-4 h-4" /></button>
+                                        >
+                                          <Info className="w-3.5 h-3.5" />
+                                        </button>
+                                        {isSuperAdmin && (
+                                          <button
+                                            type="button"
+                                            onClick={() => { setPoToDelete(po); setDeleteModalOpen(true); }}
+                                            className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                                              isDark
+                                                ? 'border-[#2B3037] bg-[#1A1D22] text-neutral-400 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                                : 'border-slate-200 bg-white text-slate-500 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                            }`}
+                                            title={tr('Hapus', 'Delete')}
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
                                       </div>
                                     </td>
                                   </tr>
@@ -2106,39 +2254,41 @@ export default function PreOrderPage() {
                 })}
               </div>
             ) : (
-              /* ── GRID VIEW: MODERN RESPONSIVE CARDS (WITH OPERATIONAL COMPARISON TILE) ── */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              /* ── GRID VIEW: SYMMETRICAL SINGLE-TONE CARDS ── */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredPreOrders.map((po) => {
                   const isSelected = selectedIds.has(po.id);
 
                   return (
                     <div
                       key={po.id}
-                      className={`bg-[#121417] border rounded-xl overflow-hidden shadow-md transition-all flex flex-col justify-between ${isSelected
-                        ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
-                        : 'border-[#20242A] hover:border-[#2C323B]'
-                        }`}
+                      className={`border rounded-xl overflow-hidden transition-all flex flex-col justify-between ${
+                        isDark
+                          ? `bg-[#121417] shadow-md ${
+                              isSelected
+                                ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
+                                : 'border-[#22262A] hover:border-[#323842]'
+                            }`
+                          : `bg-white shadow-sm ${
+                              isSelected
+                                ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
+                                : 'border-slate-200 hover:border-slate-300'
+                            }`
+                      }`}
                     >
                       {/* Grid Card Body */}
-                      <div className="p-4 space-y-3 font-mono flex-1">
-                        {/* Top row: Checkmark + Date, Status & Checkbox */}
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="text-neutral-300 font-medium text-xs">
+                      <div className="p-4 space-y-3.5 font-sans flex-1 flex flex-col">
+                        {/* Top row: Date left | Status Pill + Checkbox right */}
+                        <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Calendar className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-neutral-400' : 'text-slate-400'}`} />
+                            <span className={`font-mono tabular-nums font-medium text-xs truncate ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
                               {po.tanggal || '-'}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 shrink-0">
                             {po.status && (
-                              <span className={`status-pill ${po.status === 'SELESAI'
-                                ? 'status-pill-info'
-                                : (po.status === 'MENUNGGU_APPROVAL' || po.status === 'PENDING' || po.status === 'MENUNGGU APPROVAL')
-                                  ? 'status-pill-warning'
-                                  : po.status === 'OVER'
-                                  ? 'status-pill-purple'
-                                  : 'status-pill-success'
-                              }`}>
+                              <span className={getRoStatusPillClass(po.status)}>
                                 {getStatusLabel(po.status)}
                               </span>
                             )}
@@ -2146,127 +2296,182 @@ export default function PreOrderPage() {
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleSelect(po.id)}
+                              className="accent-[#F4511E] w-3.5 h-3.5 rounded cursor-pointer"
                               title={isSelected ? tr('Batalkan pilihan', 'Deselect') : tr('Pilih pesanan ini', 'Select this order')}
                             />
                           </div>
                         </div>
 
-                        {/* Volume + Unit Hero Box */}
-                        <div className="bg-[#171A1E] border border-[#22262E] rounded-xl p-3 flex items-baseline justify-between">
-                          <div>
-                            <div className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-tight">
+                        {/* Volume + Unit Hero Box (symmetrical left/right alignment) */}
+                        <div
+                          className={`border rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 ${
+                            isDark
+                              ? 'bg-[#171A1E] border-[#24282E]'
+                              : 'bg-slate-50 border-slate-200'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className={`text-xl font-mono tabular-nums font-bold tracking-tight leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                               {formatNumber(po.totalOrder || po.kuantitas || 0)}
                             </div>
-                            <div className="text-xs font-bold text-neutral-300 mt-0.5">
+                            <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                               {po.satuan || 'm³'}
                             </div>
                           </div>
-                          <div className="text-right">
-                            <span className="inline-block text-[10px] px-2 py-0.5 rounded bg-[#F4511E]/15 text-[#F4511E] font-bold uppercase tracking-wider">
+                          <div className="text-right shrink-0">
+                            <span
+                              className={`inline-flex items-center text-[10px] px-2 py-0.5 rounded-md border font-semibold uppercase tracking-wider ${
+                                isDark
+                                  ? 'bg-[#F4511E]/12 text-[#FF8A65] border-[#F4511E]/30'
+                                  : 'bg-[#F4511E]/10 text-[#C2410C] border-[#F4511E]/25'
+                              }`}
+                            >
                               {po.jenisPajak || po.jenisWajibPajak || 'PKP'}
                             </span>
-                            <div className="text-[10px] text-neutral-400 mt-1">
+                            <div className={`text-[11px] font-mono tabular-nums mt-1 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                               TOP: {po.top || tr('14 hari', '14 days')}
                             </div>
                           </div>
                         </div>
 
                         {/* Material & Service */}
-                        <div>
+                        <div className="space-y-0.5">
                           <div
-                            className="text-sm font-bold uppercase text-white truncate"
+                            className={`text-sm font-bold uppercase truncate ${isDark ? 'text-white' : 'text-slate-900'}`}
                             title={po.materialName || po.items?.[0]?.nama || 'SIRTU'}
                           >
                             {po.materialName || po.items?.[0]?.nama || 'SIRTU'}
                           </div>
-                          <div className="text-[11px] text-neutral-300 uppercase mt-0.5 font-medium">
+                          <div className={`text-[11px] uppercase font-medium truncate ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                             {getJenisRoLabel(po.jenisRO || po.jenis || 'JASA ANGKUT + MATERIAL')}
                           </div>
                         </div>
 
                         {/* RO & PO Numbers & Customer */}
-                        <div className="space-y-1 text-xs pt-2 border-t border-[#1C2026]">
-                          <div className="text-white font-semibold truncate text-[11px]">
-                            {tr('No. Pesanan:', 'Order No.:')} {po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}
+                        <div
+                          className={`space-y-1.5 text-xs pt-3 border-t flex-1 ${
+                            isDark ? 'border-[#1E2228]' : 'border-slate-100'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-[11px] shrink-0 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                              {tr('No. Pesanan', 'Order No.')}
+                            </span>
+                            <span className={`font-mono tabular-nums font-semibold truncate text-[11px] ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}
+                            </span>
                           </div>
-                          <div className="text-neutral-300 truncate text-[11px] flex items-center justify-between">
-                            <span className="truncate">{formatPoNumber(po.nomorPo, tr)}</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenPoModal(po);
-                              }}
-                              className="text-neutral-400 hover:text-[#D4AF37] p-0.5 shrink-0 ml-1 cursor-pointer transition-colors"
-                              title={po.nomorPo ? tr('Ubah Nomor PO', 'Edit PO Number') : tr('Masukkan Nomor PO', 'Enter PO Number')}
-                            >
-                              <Edit3 className="w-3 h-3" />
-                            </button>
+                          <div className="flex items-center justify-between gap-2 min-h-[20px]">
+                            <span className={`text-[11px] shrink-0 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                              {tr('PO Pelanggan', 'Customer PO')}
+                            </span>
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span className={`font-mono tabular-nums truncate text-[11px] ${isDark ? 'text-neutral-200' : 'text-slate-700'}`}>
+                                {po.nomorPo || tr('- (Opsional)', '- (Optional)')}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenPoModal(po);
+                                }}
+                                className={`p-0.5 rounded shrink-0 cursor-pointer transition-colors ${
+                                  isDark
+                                    ? 'text-neutral-500 hover:text-[#F4511E]'
+                                    : 'text-slate-400 hover:text-[#F4511E]'
+                                }`}
+                                title={po.nomorPo ? tr('Ubah Nomor PO', 'Edit PO Number') : tr('Masukkan Nomor PO', 'Enter PO Number')}
+                              >
+                                <Edit3 className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
                           <div
-                            className="text-white font-bold uppercase truncate text-xs pt-0.5"
+                            className={`font-bold uppercase truncate text-xs pt-1 ${isDark ? 'text-white' : 'text-slate-900'}`}
                             title={po.customer}
                           >
                             {po.customer}
                           </div>
                         </div>
 
-                        {/* Prices HB & HJ: Clean Side-by-Side Comparison Box */}
-                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#1C2026]">
-                          <div className="bg-[#16191E] border border-[#22262E] rounded-lg p-2">
-                            <span className="text-[10px] text-neutral-400 block uppercase font-medium">{tr('HB', 'Buy')}</span>
+                        {/* Prices HB & HJ: Equal Side-by-Side Tiles */}
+                        <div
+                          className={`grid grid-cols-2 gap-2.5 pt-3 border-t ${
+                            isDark ? 'border-[#1E2228]' : 'border-slate-100'
+                          }`}
+                        >
+                          <div
+                            className={`border rounded-lg p-2.5 ${
+                              isDark
+                                ? 'bg-[#171A1E] border-[#24282E]'
+                                : 'bg-slate-50 border-slate-200'
+                            }`}
+                          >
+                            <span className={`text-[10px] block uppercase font-semibold tracking-wider ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                              {tr('Harga Beli', 'Buy Price')}
+                            </span>
                             <span
-                              className="text-xs font-bold text-white block mt-0.5 truncate"
+                              className={`text-xs font-mono tabular-nums font-bold block mt-1 truncate ${isDark ? 'text-white' : 'text-slate-900'}`}
                               title={`IDR ${formatNumber(po.hargaBeli || po.items?.[0]?.hargaBeli || 0)}/${po.satuan || 'm³'}`}
                             >
                               IDR {formatNumber(po.hargaBeli || po.items?.[0]?.hargaBeli || 0)}
                             </span>
-                            <span className="text-[10px] text-neutral-500 block">/{po.satuan || 'm³'}</span>
+                            <span className={`text-[10px] font-mono tabular-nums block mt-0.5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                              /{po.satuan || 'm³'}
+                            </span>
                           </div>
 
-                          <div className="bg-[#16191E] border border-[#22262E] rounded-lg p-2">
-                            <span className="text-[10px] text-neutral-400 block uppercase font-medium">{tr('HJ', 'Sell')}</span>
+                          <div
+                            className={`border rounded-lg p-2.5 ${
+                              isDark
+                                ? 'bg-[#171A1E] border-[#24282E]'
+                                : 'bg-slate-50 border-slate-200'
+                            }`}
+                          >
+                            <span className={`text-[10px] block uppercase font-semibold tracking-wider ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                              {tr('Harga Jual', 'Sell Price')}
+                            </span>
                             <span
-                              className="text-xs font-bold text-white block mt-0.5 truncate"
+                              className={`text-xs font-mono tabular-nums font-bold block mt-1 truncate ${isDark ? 'text-white' : 'text-slate-900'}`}
                               title={`IDR ${formatNumber(po.hargaJual || po.items?.[0]?.hargaJual || 0)}/${po.satuan || 'm³'}`}
                             >
                               IDR {formatNumber(po.hargaJual || po.items?.[0]?.hargaJual || 0)}
                             </span>
-                            <span className="text-[10px] text-neutral-500 block">/{po.satuan || 'm³'}</span>
+                            <span className={`text-[10px] font-mono tabular-nums block mt-0.5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                              /{po.satuan || 'm³'}
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Grid Card Footer: [ SJ | Trash | Info ] */}
+                      {/* Grid Card Footer: Equal-width action buttons */}
                       {(() => {
                         const showSj = ['APPROVED', 'SELESAI', 'SELESAI_KIRIM', 'COMPLETED'].includes(String(po.status || '').toUpperCase());
                         const showDelete = isSuperAdmin;
                         const colCount = (showSj ? 1 : 0) + (showDelete ? 1 : 0) + 1;
                         const colClass = colCount === 3 ? 'grid-cols-3' : colCount === 2 ? 'grid-cols-2' : 'grid-cols-1';
+                        const dividerClass = isDark ? 'border-l border-[#22262A]' : 'border-l border-slate-200';
 
                         return (
-                          <div className={`border-t border-[#20242A] grid ${colClass} bg-[#0E1012]`}>
+                          <div
+                            className={`border-t grid ${colClass} ${
+                              isDark
+                                ? 'border-[#22262A] bg-[#0F1114]'
+                                : 'border-slate-200 bg-slate-50'
+                            }`}
+                          >
                             {showSj && (
                               <button
                                 type="button"
                                 onClick={() => handleBuatSuratJalan(po)}
-                                className="py-2.5 flex items-center justify-center text-emerald-400 hover:bg-emerald-500/10 active:bg-emerald-500/20 transition-colors cursor-pointer"
+                                className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                                  isDark
+                                    ? 'text-[#FF8A65] hover:bg-[#F4511E]/12 active:bg-[#F4511E]/20'
+                                    : 'text-[#C2410C] hover:bg-[#F4511E]/10 active:bg-[#F4511E]/15'
+                                }`}
                                 title={tr('Buat Surat Jalan', 'Create Good Issue')}
                               >
                                 <Truck className="w-4 h-4" />
-                              </button>
-                            )}
-                            {showDelete && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPoToDelete(po);
-                                  setDeleteModalOpen(true);
-                                }}
-                                className={`py-2.5 flex items-center justify-center text-[#F4511E] hover:bg-[#F4511E]/10 active:bg-[#F4511E]/20 transition-colors cursor-pointer ${showSj ? 'border-l border-[#20242A]' : ''}`}
-                                title={tr('Hapus Pesanan Masuk', 'Delete Receiver Order')}
-                              >
-                                <Trash2 className="w-4 h-4" />
                               </button>
                             )}
                             <button
@@ -2275,11 +2480,32 @@ export default function PreOrderPage() {
                                 setSelectedDetailPo(po);
                                 setDetailModalOpen(true);
                               }}
-                              className={`py-2.5 flex items-center justify-center text-[#F4511E] hover:bg-[#F4511E]/10 active:bg-[#F4511E]/20 transition-colors cursor-pointer ${showSj || showDelete ? 'border-l border-[#20242A]' : ''}`}
+                              className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${showSj ? dividerClass : ''} ${
+                                isDark
+                                  ? 'text-neutral-300 hover:text-[#F4511E] hover:bg-white/5'
+                                  : 'text-slate-600 hover:text-[#F4511E] hover:bg-slate-100'
+                              }`}
                               title={tr('Detail Pesanan Masuk', 'Receiver Order Details')}
                             >
                               <Info className="w-4 h-4" />
                             </button>
+                            {showDelete && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPoToDelete(po);
+                                  setDeleteModalOpen(true);
+                                }}
+                                className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${dividerClass} ${
+                                  isDark
+                                    ? 'text-neutral-400 hover:text-[#F4511E] hover:bg-white/5'
+                                    : 'text-slate-500 hover:text-[#F4511E] hover:bg-slate-100'
+                                }`}
+                                title={tr('Hapus Pesanan Masuk', 'Delete Receiver Order')}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         );
                       })()}
@@ -2292,13 +2518,21 @@ export default function PreOrderPage() {
 
           {/* ── FLOATING MULTI-SELECT BAR (when items checked) ── */}
           {selectedIds.size > 0 && (
-            <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 bg-[#16191D] border border-[#2B313C] rounded-full px-4 py-2.5 shadow-2xl flex items-center gap-3 font-mono text-xs">
-              <span className="text-white font-bold">{selectedIds.size} {tr('dipilih', 'selected')}</span>
+            <div
+              className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-40 border rounded-full px-4 py-2 shadow-2xl flex items-center gap-3 font-sans text-xs ${
+                isDark
+                  ? 'bg-[#16191D] border-[#2B313C]'
+                  : 'bg-white border-slate-200'
+              }`}
+            >
+              <span className={`font-semibold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                {selectedIds.size} {tr('dipilih', 'selected')}
+              </span>
               {isSuperAdmin && (
                 <button
                   type="button"
                   onClick={handleDeleteSelected}
-                  className="px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3 py-1 rounded-full bg-[#F4511E] hover:bg-[#D84315] text-white font-semibold text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{tr('Hapus Terpilih', 'Delete Selected')}</span>
@@ -2307,7 +2541,7 @@ export default function PreOrderPage() {
               <button
                 type="button"
                 onClick={() => setSelectedIds(new Set())}
-                className="text-neutral-400 hover:text-white text-[11px] cursor-pointer"
+                className={`text-[11px] font-medium cursor-pointer ${isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}
               >
                 {tr('Batal', 'Cancel')}
               </button>
@@ -2322,136 +2556,258 @@ export default function PreOrderPage() {
             onClose={() => setDetailModalOpen(false)}
             title={tr('Detail Pesanan Masuk', 'Receiver Order Details')}
             subtitle={selectedDetailPo ? `${tr('No. Pesanan', 'Receiver Order')}: ${selectedDetailPo.nomorRO || selectedDetailPo.nomorRo || selectedDetailPo.id}` : ''}
+            maxWidth="max-w-xl"
           >
-            {selectedDetailPo && (
-              <div className="p-4 space-y-4 font-mono text-xs">
-                {/* Header Information */}
-                <div className="bg-[#171A1E] p-3.5 rounded-xl border border-[#252A32] space-y-2">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="text-[10px] text-[#F4511E] uppercase font-bold block">{tr('Pelanggan', 'Customer')}</span>
-                      <span className="text-sm font-bold text-white block mt-0.5">{selectedDetailPo.customer}</span>
-                      <span className="text-[11px] text-neutral-400 block">{selectedDetailPo.customerAddress || 'Gresik, Jawa Timur'}</span>
-                    </div>
-                    <span className="status-pill status-pill-success">
-                      {getStatusLabel(selectedDetailPo.status || 'APPROVED')}
-                    </span>
-                  </div>
+            {selectedDetailPo && (() => {
+              const cardClass = isDark
+                ? 'bg-[#171A1E] border-[#252A32]'
+                : 'bg-slate-50 border-slate-200';
+              const tileClass = isDark
+                ? 'bg-[#121518] border-[#252A32]'
+                : 'bg-white border-slate-200';
+              const labelClass = isDark ? 'text-neutral-400' : 'text-slate-500';
+              const valueClass = isDark ? 'text-white' : 'text-slate-900';
+              const dividerClass = isDark ? 'border-[#252A32]' : 'border-slate-200';
+              const grossMargin =
+                ((Number(selectedDetailPo.hargaJual) || 0) - (Number(selectedDetailPo.hargaBeli) || 0)) *
+                (Number(selectedDetailPo.totalOrder) || 1);
+              const unit = selectedDetailPo.satuan || 'm³';
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#252A32] text-[11px]">
-                    <div>
-                      <span className="text-neutral-400 block">{tr('Nomor PO Pelanggan:', 'Customer PO Number:')}</span>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-white font-bold">{selectedDetailPo.nomorPo || tr('Tanpa PO (Opsional)', 'No PO (Optional)')}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPoModal(selectedDetailPo)}
-                          className="text-[10px] text-[#D4AF37] hover:underline flex items-center gap-0.5 cursor-pointer font-sans"
-                        >
-                          <Edit3 className="w-2.5 h-2.5" />
-                          <span>{selectedDetailPo.nomorPo ? tr('Ubah', 'Edit') : tr('Tambah PO', 'Add PO')}</span>
-                        </button>
-                      </div>
-                      {selectedDetailPo.poUpdatedBy && (
-                        <span className="text-[9px] text-neutral-500 block mt-0.5">
-                          {tr('Diperbarui:', 'Updated:')} {selectedDetailPo.poUpdatedBy} ({selectedDetailPo.poUpdatedAt || '-'})
+              return (
+                <div className="p-5 space-y-4 font-sans text-xs">
+                  {/* Card 1: Customer Header & Symmetrical 2-Column Metadata */}
+                  <div className={`${cardClass} p-4 rounded-xl border space-y-3.5`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-[#F4511E] uppercase font-semibold tracking-wider block">
+                          {tr('Pelanggan', 'Customer')}
                         </span>
-                      )}
+                        <span className={`text-base font-bold block mt-0.5 leading-snug ${valueClass}`}>
+                          {selectedDetailPo.customer}
+                        </span>
+                        <span className={`text-[11px] block mt-0.5 ${labelClass}`}>
+                          {selectedDetailPo.customerAddress || 'Gresik, Jawa Timur'}
+                        </span>
+                      </div>
+                      <span className={getRoStatusPillClass(selectedDetailPo.status || 'APPROVED')}>
+                        {getStatusLabel(selectedDetailPo.status || 'APPROVED')}
+                      </span>
                     </div>
-                    <div>
-                      <span className="text-neutral-400 block">{tr('Tanggal Kontrak:', 'Contract Date:')}</span>
-                      <span className="text-white font-bold">{selectedDetailPo.tanggal || '-'}</span>
-                    </div>
-                    <div>
-                      <span className="text-neutral-400 block">{tr('Jenis Layanan:', 'Service Type:')}</span>
-                      <span className="text-white">{getJenisRoLabel(selectedDetailPo.jenisRO || selectedDetailPo.jenis || 'JASA ANGKUT + MATERIAL')}</span>
-                    </div>
-                    <div>
-                      <span className="text-neutral-400 block">{tr('Termin Pembayaran:', 'Payment Terms:')}</span>
-                      <span className="text-white">{selectedDetailPo.top || tr('14 hari', '14 days')} ({selectedDetailPo.jenisPajak || 'PKP'})</span>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Volumes & Delivery Progress */}
-                <div className="bg-[#171A1E] p-3.5 rounded-xl border border-[#252A32] space-y-2">
-                  <span className="text-[10px] text-neutral-400 uppercase font-bold block">{tr('Volume & Realisasi Kirim', 'Volume & Delivery Realization')}</span>
-                  <div className="flex justify-between items-center text-sm font-bold">
-                    <span className="text-white">
-                      {tr('Target:', 'Target:')} {formatNumber(selectedDetailPo.totalOrder)} {selectedDetailPo.satuan || 'm³'}
-                    </span>
-                    <span className="text-emerald-400">
-                      {tr('Terkirim:', 'Delivered:')} {formatNumber(selectedDetailPo.terkirim || 0)} {selectedDetailPo.satuan || 'm³'}
-                    </span>
-                  </div>
-                </div>
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 pt-3 border-t ${dividerClass}`}>
+                      <div className="space-y-0.5">
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Nomor PO Pelanggan', 'Customer PO Number')}
+                        </span>
+                        <div className="flex items-center gap-2 min-h-[20px]">
+                          <span className={`font-mono tabular-nums font-semibold text-xs ${valueClass}`}>
+                            {selectedDetailPo.nomorPo || tr('Tanpa PO (Opsional)', 'No PO (Optional)')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPoModal(selectedDetailPo)}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F4511E] hover:underline cursor-pointer shrink-0"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>{selectedDetailPo.nomorPo ? tr('Ubah', 'Edit') : tr('Tambah', 'Add')}</span>
+                          </button>
+                        </div>
+                        {selectedDetailPo.poUpdatedBy && (
+                          <span className={`text-[10px] block ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                            {tr('Diperbarui:', 'Updated:')} {selectedDetailPo.poUpdatedBy} ({selectedDetailPo.poUpdatedAt || '-'})
+                          </span>
+                        )}
+                      </div>
 
-                {/* Pricing Breakdown */}
-                <div className="bg-[#171A1E] p-3.5 rounded-xl border border-[#252A32] space-y-1.5 text-[11px]">
-                  <span className="text-[10px] text-neutral-400 uppercase font-bold block">{tr('Harga Satuan & Margin', 'Unit Price & Margin')}</span>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-400">{tr('Harga Beli Pemasok:', 'Supplier Buy Price:')}</span>
-                    <span className="text-white font-bold">{formatCurrency(selectedDetailPo.hargaBeli)}/{selectedDetailPo.satuan || 'm³'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-400">{tr('Harga Jual Pelanggan:', 'Customer Sell Price:')}</span>
-                    <span className="text-white font-bold">{formatCurrency(selectedDetailPo.hargaJual)}/{selectedDetailPo.satuan || 'm³'}</span>
-                  </div>
-                  <div className="flex justify-between pt-1 border-t border-[#252A32] text-emerald-400 font-bold">
-                    <span>{tr('Estimasi Margin Kotor:', 'Estimated Gross Margin:')}</span>
-                    <span>
-                      {formatCurrency(((Number(selectedDetailPo.hargaJual) || 0) - (Number(selectedDetailPo.hargaBeli) || 0)) * (Number(selectedDetailPo.totalOrder) || 1))}
-                    </span>
-                  </div>
-                </div>
+                      <div className="space-y-0.5">
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Tanggal Kontrak', 'Contract Date')}
+                        </span>
+                        <span className={`font-mono tabular-nums font-semibold text-xs block min-h-[20px] ${valueClass}`}>
+                          {selectedDetailPo.tanggal || '-'}
+                        </span>
+                      </div>
 
-                {/* Action Buttons */}
-                <div className="pt-2 flex flex-col sm:flex-row items-center justify-end gap-2">
-                  {selectedDetailPo.status === 'APPROVED' ? (
-                    <>
-                      <Button
-                        variant="primary"
-                        icon={FileText}
-                        onClick={() => {
-                          setDetailModalOpen(false);
-                          handleBuatSuratJalan(selectedDetailPo);
-                        }}
-                        className="w-full sm:w-auto"
-                      >
-                        {tr('Buat Surat Jalan', 'Create Good Issue')} &rarr;
-                      </Button>
-                      <Button
-                        variant="warning"
-                        icon={CheckCircle2}
-                        isLoading={closingRo}
-                        onClick={() => handleCloseRo(selectedDetailPo.id)}
-                        className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white"
-                        title={tr('Tutup Pesanan / Selesaikan Kontrak dan Sinkronkan Bukti Kas Keluar & Faktur', 'Close Receiver Order / Complete Contract and Sync Cash Out & Invoice')}
-                      >
-                        {tr('Tutup & Selesaikan Pesanan', 'Close Receiver Order')}
-                      </Button>
-                    </>
-                  ) : (selectedDetailPo.status === 'COMPLETED' || selectedDetailPo.status === 'SELESAI' || selectedDetailPo.status === 'SELESAI_KIRIM') ? (
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <div className="space-y-0.5">
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Jenis Layanan', 'Service Type')}
+                        </span>
+                        <span className={`font-medium text-xs block ${valueClass}`}>
+                          {getJenisRoLabel(selectedDetailPo.jenisRO || selectedDetailPo.jenis || 'JASA ANGKUT + MATERIAL')}
+                        </span>
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Termin Pembayaran', 'Payment Terms')}
+                        </span>
+                        <span className={`font-medium text-xs block ${valueClass}`}>
+                          {selectedDetailPo.top || tr('14 hari', '14 days')} ({selectedDetailPo.jenisPajak || 'PKP'})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Volume & Delivery Realization (Equal 2-Column KPI Tiles) */}
+                  <div className={`${cardClass} p-4 rounded-xl border space-y-2.5`}>
+                    <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                      {tr('Volume & Realisasi Kirim', 'Volume & Delivery Realization')}
+                    </span>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className={`${tileClass} border rounded-lg p-3`}>
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Target Volume', 'Target Volume')}
+                        </span>
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span className={`text-lg font-mono tabular-nums font-bold ${valueClass}`}>
+                            {formatNumber(selectedDetailPo.totalOrder)}
+                          </span>
+                          <span className={`text-[11px] font-medium ${labelClass}`}>{unit}</span>
+                        </div>
+                      </div>
+
+                      <div className={`${tileClass} border rounded-lg p-3`}>
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Terkirim', 'Delivered')}
+                        </span>
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span className="text-lg font-mono tabular-nums font-bold text-[#F4511E]">
+                            {formatNumber(selectedDetailPo.terkirim || 0)}
+                          </span>
+                          <span className={`text-[11px] font-medium ${labelClass}`}>{unit}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card 3: Unit Price & Margin (Equal 2-Column KPI Tiles + Full-Width Summary Strip) */}
+                  <div className={`${cardClass} p-4 rounded-xl border space-y-2.5`}>
+                    <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                      {tr('Harga Satuan & Margin', 'Unit Price & Margin')}
+                    </span>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className={`${tileClass} border rounded-lg p-3`}>
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Harga Beli Pemasok', 'Supplier Buy Price')}
+                        </span>
+                        <div className={`mt-1 text-sm font-mono tabular-nums font-bold ${valueClass}`}>
+                          {formatCurrency(selectedDetailPo.hargaBeli)}
+                        </div>
+                        <span className={`text-[10px] font-mono tabular-nums block mt-0.5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                          /{unit}
+                        </span>
+                      </div>
+
+                      <div className={`${tileClass} border rounded-lg p-3`}>
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Harga Jual Pelanggan', 'Customer Sell Price')}
+                        </span>
+                        <div className={`mt-1 text-sm font-mono tabular-nums font-bold ${valueClass}`}>
+                          {formatCurrency(selectedDetailPo.hargaJual)}
+                        </div>
+                        <span className={`text-[10px] font-mono tabular-nums block mt-0.5 ${isDark ? 'text-neutral-500' : 'text-slate-400'}`}>
+                          /{unit}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                        isDark
+                          ? 'bg-[#F4511E]/10 border-[#F4511E]/30'
+                          : 'bg-[#F4511E]/8 border-[#F4511E]/25'
+                      }`}
+                    >
+                      <span className={`text-[11px] font-semibold uppercase tracking-wide ${isDark ? 'text-[#FF8A65]' : 'text-[#C2410C]'}`}>
+                        {tr('Estimasi Margin Kotor', 'Estimated Gross Margin')}
+                      </span>
+                      <span className="text-sm font-mono tabular-nums font-bold text-[#F4511E]">
+                        {formatCurrency(grossMargin)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Status Notice (for non-APPROVED states) */}
+                  {(selectedDetailPo.status === 'COMPLETED' || selectedDetailPo.status === 'SELESAI' || selectedDetailPo.status === 'SELESAI_KIRIM') && (
+                    <div
+                      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${
+                        isDark
+                          ? 'bg-neutral-500/10 border-neutral-500/25 text-neutral-300'
+                          : 'bg-slate-100 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-[#F4511E]" />
                       <span>{tr('Pesanan Masuk Selesai (Final). Semua pengiriman dan penagihan telah dikunci.', 'Receiver Order Completed (Final). All deliveries and billing are locked.')}</span>
                     </div>
+                  )}
+                  {selectedDetailPo.status !== 'APPROVED' &&
+                    selectedDetailPo.status !== 'COMPLETED' &&
+                    selectedDetailPo.status !== 'SELESAI' &&
+                    selectedDetailPo.status !== 'SELESAI_KIRIM' && (
+                      <div
+                        className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${
+                          isDark
+                            ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+                            : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]'
+                        }`}
+                      >
+                        <Clock className="w-4 h-4 shrink-0 text-[#F4511E]" />
+                        <span>{tr('Menunggu persetujuan Super Admin sebelum Surat Jalan dapat diterbitkan', 'Awaiting Super Admin approval before Good Issue can be issued')}</span>
+                      </div>
+                    )}
+
+                  {/* Action Buttons: Close on the left, actions on the right */}
+                  {selectedDetailPo.status === 'APPROVED' ? (
+                    <div className="pt-1 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDetailModalOpen(false)}
+                        className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+                      >
+                        {tr('Tutup', 'Close')}
+                      </Button>
+                      <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={CheckCircle2}
+                          isLoading={closingRo}
+                          onClick={() => handleCloseRo(selectedDetailPo.id)}
+                          className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+                          title={tr('Tutup Pesanan / Selesaikan Kontrak dan Sinkronkan Bukti Kas Keluar & Faktur', 'Close Receiver Order / Complete Contract and Sync Cash Out & Invoice')}
+                        >
+                          {tr('Selesaikan', 'Close Order')}
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={FileText}
+                          onClick={() => {
+                            setDetailModalOpen(false);
+                            handleBuatSuratJalan(selectedDetailPo);
+                          }}
+                          className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
+                        >
+                          {tr('Buat Surat Jalan', 'Create Good Issue')}
+                        </Button>
+                      </div>
+                    </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs">
-                      <Clock className="w-4 h-4 shrink-0" />
-                      <span>{tr('Menunggu persetujuan Super Admin sebelum Surat Jalan dapat diterbitkan', 'Awaiting Super Admin approval before Good Issue can be issued')}</span>
+                    <div className="pt-1 flex justify-start">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDetailModalOpen(false)}
+                        className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+                      >
+                        {tr('Tutup', 'Close')}
+                      </Button>
                     </div>
                   )}
-                  <Button
-                    variant="outline"
-                    onClick={() => setDetailModalOpen(false)}
-                    className="w-full sm:w-auto"
-                  >
-                    {tr('Tutup', 'Close')}
-                  </Button>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </Modal>
 
           {/* ── MODAL INPUT / UBAH NOMOR PO CUSTOMER ── */}
@@ -2464,102 +2820,176 @@ export default function PreOrderPage() {
               }
             }}
             title={targetPoToEdit?.nomorPo ? tr('Ubah Nomor PO Pelanggan', 'Edit Customer PO Number') : tr('Masukkan Nomor PO Pelanggan', 'Enter Customer PO Number')}
-            subtitle={targetPoToEdit ? `${tr('Pesanan Masuk', 'Receiver Order')}: ${targetPoToEdit.nomorRO || targetPoToEdit.id} • ${targetPoToEdit.customer}` : ''}
+            subtitle={targetPoToEdit ? `${tr('No. Pesanan', 'Receiver Order')}: ${targetPoToEdit.nomorRO || targetPoToEdit.id}` : ''}
+            maxWidth="max-w-xl"
           >
-            {targetPoToEdit && (
-              <form onSubmit={handleSavePoNumber} className="p-4 space-y-4 text-xs font-mono">
-                <div className="bg-[#14171A] p-3 rounded-lg border border-[#22262E] space-y-2">
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-neutral-400">{tr('Pelanggan:', 'Customer:')}</span>
-                    <span className="text-white font-bold">{targetPoToEdit.customer}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-neutral-400">{tr('Nomor Pesanan:', 'Receiver Order No.:')}</span>
-                    <span className="text-[#D4AF37] font-bold">{targetPoToEdit.nomorRO || targetPoToEdit.id}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-neutral-400">{tr('Material & Volume:', 'Material & Volume:')}</span>
-                    <span className="text-neutral-300">
-                      {targetPoToEdit.materialName || targetPoToEdit.items?.[0]?.nama || 'Material'} ({formatNumber(targetPoToEdit.totalOrder)} {targetPoToEdit.satuan || 'm³'})
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-[11px] pt-1 border-t border-[#1F2328]">
-                    <span className="text-neutral-400">{tr('Status Pengiriman:', 'Delivery Status:')}</span>
-                    <span className="text-emerald-400 font-bold">
-                      {tr('Terkirim:', 'Delivered:')} {formatNumber(targetPoToEdit.terkirim || 0)} / {formatNumber(targetPoToEdit.totalOrder)} {targetPoToEdit.satuan || 'm³'}
-                    </span>
-                  </div>
-                </div>
+            {targetPoToEdit && (() => {
+              const cardClass = isDark
+                ? 'bg-[#171A1E] border-[#252A32]'
+                : 'bg-slate-50 border-slate-200';
+              const tileClass = isDark
+                ? 'bg-[#121518] border-[#252A32]'
+                : 'bg-white border-slate-200';
+              const labelClass = isDark ? 'text-neutral-400' : 'text-slate-500';
+              const valueClass = isDark ? 'text-white' : 'text-slate-900';
+              const dividerClass = isDark ? 'border-[#252A32]' : 'border-slate-200';
+              const unit = targetPoToEdit.satuan || 'm³';
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-200 block">
-                    {tr('Nomor PO Pelanggan', 'Customer PO Number')} <span className="text-neutral-400 font-normal">({tr('Opsional', 'Optional')})</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={inputPoNumber}
-                    onChange={(e) => setInputPoNumber(e.target.value.slice(0, 50))}
-                    placeholder={tr('Contoh: PO-LW-2026-001 atau 045/PO/X/2026', 'Example: PO-LW-2026-001 or 045/PO/X/2026')}
-                    className="w-full bg-[#1A1D20] border border-[#2A2E33] rounded px-3 py-2 text-sm text-gray-200 font-mono tracking-wider focus:outline-hidden focus:border-[#D4AF37] transition-colors"
-                    autoFocus
-                  />
-                  <p className="text-[11px] text-neutral-400">
-                    {tr('Masukkan nomor Purchase Order resmi dari pelanggan. Kosongkan jika ingin menghapus nomor PO.', 'Enter the official Purchase Order number from the customer. Leave blank to remove the PO number.')}
-                  </p>
-                </div>
-
-                <div className="bg-[#181B20] p-3 rounded-lg border border-[#282D36] space-y-2">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={syncWaybills}
-                      onChange={(e) => setSyncWaybills(e.target.checked)}
-                      className="mt-0.5 rounded border-[#3A404D] text-[#D4AF37] focus:ring-0 bg-[#121417]"
-                    />
-                    <div className="space-y-0.5">
-                      <span className="text-xs text-white font-medium block">
-                        {tr('Sinkronkan Otomatis ke Surat Jalan & Dokumen Terkait', 'Auto-Sync to Good Issues & Related Documents')}
-                      </span>
-                      <span className="text-[10px] text-neutral-400 block leading-relaxed">
-                        {tr('Nomor PO ini akan otomatis diterapkan ke seluruh Surat Jalan, Rekapan Jurnal, dan Faktur penagihan yang telah terbit untuk pesanan ini.', 'This PO number will automatically apply to all issued Good Issues, Good Issue Journals, and billing Invoices for this Receiver Order.')}
+              return (
+                <form onSubmit={handleSavePoNumber} className="p-5 space-y-4 font-sans text-xs">
+                  {/* Card 1: Order Summary matching Detail Modal */}
+                  <div className={`${cardClass} p-4 rounded-xl border space-y-3.5`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-[#F4511E] uppercase font-semibold tracking-wider block">
+                          {tr('Pelanggan', 'Customer')}
+                        </span>
+                        <span className={`text-base font-bold block mt-0.5 leading-snug ${valueClass}`}>
+                          {targetPoToEdit.customer}
+                        </span>
+                      </div>
+                      <span className={getRoStatusPillClass(targetPoToEdit.status || 'APPROVED')}>
+                        {getStatusLabel(targetPoToEdit.status || 'APPROVED')}
                       </span>
                     </div>
-                  </label>
-                </div>
 
-                <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] leading-relaxed flex items-start gap-2">
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
-                  <span>
-                    {language === 'en' ? (
-                      <><strong>Seamless Update:</strong> Adding a PO number will not reset the approval status (remains APPROVED), so field delivery operations continue uninterrupted.</>
-                    ) : (
-                      <><strong>Pembaruan Tanpa Hambatan:</strong> Penambahan nomor PO tidak akan me-reset status persetujuan (tetap DISETUJUI) sehingga operasional pengiriman di lapangan tidak terganggu.</>
-                    )}
-                  </span>
-                </div>
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 pt-3 border-t ${dividerClass}`}>
+                      <div className="space-y-0.5">
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Nomor Pesanan', 'Receiver Order No.')}
+                        </span>
+                        <span className={`font-mono tabular-nums font-semibold text-xs block ${valueClass}`}>
+                          {targetPoToEdit.nomorRO || targetPoToEdit.id}
+                        </span>
+                      </div>
 
-                <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#24282C]">
-                  <Button
-                    variant="outline"
-                    type="button"
-                    onClick={() => {
-                      setPoModalOpen(false);
-                      setTargetPoToEdit(null);
-                    }}
-                    disabled={isUpdatingPo}
+                      <div className="space-y-0.5">
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Material', 'Material')}
+                        </span>
+                        <span className={`font-semibold text-xs uppercase block truncate ${valueClass}`}>
+                          {targetPoToEdit.materialName || targetPoToEdit.items?.[0]?.nama || 'Material'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      <div className={`${tileClass} border rounded-lg p-3`}>
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Target Volume', 'Target Volume')}
+                        </span>
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span className={`text-sm font-mono tabular-nums font-bold ${valueClass}`}>
+                            {formatNumber(targetPoToEdit.totalOrder)}
+                          </span>
+                          <span className={`text-[11px] font-medium ${labelClass}`}>{unit}</span>
+                        </div>
+                      </div>
+
+                      <div className={`${tileClass} border rounded-lg p-3`}>
+                        <span className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                          {tr('Terkirim', 'Delivered')}
+                        </span>
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span className="text-sm font-mono tabular-nums font-bold text-[#F4511E]">
+                            {formatNumber(targetPoToEdit.terkirim || 0)}
+                          </span>
+                          <span className={`text-[11px] font-medium ${labelClass}`}>{unit}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card 2: PO Number Input */}
+                  <div className={`${cardClass} p-4 rounded-xl border space-y-3`}>
+                    <div className="space-y-1.5">
+                      <label className={`text-[10px] uppercase font-semibold tracking-wider block ${labelClass}`}>
+                        {tr('Nomor PO Pelanggan', 'Customer PO Number')}{' '}
+                        <span className="normal-case font-normal">({tr('Opsional', 'Optional')})</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={inputPoNumber}
+                        onChange={(e) => setInputPoNumber(e.target.value.slice(0, 50))}
+                        placeholder={tr('Contoh: PO-LW-2026-001 atau 045/PO/X/2026', 'Example: PO-LW-2026-001 or 045/PO/X/2026')}
+                        className={`w-full border rounded-lg px-3.5 py-2.5 text-sm font-mono tabular-nums tracking-wide focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${
+                          isDark
+                            ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+                            : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
+                        }`}
+                        autoFocus
+                      />
+                      <p className={`text-[11px] leading-relaxed ${labelClass}`}>
+                        {tr('Masukkan nomor Purchase Order resmi dari pelanggan. Kosongkan jika ingin menghapus nomor PO.', 'Enter the official Purchase Order number from the customer. Leave blank to remove the PO number.')}
+                      </p>
+                    </div>
+
+                    <div className={`pt-3 border-t ${dividerClass}`}>
+                      <label className="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={syncWaybills}
+                          onChange={(e) => setSyncWaybills(e.target.checked)}
+                          className="mt-0.5 w-3.5 h-3.5 rounded accent-[#F4511E] cursor-pointer shrink-0"
+                        />
+                        <div className="space-y-0.5">
+                          <span className={`text-xs font-semibold block ${valueClass}`}>
+                            {tr('Sinkronkan Otomatis ke Surat Jalan & Dokumen Terkait', 'Auto-Sync to Good Issues & Related Documents')}
+                          </span>
+                          <span className={`text-[11px] block leading-relaxed ${labelClass}`}>
+                            {tr('Nomor PO ini akan otomatis diterapkan ke seluruh Surat Jalan, Rekapan Jurnal, dan Faktur penagihan yang telah terbit untuk pesanan ini.', 'This PO number will automatically apply to all issued Good Issues, Good Issue Journals, and billing Invoices for this Receiver Order.')}
+                          </span>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Notice Banner (Single-tone #F4511E) */}
+                  <div
+                    className={`flex items-start gap-2 px-3.5 py-2.5 rounded-lg border text-xs leading-relaxed ${
+                      isDark
+                        ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+                        : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]'
+                    }`}
                   >
-                    {tr('Batal', 'Cancel')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    disabled={isUpdatingPo}
-                  >
-                    {isUpdatingPo ? tr('Menyimpan...', 'Saving...') : tr('Simpan Nomor PO', 'Save PO Number')}
-                  </Button>
-                </div>
-              </form>
-            )}
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#F4511E]" />
+                    <span>
+                      {language === 'en' ? (
+                        <><strong>Seamless Update:</strong> Adding a PO number will not reset the approval status (remains APPROVED), so field delivery operations continue uninterrupted.</>
+                      ) : (
+                        <><strong>Pembaruan Tanpa Hambatan:</strong> Penambahan nomor PO tidak akan me-reset status persetujuan (tetap DISETUJUI) sehingga operasional pengiriman di lapangan tidak terganggu.</>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Footer Buttons: Cancel on the left, Save on the right */}
+                  <div className={`pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 border-t ${dividerClass}`}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        setPoModalOpen(false);
+                        setTargetPoToEdit(null);
+                      }}
+                      disabled={isUpdatingPo}
+                      className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+                    >
+                      {tr('Batal', 'Cancel')}
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      type="submit"
+                      disabled={isUpdatingPo}
+                      className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
+                    >
+                      {isUpdatingPo ? tr('Menyimpan...', 'Saving...') : tr('Simpan Nomor PO', 'Save PO Number')}
+                    </Button>
+                  </div>
+                </form>
+              );
+            })()}
           </Modal>
 
           {/* ── DELETE CONFIRMATION MODAL ── */}

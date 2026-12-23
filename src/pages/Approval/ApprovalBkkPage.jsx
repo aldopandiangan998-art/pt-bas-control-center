@@ -85,7 +85,12 @@ export default function ApprovalBkkPage() {
   // Status helper functions
   const isPendingStatus = (b) => {
     const s = String(b?.status || '').toLowerCase().trim();
-    const hasValidated = Boolean(b?.journalUploaded && b?.financeUploaded);
+    const hasValidated = Boolean(
+      b?.journalUploaded &&
+      b?.financeUploaded &&
+      b?.bookkeepingStage1Done &&
+      b?.bookkeepingStage2Done
+    );
     return (s === 'pending_approval' || s === 'menunggu_approval' || s === 'pending') && hasValidated;
   };
   const isVerificationStatus = () => false;

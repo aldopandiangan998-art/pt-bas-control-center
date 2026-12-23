@@ -637,6 +637,13 @@ export function approveBkk(db, actor, bkkId) {
       );
     }
 
+    if (!bkk.bookkeepingStage1Done || !bkk.bookkeepingStage2Done) {
+      throw new HttpError(
+        400,
+        'Pembukuan Tahap 1 dan Pembukuan Tahap 2 wajib diselesaikan terlebih dahulu sebelum BKK dapat disetujui.'
+      );
+    }
+
     const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(bkk.supplierId);
     const now = getWibDateTime();
     const todayWib = getWibDate();
@@ -738,17 +745,15 @@ export function uploadBkkToJournal(db, actor, bkkId) {
     }
 
     const cmdResult = runUploadToJournalCommand({ db, bkk, actor });
-    const todayWib = getWibDate();
 
     db.prepare(`
       UPDATE bkk
       SET journalUploaded = 1,
           journalUploadedAt = ?,
           journalUploadedBy = ?,
-          journalCommandRef = ?,
-          tanggalPembukuanTahap2 = COALESCE(NULLIF(tanggalPembukuanTahap2, ''), ?)
+          journalCommandRef = ?
       WHERE id = ?
-    `).run(cmdResult.executedAt, cmdResult.executedBy, cmdResult.externalRef, todayWib, bkk.id);
+    `).run(cmdResult.executedAt, cmdResult.executedBy, cmdResult.externalRef, bkk.id);
 
     writeBkkAudit(db, {
       bkkId: bkk.id,
@@ -782,7 +787,6 @@ export function uploadBkkToFinance(db, actor, bkkId) {
     }
 
     const cmdResult = runUploadToFinanceCommand({ db, bkk, actor });
-    const todayWib = getWibDate();
 
     db.prepare(`
       UPDATE bkk
@@ -790,16 +794,12 @@ export function uploadBkkToFinance(db, actor, bkkId) {
           financeUploadedAt = ?,
           financeUploadedBy = ?,
           financeCommandRef = ?,
-          tanggalPembukuanTahap1 = COALESCE(NULLIF(tanggalPembukuanTahap1, ''), ?),
-          nomorReferensiPembukuan = COALESCE(NULLIF(nomorReferensiPembukuan, ''), ?),
           financeApprovedBy = COALESCE(NULLIF(financeApprovedBy, ''), ?),
           financePaidDate = COALESCE(NULLIF(financePaidDate, ''), ?)
       WHERE id = ?
     `).run(
       cmdResult.executedAt,
       cmdResult.executedBy,
-      cmdResult.externalRef,
-      todayWib,
       cmdResult.externalRef,
       cmdResult.financeApprovedBy || null,
       cmdResult.financePaidDate || null,
@@ -922,6 +922,102 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diubah.`);
     }
 
+    const now = getWibDateTime();
+    const stageNum = payload.stage !== undefined ? Number(payload.stage) : null;
+
+    if (stageNum === 1) {
+      if (bkk.bookkeepingStage1Done) {
+        throw new HttpError(400, 'Pembukuan Tahap 1 sudah disimpan dan dikunci.');
+      }
+      const nextTanggalTahap1 =
+        payload.tanggalPembukuanTahap1 !== undefined
+          ? (payload.tanggalPembukuanTahap1 || null)
+          : bkk.tanggalPembukuanTahap1;
+      const nextRekeningSumber =
+        payload.rekeningSumber !== undefined
+          ? (payload.rekeningSumber || null)
+          : bkk.rekeningSumber;
+      const nextRekeningSumberAtasNama =
+        payload.rekeningSumberAtasNama !== undefined
+          ? (payload.rekeningSumberAtasNama || null)
+          : bkk.rekeningSumberAtasNama;
+      const nextNomorRef =
+        payload.nomorReferensiPembukuan !== undefined
+          ? (payload.nomorReferensiPembukuan || null)
+          : bkk.nomorReferensiPembukuan;
+
+      db.prepare(`
+        UPDATE bkk
+        SET tanggalPembukuanTahap1 = ?,
+            rekeningSumber = ?,
+            rekeningSumberAtasNama = ?,
+            nomorReferensiPembukuan = ?,
+            bookkeepingStage1Done = 1,
+            bookkeepingStage1At = ?,
+            bookkeepingStage1By = ?
+        WHERE id = ?
+      `).run(
+        nextTanggalTahap1,
+        nextRekeningSumber,
+        nextRekeningSumberAtasNama,
+        nextNomorRef,
+        now,
+        actor?.name || 'Admin',
+        bkk.id
+      );
+
+      writeBkkAudit(db, {
+        bkkId: bkk.id,
+        action: 'BKK_BOOKKEEPING_STAGE_1_SAVED',
+        actor,
+        details: {
+          tanggalPembukuanTahap1: nextTanggalTahap1,
+          rekeningSumber: nextRekeningSumber,
+          nomorReferensiPembukuan: nextNomorRef,
+          bookkeepingStage1Done: true,
+        },
+      });
+
+      return getBkkDetail(db, bkk.id);
+    }
+
+    if (stageNum === 2) {
+      if (bkk.bookkeepingStage2Done) {
+        throw new HttpError(400, 'Pembukuan Tahap 2 sudah disimpan dan dikunci.');
+      }
+      const nextTanggalTahap2 =
+        payload.tanggalPembukuanTahap2 !== undefined
+          ? (payload.tanggalPembukuanTahap2 || null)
+          : bkk.tanggalPembukuanTahap2;
+
+      db.prepare(`
+        UPDATE bkk
+        SET tanggalPembukuanTahap2 = ?,
+            bookkeepingStage2Done = 1,
+            bookkeepingStage2At = ?,
+            bookkeepingStage2By = ?
+        WHERE id = ?
+      `).run(
+        nextTanggalTahap2,
+        now,
+        actor?.name || 'Admin',
+        bkk.id
+      );
+
+      writeBkkAudit(db, {
+        bkkId: bkk.id,
+        action: 'BKK_BOOKKEEPING_STAGE_2_SAVED',
+        actor,
+        details: {
+          tanggalPembukuanTahap2: nextTanggalTahap2,
+          bookkeepingStage2Done: true,
+        },
+      });
+
+      return getBkkDetail(db, bkk.id);
+    }
+
+    // Legacy fallback when stage is not explicitly specified
     const nextTanggalTahap1 =
       payload.tanggalPembukuanTahap1 !== undefined
         ? (payload.tanggalPembukuanTahap1 || null)
@@ -943,60 +1039,20 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
         ? (payload.tanggalPembukuanTahap2 || null)
         : bkk.tanggalPembukuanTahap2;
 
-    let nextFinanceUploaded = bkk.financeUploaded ? 1 : 0;
-    let nextFinanceUploadedAt = bkk.financeUploadedAt;
-    let nextFinanceUploadedBy = bkk.financeUploadedBy;
-    if (payload.financeUploaded !== undefined) {
-      nextFinanceUploaded = payload.financeUploaded ? 1 : 0;
-      if (nextFinanceUploaded === 1) {
-        nextFinanceUploadedAt = bkk.financeUploadedAt || getWibDateTime();
-        nextFinanceUploadedBy = bkk.financeUploadedBy || actor?.name || 'Admin';
-      } else {
-        nextFinanceUploadedAt = null;
-        nextFinanceUploadedBy = null;
-      }
-    }
-
-    let nextJournalUploaded = bkk.journalUploaded ? 1 : 0;
-    let nextJournalUploadedAt = bkk.journalUploadedAt;
-    let nextJournalUploadedBy = bkk.journalUploadedBy;
-    if (payload.journalUploaded !== undefined) {
-      nextJournalUploaded = payload.journalUploaded ? 1 : 0;
-      if (nextJournalUploaded === 1) {
-        nextJournalUploadedAt = bkk.journalUploadedAt || getWibDateTime();
-        nextJournalUploadedBy = bkk.journalUploadedBy || actor?.name || 'Admin';
-      } else {
-        nextJournalUploadedAt = null;
-        nextJournalUploadedBy = null;
-      }
-    }
-
     db.prepare(`
       UPDATE bkk
       SET tanggalPembukuanTahap1 = ?,
           rekeningSumber = ?,
           rekeningSumberAtasNama = ?,
           nomorReferensiPembukuan = ?,
-          financeUploaded = ?,
-          financeUploadedAt = ?,
-          financeUploadedBy = ?,
-          tanggalPembukuanTahap2 = ?,
-          journalUploaded = ?,
-          journalUploadedAt = ?,
-          journalUploadedBy = ?
+          tanggalPembukuanTahap2 = ?
       WHERE id = ?
     `).run(
       nextTanggalTahap1,
       nextRekeningSumber,
       nextRekeningSumberAtasNama,
       nextNomorRef,
-      nextFinanceUploaded,
-      nextFinanceUploadedAt,
-      nextFinanceUploadedBy,
       nextTanggalTahap2,
-      nextJournalUploaded,
-      nextJournalUploadedAt,
-      nextJournalUploadedBy,
       bkk.id
     );
 
@@ -1008,9 +1064,7 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
         tanggalPembukuanTahap1: nextTanggalTahap1,
         rekeningSumber: nextRekeningSumber,
         nomorReferensiPembukuan: nextNomorRef,
-        financeUploaded: Boolean(nextFinanceUploaded),
         tanggalPembukuanTahap2: nextTanggalTahap2,
-        journalUploaded: Boolean(nextJournalUploaded),
       },
     });
 

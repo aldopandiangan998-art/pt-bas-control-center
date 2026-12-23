@@ -423,6 +423,12 @@ function ensureSchemaUpgrades(conn) {
     { name: 'tanggalPembukuanTahap2', ddl: 'TEXT' },
     { name: 'financeApprovedBy', ddl: 'TEXT' },
     { name: 'financePaidDate', ddl: 'TEXT' },
+    { name: 'boo                      kkeepingStage1Done', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'bookkeepingStage1At', ddl: 'TEXT' },
+    { name: 'bookkeepingStage1By', ddl: 'TEXT' },
+    { name: 'bookkeepingStage2Done', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'bookkeepingStage2At', ddl: 'TEXT' },
+    { name: 'bookkeepingStage2By', ddl: 'TEXT' },
   ];
   const missingBkkBookkeepingCols = bkkBookkeepingColDefs.filter(
     (col) => !bkkCols.some((c) => c.name === col.name)
@@ -882,4 +888,4 @@ export function getDbPath() {
 export function ensureUploadDirs() {
   fs.mkdirSync(bkkUploadsDir, { recursive: true });
   fs.mkdirSync(invoiceUploadsDir, { recursive: true });
-}
+} 

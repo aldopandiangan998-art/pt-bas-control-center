@@ -374,6 +374,30 @@ test('T-01 & Section 14.1 End-to-End Scenario: Numbers CO/INV, Withdraw, Unlock,
     assert.equal(upJournal.status, 200);
     assert.equal(upJournal.data.bkk.financeUploaded, true);
     assert.equal(upJournal.data.bkk.journalUploaded, true);
+    assert.equal(upJournal.data.bkk.bookkeepingStage1Done, false);
+    assert.equal(upJournal.data.bkk.bookkeepingStage2Done, false);
+
+    // Approve blocked before Bookkeeping Stage 1 & Stage 2 are saved
+    assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+
+    const bkStage1 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/bookkeeping`, {
+      method: 'PATCH',
+      token: adm.token,
+      body: { stage: 1, tanggalPembukuanTahap1: '2026-11-20', nomorReferensiPembukuan: 'REF-001' },
+    });
+    assert.equal(bkStage1.status, 200);
+    assert.equal(bkStage1.data.bkk.bookkeepingStage1Done, true);
+    assert.equal(bkStage1.data.bkk.bookkeepingStage2Done, false);
+    assert.equal((await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token })).status, 400);
+
+    const bkStage2 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/bookkeeping`, {
+      method: 'PATCH',
+      token: adm.token,
+      body: { stage: 2, tanggalPembukuanTahap2: '2026-11-20' },
+    });
+    assert.equal(bkStage2.status, 200);
+    assert.equal(bkStage2.data.bkk.bookkeepingStage1Done, true);
+    assert.equal(bkStage2.data.bkk.bookkeepingStage2Done, true);
 
     const appBkk2 = await h.req(`/api/bkk/${bkk2Res.data.data.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk2.status, 200);
@@ -610,9 +634,11 @@ test('T-18, T-09, T-11, T-12, T-13, T-15: Option C (JASA_ANGKUT_MATERIAL), Whole
     const nonCreator = await h.login('admin2@ptbas.co.id', 'password123');
     assert.equal((await h.req(`/api/bkk/${bkk2.id}/withdraw`, { method: 'POST', token: nonCreator.token })).status, 403);
 
-    // Complete sequential Finance & Journal uploads then approve BKK2 (self-approved by sa!) -> emits consolidated BP21 + BP23
+    // Complete sequential Finance & Journal uploads + independent Bookkeeping Stage 1 & 2 then approve BKK2 (self-approved by sa!) -> emits consolidated BP21 + BP23
     assert.equal((await h.req(`/api/bkk/${bkk2.id}/upload-finance`, { method: 'POST', token: sa.token })).status, 200);
     assert.equal((await h.req(`/api/bkk/${bkk2.id}/upload-journal`, { method: 'POST', token: sa.token })).status, 200);
+    assert.equal((await h.req(`/api/bkk/${bkk2.id}/bookkeeping`, { method: 'PATCH', token: sa.token, body: { stage: 1, tanggalPembukuanTahap1: '2026-11-20' } })).status, 200);
+    assert.equal((await h.req(`/api/bkk/${bkk2.id}/bookkeeping`, { method: 'PATCH', token: sa.token, body: { stage: 2, tanggalPembukuanTahap2: '2026-11-20' } })).status, 200);
     const appBkk2 = await h.req(`/api/bkk/${bkk2.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk2.status, 200);
     assert.equal(appBkk2.data.data.bupotRecords.length, 2);
@@ -1515,9 +1541,11 @@ test('Multi-BKK per RO: split LOCKED Journals across two separate Cash-Out (BKK)
     assert.equal(bkk1.data.invoice.status, 'pending');
     assert.equal(bkk1.data.invoice.statusBayar, 'BELUM_DIBAYAR');
 
-    // Complete sequential Finance & Journal uploads then approve BKK #1 and Invoice #1 separately (single approval -> LUNAS), and verify journals cannot be unlocked
+    // Complete sequential Finance & Journal uploads + Bookkeeping Stage 1 & 2 then approve BKK #1 and Invoice #1 separately (single approval -> LUNAS), and verify journals cannot be unlocked
     await h.req(`/api/bkk/${bkk1.data.data.id}/upload-finance`, { method: 'POST', token: adm.token });
     await h.req(`/api/bkk/${bkk1.data.data.id}/upload-journal`, { method: 'POST', token: adm.token });
+    await h.req(`/api/bkk/${bkk1.data.data.id}/bookkeeping`, { method: 'PATCH', token: adm.token, body: { stage: 1, tanggalPembukuanTahap1: '2026-11-20' } });
+    await h.req(`/api/bkk/${bkk1.data.data.id}/bookkeeping`, { method: 'PATCH', token: adm.token, body: { stage: 2, tanggalPembukuanTahap2: '2026-11-20' } });
     const appBkk1 = await h.req(`/api/bkk/${bkk1.data.data.id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appBkk1.status, 200);
     assert.equal(appBkk1.data.data.status, 'APPROVED');
@@ -2079,9 +2107,11 @@ test('BKK DITARIK excluded from GET /api/bkk by default & Super Admin hard-delet
     assert.equal(saDelWithApprovedInv.status, 400, 'Should block hard-deleting BKK when linked Invoice is APPROVED');
     assert.ok(h.db.prepare('SELECT id FROM bkk WHERE id = ?').get(bkk4Id));
 
-    // 5. Complete sequential uploads for BKK -> Approve BKK -> Superadmin is blocked (400) from hard-deleting APPROVED BKK
+    // 5. Complete sequential uploads + Bookkeeping Stage 1 & 2 for BKK -> Approve BKK -> Superadmin is blocked (400) from hard-deleting APPROVED BKK
     await h.req(`/api/bkk/${bkk4Id}/upload-finance`, { method: 'POST', token: adm.token });
     await h.req(`/api/bkk/${bkk4Id}/upload-journal`, { method: 'POST', token: adm.token });
+    await h.req(`/api/bkk/${bkk4Id}/bookkeeping`, { method: 'PATCH', token: adm.token, body: { stage: 1, tanggalPembukuanTahap1: '2026-11-20' } });
+    await h.req(`/api/bkk/${bkk4Id}/bookkeeping`, { method: 'PATCH', token: adm.token, body: { stage: 2, tanggalPembukuanTahap2: '2026-11-20' } });
     const appRes = await h.req(`/api/bkk/${bkk4Id}/approve`, { method: 'POST', token: sa.token });
     assert.equal(appRes.status, 200);
 
@@ -2284,9 +2314,11 @@ test('BKK & Invoice document upload lock after submission and authenticated file
     assert.ok(String(bkkPreview.headers['content-disposition']).includes('inline'));
     assert.ok(bkkPreview.buffer.toString('utf8').startsWith('%PDF-1.4'));
 
-    // 4. Complete sequential uploads & Approve BKK -> further upload blocked with 400
+    // 4. Complete sequential uploads + Bookkeeping Stage 1 & 2 & Approve BKK -> further upload blocked with 400
     assert.equal((await h.req(`/api/bkk/${bkkId}/upload-finance`, { method: 'POST', token: adm.token })).status, 200);
     assert.equal((await h.req(`/api/bkk/${bkkId}/upload-journal`, { method: 'POST', token: adm.token })).status, 200);
+    assert.equal((await h.req(`/api/bkk/${bkkId}/bookkeeping`, { method: 'PATCH', token: adm.token, body: { stage: 1, tanggalPembukuanTahap1: '2026-11-20' } })).status, 200);
+    assert.equal((await h.req(`/api/bkk/${bkkId}/bookkeeping`, { method: 'PATCH', token: adm.token, body: { stage: 2, tanggalPembukuanTahap2: '2026-11-20' } })).status, 200);
     assert.equal((await h.req(`/api/bkk/${bkkId}/approve`, { method: 'POST', token: sa.token })).status, 200);
     const bkkUploadAfterApprove = await h.req(`/api/bkk/${bkkId}/documents`, {
       method: 'POST',

@@ -185,6 +185,18 @@ CREATE TABLE bkk (
   financeUploadedAt  TEXT,
   financeUploadedBy  TEXT,
   financeCommandRef  TEXT,
+  rekeningSumberAtasNama  TEXT,
+  nomorReferensiPembukuan TEXT,
+  tanggalPembukuanTahap1  TEXT,
+  tanggalPembukuanTahap2  TEXT,
+  financeApprovedBy       TEXT,
+  financePaidDate         TEXT,
+  bookkeepingStage1Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage1Done IN (0,1)),
+  bookkeepingStage1At     TEXT,
+  bookkeepingStage1By     TEXT,
+  bookkeepingStage2Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage2Done IN (0,1)),
+  bookkeepingStage2At     TEXT,
+  bookkeepingStage2By     TEXT,
   CHECK (totalNetto = totalBruto - totalPotonganPph)
 );
 

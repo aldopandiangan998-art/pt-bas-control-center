@@ -33,9 +33,11 @@ export default function BkkDetailWorkflowModal({
   const {
     bkkList,
     bankAccounts,
+    suppliers,
     fetchBkkAuditTrail,
     uploadBkkToJournal,
     uploadBkkToFinance,
+    updateBkkSupplier,
     updateBkkBookkeeping,
   } = useData();
 
@@ -68,6 +70,10 @@ export default function BkkDetailWorkflowModal({
   });
   const [isSavingBookkeeping, setIsSavingBookkeeping] = useState(false);
 
+  // Editable Supplier state (active while PENDING)
+  const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [isSavingSupplier, setIsSavingSupplier] = useState(false);
+
   // Track the BKK ID to initialize modal state strictly ONCE per item opening
   const lastOpenedIdRef = useRef(null);
 
@@ -84,18 +90,14 @@ export default function BkkDetailWorkflowModal({
         ? bankAccounts.find((acc) => `${acc.bank} - ${acc.nomorRekening}` === bkkItem.rekeningSumber || acc.nomorRekening === bkkItem.rekeningSumber)
         : null;
       setBookkeepingForm({
-        tanggalPembukuanTahap1:
-          bkkItem.tanggalPembukuanTahap1 ||
-          (bkkItem.financeUploadedAt ? String(bkkItem.financeUploadedAt).slice(0, 10) : ''),
+        tanggalPembukuanTahap1: bkkItem.tanggalPembukuanTahap1 || '',
         rekeningSumber: bkkItem.rekeningSumber || '',
         rekeningSumberAtasNama:
           bkkItem.rekeningSumberAtasNama || matchingBank?.rekeningAtasNama || '',
-        nomorReferensiPembukuan:
-          bkkItem.nomorReferensiPembukuan || bkkItem.financeCommandRef || '',
-        tanggalPembukuanTahap2:
-          bkkItem.tanggalPembukuanTahap2 ||
-          (bkkItem.journalUploadedAt ? String(bkkItem.journalUploadedAt).slice(0, 10) : ''),
+        nomorReferensiPembukuan: bkkItem.nomorReferensiPembukuan || '',
+        tanggalPembukuanTahap2: bkkItem.tanggalPembukuanTahap2 || '',
       });
+      setSelectedSupplierId(bkkItem.supplierId ? String(bkkItem.supplierId) : '');
     } else if (!isOpen) {
       lastOpenedIdRef.current = null;
       setConfirmUploadStep(null);
@@ -108,10 +110,8 @@ export default function BkkDetailWorkflowModal({
     bkkItem?.rekeningSumber,
     bkkItem?.rekeningSumberAtasNama,
     bkkItem?.nomorReferensiPembukuan,
-    bkkItem?.financeCommandRef,
-    bkkItem?.financeUploadedAt,
     bkkItem?.tanggalPembukuanTahap2,
-    bkkItem?.journalUploadedAt,
+    bkkItem?.supplierId,
     bankAccounts,
     initialTab,
   ]);
@@ -149,6 +149,8 @@ export default function BkkDetailWorkflowModal({
 
   const journalUploaded = Boolean(bkkItem.journalUploaded);
   const financeUploaded = Boolean(bkkItem.financeUploaded);
+  const stage1Done = Boolean(bkkItem.bookkeepingStage1Done);
+  const stage2Done = Boolean(bkkItem.bookkeepingStage2Done);
   const settlementApprovedBy = bkkItem.financeApprovedBy || bkkItem.approvedBy || null;
   const settlementPaidDate = bkkItem.financePaidDate || bkkItem.tanggalLunas || null;
   const isFinanceSettled = isPaid || Boolean(bkkItem.financeApprovedBy && bkkItem.financePaidDate);
@@ -205,7 +207,7 @@ export default function BkkDetailWorkflowModal({
     } finally {
       setIsExecutingCommand(false);
     }
-  };
+  };  
 
   const renderRefBox = ({ key, label, value, testId }) => (
     <div className="bg-[#14171A] border border-[#262A30] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
@@ -274,6 +276,62 @@ export default function BkkDetailWorkflowModal({
     }));
   };
 
+  const handleSaveSupplier = async () => {
+    if (!isPendingApproval || isSavingSupplier || !selectedSupplierId) return;
+    if (String(selectedSupplierId) === String(bkkItem.supplierId || '')) return;
+    setIsSavingSupplier(true);
+    try {
+      const res = await updateBkkSupplier(bkkItem.id, Number(selectedSupplierId));
+      if (res?.success) {
+        addToast(
+          tr('Perubahan supplier berhasil disimpan.', 'Supplier changes saved successfully.'),
+          'success'
+        );
+        await loadAuditTrail();
+        if (onBkkUpdated) onBkkUpdated();
+      }
+    } finally {
+      setIsSavingSupplier(false);
+    }
+  };
+
+  const activeSuppliers = Array.isArray(suppliers)
+    ? suppliers.filter(
+        (s) =>
+          s.aktif === 1 ||
+          s.aktif === true ||
+          String(s.id) === String(bkkItem.supplierId || '')
+      )
+    : [];
+
+  const selectedSupplierObj = Array.isArray(suppliers)
+    ? suppliers.find((s) => String(s.id) === String(selectedSupplierId))
+    : null;
+
+  const isSupplierChanged =
+    Boolean(selectedSupplierId) &&
+    String(selectedSupplierId) !== String(bkkItem.supplierId || '');
+
+  const displaySupBankRek = isSupplierChanged && selectedSupplierObj
+    ? `${selectedSupplierObj.bank || '-'} - ${selectedSupplierObj.noRekening || '-'}`
+    : bkkItem.bank && bkkItem.noRekening
+      ? `${bkkItem.bank} - ${bkkItem.noRekening}`
+      : bkkItem.supplierBank && bkkItem.supplierNoRekening
+        ? `${bkkItem.supplierBank} - ${bkkItem.supplierNoRekening}`
+        : (bkkItem.rekeningTujuan || '-');
+
+  const displaySupAtasNama = isSupplierChanged && selectedSupplierObj
+    ? (selectedSupplierObj.rekeningAtasNama || selectedSupplierObj.name || '-')
+    : (bkkItem.rekeningAtasNama || bkkItem.supplierRekeningAtasNama || bkkItem.perusahaan || '-');
+
+  const displaySupPenerima = isSupplierChanged && selectedSupplierObj
+    ? (selectedSupplierObj.penerima || selectedSupplierObj.rekeningAtasNama || selectedSupplierObj.name || '-')
+    : (bkkItem.penerima || bkkItem.rekeningAtasNama || bkkItem.supplierRekeningAtasNama || '-');
+
+  const displaySupMasterId = isSupplierChanged && selectedSupplierObj
+    ? (selectedSupplierObj.idProgram || selectedSupplierObj.id || '-')
+    : (bkkItem.supplierIdProgram || selectedSupplierObj?.idProgram || bkkItem.supplierId || '-');
+
   const handleSaveBookkeepingStage = async (stage) => {
     if (!isPendingApproval || isSavingBookkeeping) return;
     setIsSavingBookkeeping(true);
@@ -281,12 +339,14 @@ export default function BkkDetailWorkflowModal({
       const payload =
         stage === 1
           ? {
+              stage: 1,
               tanggalPembukuanTahap1: bookkeepingForm.tanggalPembukuanTahap1 || null,
               rekeningSumber: bookkeepingForm.rekeningSumber || null,
               rekeningSumberAtasNama: bookkeepingForm.rekeningSumberAtasNama || null,
               nomorReferensiPembukuan: bookkeepingForm.nomorReferensiPembukuan || null,
             }
           : {
+              stage: 2,
               tanggalPembukuanTahap2: bookkeepingForm.tanggalPembukuanTahap2 || null,
             };
 
@@ -488,6 +548,100 @@ export default function BkkDetailWorkflowModal({
                       {bkkItem.subDetail && bkkItem.subDetail !== '-' && ` • ${bkkItem.subDetail}`}
                     </span>
                   </div>
+                </div>
+              </div>
+
+              {/* Rincian Supplier */}
+              <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2.5">
+                <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider border-b border-[#262A2F] pb-1.5">
+                  {tr('Rincian Supplier', 'Supplier Details')}
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <div className="bg-[#14171A] border border-[#24282E] rounded-lg px-2.5 py-2">
+                    <label className="text-[10px] text-neutral-400 block mb-1">
+                      {tr('Supplier', 'Supplier')}
+                    </label>
+                    <select
+                      disabled={!isPendingApproval || isSavingSupplier}
+                      value={selectedSupplierId}
+                      onChange={(e) => setSelectedSupplierId(e.target.value)}
+                      data-testid="bkk-supplier-select"
+                      className="w-full bg-[#181B1E] border border-[#2B3037] rounded-md px-2 py-1 text-xs font-bold text-white uppercase focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {(!selectedSupplierId || !activeSuppliers.some((s) => String(s.id) === String(selectedSupplierId))) && (
+                        <option value={selectedSupplierId || ''}>
+                          {bkkItem.perusahaan || bkkItem.supplierNama || '-'}
+                        </option>
+                      )}
+                      {activeSuppliers.map((sup) => (
+                        <option key={sup.id} value={String(sup.id)}>
+                          {sup.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="bg-[#14171A] border border-[#24282E] rounded-lg px-2.5 py-2">
+                    <span className="text-[10px] text-neutral-400 block mb-0.5">
+                      {tr('Nomor Rekening (Auto)', 'Account Number (Auto)')}
+                    </span>
+                    <span
+                      data-testid="bkk-supplier-rekening-auto"
+                      className="text-neutral-200 font-mono text-xs font-medium block truncate"
+                    >
+                      {displaySupBankRek}
+                    </span>
+                  </div>
+                  <div className="bg-[#14171A] border border-[#24282E] rounded-lg px-2.5 py-2">
+                    <span className="text-[10px] text-neutral-400 block mb-0.5">
+                      {tr('Rekening Atas Nama (Auto)', 'Account Holder (Auto)')}
+                    </span>
+                    <span
+                      data-testid="bkk-supplier-atas-nama-auto"
+                      className="text-neutral-200 text-xs font-medium block truncate uppercase"
+                    >
+                      {displaySupAtasNama}
+                    </span>
+                  </div>
+                  <div className="bg-[#14171A] border border-[#24282E] rounded-lg px-2.5 py-2">
+                    <span className="text-[10px] text-neutral-400 block mb-0.5">
+                      {tr('Penerima Pembayaran (Auto)', 'Payment Recipient (Auto)')}
+                    </span>
+                    <span
+                      data-testid="bkk-supplier-penerima-auto"
+                      className="text-neutral-200 text-xs font-medium block truncate uppercase"
+                    >
+                      {displaySupPenerima}
+                    </span>
+                  </div>
+                  <div className="bg-[#14171A] border border-[#24282E] rounded-lg px-2.5 py-2 sm:col-span-2 lg:col-span-2">
+                    <span className="text-[10px] text-neutral-400 block mb-0.5">
+                      {tr('ID Supplier Master Keuangan', 'Financial Master Supplier ID')}
+                    </span>
+                    <span
+                      data-testid="bkk-supplier-master-id-auto"
+                      className="text-[#F4511E] font-mono text-xs font-bold block truncate"
+                    >
+                      {displaySupMasterId}
+                    </span>
+                  </div>
+                </div>
+                <div className="pt-1 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant={isSupplierChanged ? 'primary' : 'outline'}
+                    icon={Save}
+                    isLoading={isSavingSupplier}
+                    disabled={!isPendingApproval || !isSupplierChanged || isSavingSupplier}
+                    onClick={handleSaveSupplier}
+                    data-testid="bkk-save-supplier-btn"
+                    className={
+                      isSupplierChanged && isPendingApproval
+                        ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
+                        : 'border-[#2B3037] text-neutral-400 opacity-60'
+                    }
+                  >
+                    {tr('Simpan Perubahan Supplier', 'Save Supplier Changes')}
+                  </Button>
                 </div>
               </div>
 
@@ -807,17 +961,36 @@ export default function BkkDetailWorkflowModal({
 
                 <div className="space-y-3">
                   {/* 3. Pembukuan Tahap 1 */}
-                  <div className="p-3.5 rounded-xl border bg-[#181B1E] border-[#262A2F] space-y-3">
+                  <div
+                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${stage1Done
+                      ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
+                      : 'bg-[#181B1E] border-[#262A2F]'
+                      }`}
+                  >
                     <div className="flex items-center justify-between gap-2 border-b border-[#262A30] pb-2">
                       <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
                         <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
                         <span>{tr('3. Pembukuan Tahap 1', '3. Bookkeeping Stage 1')}</span>
                       </span>
-                      {financeUploaded ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
-                      ) : (
-                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                      )}
+                      <span
+                        data-testid="bkk-stage-1-status-badge"
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${stage1Done
+                          ? 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
+                          : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          }`}
+                      >
+                        {stage1Done ? (
+                          <>
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>{tr('Selesai', 'Completed')}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>{tr('Belum Selesai', 'Not Completed')}</span>
+                          </>
+                        )}
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -827,7 +1000,7 @@ export default function BkkDetailWorkflowModal({
                         </label>
                         <input
                           type="date"
-                          disabled={!isPendingApproval || isSavingBookkeeping}
+                          disabled={!isPendingApproval || stage1Done || isSavingBookkeeping}
                           value={bookkeepingForm.tanggalPembukuanTahap1}
                           onChange={(e) =>
                             setBookkeepingForm((prev) => ({
@@ -835,7 +1008,7 @@ export default function BkkDetailWorkflowModal({
                               tanggalPembukuanTahap1: e.target.value,
                             }))
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                       </div>
 
@@ -845,7 +1018,7 @@ export default function BkkDetailWorkflowModal({
                         </label>
                         <input
                           type="text"
-                          disabled={!isPendingApproval || isSavingBookkeeping}
+                          disabled={!isPendingApproval || stage1Done || isSavingBookkeeping}
                           value={bookkeepingForm.nomorReferensiPembukuan}
                           onChange={(e) =>
                             setBookkeepingForm((prev) => ({
@@ -854,7 +1027,7 @@ export default function BkkDetailWorkflowModal({
                             }))
                           }
                           placeholder={tr('Masukkan nomor referensi...', 'Enter reference number...')}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                       </div>
 
@@ -863,10 +1036,10 @@ export default function BkkDetailWorkflowModal({
                           {tr('Kirim dari Rekening', 'Send from Account')}
                         </label>
                         <select
-                          disabled={!isPendingApproval || isSavingBookkeeping}
+                          disabled={!isPendingApproval || stage1Done || isSavingBookkeeping}
                           value={bookkeepingForm.rekeningSumber}
                           onChange={(e) => handleSourceBankChange(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <option value="">{tr('-- Pilih Rekening PT BAS --', '-- Select PT BAS Account --')}</option>
                           {(Array.isArray(bankAccounts) ? bankAccounts : []).map((acc) => {
@@ -885,7 +1058,7 @@ export default function BkkDetailWorkflowModal({
                           {tr('Tahap 1 Dibukukan Oleh (Auto)', 'Stage 1 Booked By (Auto)')}
                         </span>
                         <div className="px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#24282E] text-xs text-neutral-200 font-medium">
-                          {bkkItem.financeUploadedBy || '-'}
+                          {bkkItem.bookkeepingStage1By || '-'}
                         </div>
                       </div>
 
@@ -899,38 +1072,67 @@ export default function BkkDetailWorkflowModal({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end pt-2 border-t border-[#262A30]">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#262A30] flex-wrap">
+                      <span className="text-[11px] font-sans text-neutral-400">
+                        {stage1Done
+                          ? tr(
+                              `Selesai oleh ${bkkItem.bookkeepingStage1By || 'Admin'} pada ${formatDate(bkkItem.bookkeepingStage1At)}`,
+                              `Completed by ${bkkItem.bookkeepingStage1By || 'Admin'} on ${formatDate(bkkItem.bookkeepingStage1At)}`
+                            )
+                          : tr('Belum Selesai — isi data lalu klik Simpan.', 'Not Completed — fill details then click Save.')}
+                      </span>
                       <Button
                         size="sm"
-                        variant="primary"
-                        icon={Save}
+                        variant={stage1Done ? 'outline' : 'primary'}
+                        icon={stage1Done ? CheckCircle2 : Save}
                         isLoading={isSavingBookkeeping}
-                        disabled={!isPendingApproval || isSavingBookkeeping}
+                        disabled={!isPendingApproval || stage1Done || isSavingBookkeeping}
                         onClick={() => handleSaveBookkeepingStage(1)}
                         data-testid="bkk-save-stage-1-btn"
                         className={
-                          isPendingApproval
-                            ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                            : 'opacity-60 cursor-not-allowed'
+                          stage1Done
+                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
+                            : isPendingApproval
+                              ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
+                              : 'opacity-60 cursor-not-allowed'
                         }
                       >
-                        {tr('Simpan Pembukuan Tahap 1', 'Save Stage 1 Bookkeeping')}
+                        {stage1Done ? tr('Tersimpan', 'Saved') : tr('Simpan', 'Save')}
                       </Button>
                     </div>
                   </div>
 
                   {/* 4. Pembukuan Tahap 2 (di bawah Pembukuan Tahap 1) */}
-                  <div className="p-3.5 rounded-xl border bg-[#181B1E] border-[#262A2F] space-y-3">
+                  <div
+                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${stage2Done
+                      ? 'bg-[#F4511E]/10 border-[#F4511E]/40'
+                      : 'bg-[#181B1E] border-[#262A2F]'
+                      }`}
+                  >
                     <div className="flex items-center justify-between gap-2 border-b border-[#262A30] pb-2">
                       <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
                         <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
                         <span>{tr('4. Pembukuan Tahap 2', '4. Bookkeeping Stage 2')}</span>
                       </span>
-                      {journalUploaded ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
-                      ) : (
-                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                      )}
+                      <span
+                        data-testid="bkk-stage-2-status-badge"
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${stage2Done
+                          ? 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
+                          : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          }`}
+                      >
+                        {stage2Done ? (
+                          <>
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>{tr('Selesai', 'Completed')}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>{tr('Belum Selesai', 'Not Completed')}</span>
+                          </>
+                        )}
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -940,7 +1142,7 @@ export default function BkkDetailWorkflowModal({
                         </label>
                         <input
                           type="date"
-                          disabled={!isPendingApproval || isSavingBookkeeping}
+                          disabled={!isPendingApproval || stage2Done || isSavingBookkeeping}
                           value={bookkeepingForm.tanggalPembukuanTahap2}
                           onChange={(e) =>
                             setBookkeepingForm((prev) => ({
@@ -948,7 +1150,7 @@ export default function BkkDetailWorkflowModal({
                               tanggalPembukuanTahap2: e.target.value,
                             }))
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#14171A] border border-[#2B3037] text-xs text-white font-mono focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                       </div>
 
@@ -957,27 +1159,37 @@ export default function BkkDetailWorkflowModal({
                           {tr('Tahap 2 Dibukukan Oleh (Auto)', 'Stage 2 Booked By (Auto)')}
                         </span>
                         <div className="px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#24282E] text-xs text-neutral-200 font-medium">
-                          {bkkItem.journalUploadedBy || '-'}
+                          {bkkItem.bookkeepingStage2By || '-'}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end pt-2 border-t border-[#262A30]">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#262A30] flex-wrap">
+                      <span className="text-[11px] font-sans text-neutral-400">
+                        {stage2Done
+                          ? tr(
+                              `Selesai oleh ${bkkItem.bookkeepingStage2By || 'Admin'} pada ${formatDate(bkkItem.bookkeepingStage2At)}`,
+                              `Completed by ${bkkItem.bookkeepingStage2By || 'Admin'} on ${formatDate(bkkItem.bookkeepingStage2At)}`
+                            )
+                          : tr('Belum Selesai — isi tanggal lalu klik Simpan.', 'Not Completed — fill date then click Save.')}
+                      </span>
                       <Button
                         size="sm"
-                        variant="primary"
-                        icon={Save}
+                        variant={stage2Done ? 'outline' : 'primary'}
+                        icon={stage2Done ? CheckCircle2 : Save}
                         isLoading={isSavingBookkeeping}
-                        disabled={!isPendingApproval || isSavingBookkeeping}
+                        disabled={!isPendingApproval || stage2Done || isSavingBookkeeping}
                         onClick={() => handleSaveBookkeepingStage(2)}
                         data-testid="bkk-save-stage-2-btn"
                         className={
-                          isPendingApproval
-                            ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                            : 'opacity-60 cursor-not-allowed'
+                          stage2Done
+                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
+                            : isPendingApproval
+                              ? 'bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
+                              : 'opacity-60 cursor-not-allowed'
                         }
                       >
-                        {tr('Simpan Pembukuan Tahap 2', 'Save Stage 2 Bookkeeping')}
+                        {stage2Done ? tr('Tersimpan', 'Saved') : tr('Simpan', 'Save')}
                       </Button>
                     </div>
                   </div>

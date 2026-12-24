@@ -1277,9 +1277,18 @@ export default function BkkPage() {
           VIEW 1 — DAFTAR BKK (List of Cash Out transactions)
          ════════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'list' && (
-        <div className="space-y-3.5">
-          {/* ── Toolbar Row 1: count + controls ── */}
-          <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="space-y-3">
+          {/* ── Search Input ── */}
+          <SearchBar
+            value={searchFilter}
+            onChange={(e) => setSearchFilter(e.target.value)}
+            onClear={() => setSearchFilter('')}
+            placeholder={tr('Ketik nomor transaksi, customer, supplier, material...', 'Type transaction number, customer, supplier, material...')}
+            size="md"
+          />
+
+          {/* ── Toolbar: count + controls ── */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
             <span className={`text-xs ${labelMutedClass}`}>
               {tr('Total', 'Total')} <strong className={`font-mono tabular-nums ${textStrongClass}`}>{filteredBkk.length}</strong> {tr('Bukti Kas Keluar (BKK)', 'Cash-Out Vouchers (BKK)')}
             </span>
@@ -1375,15 +1384,6 @@ export default function BkkPage() {
               </div>
             </div>
           </div>
-
-          {/* ── Search Input ── */}
-          <SearchBar
-            value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
-            onClear={() => setSearchFilter('')}
-            placeholder={tr('Ketik nomor transaksi, customer, supplier, material...', 'Type transaction number, customer, supplier, material...')}
-            size="md"
-          />
 
           {/* ── Status Chips ── */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">

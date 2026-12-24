@@ -766,8 +766,26 @@ export default function InvoicePage() {
          ════════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'list' && (
         <div className="space-y-3">
-          {/* ── Toolbar Row 1: count + icon buttons + viewMode ── */}
-          <div className="flex items-center justify-between px-1">
+          {/* ── Search Input (Full width, matching BKK design) ── */}
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={tr('Ketik nomor invoice, customer, nomor RO, nomor PO...', 'Type invoice number, customer, RO number, PO number...')}
+              className="w-full bg-[#14171A] border border-[#24282E] rounded-xl pl-9 pr-8 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#F4511E]"
+            />
+            {searchQuery && (
+              <X
+                className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white cursor-pointer"
+                onClick={() => setSearchQuery('')}
+              />
+            )}
+          </div>
+
+          {/* ── Toolbar: count + icon buttons + viewMode ── */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
             <span className="text-[11px] text-neutral-400 font-mono">
               {tr('Total', 'Total')} {filteredInvoices.length} {tr('Faktur Invoice', 'Invoices')}
             </span>
@@ -853,24 +871,6 @@ export default function InvoicePage() {
                 </button>
               </div>
             </div>
-          </div>
-
-          {/* ── Search Input (Full width, matching BKK design) ── */}
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tr('Ketik nomor invoice, customer, nomor RO, nomor PO...', 'Type invoice number, customer, RO number, PO number...')}
-              className="w-full bg-[#14171A] border border-[#24282E] rounded-xl pl-9 pr-8 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#F4511E]"
-            />
-            {searchQuery && (
-              <X
-                className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white cursor-pointer"
-                onClick={() => setSearchQuery('')}
-              />
-            )}
           </div>
 
           {/* ── Status Chips (Identical to BKK Page) ── */}

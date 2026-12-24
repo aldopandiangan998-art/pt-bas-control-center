@@ -113,7 +113,11 @@ export default function BkkDetailWorkflowModal({
         tanggalPembukuanTahap1: bkkItem.tanggalPembukuanTahap1 || '',
         rekeningSumber: bkkItem.rekeningSumber || '',
         rekeningSumberAtasNama:
-          bkkItem.rekeningSumberAtasNama || matchingBank?.rekeningAtasNama || '',
+          bkkItem.rekeningSumberAtasNama ||
+          matchingBank?.rekeningAtasNama ||
+          matchingBank?.atasNama ||
+          matchingBank?.pemilik ||
+          '',
         nomorReferensiPembukuan: bkkItem.nomorReferensiPembukuan || '',
         tanggalPembukuanTahap2: bkkItem.tanggalPembukuanTahap2 || '',
       });
@@ -298,7 +302,8 @@ export default function BkkDetailWorkflowModal({
     setBookkeepingForm((prev) => ({
       ...prev,
       rekeningSumber: val,
-      rekeningSumberAtasNama: matched?.rekeningAtasNama || '',
+      rekeningSumberAtasNama:
+        matched?.rekeningAtasNama || matched?.atasNama || matched?.pemilik || '',
     }));
   };
 

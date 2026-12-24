@@ -35,7 +35,7 @@ function getConfiguredDbPath(customPath = null) {
 function getFreshMasterDDL() {
   return `
     CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL,
@@ -187,7 +187,7 @@ export function seedFreshDatabase(db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   insertUser.run(
-    'usr-1',
+    1,
     'David Rusiah',
     'superadmin@ptbas.co.id',
     hashPassword('admin123'),
@@ -202,7 +202,7 @@ export function seedFreshDatabase(db) {
     now
   );
   insertUser.run(
-    'usr-admin',
+    2,
     'Admin Operasional',
     'admin@ptbas.co.id',
     hashPassword('admin123'),
@@ -339,6 +339,7 @@ export function openDatabase(customPath = null) {
     conn.exec('PRAGMA foreign_keys = ON;');
   } else {
     ensureSchemaUpgrades(conn);
+    ensureUsersIntegerId(conn);
   }
 
   try {
@@ -608,7 +609,7 @@ function ensureSchemaUpgrades(conn) {
           koreksiTinggiCm  REAL,
           volumeX100       INTEGER      NOT NULL CHECK (volumeX100 > 0),
           status           TEXT         NOT NULL DEFAULT 'SEMENTARA' CHECK (status IN ('SEMENTARA','RESMI','DIBATALKAN')),
-          createdById      TEXT         REFERENCES users(id) ON DELETE RESTRICT,
+          createdById      INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
           createdBy        TEXT         NOT NULL,
           cancelledBy      TEXT,
           cancelledAt      TEXT,
@@ -728,7 +729,7 @@ function ensureSchemaUpgrades(conn) {
           mataUang            TEXT,
           jenisWajibPajak     TEXT,
           status              TEXT         NOT NULL DEFAULT 'MENUNGGU_APPROVAL' CHECK (status IN ('MENUNGGU_APPROVAL','APPROVED','REJECTED','SELESAI')),
-          createdById         TEXT         REFERENCES users(id) ON DELETE RESTRICT,
+          createdById         INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
           createdBy           TEXT         NOT NULL,
           createdAt           TEXT         NOT NULL,
           approvedBy          TEXT,
@@ -794,7 +795,7 @@ function ensureSchemaUpgrades(conn) {
           koreksiTinggiCm  REAL,
           volumeX100       INTEGER      NOT NULL CHECK (volumeX100 > 0),
           status           TEXT         NOT NULL DEFAULT 'SEMENTARA' CHECK (status IN ('SEMENTARA','RESMI','DIBATALKAN')),
-          createdById      TEXT         REFERENCES users(id) ON DELETE RESTRICT,
+          createdById      INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
           createdBy        TEXT         NOT NULL,
           cancelledBy      TEXT,
           cancelledAt      TEXT,
@@ -896,6 +897,108 @@ function ensureSchemaUpgrades(conn) {
           .map((s) => s.id);
         conn.prepare('UPDATE jurnal SET giRecap = ? WHERE id = ?').run(JSON.stringify(giIds), jr.id);
       }
+    }
+
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
+  } finally {
+    conn.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+function ensureUsersIntegerId(conn) {
+  const cols = conn.prepare('PRAGMA table_info(users)').all();
+  const idCol = cols.find((c) => c.name === 'id');
+  if (!idCol || String(idCol.type).toUpperCase() === 'INTEGER') return;
+
+  const users = conn
+    .prepare("SELECT * FROM users ORDER BY CASE WHEN id = 'usr-1' THEN 0 ELSE 1 END, created_at ASC")
+    .all();
+
+  const idMap = new Map();
+  let nextId = 1;
+  for (const u of users) {
+    idMap.set(u.id, nextId++);
+  }
+
+  conn.exec('PRAGMA foreign_keys = OFF;');
+  conn.exec('BEGIN IMMEDIATE;');
+  try {
+    const triggers = conn
+      .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('bkk', 'invoice', 'surat_jalan', 'ro')")
+      .all();
+    for (const trg of triggers) {
+      conn.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
+    }
+
+    conn.exec(`
+      CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        role TEXT NOT NULL,
+        roleLabel TEXT,
+        branch TEXT,
+        phone TEXT,
+        aktif INTEGER DEFAULT 1,
+        created_at TEXT,
+        birth_date TEXT,
+        gender TEXT,
+        reset_token TEXT,
+        reset_token_expires INTEGER,
+        avatar TEXT,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        approvedBy TEXT,
+        approvedAt TEXT,
+        rejectionReason TEXT
+      );
+    `);
+
+    const insertStmt = conn.prepare(`
+      INSERT INTO users_new (
+        id, name, email, password, role, roleLabel, branch, phone, aktif, created_at,
+        birth_date, gender, reset_token, reset_token_expires, avatar, status, approvedBy, approvedAt, rejectionReason
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const u of users) {
+      insertStmt.run(
+        idMap.get(u.id),
+        u.name,
+        u.email,
+        u.password,
+        u.role,
+        u.roleLabel,
+        u.branch,
+        u.phone,
+        u.aktif,
+        u.created_at,
+        u.birth_date,
+        u.gender,
+        u.reset_token,
+        u.reset_token_expires,
+        u.avatar,
+        u.status,
+        u.approvedBy,
+        u.approvedAt,
+        u.rejectionReason
+      );
+    }
+
+    conn.exec('DROP TABLE users;');
+    conn.exec('ALTER TABLE users_new RENAME TO users;');
+
+    for (const table of ['surat_jalan', 'bkk', 'invoice', 'ro']) {
+      const updateStmt = conn.prepare(`UPDATE ${table} SET createdById = ? WHERE createdById = ?`);
+      for (const [oldId, newId] of idMap.entries()) {
+        updateStmt.run(newId, oldId);
+      }
+    }
+
+    for (const trg of triggers) {
+      if (trg.sql) conn.exec(trg.sql);
     }
 
     conn.exec('COMMIT;');

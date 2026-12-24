@@ -608,7 +608,12 @@ export default function BkkDetailWorkflowModal({
                     {bkkItem.subDetail && bkkItem.subDetail !== '-' && (
                       <div className="col-span-2 min-w-0">
                         <span className={`text-[10px] block ${mutedText}`}>{tr('Keterangan', 'Notes')}</span>
-                        <span className={`text-[11px] block mt-0.5 ${mutedText}`}>{bkkItem.subDetail}</span>
+                        <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
+                          {String(bkkItem.subDetail)
+                            .replace(/\[(addition|tambahan)\]/gi, tr('[tambahan]', '[addition]'))
+                            .replace(/\[(deduction|potongan)\]/gi, tr('[potongan]', '[deduction]'))
+                            .replace(/\[(general|umum)\]/gi, tr('[umum]', '[general]'))}
+                        </span>
                       </div>
                     )}
                   </div>

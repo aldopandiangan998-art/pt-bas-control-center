@@ -270,7 +270,7 @@ export function createApp({
         return next();
       }
       const defaultUser = db.prepare("SELECT * FROM users WHERE role = 'SUPERADMIN' LIMIT 1").get()
-        || { id: 'usr-1', name: 'David Rusiah', email: 'superadmin@ptbas.co.id', role: 'SUPERADMIN', status: 'APPROVED', aktif: 1 };
+        || { id: 1, name: 'David Rusiah', email: 'superadmin@ptbas.co.id', role: 'SUPERADMIN', status: 'APPROVED', aktif: 1 };
       req.user = sanitizeUser(defaultUser);
       return next();
     }
@@ -422,17 +422,14 @@ export function createApp({
       });
     }
 
-    const id = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-
     // Security requirement R-US-02: all self-registrations are forced to ADMIN / PENDING / aktif=0
-    db.prepare(`
+    const insertResult = db.prepare(`
       INSERT INTO users (
-        id, name, email, password, role, roleLabel, branch, phone, birth_date, gender,
+        name, email, password, role, roleLabel, branch, phone, birth_date, gender,
         aktif, status, created_at
       )
-      VALUES (?, ?, ?, ?, 'ADMIN', 'Admin', ?, ?, ?, ?, 0, 'PENDING', ?)
+      VALUES (?, ?, ?, 'ADMIN', 'Admin', ?, ?, ?, ?, 0, 'PENDING', ?)
     `).run(
-      id,
       String(name).trim(),
       cleanEmail,
       hashed,
@@ -443,7 +440,7 @@ export function createApp({
       now
     );
 
-    const created = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    const created = db.prepare('SELECT * FROM users WHERE id = ?').get(insertResult.lastInsertRowid);
     res.status(201).json({
       success: true,
       message: 'Registrasi berhasil! Akun Admin Anda menunggu persetujuan Super Admin.',
@@ -646,16 +643,14 @@ export function createApp({
     }
     const cleanRole = String(role || 'ADMIN').toUpperCase() === 'SUPERADMIN' ? 'SUPERADMIN' : 'ADMIN';
     const roleLabel = cleanRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin';
-    const id = `usr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     const now = getWibDateTime();
-    db.prepare(`
+    const insertResult = db.prepare(`
       INSERT INTO users (
-        id, name, email, password, role, roleLabel, branch, phone, birth_date, gender,
+        name, email, password, role, roleLabel, branch, phone, birth_date, gender,
         aktif, status, approvedBy, approvedAt, created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'APPROVED', ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'APPROVED', ?, ?, ?)
     `).run(
-      id,
       String(name).trim(),
       cleanEmail,
       hashPassword(String(password)),
@@ -669,7 +664,7 @@ export function createApp({
       now,
       now
     );
-    res.status(201).json({ success: true, user: sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) });
+    res.status(201).json({ success: true, user: sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(insertResult.lastInsertRowid)) });
   });
 
   app.put('/api/users/:id/admin-password', requireSuperAdmin, (req, res) => {
@@ -697,7 +692,7 @@ export function createApp({
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
 
-    const isRoot = user.id === 'usr-1' || user.email?.toLowerCase() === 'superadmin@ptbas.co.id';
+    const isRoot = user.id === 1 || user.email?.toLowerCase() === 'superadmin@ptbas.co.id';
     const finalRole = isRoot
       ? 'SUPERADMIN'
       : String(role || user.role).toUpperCase() === 'SUPERADMIN'
@@ -752,7 +747,7 @@ export function createApp({
   app.put('/api/users/:id/reject', requireSuperAdmin, (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
-    if (user.id === 'usr-1' || user.role === 'SUPERADMIN') {
+    if (user.id === 1 || user.role === 'SUPERADMIN') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat ditolak.' });
     }
     const reason = String(req.body?.reason || '').trim();
@@ -773,7 +768,7 @@ export function createApp({
   app.put('/api/users/:id/toggle-status', requireSuperAdmin, (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
-    if (user.id === 'usr-1' || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
+    if (user.id === 1 || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat dinonaktifkan.' });
     }
     const nextAktif = user.aktif ? 0 : 1;
@@ -784,7 +779,7 @@ export function createApp({
   app.delete('/api/users/:id', requireSuperAdmin, (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
-    if (user.id === 'usr-1' || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
+    if (user.id === 1 || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat dihapus.' });
     }
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);

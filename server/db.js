@@ -35,7 +35,7 @@ function getConfiguredDbPath(customPath = null) {
 function getFreshMasterDDL() {
   return `
     CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL,
@@ -187,7 +187,7 @@ export function seedFreshDatabase(db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   insertUser.run(
-    'usr-1',
+    1,
     'David Rusiah',
     'superadmin@ptbas.co.id',
     hashPassword('admin123'),
@@ -202,7 +202,7 @@ export function seedFreshDatabase(db) {
     now
   );
   insertUser.run(
-    'usr-admin',
+    2,
     'Admin Operasional',
     'admin@ptbas.co.id',
     hashPassword('admin123'),
@@ -601,7 +601,7 @@ function ensureSchemaUpgrades(conn) {
           koreksiTinggiCm  REAL,
           volumeX100       INTEGER      NOT NULL CHECK (volumeX100 > 0),
           status           TEXT         NOT NULL DEFAULT 'SEMENTARA' CHECK (status IN ('SEMENTARA','RESMI','DIBATALKAN')),
-          createdById      TEXT         REFERENCES users(id) ON DELETE RESTRICT,
+          createdById      INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
           createdBy        TEXT         NOT NULL,
           cancelledBy      TEXT,
           cancelledAt      TEXT,
@@ -721,7 +721,7 @@ function ensureSchemaUpgrades(conn) {
           mataUang            TEXT,
           jenisWajibPajak     TEXT,
           status              TEXT         NOT NULL DEFAULT 'MENUNGGU_APPROVAL' CHECK (status IN ('MENUNGGU_APPROVAL','APPROVED','REJECTED','SELESAI')),
-          createdById         TEXT         REFERENCES users(id) ON DELETE RESTRICT,
+          createdById         INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
           createdBy           TEXT         NOT NULL,
           createdAt           TEXT         NOT NULL,
           approvedBy          TEXT,
@@ -787,7 +787,7 @@ function ensureSchemaUpgrades(conn) {
           koreksiTinggiCm  REAL,
           volumeX100       INTEGER      NOT NULL CHECK (volumeX100 > 0),
           status           TEXT         NOT NULL DEFAULT 'SEMENTARA' CHECK (status IN ('SEMENTARA','RESMI','DIBATALKAN')),
-          createdById      TEXT         REFERENCES users(id) ON DELETE RESTRICT,
+          createdById      INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
           createdBy        TEXT         NOT NULL,
           cancelledBy      TEXT,
           cancelledAt      TEXT,

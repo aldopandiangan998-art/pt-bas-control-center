@@ -113,7 +113,11 @@ export default function BkkDetailWorkflowModal({
         tanggalPembukuanTahap1: bkkItem.tanggalPembukuanTahap1 || '',
         rekeningSumber: bkkItem.rekeningSumber || '',
         rekeningSumberAtasNama:
-          bkkItem.rekeningSumberAtasNama || matchingBank?.rekeningAtasNama || '',
+          bkkItem.rekeningSumberAtasNama ||
+          matchingBank?.rekeningAtasNama ||
+          matchingBank?.atasNama ||
+          matchingBank?.pemilik ||
+          '',
         nomorReferensiPembukuan: bkkItem.nomorReferensiPembukuan || '',
         tanggalPembukuanTahap2: bkkItem.tanggalPembukuanTahap2 || '',
       });
@@ -174,7 +178,7 @@ export default function BkkDetailWorkflowModal({
   const stage2Done = Boolean(bkkItem.bookkeepingStage2Done);
   const settlementApprovedBy = bkkItem.financeApprovedBy || bkkItem.approvedBy || null;
   const settlementPaidDate = bkkItem.financePaidDate || bkkItem.tanggalLunas || null;
-  const isFinanceSettled = isPaid || Boolean(bkkItem.financeApprovedBy && bkkItem.financePaidDate);
+  const isFinanceSettled = isPaid || financeUploaded || Boolean(bkkItem.financeApprovedBy && bkkItem.financePaidDate);
   const canUploadFinance = isPendingApproval && !financeUploaded && !isExecutingCommand;
   const canUploadJournal = isPendingApproval && financeUploaded && !journalUploaded && !isExecutingCommand;
   const uploadsCompleted = financeUploaded && journalUploaded;
@@ -231,7 +235,7 @@ export default function BkkDetailWorkflowModal({
     } finally {
       setIsExecutingCommand(false);
     }
-  };  
+  };
 
   const renderRefBox = ({ key, label, value, testId }) => (
     <div className={`border rounded-lg px-3 py-2 flex items-center justify-between gap-2 ${tileSurface}`}>
@@ -241,9 +245,8 @@ export default function BkkDetailWorkflowModal({
         </span>
         <span
           data-testid={testId}
-          className={`font-mono tabular-nums text-xs font-bold block truncate ${
-            value ? 'text-[#F4511E]' : mutedText
-          }`}
+          className={`font-mono tabular-nums text-xs font-bold block truncate ${value ? 'text-[#F4511E]' : mutedText
+            }`}
         >
           {value || '-'}
         </span>
@@ -254,13 +257,12 @@ export default function BkkDetailWorkflowModal({
         onClick={() => handleCopyRef(key, value)}
         data-testid={`bkk-copy-${key}-ref-btn`}
         title={tr('Salin ID Transaksi', 'Copy Transaction ID')}
-        className={`p-1.5 rounded-md border transition-colors shrink-0 ${
-          value
-            ? isDark
-              ? 'bg-[#171A1E] hover:bg-[#22262B] border-[#2A2E35] text-neutral-300 hover:text-[#F4511E] cursor-pointer'
-              : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-[#F4511E] cursor-pointer'
-            : `${tileSurface} ${mutedText} cursor-not-allowed opacity-40`
-        }`}
+        className={`p-1.5 rounded-md border transition-colors shrink-0 ${value
+          ? isDark
+            ? 'bg-[#171A1E] hover:bg-[#22262B] border-[#2A2E35] text-neutral-300 hover:text-[#F4511E] cursor-pointer'
+            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-[#F4511E] cursor-pointer'
+          : `${tileSurface} ${mutedText} cursor-not-allowed opacity-40`
+          }`}
       >
         {copiedRefKey === key ? (
           <Check className="w-3.5 h-3.5 text-[#F4511E]" />
@@ -278,11 +280,10 @@ export default function BkkDetailWorkflowModal({
         type="button"
         onClick={() => handleCopyRef(key, value)}
         title={tr('Salin ID', 'Copy ID')}
-        className={`p-1 rounded border transition-colors cursor-pointer shrink-0 ${
-          isDark
-            ? 'bg-[#121518] hover:bg-[#22262B] border-[#2A2E35] text-neutral-400 hover:text-[#F4511E]'
-            : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-400 hover:text-[#F4511E]'
-        }`}
+        className={`p-1 rounded border transition-colors cursor-pointer shrink-0 ${isDark
+          ? 'bg-[#121518] hover:bg-[#22262B] border-[#2A2E35] text-neutral-400 hover:text-[#F4511E]'
+          : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-400 hover:text-[#F4511E]'
+          }`}
       >
         {copiedRefKey === key ? (
           <Check className="w-3 h-3 text-[#F4511E]" />
@@ -304,7 +305,8 @@ export default function BkkDetailWorkflowModal({
     setBookkeepingForm((prev) => ({
       ...prev,
       rekeningSumber: val,
-      rekeningSumberAtasNama: matched?.rekeningAtasNama || '',
+      rekeningSumberAtasNama:
+        matched?.rekeningAtasNama || matched?.atasNama || matched?.pemilik || '',
     }));
   };
 
@@ -315,10 +317,6 @@ export default function BkkDetailWorkflowModal({
     try {
       const res = await updateBkkSupplier(bkkItem.id, Number(selectedSupplierId));
       if (res?.success) {
-        addToast(
-          tr('Perubahan supplier berhasil disimpan.', 'Supplier changes saved successfully.'),
-          'success'
-        );
         await loadAuditTrail();
         if (onBkkUpdated) onBkkUpdated();
       }
@@ -329,11 +327,11 @@ export default function BkkDetailWorkflowModal({
 
   const activeSuppliers = Array.isArray(suppliers)
     ? suppliers.filter(
-        (s) =>
-          s.aktif === 1 ||
-          s.aktif === true ||
-          String(s.id) === String(bkkItem.supplierId || '')
-      )
+      (s) =>
+        s.aktif === 1 ||
+        s.aktif === true ||
+        String(s.id) === String(bkkItem.supplierId || '')
+    )
     : [];
 
   const selectedSupplierObj = Array.isArray(suppliers)
@@ -372,16 +370,16 @@ export default function BkkDetailWorkflowModal({
       const payload =
         stage === 1
           ? {
-              stage: 1,
-              tanggalPembukuanTahap1: bookkeepingForm.tanggalPembukuanTahap1 || null,
-              rekeningSumber: bookkeepingForm.rekeningSumber || null,
-              rekeningSumberAtasNama: bookkeepingForm.rekeningSumberAtasNama || null,
-              nomorReferensiPembukuan: bookkeepingForm.nomorReferensiPembukuan || null,
-            }
+            stage: 1,
+            tanggalPembukuanTahap1: bookkeepingForm.tanggalPembukuanTahap1 || null,
+            rekeningSumber: bookkeepingForm.rekeningSumber || null,
+            rekeningSumberAtasNama: bookkeepingForm.rekeningSumberAtasNama || null,
+            nomorReferensiPembukuan: bookkeepingForm.nomorReferensiPembukuan || null,
+          }
           : {
-              stage: 2,
-              tanggalPembukuanTahap2: bookkeepingForm.tanggalPembukuanTahap2 || null,
-            };
+            stage: 2,
+            tanggalPembukuanTahap2: bookkeepingForm.tanggalPembukuanTahap2 || null,
+          };
 
       const res = await updateBkkBookkeeping(bkkItem.id, payload);
       if (res?.success) {
@@ -405,38 +403,28 @@ export default function BkkDetailWorkflowModal({
     }
   };
 
-  const renderToggleSwitch = ({ checked, disabled, onClick, labelOn, labelOff, testId }) => (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={onClick}
-      data-testid={testId}
-      className={`inline-flex items-center gap-2 text-[11px] font-sans font-semibold ${
-        disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-      }`}
-    >
+  const renderStatusLabel = () => {
+    const label = isFinanceSettled
+      ? tr('Selesai', 'Completed')
+      : tr('Belum Selesai', 'Not Completed');
+    const badgeClass = isFinanceSettled
+      ? 'bg-[#F4511E] border-[#F4511E] text-white'
+      : neutralPill;
+
+    return (
       <span
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
-          checked
-            ? 'bg-[#F4511E] border-[#F4511E]'
-            : isDark
-              ? 'bg-[#101215] border-[#323842]'
-              : 'bg-slate-200 border-slate-300'
-        }`}
+        data-testid="bkk-status-validation-indicator"
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-sans font-semibold ${badgeClass}`}
       >
-        <span
-          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
-            checked ? 'translate-x-4' : 'translate-x-0.5'
-          }`}
-        />
+        {isFinanceSettled ? (
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+        )}
+        <span>{label}</span>
       </span>
-      <span className={checked ? 'text-[#F4511E]' : mutedText}>
-        {checked ? labelOn : labelOff}
-      </span>
-    </button>
-  );
+    );
+  };
 
   return (
     <>
@@ -453,13 +441,12 @@ export default function BkkDetailWorkflowModal({
             <button
               type="button"
               onClick={() => setActiveTab('summary')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${
-                activeTab === 'summary'
-                  ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
-                  : isDark
-                    ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
-              }`}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${activeTab === 'summary'
+                ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                : isDark
+                  ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
+                }`}
             >
               <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Rincian Finansial', 'Financial Details')}</span>
@@ -468,13 +455,12 @@ export default function BkkDetailWorkflowModal({
             <button
               type="button"
               onClick={() => setActiveTab('audit')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${
-                activeTab === 'audit'
-                  ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
-                  : isDark
-                    ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
-              }`}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${activeTab === 'audit'
+                ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                : isDark
+                  ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
+                }`}
             >
               <History className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Jejak Audit', 'Audit Trail')}</span>
@@ -713,11 +699,10 @@ export default function BkkDetailWorkflowModal({
                     disabled={!canEditSupplier || !isSupplierChanged || isSavingSupplier}
                     onClick={handleSaveSupplier}
                     data-testid="bkk-save-supplier-btn"
-                    className={`h-9 px-3.5 text-xs whitespace-nowrap ${
-                      isSupplierChanged && canEditSupplier
-                        ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                        : 'opacity-60 cursor-not-allowed'
-                    }`}
+                    className={`h-9 px-3.5 text-xs whitespace-nowrap ${isSupplierChanged && canEditSupplier
+                      ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                      : 'opacity-60 cursor-not-allowed'
+                      }`}
                   >
                     {tr('Simpan Perubahan Supplier', 'Save Supplier Changes')}
                   </Button>
@@ -792,11 +777,10 @@ export default function BkkDetailWorkflowModal({
                     </span>
                   </div>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
-                      journalUploaded && financeUploaded
-                        ? 'bg-[#F4511E] border-[#F4511E] text-white'
-                        : accentNotice
-                    }`}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${journalUploaded && financeUploaded
+                      ? 'bg-[#F4511E] border-[#F4511E] text-white'
+                      : accentNotice
+                      }`}
                   >
                     {journalUploaded && financeUploaded
                       ? tr('2/2 Tervalidasi', '2/2 Validated')
@@ -810,9 +794,8 @@ export default function BkkDetailWorkflowModal({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
                   {/* Step 1 */}
                   <div
-                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
-                      financeUploaded ? `${tileSurface} border-[#F4511E]/40` : tileSurface
-                    }`}
+                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${financeUploaded ? `${tileSurface} border-[#F4511E]/40` : tileSurface
+                      }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
@@ -854,11 +837,10 @@ export default function BkkDetailWorkflowModal({
                         disabled={!canUploadFinance}
                         onClick={() => setConfirmUploadStep('finance')}
                         data-testid="bkk-upload-finance-btn"
-                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${
-                          financeUploaded
-                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                            : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                        }`}
+                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${financeUploaded
+                          ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
+                          : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                          }`}
                       >
                         {financeUploaded
                           ? tr('Sudah Upload ke Keuangan', 'Uploaded to Finance')
@@ -869,13 +851,12 @@ export default function BkkDetailWorkflowModal({
 
                   {/* Step 2 */}
                   <div
-                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
-                      journalUploaded
-                        ? `${tileSurface} border-[#F4511E]/40`
-                        : financeUploaded
-                          ? tileSurface
-                          : `${tileSurface} opacity-75`
-                    }`}
+                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${journalUploaded
+                      ? `${tileSurface} border-[#F4511E]/40`
+                      : financeUploaded
+                        ? tileSurface
+                        : `${tileSurface} opacity-75`
+                      }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
@@ -924,13 +905,12 @@ export default function BkkDetailWorkflowModal({
                         disabled={!canUploadJournal}
                         onClick={() => setConfirmUploadStep('journal')}
                         data-testid="bkk-upload-journal-btn"
-                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${
-                          journalUploaded
-                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                            : !financeUploaded
-                              ? 'opacity-50 cursor-not-allowed'
-                              : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                        }`}
+                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${journalUploaded
+                          ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
+                          : !financeUploaded
+                            ? 'opacity-50 cursor-not-allowed'
+                            : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                          }`}
                       >
                         {journalUploaded
                           ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
@@ -982,18 +962,7 @@ export default function BkkDetailWorkflowModal({
                       <span className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
                         {tr('Status', 'Status')}
                       </span>
-                      {renderToggleSwitch({
-                        checked: isFinanceSettled,
-                        disabled: true,
-                        onClick: () => {},
-                        labelOn: tr('Lunas', 'Paid'),
-                        labelOff: isRejected
-                          ? tr('Ditolak', 'Rejected')
-                          : isWithdrawn
-                            ? tr('Ditarik', 'Withdrawn')
-                            : tr('Belum Lunas', 'Unpaid'),
-                        testId: 'bkk-status-validation-indicator',
-                      })}
+                      {renderStatusLabel()}
                     </div>
                   </div>
                 </div>
@@ -1031,11 +1000,10 @@ export default function BkkDetailWorkflowModal({
                       </span>
                       <span
                         data-testid="bkk-stage-1-status-badge"
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
-                          stage1Done
-                            ? 'bg-[#F4511E] border-[#F4511E] text-white'
-                            : neutralPill
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${stage1Done
+                          ? 'bg-[#F4511E] border-[#F4511E] text-white'
+                          : neutralPill
+                          }`}
                       >
                         {stage1Done ? (
                           <>
@@ -1190,11 +1158,10 @@ export default function BkkDetailWorkflowModal({
                       </span>
                       <span
                         data-testid="bkk-stage-2-status-badge"
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
-                          stage2Done
-                            ? 'bg-[#F4511E] border-[#F4511E] text-white'
-                            : neutralPill
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${stage2Done
+                          ? 'bg-[#F4511E] border-[#F4511E] text-white'
+                          : neutralPill
+                          }`}
                       >
                         {stage2Done ? (
                           <>

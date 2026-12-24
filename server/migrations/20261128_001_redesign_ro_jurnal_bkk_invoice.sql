@@ -476,12 +476,18 @@ BEGIN SELECT RAISE(ABORT,'jurnal_material is frozen by an active document'); END
 CREATE TRIGGER trg_bkk_before_update BEFORE UPDATE ON bkk
 BEGIN
   SELECT RAISE(ABORT,'BKK content is immutable')
-    WHERE NEW.nomorBKK IS NOT OLD.nomorBKK OR NEW.roId IS NOT OLD.roId OR NEW.supplierId IS NOT OLD.supplierId
-       OR NEW.bank IS NOT OLD.bank OR NEW.noRekening IS NOT OLD.noRekening
-       OR NEW.rekeningAtasNama IS NOT OLD.rekeningAtasNama OR NEW.penerima IS NOT OLD.penerima
+    WHERE NEW.nomorBKK IS NOT OLD.nomorBKK OR NEW.roId IS NOT OLD.roId
        OR NEW.totalBruto IS NOT OLD.totalBruto OR NEW.totalPotonganPph IS NOT OLD.totalPotonganPph
        OR NEW.totalNetto IS NOT OLD.totalNetto OR NEW.tanggal IS NOT OLD.tanggal
-       OR NEW.createdById IS NOT OLD.createdById;
+       OR NEW.createdById IS NOT OLD.createdById
+       OR (
+         OLD.status NOT IN ('PENDING', 'APPROVED')
+         AND (
+           NEW.supplierId IS NOT OLD.supplierId OR NEW.bank IS NOT OLD.bank
+           OR NEW.noRekening IS NOT OLD.noRekening OR NEW.rekeningAtasNama IS NOT OLD.rekeningAtasNama
+           OR NEW.penerima IS NOT OLD.penerima
+         )
+       );
   SELECT RAISE(ABORT,'BKK status is final') WHERE OLD.status <> 'PENDING' AND NEW.status IS NOT OLD.status;
   SELECT RAISE(ABORT,'rejection reason is required')
     WHERE NEW.status = 'DITOLAK' AND (NEW.rejectionReason IS NULL OR trim(NEW.rejectionReason) = '');

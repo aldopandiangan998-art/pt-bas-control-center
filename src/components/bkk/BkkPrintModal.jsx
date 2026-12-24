@@ -453,7 +453,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                   <thead>
                     <tr className="border-b border-black font-extrabold text-[11px] uppercase">
                       <th colSpan={2} className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
-                        {tr('PEMBUKUAN', 'ACCOUNTING')}
+                        {tr('PEMBUKUAN', 'BOOKKEEPING')}
                       </th>
                       <th className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
                         {tr('MENGETAHUI', 'ACKNOWLEDGED')}

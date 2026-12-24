@@ -168,12 +168,12 @@ export default function BkkDetailWorkflowModal({
     statusStr === 'approved' ||
     String(bkkItem.statusBayar || '').toLowerCase() === 'lunas';
   const isPendingApproval = statusStr === 'pending' || statusStr === 'pending_approval' || statusStr === 'menunggu_approval';
-  const canEditSupplier = isPendingApproval || statusStr === 'approved';
   const isRejected = statusStr === 'rejected' || statusStr === 'ditolak';
   const isWithdrawn = statusStr === 'ditarik';
 
   const journalUploaded = Boolean(bkkItem.journalUploaded);
   const financeUploaded = Boolean(bkkItem.financeUploaded);
+  const canEditSupplier = (isPendingApproval || statusStr === 'approved') && !financeUploaded;
   const stage1Done = Boolean(bkkItem.bookkeepingStage1Done);
   const stage2Done = Boolean(bkkItem.bookkeepingStage2Done);
   const settlementApprovedBy = bkkItem.financeApprovedBy || bkkItem.approvedBy || null;
@@ -184,6 +184,16 @@ export default function BkkDetailWorkflowModal({
   const uploadsCompleted = financeUploaded && journalUploaded;
   const canEditStage1 = isPendingApproval && uploadsCompleted && !stage1Done && !isSavingBookkeeping;
   const canEditStage2 = isPendingApproval && uploadsCompleted && stage1Done && !stage2Done && !isSavingBookkeeping;
+  const isStage1FormValid = Boolean(
+    String(bookkeepingForm.tanggalPembukuanTahap1 || '').trim() &&
+    String(bookkeepingForm.nomorReferensiPembukuan || '').trim() &&
+    String(bookkeepingForm.rekeningSumber || '').trim()
+  );
+  const isStage2FormValid = Boolean(
+    String(bookkeepingForm.tanggalPembukuanTahap2 || '').trim()
+  );
+  const canSaveStage1 = canEditStage1 && isStage1FormValid;
+  const canSaveStage2 = canEditStage2 && isStage2FormValid;
 
   const handleCopyRef = async (key, value) => {
     if (!value) return;
@@ -363,22 +373,22 @@ export default function BkkDetailWorkflowModal({
     : (bkkItem.supplierIdProgram || selectedSupplierObj?.idProgram || bkkItem.supplierId || '-');
 
   const handleSaveBookkeepingStage = async (stage) => {
-    if (stage === 1 && !canEditStage1) return;
-    if (stage === 2 && !canEditStage2) return;
+    if (stage === 1 && !canSaveStage1) return;
+    if (stage === 2 && !canSaveStage2) return;
     setIsSavingBookkeeping(true);
     try {
       const payload =
         stage === 1
           ? {
             stage: 1,
-            tanggalPembukuanTahap1: bookkeepingForm.tanggalPembukuanTahap1 || null,
-            rekeningSumber: bookkeepingForm.rekeningSumber || null,
-            rekeningSumberAtasNama: bookkeepingForm.rekeningSumberAtasNama || null,
-            nomorReferensiPembukuan: bookkeepingForm.nomorReferensiPembukuan || null,
+            tanggalPembukuanTahap1: String(bookkeepingForm.tanggalPembukuanTahap1 || '').trim(),
+            rekeningSumber: String(bookkeepingForm.rekeningSumber || '').trim(),
+            rekeningSumberAtasNama: String(bookkeepingForm.rekeningSumberAtasNama || '').trim() || null,
+            nomorReferensiPembukuan: String(bookkeepingForm.nomorReferensiPembukuan || '').trim(),
           }
           : {
             stage: 2,
-            tanggalPembukuanTahap2: bookkeepingForm.tanggalPembukuanTahap2 || null,
+            tanggalPembukuanTahap2: String(bookkeepingForm.tanggalPembukuanTahap2 || '').trim(),
           };
 
       const res = await updateBkkBookkeeping(bkkItem.id, payload);
@@ -585,17 +595,17 @@ export default function BkkDetailWorkflowModal({
                       </span>
                     </div>
                     <div className="min-w-0">
-                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID UMH Jurnal', 'Journal UMH ID')}</span>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[#F4511E] font-mono tabular-nums font-semibold truncate">{bkkItem.journalCommandRef || '-'}</span>
-                        {renderInlineCopy('umhJournal', bkkItem.journalCommandRef)}
-                      </div>
-                    </div>
-                    <div className="min-w-0">
                       <span className={`text-[10px] block ${mutedText}`}>{tr('ID Transaksi Keuangan', 'Finance Tx ID')}</span>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-[#F4511E] font-mono tabular-nums font-semibold truncate">{bkkItem.financeCommandRef || '-'}</span>
                         {renderInlineCopy('finTx', bkkItem.financeCommandRef)}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID UMH Jurnal', 'Journal UMH ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[#F4511E] font-mono tabular-nums font-semibold truncate">{bkkItem.journalCommandRef || '-'}</span>
+                        {renderInlineCopy('umhJournal', bkkItem.journalCommandRef)}
                       </div>
                     </div>
                     {bkkItem.subDetail && bkkItem.subDetail !== '-' && (
@@ -608,12 +618,21 @@ export default function BkkDetailWorkflowModal({
                 </div>
               </div>
 
-              {/* BLOCK 2B: Editable Supplier Details Card (from friend's merge, restyled to match) */}
+              {/* BLOCK 2B: Editable Supplier Details Card (locked after Stage 1 Upload to Finance) */}
               <div className={`border rounded-xl p-4 space-y-3 ${cardSurface}`}>
                 <div className={`flex items-center justify-between gap-2 pb-1.5 border-b ${dividerClass}`}>
                   <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
                     {tr('Rincian Supplier', 'Supplier Details')}
                   </span>
+                  {!canEditSupplier && (
+                    <span
+                      data-testid="bkk-supplier-locked-badge"
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${neutralPill}`}
+                    >
+                      <Lock className="w-3 h-3 shrink-0" />
+                      <span>{tr('Terkunci', 'Locked')}</span>
+                    </span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -690,7 +709,17 @@ export default function BkkDetailWorkflowModal({
                   </div>
                 </div>
 
-                <div className={`pt-2 border-t flex justify-end ${dividerClass}`}>
+                <div className={`pt-2 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${dividerClass}`}>
+                  <span className={`text-[11px] ${mutedText}`}>
+                    {financeUploaded
+                      ? tr(
+                          'Supplier tidak dapat diubah setelah Tahap 1 (Upload ke Keuangan) selesai.',
+                          'Supplier cannot be changed after Stage 1 Upload to Finance.'
+                        )
+                      : !canEditSupplier
+                        ? tr('Supplier terkunci untuk status Cashout ini.', 'Supplier is locked for this Cashout status.')
+                        : tr('Supplier dapat diubah sebelum Tahap 1 (Upload ke Keuangan) selesai.', 'Supplier can be edited before Stage 1 Upload to Finance is completed.')}
+                  </span>
                   <Button
                     size="sm"
                     variant={isSupplierChanged && canEditSupplier ? 'primary' : 'outline'}
@@ -1027,10 +1056,11 @@ export default function BkkDetailWorkflowModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
-                          {tr('Tanggal Pembukuan', 'Bookkeeping Date')}
+                          {tr('Tanggal Pembukuan', 'Bookkeeping Date')} <span className="text-[#F4511E]">*</span>
                         </label>
                         <input
                           type="date"
+                          required
                           disabled={!canEditStage1}
                           value={bookkeepingForm.tanggalPembukuanTahap1}
                           onChange={(e) =>
@@ -1045,10 +1075,11 @@ export default function BkkDetailWorkflowModal({
 
                       <div>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
-                          {tr('Nomor Referensi', 'Reference Number')}
+                          {tr('Nomor Referensi', 'Reference Number')} <span className="text-[#F4511E]">*</span>
                         </label>
                         <input
                           type="text"
+                          required
                           disabled={!canEditStage1}
                           value={bookkeepingForm.nomorReferensiPembukuan}
                           onChange={(e) =>
@@ -1064,9 +1095,10 @@ export default function BkkDetailWorkflowModal({
 
                       <div>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
-                          {tr('Kirim dari Rekening', 'Send from Account')}
+                          {tr('Kirim dari Rekening', 'Send from Account')} <span className="text-[#F4511E]">*</span>
                         </label>
                         <select
+                          required
                           disabled={!canEditStage1}
                           value={bookkeepingForm.rekeningSumber}
                           onChange={(e) => handleSourceBankChange(e.target.value)}
@@ -1118,20 +1150,25 @@ export default function BkkDetailWorkflowModal({
                                 'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
                                 'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
                               )
-                            : tr('Belum Selesai — isi data lalu klik Simpan.', 'Not Completed — fill details then click Save.')}
+                            : !isStage1FormValid
+                              ? tr(
+                                  'Wajib isi Tanggal Pembukuan, Nomor Referensi, dan Kirim dari Rekening untuk mengaktifkan Simpan.',
+                                  'Bookkeeping Date, Reference Number, and Send from Account are required to enable Save.'
+                                )
+                              : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 3.', 'Ready to save — click Save to complete Stage 3.')}
                       </span>
                       <Button
                         size="sm"
                         variant={stage1Done ? 'outline' : 'primary'}
                         icon={stage1Done ? CheckCircle2 : !uploadsCompleted ? Lock : Save}
                         isLoading={isSavingBookkeeping}
-                        disabled={!canEditStage1}
+                        disabled={!canSaveStage1}
                         onClick={() => handleSaveBookkeepingStage(1)}
                         data-testid="bkk-save-stage-1-btn"
                         className={`h-9 px-3.5 text-xs whitespace-nowrap ${
                           stage1Done
                             ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
-                            : canEditStage1
+                            : canSaveStage1
                               ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
                               : 'opacity-50 cursor-not-allowed'
                         }`}
@@ -1185,10 +1222,11 @@ export default function BkkDetailWorkflowModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
-                          {tr('Tanggal Pembukuan', 'Bookkeeping Date')}
+                          {tr('Tanggal Pembukuan', 'Bookkeeping Date')} <span className="text-[#F4511E]">*</span>
                         </label>
                         <input
                           type="date"
+                          required
                           disabled={!canEditStage2}
                           value={bookkeepingForm.tanggalPembukuanTahap2}
                           onChange={(e) =>
@@ -1231,20 +1269,25 @@ export default function BkkDetailWorkflowModal({
                                   'Terkunci: selesaikan Tahap 3 (Pembukuan Tahap 1) terlebih dahulu.',
                                   'Locked: complete Stage 3 (Bookkeeping Stage 1) first.'
                                 )
-                              : tr('Belum Selesai — isi tanggal lalu klik Simpan.', 'Not Completed — fill date then click Save.')}
+                              : !isStage2FormValid
+                                ? tr(
+                                    'Wajib isi Tanggal Pembukuan untuk mengaktifkan Simpan.',
+                                    'Bookkeeping Date is required to enable Save.'
+                                  )
+                                : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 4.', 'Ready to save — click Save to complete Stage 4.')}
                       </span>
                       <Button
                         size="sm"
                         variant={stage2Done ? 'outline' : 'primary'}
                         icon={stage2Done ? CheckCircle2 : !uploadsCompleted || !stage1Done ? Lock : Save}
                         isLoading={isSavingBookkeeping}
-                        disabled={!canEditStage2}
+                        disabled={!canSaveStage2}
                         onClick={() => handleSaveBookkeepingStage(2)}
                         data-testid="bkk-save-stage-2-btn"
                         className={`h-9 px-3.5 text-xs whitespace-nowrap ${
                           stage2Done
                             ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
-                            : canEditStage2
+                            : canSaveStage2
                               ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
                               : 'opacity-50 cursor-not-allowed'
                         }`}

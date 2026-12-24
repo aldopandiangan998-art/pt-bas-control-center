@@ -890,6 +890,13 @@ export function updateBkkSupplier(db, actor, bkkId, supplierId) {
     if (!['PENDING', 'APPROVED'].includes(bkk.status)) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diubah.`);
     }
+    if (bkk.financeUploaded) {
+      throw new HttpError(
+        400,
+        'Supplier tidak dapat diubah setelah Tahap 1 (Upload ke Manajemen Keuangan) selesai.',
+        'BKK_SUPPLIER_LOCKED_AFTER_FINANCE_UPLOAD'
+      );
+    }
 
     const sup = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(supIdNum);
     if (!sup) throw new HttpError(404, 'Supplier tidak ditemukan.');
@@ -955,20 +962,28 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
       }
       const nextTanggalTahap1 =
         payload.tanggalPembukuanTahap1 !== undefined
-          ? (payload.tanggalPembukuanTahap1 || null)
-          : bkk.tanggalPembukuanTahap1;
+          ? String(payload.tanggalPembukuanTahap1 || '').trim()
+          : String(bkk.tanggalPembukuanTahap1 || '').trim();
       const nextRekeningSumber =
         payload.rekeningSumber !== undefined
-          ? (payload.rekeningSumber || null)
-          : bkk.rekeningSumber;
+          ? String(payload.rekeningSumber || '').trim()
+          : String(bkk.rekeningSumber || '').trim();
       const nextRekeningSumberAtasNama =
         payload.rekeningSumberAtasNama !== undefined
-          ? (payload.rekeningSumberAtasNama || null)
+          ? (String(payload.rekeningSumberAtasNama || '').trim() || null)
           : bkk.rekeningSumberAtasNama;
       const nextNomorRef =
         payload.nomorReferensiPembukuan !== undefined
-          ? (payload.nomorReferensiPembukuan || null)
-          : bkk.nomorReferensiPembukuan;
+          ? String(payload.nomorReferensiPembukuan || '').trim()
+          : String(bkk.nomorReferensiPembukuan || '').trim();
+
+      if (!nextTanggalTahap1 || !nextNomorRef || !nextRekeningSumber) {
+        throw new HttpError(
+          400,
+          'Tanggal Pembukuan, Nomor Referensi, dan Kirim dari Rekening wajib diisi untuk menyimpan Pembukuan Tahap 1.',
+          'BKK_STAGE_1_REQUIRED_FIELDS'
+        );
+      }
 
       db.prepare(`
         UPDATE bkk
@@ -1027,8 +1042,16 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
       }
       const nextTanggalTahap2 =
         payload.tanggalPembukuanTahap2 !== undefined
-          ? (payload.tanggalPembukuanTahap2 || null)
-          : bkk.tanggalPembukuanTahap2;
+          ? String(payload.tanggalPembukuanTahap2 || '').trim()
+          : String(bkk.tanggalPembukuanTahap2 || '').trim();
+
+      if (!nextTanggalTahap2) {
+        throw new HttpError(
+          400,
+          'Tanggal Pembukuan wajib diisi untuk menyimpan Pembukuan Tahap 2.',
+          'BKK_STAGE_2_REQUIRED_FIELDS'
+        );
+      }
 
       db.prepare(`
         UPDATE bkk

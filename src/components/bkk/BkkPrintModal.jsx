@@ -178,6 +178,22 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
     ['approved', 'paid'].includes(String(bkkItem?.status || printData?.status || '').toLowerCase()) ||
     bkkItem?.statusBayar === 'Lunas';
   const approvedByName = isApproved ? (bkkItem?.approvedBy || printData?.approvedBy || '') : '';
+
+  const stage1Done = Boolean(bkkItem?.bookkeepingStage1Done);
+  const stage1By = stage1Done ? (bkkItem?.bookkeepingStage1By || '') : '';
+  const stage1Date = stage1Done ? (bkkItem?.tanggalPembukuanTahap1 || '') : '';
+
+  const stage2Done = Boolean(bkkItem?.bookkeepingStage2Done);
+  const stage2By = stage2Done ? (bkkItem?.bookkeepingStage2By || '') : '';
+  const stage2Date = stage2Done ? (bkkItem?.tanggalPembukuanTahap2 || '') : '';
+
+  const isFinanceSettled = isApproved || Boolean(bkkItem?.financeApprovedBy && bkkItem?.financePaidDate);
+  const kasirApprovedBy = isFinanceSettled
+    ? (bkkItem?.financeApprovedBy || bkkItem?.approvedBy || printData?.approvedBy || '')
+    : '';
+  const kasirPaidDate = isFinanceSettled
+    ? (bkkItem?.financePaidDate || bkkItem?.tanggalLunas || '')
+    : '';
   const rekCombined = atasNama === penerima ? `${atasNama} - ${penerima}` : `${atasNama} - ${penerima}`;
 
   // Cash-Out details
@@ -431,12 +447,12 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                 </div>
               </div>
 
-              {/* 5. APPROVAL & SIGNATURE SECTION (5 Columns) */}
+              {/* 5. APPROVAL & SIGNATURE SECTION (5 Columns, PEMBUKUAN split vertically) */}
               <div className="mb-3">
                 <table className="w-full border border-black border-collapse text-center table-fixed">
                   <thead>
                     <tr className="border-b border-black font-extrabold text-[11px] uppercase">
-                      <th className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
+                      <th colSpan={2} className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
                         {tr('PEMBUKUAN', 'ACCOUNTING')}
                       </th>
                       <th className="py-1 border-r border-black font-black w-[20%] text-center align-middle">
@@ -455,7 +471,38 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="h-12 border-r border-black w-[20%]"></td>
+                      <td className="h-12 border-r border-black w-[10%] align-middle text-center px-0.5">
+                        {(stage1By || stage1Date) ? (
+                          <div className="space-y-0.5">
+                            {stage1By && (
+                              <span className="text-[8px] leading-tight font-bold text-black uppercase break-words block">
+                                {stage1By}
+                              </span>
+                            )}
+                            {stage1Date && (
+                              <span className="text-[8px] leading-tight font-mono text-black block">
+                                {stage1Date}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="h-12 border-r border-black w-[10%] align-middle text-center px-0.5">
+                        {(stage2By || stage2Date) ? (
+                          <div className="space-y-0.5">
+                            {stage2By && (
+                              <span className="text-[8px] leading-tight font-bold text-black uppercase break-words block">
+                                {stage2By}
+                              </span>
+                            )}
+                            {stage2Date && (
+                              <span className="text-[8px] leading-tight font-mono text-black block">
+                                {stage2Date}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                      </td>
                       <td className="h-12 border-r border-black w-[20%]"></td>
                       <td className="h-12 border-r border-black w-[20%] align-middle text-center px-1">
                         {approvedByName ? (
@@ -464,7 +511,22 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                           </span>
                         ) : null}
                       </td>
-                      <td className="h-12 border-r border-black w-[20%]"></td>
+                      <td className="h-12 border-r border-black w-[20%] align-middle text-center px-1">
+                        {(kasirApprovedBy || kasirPaidDate) ? (
+                          <div className="space-y-0.5">
+                            {kasirApprovedBy && (
+                              <span className="text-[9px] leading-tight font-bold text-black uppercase break-words block">
+                                {kasirApprovedBy}
+                              </span>
+                            )}
+                            {kasirPaidDate && (
+                              <span className="text-[8px] leading-tight font-mono text-black block">
+                                {kasirPaidDate}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                      </td>
                       <td className="h-12 w-[20%]"></td>
                     </tr>
                   </tbody>

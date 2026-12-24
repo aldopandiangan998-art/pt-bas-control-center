@@ -873,7 +873,7 @@ export function updateBkkSupplier(db, actor, bkkId, supplierId) {
   return runInTx(db, () => {
     const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
     if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
-    if (bkk.status !== 'PENDING') {
+    if (!['PENDING', 'APPROVED'].includes(bkk.status)) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diubah.`);
     }
 
@@ -920,7 +920,7 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
   return runInTx(db, () => {
     const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
     if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
-    if (bkk.status !== 'PENDING') {
+    if (!['PENDING', 'APPROVED'].includes(bkk.status)) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat diubah.`);
     }
 

@@ -164,6 +164,7 @@ export default function BkkDetailWorkflowModal({
     statusStr === 'approved' ||
     String(bkkItem.statusBayar || '').toLowerCase() === 'lunas';
   const isPendingApproval = statusStr === 'pending' || statusStr === 'pending_approval' || statusStr === 'menunggu_approval';
+  const canEditSupplier = isPendingApproval || statusStr === 'approved';
   const isRejected = statusStr === 'rejected' || statusStr === 'ditolak';
   const isWithdrawn = statusStr === 'ditarik';
 
@@ -305,7 +306,7 @@ export default function BkkDetailWorkflowModal({
   };
 
   const handleSaveSupplier = async () => {
-    if (!isPendingApproval || isSavingSupplier || !selectedSupplierId) return;
+    if (!canEditSupplier || isSavingSupplier || !selectedSupplierId) return;
     if (String(selectedSupplierId) === String(bkkItem.supplierId || '')) return;
     setIsSavingSupplier(true);
     try {
@@ -625,7 +626,7 @@ export default function BkkDetailWorkflowModal({
                       {tr('Supplier', 'Supplier')}
                     </label>
                     <select
-                      disabled={!isPendingApproval || isSavingSupplier}
+                      disabled={!canEditSupplier || isSavingSupplier}
                       value={selectedSupplierId}
                       onChange={(e) => setSelectedSupplierId(e.target.value)}
                       data-testid="bkk-supplier-select"
@@ -696,14 +697,14 @@ export default function BkkDetailWorkflowModal({
                 <div className={`pt-2 border-t flex justify-end ${dividerClass}`}>
                   <Button
                     size="sm"
-                    variant={isSupplierChanged && isPendingApproval ? 'primary' : 'outline'}
+                    variant={isSupplierChanged && canEditSupplier ? 'primary' : 'outline'}
                     icon={Save}
                     isLoading={isSavingSupplier}
-                    disabled={!isPendingApproval || !isSupplierChanged || isSavingSupplier}
+                    disabled={!canEditSupplier || !isSupplierChanged || isSavingSupplier}
                     onClick={handleSaveSupplier}
                     data-testid="bkk-save-supplier-btn"
                     className={`h-9 px-3.5 text-xs whitespace-nowrap ${
-                      isSupplierChanged && isPendingApproval
+                      isSupplierChanged && canEditSupplier
                         ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
                         : 'opacity-60 cursor-not-allowed'
                     }`}
@@ -1102,6 +1103,15 @@ export default function BkkDetailWorkflowModal({
                         </span>
                         <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
                           {bookkeepingForm.rekeningSumberAtasNama || '-'}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Tahap 1 Dibukukan Oleh (Auto)', 'Stage 1 Booked By (Auto)')}
+                        </span>
+                        <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
+                          {bkkItem.bookkeepingStage1By || '-'}
                         </div>
                       </div>
                     </div>

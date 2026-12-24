@@ -86,20 +86,8 @@ export default function Sidebar() {
     return preOrders.filter((po) => po.status === 'MENUNGGU_APPROVAL').length;
   }, [preOrders, isSuperAdmin]);
 
-  // Pending BKK counter for notification badge (only items with Finance & Journal validation uploaded)
-  const pendingBkkCount = useMemo(() => {
-    if (!isSuperAdmin || !bkkList) return 0;
-    return bkkList.filter((b) => {
-      const s = String(b.status || '').toLowerCase();
-      const hasValidated = Boolean(
-        b?.journalUploaded &&
-        b?.financeUploaded &&
-        b?.bookkeepingStage1Done &&
-        b?.bookkeepingStage2Done
-      );
-      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasValidated;
-    }).length;
-  }, [bkkList, isSuperAdmin]);
+  // Cashouts auto-transition to Paid once all 4 stages complete (no Super Admin approval queue)
+  const pendingBkkCount = 0;
 
   // Pending Invoice counter for Super Admin badge (only items with signed document uploaded)
   const pendingInvoiceCount = useMemo(() => {

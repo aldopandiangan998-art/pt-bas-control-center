@@ -232,6 +232,8 @@ export function listBkks(db, filters = {}) {
     .prepare(`
       SELECT
         b.*,
+        COALESCE(NULLIF(u1.name, ''), b.bookkeepingStage1By) AS bookkeepingStage1By,
+        COALESCE(NULLIF(u2.name, ''), b.bookkeepingStage2By) AS bookkeepingStage2By,
         r.nomorRO,
         r.nomorPoCustomer,
         r.jenisRO,
@@ -245,6 +247,8 @@ export function listBkks(db, filters = {}) {
       JOIN suppliers s ON s.id = b.supplierId
       JOIN customers c ON c.id = r.customerId
       LEFT JOIN users u ON u.id = b.createdById
+      LEFT JOIN users u1 ON u1.id = b.bookkeepingStage1ById
+      LEFT JOIN users u2 ON u2.id = b.bookkeepingStage2ById
       ${where}
       ORDER BY b.id DESC
     `)
@@ -258,6 +262,8 @@ export function getBkkDetail(db, bkkId) {
     .prepare(`
       SELECT
         b.*,
+        COALESCE(NULLIF(u1.name, ''), b.bookkeepingStage1By) AS bookkeepingStage1By,
+        COALESCE(NULLIF(u2.name, ''), b.bookkeepingStage2By) AS bookkeepingStage2By,
         r.nomorRO,
         r.nomorPoCustomer,
         r.jenisRO,
@@ -271,6 +277,8 @@ export function getBkkDetail(db, bkkId) {
       JOIN suppliers s ON s.id = b.supplierId
       JOIN customers c ON c.id = r.customerId
       LEFT JOIN users u ON u.id = b.createdById
+      LEFT JOIN users u1 ON u1.id = b.bookkeepingStage1ById
+      LEFT JOIN users u2 ON u2.id = b.bookkeepingStage2ById
       WHERE b.id = ?
     `)
     .get(Number(bkkId));
@@ -620,6 +628,85 @@ export function rejectBkk(db, actor, bkkId, reason) {
   });
 }
 
+function settleBkkAsPaidTx(db, bkk, actor, { autoPaid = false } = {}) {
+  const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(bkk.supplierId);
+  const now = getWibDateTime();
+  const todayWib = getWibDate();
+  const approverName = actor?.name || 'Admin';
+
+  db.prepare(`
+    UPDATE bkk SET status = 'APPROVED', approvedBy = ?, approvedAt = ?, tanggalLunas = ? WHERE id = ?
+  `).run(approverName, now, todayWib, bkk.id);
+
+  // Group active tax lines into consolidated bupots per (jenisPajak, tarifPphBp) (V-02 / V-05)
+  const activeLines = db
+    .prepare("SELECT * FROM bkk_line WHERE bkkId = ? AND aktif = 1 AND jenisPajak IN ('PPH21', 'PPH23')")
+    .all(bkk.id);
+
+  const groups = new Map();
+  for (const line of activeLines) {
+    const key = `${line.jenisPajak}:${line.tarifPphBp}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        jenisPajak: line.jenisPajak,
+        tarifBp: line.tarifPphBp,
+        dpp: 0,
+        potonganPph: 0,
+        materials: new Set(),
+      });
+    }
+    const g = groups.get(key);
+    g.dpp += Number(line.jumlahBruto);
+    g.potonganPph += Number(line.potonganPph);
+    g.materials.add(line.materialNama);
+  }
+
+  const periode = getWibPeriode(bkk.tanggal);
+  const bupotNumbers = [];
+
+  for (const g of groups.values()) {
+    const seqType = g.jenisPajak === 'PPH23' ? 'BP23' : 'BP21';
+    const table = g.jenisPajak === 'PPH23' ? 'pph23_records' : 'pph21_records';
+    const kategori = g.jenisPajak === 'PPH23' ? 'Jasa Angkut & Operasional Vendor' : 'Pembayaran Jasa Vendor Orang Pribadi';
+    const { number: noBuktiPotong } = nextSequenceNumber(db, seqType, periode);
+    bupotNumbers.push(noBuktiPotong);
+
+    db.prepare(`
+      INSERT INTO ${table} (
+        tanggal, noBuktiPotong, noBkk, bkkId, vendor, vendorId, npwpNik,
+        objekPajak, kategori, tarifBp, dpp, potonganPph, nettoBkk, statusBupot, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 'TERBIT', ?)
+    `).run(
+      bkk.tanggal,
+      noBuktiPotong,
+      bkk.nomorBKK,
+      bkk.id,
+      supplier?.name || bkk.rekeningAtasNama,
+      bkk.supplierId,
+      Array.from(g.materials).join(', '),
+      kategori,
+      g.tarifBp,
+      g.dpp,
+      g.potonganPph,
+      bkk.totalNetto,
+      now
+    );
+  }
+
+  writeBkkAudit(db, {
+    bkkId: bkk.id,
+    action: 'APPROVE',
+    actor,
+    details: {
+      tanggalLunas: todayWib,
+      bupotNumbers,
+      autoPaid,
+      selfApproved: Boolean(bkk.createdById && actor?.id && bkk.createdById === actor.id),
+    },
+  });
+}
+
 export function approveBkk(db, actor, bkkId) {
   if (!actor || String(actor.role).toUpperCase() !== 'SUPERADMIN') {
     throw new HttpError(403, 'Hanya Super Admin yang dapat menyetujui BKK.');
@@ -646,80 +733,7 @@ export function approveBkk(db, actor, bkkId) {
       );
     }
 
-    const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(bkk.supplierId);
-    const now = getWibDateTime();
-    const todayWib = getWibDate();
-
-    db.prepare(`
-      UPDATE bkk SET status = 'APPROVED', approvedBy = ?, approvedAt = ?, tanggalLunas = ? WHERE id = ?
-    `).run(actor.name, now, todayWib, bkk.id);
-
-    // Group active tax lines into consolidated bupots per (jenisPajak, tarifPphBp) (V-02 / V-05)
-    const activeLines = db
-      .prepare("SELECT * FROM bkk_line WHERE bkkId = ? AND aktif = 1 AND jenisPajak IN ('PPH21', 'PPH23')")
-      .all(bkk.id);
-
-    const groups = new Map();
-    for (const line of activeLines) {
-      const key = `${line.jenisPajak}:${line.tarifPphBp}`;
-      if (!groups.has(key)) {
-        groups.set(key, {
-          jenisPajak: line.jenisPajak,
-          tarifBp: line.tarifPphBp,
-          dpp: 0,
-          potonganPph: 0,
-          materials: new Set(),
-        });
-      }
-      const g = groups.get(key);
-      g.dpp += Number(line.jumlahBruto);
-      g.potonganPph += Number(line.potonganPph);
-      g.materials.add(line.materialNama);
-    }
-
-    const periode = getWibPeriode(bkk.tanggal);
-    const bupotNumbers = [];
-
-    for (const g of groups.values()) {
-      const seqType = g.jenisPajak === 'PPH23' ? 'BP23' : 'BP21';
-      const table = g.jenisPajak === 'PPH23' ? 'pph23_records' : 'pph21_records';
-      const kategori = g.jenisPajak === 'PPH23' ? 'Jasa Angkut & Operasional Vendor' : 'Pembayaran Jasa Vendor Orang Pribadi';
-      const { number: noBuktiPotong } = nextSequenceNumber(db, seqType, periode);
-      bupotNumbers.push(noBuktiPotong);
-
-      db.prepare(`
-        INSERT INTO ${table} (
-          tanggal, noBuktiPotong, noBkk, bkkId, vendor, vendorId, npwpNik,
-          objekPajak, kategori, tarifBp, dpp, potonganPph, nettoBkk, statusBupot, created_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 'TERBIT', ?)
-      `).run(
-        bkk.tanggal,
-        noBuktiPotong,
-        bkk.nomorBKK,
-        bkk.id,
-        supplier?.name || bkk.rekeningAtasNama,
-        bkk.supplierId,
-        Array.from(g.materials).join(', '),
-        kategori,
-        g.tarifBp,
-        g.dpp,
-        g.potonganPph,
-        bkk.totalNetto,
-        now
-      );
-    }
-
-    writeBkkAudit(db, {
-      bkkId: bkk.id,
-      action: 'APPROVE',
-      actor,
-      details: {
-        tanggalLunas: todayWib,
-        bupotNumbers,
-        selfApproved: Boolean(bkk.createdById && actor.id && bkk.createdById === actor.id),
-      },
-    });
+    settleBkkAsPaidTx(db, bkk, actor, { autoPaid: false });
 
     return getBkkDetail(db, bkk.id);
   });
@@ -925,9 +939,17 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
     }
 
     const now = getWibDateTime();
+    const actorName = actor?.name || actor?.email || 'Admin';
+    const actorId = actor?.id || null;
     const stageNum = payload.stage !== undefined ? Number(payload.stage) : null;
 
     if (stageNum === 1) {
+      if (!bkk.financeUploaded || !bkk.journalUploaded) {
+        throw new HttpError(
+          400,
+          'Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) wajib diselesaikan terlebih dahulu sebelum Pembukuan Tahap 1 dapat diisi.'
+        );
+      }
       if (bkk.bookkeepingStage1Done) {
         throw new HttpError(400, 'Pembukuan Tahap 1 sudah disimpan dan dikunci.');
       }
@@ -956,7 +978,8 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
             nomorReferensiPembukuan = ?,
             bookkeepingStage1Done = 1,
             bookkeepingStage1At = ?,
-            bookkeepingStage1By = ?
+            bookkeepingStage1By = ?,
+            bookkeepingStage1ById = ?
         WHERE id = ?
       `).run(
         nextTanggalTahap1,
@@ -964,7 +987,8 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
         nextRekeningSumberAtasNama,
         nextNomorRef,
         now,
-        actor?.name || 'Admin',
+        actorName,
+        actorId,
         bkk.id
       );
 
@@ -977,6 +1001,8 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
           rekeningSumber: nextRekeningSumber,
           nomorReferensiPembukuan: nextNomorRef,
           bookkeepingStage1Done: true,
+          bookkeepingStage1By: actorName,
+          bookkeepingStage1ById: actorId,
         },
       });
 
@@ -984,6 +1010,18 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
     }
 
     if (stageNum === 2) {
+      if (!bkk.financeUploaded || !bkk.journalUploaded) {
+        throw new HttpError(
+          400,
+          'Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) wajib diselesaikan terlebih dahulu sebelum Pembukuan Tahap 2 dapat diisi.'
+        );
+      }
+      if (!bkk.bookkeepingStage1Done) {
+        throw new HttpError(
+          400,
+          'Pembukuan Tahap 1 (Tahap 3) wajib diselesaikan terlebih dahulu sebelum Pembukuan Tahap 2 (Tahap 4) dapat diisi.'
+        );
+      }
       if (bkk.bookkeepingStage2Done) {
         throw new HttpError(400, 'Pembukuan Tahap 2 sudah disimpan dan dikunci.');
       }
@@ -997,12 +1035,14 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
         SET tanggalPembukuanTahap2 = ?,
             bookkeepingStage2Done = 1,
             bookkeepingStage2At = ?,
-            bookkeepingStage2By = ?
+            bookkeepingStage2By = ?,
+            bookkeepingStage2ById = ?
         WHERE id = ?
       `).run(
         nextTanggalTahap2,
         now,
-        actor?.name || 'Admin',
+        actorName,
+        actorId,
         bkk.id
       );
 
@@ -1013,8 +1053,14 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
         details: {
           tanggalPembukuanTahap2: nextTanggalTahap2,
           bookkeepingStage2Done: true,
+          bookkeepingStage2By: actorName,
+          bookkeepingStage2ById: actorId,
         },
       });
+
+      if (bkk.status === 'PENDING') {
+        settleBkkAsPaidTx(db, bkk, actor, { autoPaid: true });
+      }
 
       return getBkkDetail(db, bkk.id);
     }

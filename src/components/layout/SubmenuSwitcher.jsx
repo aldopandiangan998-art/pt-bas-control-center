@@ -136,19 +136,8 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
     return parentItem.children.filter((child) => isSuperAdmin || !child.superAdminOnly);
   }, [parentItem, isSuperAdmin]);
 
-  const pendingBkkCount = useMemo(() => {
-    if (!isSuperAdmin || !bkkList) return 0;
-    return bkkList.filter((b) => {
-      const s = String(b.status || '').toLowerCase();
-      const hasValidated = Boolean(
-        b?.journalUploaded &&
-        b?.financeUploaded &&
-        b?.bookkeepingStage1Done &&
-        b?.bookkeepingStage2Done
-      );
-      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasValidated;
-    }).length;
-  }, [bkkList, isSuperAdmin]);
+  // Cashouts auto-transition to Paid once all 4 stages complete (no Super Admin approval queue)
+  const pendingBkkCount = 0;
 
   const pendingInvoiceCount = useMemo(() => {
     if (!isSuperAdmin || !invoiceList) return 0;

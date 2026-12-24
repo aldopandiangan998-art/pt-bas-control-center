@@ -426,9 +426,11 @@ function ensureSchemaUpgrades(conn) {
     { name: 'bookkeepingStage1Done', ddl: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'bookkeepingStage1At', ddl: 'TEXT' },
     { name: 'bookkeepingStage1By', ddl: 'TEXT' },
+    { name: 'bookkeepingStage1ById', ddl: 'TEXT' },
     { name: 'bookkeepingStage2Done', ddl: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'bookkeepingStage2At', ddl: 'TEXT' },
     { name: 'bookkeepingStage2By', ddl: 'TEXT' },
+    { name: 'bookkeepingStage2ById', ddl: 'TEXT' },
   ];
   const missingBkkBookkeepingCols = bkkBookkeepingColDefs.filter(
     (col) => !bkkCols.some((c) => c.name === col.name)

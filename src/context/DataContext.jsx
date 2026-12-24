@@ -241,6 +241,14 @@ export function normalizeBkkItem(item) {
     financeUploadedAt: item.financeUploadedAt || null,
     financeUploadedBy: item.financeUploadedBy || null,
     financeCommandRef: item.financeCommandRef || null,
+    bookkeepingStage1Done: Boolean(item.bookkeepingStage1Done),
+    bookkeepingStage1At: item.bookkeepingStage1At || null,
+    bookkeepingStage1By: item.bookkeepingStage1By || null,
+    bookkeepingStage1ById: item.bookkeepingStage1ById || null,
+    bookkeepingStage2Done: Boolean(item.bookkeepingStage2Done),
+    bookkeepingStage2At: item.bookkeepingStage2At || null,
+    bookkeepingStage2By: item.bookkeepingStage2By || null,
+    bookkeepingStage2ById: item.bookkeepingStage2ById || null,
   };
 }
 

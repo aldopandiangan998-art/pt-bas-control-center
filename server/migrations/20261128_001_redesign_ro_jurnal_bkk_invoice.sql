@@ -194,9 +194,11 @@ CREATE TABLE bkk (
   bookkeepingStage1Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage1Done IN (0,1)),
   bookkeepingStage1At     TEXT,
   bookkeepingStage1By     TEXT,
+  bookkeepingStage1ById   TEXT,
   bookkeepingStage2Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage2Done IN (0,1)),
   bookkeepingStage2At     TEXT,
   bookkeepingStage2By     TEXT,
+  bookkeepingStage2ById   TEXT,
   CHECK (totalNetto = totalBruto - totalPotonganPph)
 );
 

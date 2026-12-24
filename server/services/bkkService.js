@@ -284,6 +284,7 @@ export function submitBkk(db, actor, payload) {
 
   const {
     roId,
+    supplierId = null,
     tanggal = getWibDate(),
     penerima,
     rekeningSumber = null,
@@ -321,8 +322,9 @@ export function submitBkk(db, actor, payload) {
       db.prepare('UPDATE ro SET nomorPoCustomer = ? WHERE id = ?').run(cleanPo, ro.id);
     }
 
-    const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(ro.supplierId);
-    if (!supplier) throw new HttpError(404, 'Supplier RO tidak ditemukan.');
+    const targetSupplierId = supplierId ? Number(supplierId) : ro.supplierId;
+    const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(targetSupplierId);
+    if (!supplier) throw new HttpError(404, 'Supplier tidak ditemukan.');
 
     // D-28 / R-BK-03: Supplier master bank fields MUST be complete before submission
     const snapBank = String(supplier.bank || '').trim();

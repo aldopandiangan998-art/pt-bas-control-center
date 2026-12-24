@@ -312,10 +312,6 @@ export default function BkkDetailWorkflowModal({
     try {
       const res = await updateBkkSupplier(bkkItem.id, Number(selectedSupplierId));
       if (res?.success) {
-        addToast(
-          tr('Perubahan supplier berhasil disimpan.', 'Supplier changes saved successfully.'),
-          'success'
-        );
         await loadAuditTrail();
         if (onBkkUpdated) onBkkUpdated();
       }

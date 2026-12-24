@@ -442,6 +442,12 @@ function ensureSchemaUpgrades(conn) {
   );
   const sjInsTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_sj_before_insert'").get();
   const needsSjQuotaTriggerDrop = Boolean(sjInsTrg?.sql && sjInsTrg.sql.includes('quota already reached'));
+  const bkkUpdTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_bkk_before_update'").get();
+  const needsBkkSupplierTriggerUpdate = Boolean(
+    bkkUpdTrg?.sql &&
+    bkkUpdTrg.sql.includes('NEW.supplierId IS NOT OLD.supplierId') &&
+    !bkkUpdTrg.sql.includes("OLD.status NOT IN ('PENDING', 'APPROVED')")
+  );
   const sjIdCol = sjCols.find((c) => c.name === 'id');
   const sjRoIdCol = sjCols.find((c) => c.name === 'roId');
   const sjJurnalIdCol = sjCols.find((c) => c.name === 'jurnalId');
@@ -452,7 +458,7 @@ function ensureSchemaUpgrades(conn) {
     (sjJurnalIdCol && String(sjJurnalIdCol.type).toUpperCase() !== 'BIGINT') ||
     (sjNotaCol && !String(sjNotaCol.type).toUpperCase().startsWith('VARCHAR'));
 
-  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsUserRejectionReason && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingBkkBookkeepingCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop) return;
+  if (!needsIdMigration && !needsRoBigint && !needsRoNullableSupplier && !needsJurnalBigint && !needsSjUpgrade && !needsSjNomorCol && !needsDocSeqJenis && !needsDocNumberMigration && hasPoUniqueIdx && !needsJurnalRecapCol && extraJurnalCols.length === 0 && !needsJurnalGiIdsNormalize && !needsUserRejectionReason && !needsBkkSubDetail && missingBkkValidationCols.length === 0 && missingBkkBookkeepingCols.length === 0 && missingInvoiceValidationCols.length === 0 && !hasLegacyInvoicesTable && !needsSjQuotaTriggerDrop && !needsBkkSupplierTriggerUpdate) return;
 
   conn.exec('PRAGMA foreign_keys = OFF;');
   conn.exec('BEGIN IMMEDIATE;');
@@ -838,6 +844,32 @@ function ensureSchemaUpgrades(conn) {
                OR NEW.roId <> (SELECT roId FROM ro_material WHERE id = NEW.roMaterialId);
           SELECT RAISE(ABORT,'GI must target root material item, not paired jasa angkut')
             WHERE (SELECT parentRoMaterialId FROM ro_material WHERE id = NEW.roMaterialId) IS NOT NULL;
+        END;
+      `);
+    }
+    if (needsBkkSupplierTriggerUpdate) {
+      conn.exec('DROP TRIGGER IF EXISTS trg_bkk_before_update;');
+      conn.exec(`
+        CREATE TRIGGER trg_bkk_before_update BEFORE UPDATE ON bkk
+        BEGIN
+          SELECT RAISE(ABORT,'BKK content is immutable')
+            WHERE NEW.nomorBKK IS NOT OLD.nomorBKK OR NEW.roId IS NOT OLD.roId
+               OR NEW.totalBruto IS NOT OLD.totalBruto OR NEW.totalPotonganPph IS NOT OLD.totalPotonganPph
+               OR NEW.totalNetto IS NOT OLD.totalNetto OR NEW.tanggal IS NOT OLD.tanggal
+               OR NEW.createdById IS NOT OLD.createdById
+               OR (
+                 OLD.status NOT IN ('PENDING', 'APPROVED')
+                 AND (
+                   NEW.supplierId IS NOT OLD.supplierId OR NEW.bank IS NOT OLD.bank
+                   OR NEW.noRekening IS NOT OLD.noRekening OR NEW.rekeningAtasNama IS NOT OLD.rekeningAtasNama
+                   OR NEW.penerima IS NOT OLD.penerima
+                 )
+               );
+          SELECT RAISE(ABORT,'BKK status is final') WHERE OLD.status <> 'PENDING' AND NEW.status IS NOT OLD.status;
+          SELECT RAISE(ABORT,'rejection reason is required')
+            WHERE NEW.status = 'DITOLAK' AND (NEW.rejectionReason IS NULL OR trim(NEW.rejectionReason) = '');
+          SELECT RAISE(ABORT,'approvedBy and tanggalLunas are required')
+            WHERE NEW.status = 'APPROVED' AND (NEW.approvedBy IS NULL OR NEW.tanggalLunas IS NULL);
         END;
       `);
     }

@@ -35,8 +35,7 @@ export default function BkkDetailWorkflowModal({
     bankAccounts,
     suppliers,
     fetchBkkAuditTrail,
-    uploadBkkToJournal,
-    uploadBkkToFinance,
+    requestBkkFinanceApproval,
     updateBkkSupplier,
     updateBkkBookkeeping,
   } = useData();
@@ -173,14 +172,21 @@ export default function BkkDetailWorkflowModal({
 
   const journalUploaded = Boolean(bkkItem.journalUploaded);
   const financeUploaded = Boolean(bkkItem.financeUploaded);
-  const canEditSupplier = (isPendingApproval || statusStr === 'approved') && !financeUploaded;
+  const financeSyncStatus = String(
+    bkkItem.financeSyncStatus || (financeUploaded && journalUploaded ? 'APPROVED' : 'NONE')
+  ).toUpperCase();
+  const isFinanceSyncPending = financeSyncStatus === 'PENDING_APPROVAL';
+  const isFinanceSyncApproved = financeSyncStatus === 'APPROVED' || (financeUploaded && journalUploaded);
+  const isFinanceSyncRejected = financeSyncStatus === 'REJECTED';
+  const canRequestFinanceApproval =
+    isPendingApproval && !isFinanceSyncPending && !isFinanceSyncApproved && !isExecutingCommand;
+  const canEditSupplier =
+    (isPendingApproval || statusStr === 'approved') && !financeUploaded && !isFinanceSyncPending;
   const stage1Done = Boolean(bkkItem.bookkeepingStage1Done);
   const stage2Done = Boolean(bkkItem.bookkeepingStage2Done);
-  const settlementApprovedBy = bkkItem.financeApprovedBy || bkkItem.approvedBy || null;
+  const settlementApprovedBy = bkkItem.financeApprovedBy || null;
   const settlementPaidDate = bkkItem.financePaidDate || bkkItem.tanggalLunas || null;
   const isFinanceSettled = isPaid || financeUploaded || Boolean(bkkItem.financeApprovedBy && bkkItem.financePaidDate);
-  const canUploadFinance = isPendingApproval && !financeUploaded && !isExecutingCommand;
-  const canUploadJournal = isPendingApproval && financeUploaded && !journalUploaded && !isExecutingCommand;
   const uploadsCompleted = financeUploaded && journalUploaded;
   const canEditStage1 = isPendingApproval && uploadsCompleted && !stage1Done && !isSavingBookkeeping;
   const canEditStage2 = isPendingApproval && uploadsCompleted && stage1Done && !stage2Done && !isSavingBookkeeping;
@@ -213,34 +219,18 @@ export default function BkkDetailWorkflowModal({
     if (!confirmUploadStep || !bkkItem?.id) return;
     setIsExecutingCommand(true);
     try {
-      if (confirmUploadStep === 'finance') {
-        const res = await uploadBkkToFinance(bkkItem.id);
-        if (res?.success) {
-          addToast(
-            tr(
-              'Berhasil upload ke Program Manajemen Keuangan. Langkah 2 (Program Jurnal) kini aktif.',
-              'Uploaded to Financial Management Program successfully. Step 2 (Journal Program) is now enabled.'
-            ),
-            'success'
-          );
-          setConfirmUploadStep(null);
-          await loadAuditTrail();
-          if (onBkkUpdated) onBkkUpdated();
-        }
-      } else if (confirmUploadStep === 'journal') {
-        const res = await uploadBkkToJournal(bkkItem.id);
-        if (res?.success) {
-          addToast(
-            tr(
-              'Berhasil upload ke Program Jurnal. Tahap 3 (Pembukuan Tahap 1) kini aktif.',
-              'Uploaded to Journal Program successfully. Stage 3 (Bookkeeping Stage 1) is now enabled.'
-            ),
-            'success'
-          );
-          setConfirmUploadStep(null);
-          await loadAuditTrail();
-          if (onBkkUpdated) onBkkUpdated();
-        }
+      const res = await requestBkkFinanceApproval(bkkItem.id);
+      if (res?.success) {
+        addToast(
+          tr(
+            'Permintaan persetujuan berhasil dikirim ke Program Manajemen Keuangan. Menunggu respon Tim Keuangan.',
+            'Approval request sent to Financial Management Program. Awaiting Finance team response.'
+          ),
+          'success'
+        );
+        setConfirmUploadStep(null);
+        await loadAuditTrail();
+        if (onBkkUpdated) onBkkUpdated();
       }
     } finally {
       setIsExecutingCommand(false);
@@ -608,6 +598,13 @@ export default function BkkDetailWorkflowModal({
                         {renderInlineCopy('umhJournal', bkkItem.journalCommandRef)}
                       </div>
                     </div>
+                    <div className="col-span-2 min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Jurnal BKK', 'Journal BKK ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[#F4511E] font-mono tabular-nums font-semibold truncate">{bkkItem.journalBkkRef || '-'}</span>
+                        {renderInlineCopy('journalBkk', bkkItem.journalBkkRef)}
+                      </div>
+                    </div>
                     {bkkItem.subDetail && bkkItem.subDetail !== '-' && (
                       <div className="col-span-2 min-w-0">
                         <span className={`text-[10px] block ${mutedText}`}>{tr('Keterangan', 'Notes')}</span>
@@ -713,12 +710,20 @@ export default function BkkDetailWorkflowModal({
                   <span className={`text-[11px] ${mutedText}`}>
                     {financeUploaded
                       ? tr(
-                          'Supplier tidak dapat diubah setelah Tahap 1 (Upload ke Keuangan) selesai.',
-                          'Supplier cannot be changed after Stage 1 Upload to Finance.'
+                          'Supplier tidak dapat diubah setelah disetujui oleh Manajemen Keuangan.',
+                          'Supplier cannot be changed after Finance approval.'
                         )
-                      : !canEditSupplier
-                        ? tr('Supplier terkunci untuk status Cashout ini.', 'Supplier is locked for this Cashout status.')
-                        : tr('Supplier dapat diubah sebelum Tahap 1 (Upload ke Keuangan) selesai.', 'Supplier can be edited before Stage 1 Upload to Finance is completed.')}
+                      : isFinanceSyncPending
+                        ? tr(
+                            'Supplier dikunci sementara menunggu persetujuan Tim Keuangan.',
+                            'Supplier is locked while awaiting Finance team approval.'
+                          )
+                        : !canEditSupplier
+                          ? tr('Supplier terkunci untuk status Cashout ini.', 'Supplier is locked for this Cashout status.')
+                          : tr(
+                              'Supplier dapat diubah sebelum permintaan persetujuan dikirim ke Manajemen Keuangan.',
+                              'Supplier can be edited before sending the approval request to Finance.'
+                            )}
                   </span>
                   <Button
                     size="sm"
@@ -791,7 +796,7 @@ export default function BkkDetailWorkflowModal({
                 </div>
               )}
 
-              {/* BLOCK 4: External Sync Validation (Equal-height 2-col steps + full-width Settlement strip below) */}
+              {/* BLOCK 4: External Sync Validation (Unified Finance & Journal Approval Request + 3-col IDs + Settlement strip) */}
               <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
                 <div className={`flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b ${dividerClass}`}>
                   <div>
@@ -800,153 +805,134 @@ export default function BkkDetailWorkflowModal({
                     </span>
                     <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
                       {tr(
-                        'Selesaikan Tahap 1 dan Tahap 2 secara berurutan untuk membuka Pembukuan Tahap 3 & 4.',
-                        'Complete Stages 1 and 2 in order to unlock Bookkeeping Stages 3 & 4.'
+                        'Kirim permintaan persetujuan ke Program Manajemen Keuangan. Setelah disetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis untuk membuka Pembukuan Tahap 3 & 4.',
+                        'Send an approval request to the Financial Management Program. Once approved, Finance ID, Journal UMH ID, and Journal BKK ID sync automatically to unlock Bookkeeping Stages 3 & 4.'
                       )}
                     </span>
                   </div>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${journalUploaded && financeUploaded
+                    data-testid="bkk-finance-sync-status-badge"
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${isFinanceSyncApproved
                       ? 'bg-[#F4511E] border-[#F4511E] text-white'
-                      : accentNotice
+                      : isFinanceSyncPending || isFinanceSyncRejected
+                        ? accentNotice
+                        : neutralPill
                       }`}
                   >
-                    {journalUploaded && financeUploaded
-                      ? tr('2/2 Tervalidasi', '2/2 Validated')
-                      : financeUploaded
-                        ? tr('1/2 Keuangan Selesai', '1/2 Finance Done')
-                        : tr('0/2 Menunggu Upload', '0/2 Pending Upload')}
+                    {isFinanceSyncApproved
+                      ? tr('Disetujui & Tersinkronisasi', 'Approved & Synced')
+                      : isFinanceSyncPending
+                        ? tr('Menunggu Persetujuan Keuangan', 'Pending Finance Approval')
+                        : isFinanceSyncRejected
+                          ? tr('Ditolak Tim Keuangan', 'Rejected by Finance')
+                          : tr('Menunggu Pengajuan', 'Awaiting Request')}
                   </span>
                 </div>
 
-                {/* Equal-Height Step 1 & Step 2 Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-                  {/* Step 1 */}
+                {/* Rejection Banner when Finance team rejects */}
+                {isFinanceSyncRejected && (
                   <div
-                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${financeUploaded ? `${tileSurface} border-[#F4511E]/40` : tileSurface
-                      }`}
+                    data-testid="bkk-finance-rejection-banner"
+                    className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${accentNotice}`}
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
-                          <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('1. Manajemen Keuangan', '1. Financial Management')}</span>
-                        </span>
-                        {financeUploaded ? (
-                          <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        ) : (
-                          <Clock className={`w-4 h-4 shrink-0 ${mutedText}`} />
-                        )}
-                      </div>
-                      <p className={`text-[11px] leading-relaxed ${mutedText}`}>
-                        {financeUploaded
-                          ? tr(
-                            `Selesai oleh ${bkkItem.financeUploadedBy || 'Admin'} pada ${formatDate(bkkItem.financeUploadedAt)}`,
-                            `Completed by ${bkkItem.financeUploadedBy || 'Admin'} on ${formatDate(bkkItem.financeUploadedAt)}`
-                          )
-                          : tr(
-                            'Langkah pertama yang wajib dijalankan setelah Cashout dibuat.',
-                            'Mandatory first step after Cashout creation.'
-                          )}
+                    <XCircle className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <span className={`text-[11px] font-bold uppercase tracking-wider block ${strongText}`}>
+                        {tr('Alasan Penolakan dari Tim Keuangan', 'Finance Team Rejection Reason')}
+                      </span>
+                      <p className={`text-xs leading-relaxed ${isDark ? 'text-neutral-200' : 'text-slate-800'}`}>
+                        {bkkItem.financeRejectionReason || '-'}
                       </p>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {renderRefBox({
-                        key: 'finance',
-                        label: tr('ID Transaksi Manajemen Keuangan', 'Financial Management Tx ID'),
-                        value: bkkItem.financeCommandRef,
-                        testId: 'bkk-finance-ref-value',
-                      })}
-
-                      <Button
-                        size="sm"
-                        variant={financeUploaded ? 'outline' : 'primary'}
-                        icon={financeUploaded ? CheckCircle2 : Send}
-                        disabled={!canUploadFinance}
-                        onClick={() => setConfirmUploadStep('finance')}
-                        data-testid="bkk-upload-finance-btn"
-                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${financeUploaded
-                          ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                          : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                          }`}
-                      >
-                        {financeUploaded
-                          ? tr('Sudah Upload ke Keuangan', 'Uploaded to Finance')
-                          : tr('Upload ke Manajemen Keuangan', 'Upload to Financial Management')}
-                      </Button>
+                      {(bkkItem.financeRejectedBy || bkkItem.financeRejectedAt) && (
+                        <span className={`text-[10px] block font-mono tabular-nums ${mutedText}`}>
+                          {[
+                            bkkItem.financeRejectedBy ? `${tr('Oleh', 'By')}: ${bkkItem.financeRejectedBy}` : null,
+                            bkkItem.financeRejectedAt ? formatDate(bkkItem.financeRejectedAt) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </span>
+                      )}
                     </div>
                   </div>
+                )}
 
-                  {/* Step 2 */}
-                  <div
-                    className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${journalUploaded
-                      ? `${tileSurface} border-[#F4511E]/40`
-                      : financeUploaded
-                        ? tileSurface
-                        : `${tileSurface} opacity-75`
-                      }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
-                          <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('2. Program Jurnal', '2. Journal Program')}</span>
-                        </span>
-                        {journalUploaded ? (
-                          <CheckCircle2 className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        ) : !financeUploaded ? (
-                          <Lock className={`w-4 h-4 shrink-0 ${mutedText}`} />
-                        ) : (
-                          <Clock className={`w-4 h-4 shrink-0 ${mutedText}`} />
-                        )}
-                      </div>
-                      <p className={`text-[11px] leading-relaxed ${mutedText}`}>
-                        {journalUploaded
-                          ? tr(
-                            `Selesai oleh ${bkkItem.journalUploadedBy || 'Admin'} pada ${formatDate(bkkItem.journalUploadedAt)}`,
-                            `Completed by ${bkkItem.journalUploadedBy || 'Admin'} on ${formatDate(bkkItem.journalUploadedAt)}`
+                {/* Unified 3-Column External Reference IDs */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+                  {renderRefBox({
+                    key: 'finance',
+                    label: tr('ID Transaksi Keuangan', 'Finance ID'),
+                    value: bkkItem.financeCommandRef,
+                    testId: 'bkk-finance-ref-value',
+                  })}
+                  {renderRefBox({
+                    key: 'journal',
+                    label: tr('ID Journal UMH', 'Journal UMH ID'),
+                    value: bkkItem.journalCommandRef,
+                    testId: 'bkk-journal-ref-value',
+                  })}
+                  {renderRefBox({
+                    key: 'journalBkk',
+                    label: tr('ID Journal BKK', 'Journal BKK ID'),
+                    value: bkkItem.journalBkkRef,
+                    testId: 'bkk-journal-bkk-ref-value',
+                  })}
+                </div>
+
+                {/* Single Unified Upload / Approval Request Action */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <p className={`text-[11px] leading-relaxed ${mutedText}`}>
+                    {isFinanceSyncApproved
+                      ? tr(
+                          `Disinkronkan oleh ${bkkItem.financeUploadedBy || 'Financial Management System'} pada ${formatDate(bkkItem.financeUploadedAt)}. Pembukuan Tahap 3 & 4 kini aktif.`,
+                          `Synced by ${bkkItem.financeUploadedBy || 'Financial Management System'} on ${formatDate(bkkItem.financeUploadedAt)}. Bookkeeping Stages 3 & 4 are now active.`
+                        )
+                      : isFinanceSyncPending
+                        ? tr(
+                            'Permintaan telah dikirim. Menunggu Tim Keuangan menyetujui atau menolak melalui Program Manajemen Keuangan.',
+                            'Request has been sent. Waiting for the Finance team to approve or reject in the Financial Management Program.'
                           )
-                          : !financeUploaded
-                            ? tr(
-                              'Terkunci: selesaikan Upload ke Manajemen Keuangan terlebih dahulu.',
-                              'Locked: complete Upload to Financial Management first.'
+                        : isFinanceSyncRejected
+                          ? tr(
+                              'Perbaiki data yang diperlukan (misalnya rincian supplier) lalu kirim ulang permintaan persetujuan.',
+                              'Review and update any required details (such as supplier info), then re-submit the approval request.'
                             )
-                            : tr(
-                              'Siap dijalankan untuk menyelesaikan validasi Cashout.',
-                              'Ready to execute to complete Cashout validation.'
+                          : tr(
+                              'Satu pengajuan untuk sinkronisasi Manajemen Keuangan dan Program Jurnal (UMH & BKK).',
+                              'Single request covering both Financial Management and Journal Program (UMH & BKK).'
                             )}
-                      </p>
-                    </div>
+                  </p>
 
-                    <div className="space-y-2.5">
-                      {renderRefBox({
-                        key: 'journal',
-                        label: tr('ID Transaksi Program Jurnal', 'Journal Program Tx ID'),
-                        value: bkkItem.journalCommandRef,
-                        testId: 'bkk-journal-ref-value',
-                      })}
-
-                      <Button
-                        size="sm"
-                        variant={journalUploaded ? 'outline' : 'primary'}
-                        icon={journalUploaded ? CheckCircle2 : !financeUploaded ? Lock : Send}
-                        disabled={!canUploadJournal}
-                        onClick={() => setConfirmUploadStep('journal')}
-                        data-testid="bkk-upload-journal-btn"
-                        className={`w-full h-9 text-xs whitespace-nowrap justify-center ${journalUploaded
-                          ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
-                          : !financeUploaded
-                            ? 'opacity-50 cursor-not-allowed'
-                            : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                          }`}
-                      >
-                        {journalUploaded
-                          ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
-                          : tr('Upload ke Program Jurnal', 'Upload to Journal Program')}
-                      </Button>
-                    </div>
-                  </div>
+                  <Button
+                    size="sm"
+                    variant={isFinanceSyncApproved || isFinanceSyncPending ? 'outline' : 'primary'}
+                    icon={
+                      isFinanceSyncApproved
+                        ? CheckCircle2
+                        : isFinanceSyncPending
+                          ? Clock
+                          : Send
+                    }
+                    disabled={!canRequestFinanceApproval}
+                    onClick={() => setConfirmUploadStep('unified')}
+                    data-testid="bkk-request-finance-approval-btn"
+                    className={`h-9 px-4 text-xs whitespace-nowrap justify-center shrink-0 ${isFinanceSyncApproved
+                      ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-default'
+                      : isFinanceSyncPending
+                        ? 'opacity-70 cursor-default'
+                        : !canRequestFinanceApproval
+                          ? 'opacity-50 cursor-not-allowed'
+                          : 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                      }`}
+                  >
+                    {isFinanceSyncApproved
+                      ? tr('Disetujui & Tersinkronisasi', 'Approved & Synced')
+                      : isFinanceSyncPending
+                        ? tr('Menunggu Persetujuan Keuangan', 'Waiting for Finance Approval')
+                        : isFinanceSyncRejected
+                          ? tr('Kirim Ulang ke Keuangan', 'Re-submit to Finance')
+                          : tr('Ajukan ke Keuangan & Jurnal', 'Request Finance & Journal Approval')}
+                  </Button>
                 </div>
 
                 {/* Settlement Details — Full-Width Symmetrical 3-Column Strip */}
@@ -1421,35 +1407,26 @@ export default function BkkDetailWorkflowModal({
         </div>
       </Modal>
 
-      {/* Confirmation Modal for Step 1 / Step 2 Upload */}
+      {/* Confirmation Modal for Unified Finance & Journal Approval Request */}
       <Modal
         isOpen={Boolean(confirmUploadStep)}
         onClose={() => !isExecutingCommand && setConfirmUploadStep(null)}
         title={
-          confirmUploadStep === 'journal'
-            ? tr('Konfirmasi Upload ke Program Jurnal', 'Confirm Upload to Journal Program')
-            : tr('Konfirmasi Upload ke Program Manajemen Keuangan', 'Confirm Upload to Financial Management Program')
+          isFinanceSyncRejected
+            ? tr('Konfirmasi Kirim Ulang ke Manajemen Keuangan', 'Confirm Re-submit to Financial Management')
+            : tr('Konfirmasi Pengajuan ke Keuangan & Jurnal', 'Confirm Request to Finance & Journal')
         }
         subtitle={`${bkkItem.kodeTransaksi || bkkItem.id} • ${bkkItem.perusahaan || '-'}`}
         maxWidth="max-w-md"
       >
         <div className="p-5 space-y-4 font-sans text-xs">
           <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 leading-relaxed ${accentNotice}`}>
-            {confirmUploadStep === 'journal' ? (
-              <Database className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
-            ) : (
-              <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
-            )}
+            <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
-              {confirmUploadStep === 'finance'
-                ? tr(
-                  'Jalankan perintah upload data Cashout ini ke Program Manajemen Keuangan? Setelah berhasil, tombol Upload ke Program Jurnal akan diaktifkan.',
-                  'Execute the command to upload this Cashout to the Financial Management Program? Once completed, the Upload to Journal Program button will be enabled.'
-                )
-                : tr(
-                  'Jalankan perintah upload data Cashout ini ke Program Jurnal? Setelah berhasil, Tahap 3 (Pembukuan Tahap 1) akan diaktifkan.',
-                  'Execute the command to upload this Cashout to the Journal Program? Once completed, Stage 3 (Bookkeeping Stage 1) will be enabled.'
-                )}
+              {tr(
+                'Kirim permintaan persetujuan Cashout ini ke Program Manajemen Keuangan? Setelah Tim Keuangan menyetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis dan Pembukuan Tahap 3 & 4 akan aktif.',
+                'Send this Cashout approval request to the Financial Management Program? Once approved by the Finance team, Finance ID, Journal UMH ID, and Journal BKK ID will be populated automatically and Bookkeeping Stages 3 & 4 will unlock.'
+              )}
             </p>
           </div>
           <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t ${dividerClass}`}>
@@ -1471,9 +1448,9 @@ export default function BkkDetailWorkflowModal({
               data-testid="bkk-confirm-upload-command-btn"
               className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold"
             >
-              {confirmUploadStep === 'journal'
-                ? tr('Ya, Upload ke Jurnal', 'Yes, Upload to Journal')
-                : tr('Ya, Upload ke Keuangan', 'Yes, Upload to Finance')}
+              {isFinanceSyncRejected
+                ? tr('Ya, Kirim Ulang', 'Yes, Re-submit')
+                : tr('Ya, Kirim Pengajuan', 'Yes, Send Request')}
             </Button>
           </div>
         </div>

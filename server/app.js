@@ -297,6 +297,22 @@ export function createApp({
     return next();
   };
 
+  const requireFinanceWebhookOrAuth = (req, res, next) => {
+    const apiKey = String(req.headers['x-api-key'] || '').trim();
+    const configuredKey = String(process.env.FINANCE_WEBHOOK_API_KEY || '').trim();
+    if (apiKey && configuredKey && apiKey === configuredKey) {
+      req.user = {
+        id: 'system-finance',
+        name: String(req.body?.approvedBy || req.body?.rejectedBy || req.body?.actorName || 'Financial Management System').trim(),
+        role: 'SYSTEM',
+        status: 'APPROVED',
+        aktif: 1,
+      };
+      return next();
+    }
+    return requireAuth(req, res, next);
+  };
+
   // ==========================================
   // PUBLIC AUTH & HEALTH ROUTES
   // ==========================================
@@ -550,6 +566,27 @@ export function createApp({
       user.id
     );
     res.json({ success: true, message: 'Kata sandi berhasil diperbarui. Silakan login kembali.' });
+  });
+
+  // External Financial Management Program callbacks (accepts x-api-key or Bearer auth)
+  app.post('/api/bkk/:id/finance-approve', requireFinanceWebhookOrAuth, (req, res) => {
+    const updated = bkkService.approveBkkFromFinance(db, req.user, req.params.id, req.body || {});
+    res.json({
+      success: true,
+      message: 'BKK berhasil disetujui dan ID referensi dari Manajemen Keuangan & Jurnal telah disimpan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.post('/api/bkk/:id/finance-reject', requireFinanceWebhookOrAuth, (req, res) => {
+    const updated = bkkService.rejectBkkFromFinance(db, req.user, req.params.id, req.body || {});
+    res.json({
+      success: true,
+      message: 'Penolakan BKK dari Manajemen Keuangan berhasil dicatat.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
   });
 
   // Protected static uploads behind auth barrier
@@ -1813,6 +1850,11 @@ export function createApp({
       financeUploadedAt: b.financeUploadedAt || null,
       financeUploadedBy: b.financeUploadedBy || null,
       financeCommandRef: b.financeCommandRef || null,
+      journalBkkRef: b.journalBkkRef || null,
+      financeSyncStatus: String(b.financeSyncStatus || (b.financeUploaded && b.journalUploaded ? 'APPROVED' : 'NONE')).toUpperCase(),
+      financeRejectionReason: b.financeRejectionReason || null,
+      financeRejectedBy: b.financeRejectedBy || null,
+      financeRejectedAt: b.financeRejectedAt || null,
     };
   };
 
@@ -1916,6 +1958,16 @@ export function createApp({
 
   app.post('/api/bkk/:id/print', handleBkkRecordPrint);
   app.post('/api/bkk/:id/record-print', handleBkkRecordPrint);
+
+  app.post('/api/bkk/:id/request-finance-approval', (req, res) => {
+    const updated = bkkService.requestBkkFinanceApproval(db, req.user, req.params.id);
+    res.json({
+      success: true,
+      message: 'Permintaan persetujuan berhasil dikirim ke Program Manajemen Keuangan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
 
   app.post('/api/bkk/:id/upload-journal', (req, res) => {
     const updated = bkkService.uploadBkkToJournal(db, req.user, req.params.id);

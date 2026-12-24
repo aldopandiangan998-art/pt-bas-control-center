@@ -413,7 +413,14 @@ function ensureSchemaUpgrades(conn) {
     { name: 'financeUploadedBy', ddl: 'TEXT' },
     { name: 'financeCommandRef', ddl: 'TEXT' },
   ];
-  const missingBkkValidationCols = bkkValidationColDefs.filter(
+  const bkkFinanceSyncColDefs = [
+    { name: 'journalBkkRef', ddl: 'VARCHAR(100)' },
+    { name: 'financeSyncStatus', ddl: "VARCHAR(32) NOT NULL DEFAULT 'NONE'" },
+    { name: 'financeRejectionReason', ddl: 'TEXT' },
+    { name: 'financeRejectedBy', ddl: 'TEXT' },
+    { name: 'financeRejectedAt', ddl: 'TEXT' },
+  ];
+  const missingBkkValidationCols = [...bkkValidationColDefs, ...bkkFinanceSyncColDefs].filter(
     (col) => !bkkCols.some((c) => c.name === col.name)
   );
   const bkkBookkeepingColDefs = [

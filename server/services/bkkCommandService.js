@@ -56,6 +56,26 @@ export function runUploadToFinanceCommand({ db, bkk, actor }) {
 }
 
 /**
+ * Execute dummy command to request approval from the Financial Management Program
+ * for a Cashout (BKK) covering both Finance and Journal entries.
+ * Replace this body with an HTTP request to the external Finance API when ready.
+ * @param {{ db?: object, bkk: object, actor: object }} params
+ */
+export function runRequestFinanceApprovalCommand({ db, bkk, actor }) {
+  const requestedAt = getWibDateTime();
+  return {
+    command: 'REQUEST_FINANCE_APPROVAL',
+    status: 'PENDING_APPROVAL',
+    mode: 'DUMMY_COMMAND',
+    bkkId: bkk.id,
+    nomorBKK: bkk.nomorBKK,
+    requestRef: buildCommandRef(db, 'REQ', 'REQ-FIN', bkk.id),
+    requestedAt,
+    requestedBy: actor?.name || 'System',
+  };
+}
+
+/**
  * Execute dummy command to upload Invoice data to the Journal Program.
  * @param {{ db?: object, invoice: object, actor: object }} params
  */

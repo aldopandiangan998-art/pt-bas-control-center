@@ -241,6 +241,13 @@ export function normalizeBkkItem(item) {
     financeUploadedAt: item.financeUploadedAt || null,
     financeUploadedBy: item.financeUploadedBy || null,
     financeCommandRef: item.financeCommandRef || null,
+    journalBkkRef: item.journalBkkRef || null,
+    financeSyncStatus: String(
+      item.financeSyncStatus || (item.financeUploaded && item.journalUploaded ? 'APPROVED' : 'NONE')
+    ).toUpperCase(),
+    financeRejectionReason: item.financeRejectionReason || null,
+    financeRejectedBy: item.financeRejectedBy || null,
+    financeRejectedAt: item.financeRejectedAt || null,
     bookkeepingStage1Done: Boolean(item.bookkeepingStage1Done),
     bookkeepingStage1At: item.bookkeepingStage1At || null,
     bookkeepingStage1By: item.bookkeepingStage1By || null,
@@ -2392,6 +2399,19 @@ export function DataProvider({ children }) {
     [runBkkValidationUpload, tr]
   );
 
+  const requestBkkFinanceApproval = useCallback(
+    (bkkId) =>
+      runBkkValidationUpload(
+        bkkId,
+        'request-finance-approval',
+        tr(
+          'Gagal mengirim permintaan persetujuan ke Program Manajemen Keuangan.',
+          'Failed to send approval request to Financial Management Program.'
+        )
+      ),
+    [runBkkValidationUpload, tr]
+  );
+
   const runBkkPatch = useCallback(
     async (bkkId, suffix, body, fallbackError) => {
       try {
@@ -3926,6 +3946,7 @@ export function DataProvider({ children }) {
         fetchBkkAuditTrail,
         uploadBkkToJournal,
         uploadBkkToFinance,
+        requestBkkFinanceApproval,
         updateBkkSupplier,
         updateBkkBookkeeping,
         fetchAvailableOrdersForInvoice,

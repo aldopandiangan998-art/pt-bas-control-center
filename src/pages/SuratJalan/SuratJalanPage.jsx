@@ -980,9 +980,6 @@ export default function SuratJalanPage() {
             <div className={`border rounded-xl p-4 sm:p-5 space-y-4 transition-colors ${sectionCardClass}`}>
               <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
-                    1
-                  </span>
                   <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
                     {tr('Referensi Pelanggan & Pesanan', 'Customer & Order Reference')}
                   </h2>
@@ -1173,9 +1170,6 @@ export default function SuratJalanPage() {
             <div className={`border rounded-xl p-4 sm:p-5 space-y-4 transition-colors ${sectionCardClass}`}>
               <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
-                    2
-                  </span>
                   <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
                     {tr('Jadwal & Armada', 'Schedule & Fleet')}
                   </h2>
@@ -1483,9 +1477,6 @@ export default function SuratJalanPage() {
             <div className={`border rounded-xl p-4 sm:p-5 space-y-3.5 transition-colors ${sectionCardClass}`}>
               <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
-                    3
-                  </span>
                   <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
                     {tr('Dimensi Bak & Kubikasi', 'Truck Dimensions & Volume')}
                   </h2>
@@ -1718,9 +1709,6 @@ export default function SuratJalanPage() {
             <div className={`border rounded-xl p-4 sm:p-5 space-y-3 transition-colors ${sectionCardClass}`}>
               <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
-                    4
-                  </span>
                   <h2 className={`text-xs font-bold uppercase tracking-wider ${textStrongClass}`}>
                     {tr('Foto Bukti Fisik Surat Jalan', 'Physical Good Issue Photo Proof')}
                   </h2>

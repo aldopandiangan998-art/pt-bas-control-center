@@ -653,7 +653,7 @@ export default function MasterDataPage() {
   const [isDeletingUser, setIsDeletingUser] = useState(false);
 
   const handleOpenDeleteUser = (user) => {
-    if (user.id === 'usr-1' || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
+    if (Number(user.id) === 1 || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
       addToast(
         tr(
           'Akun Super Admin utama (root) diproteksi dan tidak dapat dihapus.',
@@ -764,7 +764,7 @@ export default function MasterDataPage() {
 
     if (currentTab === 'pengguna') {
       const hasMainAdmin = (activeUsers || []).some(
-        (u) => selectedIds.includes(u.id) && (u.id === 'usr-1' || u.email?.toLowerCase() === 'superadmin@ptbas.co.id')
+        (u) => selectedIds.includes(u.id) && (Number(u.id) === 1 || u.email?.toLowerCase() === 'superadmin@ptbas.co.id')
       );
       if (hasMainAdmin) {
         addToast(
@@ -826,7 +826,7 @@ export default function MasterDataPage() {
           let count = 0;
           for (const tId of targetIds) {
             const u = (activeUsers || []).find((usr) => usr.id === tId);
-            if (u?.id !== 'usr-1' && u?.email?.toLowerCase() !== 'superadmin@ptbas.co.id' && u?.id !== currentUser?.id) {
+            if (Number(u?.id) !== 1 && u?.email?.toLowerCase() !== 'superadmin@ptbas.co.id' && Number(u?.id) !== Number(currentUser?.id)) {
               deleteUser(tId);
               count++;
             }
@@ -3927,7 +3927,7 @@ export default function MasterDataPage() {
                         </thead>
                         <tbody className="divide-y divide-[#202326]">
                           {filtered.map((user) => {
-                            const isPending = !isSuperAdmin && (user.pendingApproval === true || user.isApproved === false || (!user.aktif && user.id?.startsWith('usr-reg-')));
+                            const isPending = !isSuperAdmin && (user.pendingApproval === true || user.isApproved === false || String(user.status || '').toUpperCase() === 'PENDING' || (!user.aktif && String(user.id || '').startsWith('usr-reg-')));
                             const isSuper = user.role === 'superadmin' || user.roleLabel === 'Super Admin';
                             const isUserActive = user.aktif === 1 || user.aktif === true;
 
@@ -4078,7 +4078,7 @@ export default function MasterDataPage() {
                                       </button>
 
                                       {/* Hapus Akun (Kecuali Super Admin Utama) */}
-                                      {user.id !== 'usr-1' && user.email !== 'superadmin@ptbas.co.id' && (
+                                      {Number(user.id) !== 1 && user.email !== 'superadmin@ptbas.co.id' && (
                                         <button
                                           type="button"
                                           onClick={() => handleOpenDeleteUser(user)}
@@ -4106,7 +4106,7 @@ export default function MasterDataPage() {
                     className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"
                   >
                     {filtered.map((user) => {
-                      const isPending = !isSuperAdmin && (user.pendingApproval === true || user.isApproved === false || (!user.aktif && user.id?.startsWith('usr-reg-')));
+                      const isPending = !isSuperAdmin && (user.pendingApproval === true || user.isApproved === false || String(user.status || '').toUpperCase() === 'PENDING' || (!user.aktif && String(user.id || '').startsWith('usr-reg-')));
                       const isSuper = user.role === 'superadmin' || user.roleLabel === 'Super Admin';
                       const isUserActive = user.aktif === 1 || user.aktif === true;
 
@@ -4277,7 +4277,7 @@ export default function MasterDataPage() {
                                       <Edit2 className="w-3.5 h-3.5" />
                                     </button>
 
-                                    {user.id !== 'usr-1' && user.email !== 'superadmin@ptbas.co.id' && (
+                                    {Number(user.id) !== 1 && user.email !== 'superadmin@ptbas.co.id' && (
                                       <button
                                         type="button"
                                         onClick={() => handleOpenDeleteUser(user)}
@@ -4894,7 +4894,7 @@ export default function MasterDataPage() {
             </p>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-[#12161A] border border-[#24282C] rounded-lg">
               {catalogEligibleMaterials.map((m) => {
-                const isChecked = supplierForm.materialIds?.includes(m.id);
+                const isChecked = (supplierForm.materialIds || []).some((mid) => String(mid) === String(m.id));
                 return (
                   <label
                     key={m.id}
@@ -4909,7 +4909,7 @@ export default function MasterDataPage() {
                       onChange={() => {
                         const current = supplierForm.materialIds || [];
                         const next = isChecked
-                          ? current.filter((id) => id !== m.id)
+                          ? current.filter((id) => String(id) !== String(m.id))
                           : [...current, m.id];
                         setSupplierForm({ ...supplierForm, materialIds: next });
                       }}
@@ -6999,7 +6999,7 @@ export default function MasterDataPage() {
                 <label className="text-xs font-semibold text-neutral-300">{tr('Peran / Otoritas *', 'Role / Authority *')}</label>
                 <select
                   value={userEditForm.role}
-                  disabled={selectedUserToEdit.id === 'usr-1' || selectedUserToEdit.email === 'superadmin@ptbas.co.id'}
+                  disabled={Number(selectedUserToEdit.id) === 1 || selectedUserToEdit.email === 'superadmin@ptbas.co.id'}
                   onChange={(e) => setUserEditForm((prev) => ({ ...prev, role: e.target.value }))}
                   className="w-full text-xs px-3 py-2 rounded-xl bg-[#14171A] border border-[#2B3542] text-white focus:border-[#F4511E] focus:outline-none disabled:opacity-50 cursor-pointer"
                 >
@@ -7078,9 +7078,9 @@ export default function MasterDataPage() {
                 <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#181B1E] border border-[#24282C]">
                   <button
                     type="button"
-                    disabled={selectedUserToEdit.id === 'usr-1' || selectedUserToEdit.email === 'superadmin@ptbas.co.id'}
+                    disabled={Number(selectedUserToEdit.id) === 1 || selectedUserToEdit.email === 'superadmin@ptbas.co.id'}
                     onClick={() => setUserEditForm((prev) => ({ ...prev, aktif: prev.aktif ? 0 : 1 }))}
-                    className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors ${selectedUserToEdit.id === 'usr-1' || selectedUserToEdit.email === 'superadmin@ptbas.co.id'
+                    className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors ${Number(selectedUserToEdit.id) === 1 || selectedUserToEdit.email === 'superadmin@ptbas.co.id'
                       ? 'opacity-60 cursor-not-allowed bg-[#F4511E]'
                       : userEditForm.aktif
                         ? 'bg-[#F4511E] cursor-pointer'

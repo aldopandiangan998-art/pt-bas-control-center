@@ -69,7 +69,7 @@ CREATE TABLE ro (
   jenisWajibPajak     TEXT,
   status              TEXT    NOT NULL DEFAULT 'MENUNGGU_APPROVAL'
                       CHECK (status IN ('MENUNGGU_APPROVAL','APPROVED','REJECTED','SELESAI')),
-  createdById         TEXT    REFERENCES users(id) ON DELETE RESTRICT,
+  createdById         INTEGER REFERENCES users(id) ON DELETE RESTRICT,
   createdBy           TEXT    NOT NULL,
   createdAt           TEXT    NOT NULL,
   approvedBy          TEXT,
@@ -81,7 +81,7 @@ CREATE TABLE ro (
 CREATE TABLE ro_material (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
   roId                BIGINT  NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
-  materialId          TEXT    NOT NULL REFERENCES materials(id) ON DELETE RESTRICT,
+  materialId          INTEGER NOT NULL REFERENCES materials(id) ON DELETE RESTRICT,
   parentRoMaterialId  INTEGER REFERENCES ro_material(id) ON DELETE RESTRICT,
   targetVolumeX100    INTEGER NOT NULL CHECK (targetVolumeX100 > 0),
   hargaJualX100       INTEGER NOT NULL CHECK (hargaJualX100 >= 0),
@@ -128,7 +128,7 @@ CREATE TABLE surat_jalan (
   jurnalId         BIGINT       NOT NULL REFERENCES jurnal(id) ON DELETE RESTRICT,
   tanggalGi        TEXT    NOT NULL,
   tanggalDibuat    TEXT    NOT NULL,
-  armadaId         TEXT    REFERENCES armada(id) ON DELETE RESTRICT,
+  armadaId         INTEGER REFERENCES armada(id) ON DELETE RESTRICT,
   nopol            TEXT    NOT NULL,
   driver           TEXT,
   panjangCm        REAL,
@@ -137,7 +137,7 @@ CREATE TABLE surat_jalan (
   koreksiTinggiCm  REAL,
   volumeX100       INTEGER NOT NULL CHECK (volumeX100 > 0),
   status           TEXT    NOT NULL DEFAULT 'SEMENTARA' CHECK (status IN ('SEMENTARA','RESMI','DIBATALKAN')),
-  createdById      TEXT    REFERENCES users(id) ON DELETE RESTRICT,
+  createdById      INTEGER REFERENCES users(id) ON DELETE RESTRICT,
   createdBy        TEXT    NOT NULL,
   cancelledBy      TEXT,
   cancelledAt      TEXT,
@@ -168,7 +168,7 @@ CREATE TABLE bkk (
   totalNetto         INTEGER NOT NULL CHECK (totalNetto >= 0),
   status             TEXT    NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','DITOLAK','DITARIK')),
   tanggalLunas       TEXT,
-  createdById        TEXT    REFERENCES users(id) ON DELETE RESTRICT,
+  createdById        INTEGER REFERENCES users(id) ON DELETE RESTRICT,
   createdBy          TEXT    NOT NULL,
   createdAt          TEXT    NOT NULL,
   approvedBy         TEXT,
@@ -199,11 +199,11 @@ CREATE TABLE bkk (
   bookkeepingStage1Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage1Done IN (0,1)),
   bookkeepingStage1At     TEXT,
   bookkeepingStage1By     TEXT,
-  bookkeepingStage1ById   TEXT,
+  bookkeepingStage1ById   INTEGER,
   bookkeepingStage2Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage2Done IN (0,1)),
   bookkeepingStage2At     TEXT,
   bookkeepingStage2By     TEXT,
-  bookkeepingStage2ById   TEXT,
+  bookkeepingStage2ById   INTEGER,
   CHECK (totalNetto = totalBruto - totalPotonganPph)
 );
 
@@ -244,7 +244,7 @@ CREATE TABLE invoice (
   paidMarkedBy       TEXT,
   paidMarkedAt       TEXT,
   nomorFakturPajak   TEXT,
-  createdById        TEXT    REFERENCES users(id) ON DELETE RESTRICT,
+  createdById        INTEGER REFERENCES users(id) ON DELETE RESTRICT,
   createdBy          TEXT    NOT NULL,
   createdAt          TEXT    NOT NULL,
   approvedBy         TEXT,
@@ -315,19 +315,19 @@ CREATE TABLE pph21_records (
 CREATE TABLE jurnal_audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   jurnalId INTEGER NOT NULL REFERENCES jurnal(id) ON DELETE RESTRICT,
-  action TEXT NOT NULL, actorId TEXT, actorName TEXT NOT NULL, actorRole TEXT NOT NULL,
+  action TEXT NOT NULL, actorId INTEGER, actorName TEXT NOT NULL, actorRole TEXT NOT NULL,
   reason TEXT, details TEXT, "timestamp" TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE TABLE bkk_audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   bkkId INTEGER NOT NULL REFERENCES bkk(id) ON DELETE RESTRICT,
-  action TEXT NOT NULL, actorId TEXT, actorName TEXT NOT NULL, actorRole TEXT NOT NULL,
+  action TEXT NOT NULL, actorId INTEGER, actorName TEXT NOT NULL, actorRole TEXT NOT NULL,
   reason TEXT, details TEXT, "timestamp" TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE TABLE invoice_audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   invoiceId INTEGER NOT NULL REFERENCES invoice(id) ON DELETE RESTRICT,
-  action TEXT NOT NULL, actorId TEXT, actorName TEXT NOT NULL, actorRole TEXT NOT NULL,
+  action TEXT NOT NULL, actorId INTEGER, actorName TEXT NOT NULL, actorRole TEXT NOT NULL,
   reason TEXT, details TEXT, "timestamp" TEXT NOT NULL, created_at TEXT NOT NULL
 );
 

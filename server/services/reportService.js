@@ -27,7 +27,7 @@ export function getPpnReport(db, filters = {}) {
   applyDateFilter('i.tanggal', filters, clauses, params);
   if (filters.customerId) {
     clauses.push('i.customerId = ?');
-    params.push(filters.customerId);
+    params.push(Number(filters.customerId));
   }
 
   const rows = db
@@ -73,7 +73,7 @@ export function getPph21Report(db, filters = {}) {
   applyDateFilter('p.tanggal', filters, clauses, params);
   if (filters.vendorId) {
     clauses.push('p.vendorId = ?');
-    params.push(filters.vendorId);
+    params.push(Number(filters.vendorId));
   }
 
   const rows = db
@@ -106,7 +106,7 @@ export function getPph23Report(db, filters = {}) {
   applyDateFilter('p.tanggal', filters, clauses, params);
   if (filters.vendorId) {
     clauses.push('p.vendorId = ?');
-    params.push(filters.vendorId);
+    params.push(Number(filters.vendorId));
   }
 
   const rows = db
@@ -327,7 +327,7 @@ export function getSupplierReport(db, filters = {}) {
   const supParams = [];
   if (filters.supplierId) {
     supClauses.push('s.id = ?');
-    supParams.push(filters.supplierId);
+    supParams.push(Number(filters.supplierId));
   }
   const supWhere = supClauses.length ? `WHERE ${supClauses.join(' AND ')}` : '';
 

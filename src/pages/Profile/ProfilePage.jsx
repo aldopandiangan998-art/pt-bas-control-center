@@ -469,7 +469,7 @@ export default function ProfilePage() {
           <div className="text-[10px] text-neutral-500 uppercase tracking-wider">
             {language === 'en' ? 'User Account ID' : 'ID Akun Pengguna'}
           </div>
-          <div className="text-sm font-bold text-[#F4511E]">{currentUser?.id || 'usr-1'}</div>
+          <div className="text-sm font-bold text-[#F4511E]">{currentUser?.id ?? '-'}</div>
           <div className={`text-[10px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
             {tr('Peran:', 'Role:')} {currentUser?.role || (isSuperAdmin ? 'superadmin' : 'admin')}
           </div>

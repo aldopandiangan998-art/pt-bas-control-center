@@ -149,7 +149,7 @@ export function listInvoices(db, filters = {}) {
   }
   if (filters.customerId) {
     clauses.push('i.customerId = ?');
-    params.push(filters.customerId);
+    params.push(Number(filters.customerId));
   }
   if (filters.status) {
     clauses.push('i.status = ?');
@@ -246,7 +246,7 @@ export function createInvoiceTx(db, actor, payload) {
   let bankRekStr = kirimKeRekening ? String(kirimKeRekening).trim() : null;
   let bankAnStr = rekeningAtasNama ? String(rekeningAtasNama).trim() : null;
   if (bankAccountId) {
-    const acc = db.prepare('SELECT * FROM bank_accounts WHERE id = ? AND aktif = 1').get(String(bankAccountId));
+    const acc = db.prepare('SELECT * FROM bank_accounts WHERE id = ? AND aktif = 1').get(Number(bankAccountId));
     if (!acc) throw new HttpError(400, 'Rekening bank perusahaan tidak ditemukan atau tidak aktif.');
     bankRekStr = bankRekStr || `${acc.bank} - ${acc.nomorRekening}`;
     bankAnStr = bankAnStr || acc.rekeningAtasNama;
@@ -427,7 +427,7 @@ export function createInvoiceTx(db, actor, payload) {
       totalPpn,
       totalPph,
       totalTagihan,
-      actor.id || null,
+      Number.isInteger(Number(actor.id)) && Number(actor.id) > 0 ? Number(actor.id) : null,
       actor.name,
       now,
       parentInvoiceId ? Number(parentInvoiceId) : null
@@ -484,7 +484,7 @@ export function withdrawInvoice(db, actor, invoiceId, reason = null) {
       throw new HttpError(400, `Hanya Invoice berstatus PENDING yang dapat ditarik (saat ini: ${inv.status}).`);
     }
     const isSuperAdmin = String(actor.role).toUpperCase() === 'SUPERADMIN';
-    const isCreator = inv.createdById && actor.id && inv.createdById === actor.id;
+    const isCreator = inv.createdById && actor.id && Number(inv.createdById) === Number(actor.id);
     if (!isSuperAdmin && !isCreator) {
       throw new HttpError(403, 'Hanya pembuat Invoice atau Super Admin yang dapat menarik Invoice.');
     }

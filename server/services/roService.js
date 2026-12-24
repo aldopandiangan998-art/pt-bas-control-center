@@ -136,11 +136,11 @@ export function listRos(db, filters = {}) {
   }
   if (filters.customerId) {
     clauses.push('r.customerId = ?');
-    params.push(filters.customerId);
+    params.push(Number(filters.customerId));
   }
   if (filters.supplierId) {
     clauses.push('r.supplierId = ?');
-    params.push(filters.supplierId);
+    params.push(Number(filters.supplierId));
   }
   if (filters.jenisRO) {
     clauses.push('r.jenisRO = ?');
@@ -234,7 +234,7 @@ export function createRo(db, actor, payload) {
   }
 
   return runInTx(db, () => {
-    const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(String(customerId));
+    const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(customerId));
     if (!customer || !customer.aktif) {
       throw new HttpError(400, 'Customer tidak ditemukan atau tidak aktif.');
     }
@@ -260,14 +260,14 @@ export function createRo(db, actor, payload) {
         if (!it.materialId) {
           throw new HttpError(400, 'Material wajib dipilih.');
         }
-        const rows = getMatSuppliersStmt.all(String(it.materialId));
+        const rows = getMatSuppliersStmt.all(Number(it.materialId));
         if (rows.length === 0) {
           continue;
         }
         if (!firstFoundSupplierId) {
-          firstFoundSupplierId = String(rows[0].supplierId);
+          firstFoundSupplierId = Number(rows[0].supplierId);
         }
-        const ids = new Set(rows.map((r) => String(r.supplierId)));
+        const ids = new Set(rows.map((r) => Number(r.supplierId)));
         if (commonSupplierIds === null) {
           commonSupplierIds = ids;
         } else {
@@ -282,7 +282,7 @@ export function createRo(db, actor, payload) {
 
     let supplier = null;
     if (resolvedSupplierId !== null && resolvedSupplierId !== undefined && String(resolvedSupplierId).trim() !== '') {
-      supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(String(resolvedSupplierId));
+      supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(Number(resolvedSupplierId));
       if (!supplier || !supplier.aktif) {
         throw new HttpError(400, 'Supplier tidak ditemukan atau tidak aktif.');
       }
@@ -333,7 +333,7 @@ export function createRo(db, actor, payload) {
         top ? String(top).trim() : null,
         mataUang ? String(mataUang).trim().toUpperCase() : 'IDR',
         cleanTaxStatus,
-        actor.id || null,
+        Number.isInteger(Number(actor.id)) && Number(actor.id) > 0 ? Number(actor.id) : null,
         actor.name,
         now
       );

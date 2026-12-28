@@ -7,6 +7,7 @@
 import {
   HttpError,
   calcLineAmount,
+  deriveGiDates,
   fromX100,
   getWibDate,
   getWibDateTime,
@@ -156,7 +157,7 @@ function enrichJurnalRow(db, row) {
     }
   }
 
-  const sjRows = (
+  const sjRawRows =
     parsedGiIds && parsedGiIds.length > 0
       ? db
           .prepare(`
@@ -183,8 +184,60 @@ function enrichJurnalRow(db, row) {
             WHERE sj.jurnalId = ?
             ORDER BY sj.id ASC
           `)
-          .all(row.id)
-  ).map((s) => ({ ...s, volume: fromX100(s.volumeX100) }));
+          .all(row.id);
+
+  // Lookup active BKK linkage per GI (either per-GI line or legacy whole-journal line)
+  const sjActiveBkkMap = new Map();
+  if (sjRawRows.length > 0 && row.statusLock === 'LOCKED') {
+    const sjIds = sjRawRows.map((s) => s.id);
+    const perGiBkks = db
+      .prepare(`
+        SELECT bl.suratJalanId, b.id AS bkkId, b.nomorBKK
+        FROM bkk_line bl
+        JOIN bkk b ON b.id = bl.bkkId
+        WHERE bl.aktif = 1 AND bl.suratJalanId IN (${sjIds.map(() => '?').join(',')})
+      `)
+      .all(...sjIds);
+    for (const pb of perGiBkks) {
+      if (!sjActiveBkkMap.has(pb.suratJalanId)) {
+        sjActiveBkkMap.set(pb.suratJalanId, { bkkId: pb.bkkId, nomorBKK: pb.nomorBKK });
+      }
+    }
+    const wholeBkks = db
+      .prepare(`
+        SELECT jm.roMaterialId, b.id AS bkkId, b.nomorBKK
+        FROM bkk_line bl
+        JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
+        JOIN bkk b ON b.id = bl.bkkId
+        WHERE bl.aktif = 1 AND bl.suratJalanId IS NULL AND jm.jurnalId = ?
+      `)
+      .all(row.id);
+    const wholeByRoMat = new Map();
+    for (const wb of wholeBkks) {
+      if (!wholeByRoMat.has(wb.roMaterialId)) {
+        wholeByRoMat.set(wb.roMaterialId, { bkkId: wb.bkkId, nomorBKK: wb.nomorBKK });
+      }
+    }
+    for (const s of sjRawRows) {
+      if (!sjActiveBkkMap.has(s.id) && wholeByRoMat.has(s.roMaterialId)) {
+        sjActiveBkkMap.set(s.id, wholeByRoMat.get(s.roMaterialId));
+      }
+    }
+  }
+
+  const sjRows = sjRawRows.map((s) => {
+    const { notaDate, expenseDate } = deriveGiDates(s);
+    const bkkLink = sjActiveBkkMap.get(s.id) || null;
+    return {
+      ...s,
+      volume: fromX100(s.volumeX100),
+      notaDate,
+      expenseDate,
+      activeBkkId: bkkLink?.bkkId || null,
+      activeNomorBkk: bkkLink?.nomorBKK || null,
+      isCashedOut: Boolean(bkkLink),
+    };
+  });
 
   const auditLogs = db
     .prepare('SELECT * FROM jurnal_audit_logs WHERE jurnalId = ? ORDER BY id DESC')

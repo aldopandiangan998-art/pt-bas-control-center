@@ -156,4 +156,58 @@ export function getWibTimeString(dateInput = new Date()) {
   }).format(d);
 }
 
+/**
+ * Return the last calendar day of the month for a YYYY-MM-DD date string (UTC-safe, leap-year aware).
+ * Example: "2026-01-03" -> "2026-01-31", "2028-02-01" -> "2028-02-29".
+ */
+export function getLastDayOfMonth(dateStr) {
+  if (!dateStr) return null;
+  const trimmed = String(dateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const [y, m] = trimmed.split('-').map(Number);
+  const lastDt = new Date(Date.UTC(y, m, 0));
+  const ly = lastDt.getUTCFullYear();
+  const lm = String(lastDt.getUTCMonth() + 1).padStart(2, '0');
+  const ld = String(lastDt.getUTCDate()).padStart(2, '0');
+  return `${ly}-${lm}-${ld}`;
+}
+
+/**
+ * Derive { notaDate, expenseDate } for a GI (Surat Jalan) object.
+ * notaDate uses notaDate || tanggalGi || date portion of tanggalDibuat.
+ */
+export function deriveGiDates(gi) {
+  if (!gi) return { notaDate: null, expenseDate: null };
+  const raw = gi.notaDate || gi.tanggalGi || String(gi.tanggalDibuat || '').slice(0, 10);
+  const notaDate = raw ? String(raw).trim().slice(0, 10) : null;
+  if (!notaDate || !/^\d{4}-\d{2}-\d{2}$/.test(notaDate)) {
+    return { notaDate: notaDate || null, expenseDate: gi.expenseDate || null };
+  }
+  return {
+    notaDate,
+    expenseDate: gi.expenseDate || getLastDayOfMonth(notaDate),
+  };
+}
+
+/**
+ * Summarizes an array of YYYY-MM-DD strings into a single formatted date or range summary.
+ * Returns { label, min, max, count, isRange } using formatDate (DD MMM YYYY).
+ */
+export function summarizeDateRange(dates = [], formatter = formatDate) {
+  const unique = [...new Set(dates.map((d) => String(d || '').trim().slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+  if (unique.length === 0) {
+    return { label: '-', min: null, max: null, count: 0, isRange: false };
+  }
+  if (unique.length === 1) {
+    return { label: formatter(unique[0]), min: unique[0], max: unique[0], count: 1, isRange: false };
+  }
+  return {
+    label: `${formatter(unique[0])} – ${formatter(unique[unique.length - 1])}`,
+    min: unique[0],
+    max: unique[unique.length - 1],
+    count: unique.length,
+    isRange: true,
+  };
+}
+
 

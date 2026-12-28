@@ -1882,6 +1882,15 @@ export function createApp({
       auditLogs: b.auditLogs || [],
       lines,
       journals: b.journals || [],
+      giTransactions: b.giTransactions || [],
+      financeRequests: b.financeRequests || [],
+      expenseMonths: b.expenseMonths || [],
+      expenseMonthCount: Number(b.expenseMonthCount || 0),
+      bkkMode: b.bkkMode || 'PER_JOURNAL',
+      notaDates: b.notaDates || [],
+      expenseDates: b.expenseDates || [],
+      notaDateRange: b.notaDateRange || null,
+      expenseDateRange: b.expenseDateRange || null,
       supplierIdProgram: b.supplierIdProgram || null,
       rekeningSumberAtasNama: b.rekeningSumberAtasNama || null,
       nomorReferensiPembukuan: b.nomorReferensiPembukuan || null,
@@ -1919,6 +1928,7 @@ export function createApp({
 
   app.get('/api/bkk/available-orders', (req, res) => {
     const items = bkkService.listAvailableJurnalsForBkk(db, req.query.roId || null);
+    const journals = bkkService.listAvailableJurnalsWithGisForBkk(db, req.query.roId || null);
     const orders = items.map((item) => ({
       jurnalId: item.jurnalId,
       jurnalMaterialId: item.jurnalMaterialId,
@@ -1927,6 +1937,11 @@ export function createApp({
       itemType: item.itemType,
       tanggalJurnal: item.tanggalJurnal,
       jumlahSj: item.jumlahSj,
+      totalGiCount: item.totalGiCount,
+      availableGiCount: item.availableGiCount,
+      cashedOutGiCount: item.cashedOutGiCount,
+      isPartiallyCashedOut: Boolean(item.isPartiallyCashedOut),
+      gis: item.gis || [],
       nomorRO: item.nomorRO,
       poNumber: item.nomorPoCustomer || null,
       preOrderId: item.roId,
@@ -1946,7 +1961,7 @@ export function createApp({
       defaultSupplierRekeningAtasNama: item.supplierRekeningAtasNama,
       defaultSupplierPenerima: item.supplierPenerima,
     }));
-    res.json({ success: true, data: orders });
+    res.json({ success: true, data: orders, journals });
   });
 
   app.get('/api/bkk', (req, res) => {
@@ -2001,7 +2016,44 @@ export function createApp({
 
   const handleBkkPrintData = (req, res) => {
     const b = bkkService.getBkkDetail(db, req.params.id);
-    res.json({ success: true, bkk: formatBkkForFrontend(b) });
+    const formatted = formatBkkForFrontend(b);
+    const transactions = (formatted.giTransactions && formatted.giTransactions.length > 0)
+      ? formatted.giTransactions.map((g, idx) => ({
+          no: idx + 1,
+          id: g.suratJalanId || g.id,
+          nomorNota: g.nomorNota || g.nomorSuratJalan || '-',
+          tanggalJurnal: g.tanggalJurnal,
+          notaDate: g.notaDate,
+          expenseDate: g.expenseDate,
+          nopol: g.nopol || '-',
+          driver: g.driver || '-',
+          material: g.materialNama + (g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''),
+          description: `${g.materialNama || '-'}${g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''}${g.nopol ? ` (${g.nopol})` : ''}`,
+          volume: g.volume,
+          satuan: 'm³',
+          hargaSatuan: g.hargaSatuan,
+          rootAmount: g.rootAmount,
+          jasaAngkutAmount: g.jasaAngkutAmount || 0,
+          amount: g.jumlahBruto,
+          jumlahBruto: g.jumlahBruto,
+        }))
+      : (formatted.lines || []).map((l, idx) => ({
+          no: idx + 1,
+          id: l.id,
+          nomorNota: l.sjNomorNota || '-',
+          tanggalJurnal: l.tanggalJurnal,
+          notaDate: l.notaDate || l.tanggalJurnal,
+          expenseDate: l.expenseDate || null,
+          nopol: l.sjNopol || '-',
+          material: l.materialNama,
+          description: l.materialNama,
+          volume: l.volume,
+          satuan: 'm³',
+          hargaSatuan: l.hargaSatuan,
+          amount: l.jumlahBruto,
+          jumlahBruto: l.jumlahBruto,
+        }));
+    res.json({ success: true, bkk: formatted, transactions });
   };
 
   app.get('/api/bkk/:id/print-data', handleBkkPrintData);

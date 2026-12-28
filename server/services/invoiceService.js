@@ -9,6 +9,7 @@ import {
   HttpError,
   calcLineAmount,
   calcTaxAmount,
+  deriveGiDates,
   fromX100,
   getWibDate,
   getWibDateTime,
@@ -28,21 +29,86 @@ function formatInvoiceRow(db, row) {
     .prepare(`
       SELECT
         il.*,
-        rm.parentRoMaterialId
+        rm.parentRoMaterialId,
+        sj.nomorSuratJalan AS sjNomorSuratJalan,
+        sj.nomorNota AS sjNomorNota,
+        sj.nopol AS sjNopol,
+        sj.tanggalGi AS sjTanggalGi,
+        sj.tanggalDibuat AS sjTanggalDibuat,
+        sj.volumeX100 AS sjVolumeX100
       FROM invoice_line il
       JOIN jurnal_material jm ON jm.id = il.jurnalMaterialId
       JOIN ro_material rm ON rm.id = jm.roMaterialId
+      LEFT JOIN surat_jalan sj ON sj.id = il.suratJalanId
       WHERE il.invoiceId = ?
-      ORDER BY il.tanggalJurnal ASC, il.id ASC
+      ORDER BY il.tanggalJurnal ASC, il.suratJalanId ASC, il.id ASC
     `)
     .all(row.id)
-    .map((l) => ({
-      ...l,
-      volume: fromX100(l.volumeX100),
-      hargaSatuan: fromX100(l.hargaSatuanX100),
-      tarifPpnPct: l.tarifPpnBp / 100,
-      tarifPphPct: l.tarifPphBp / 100,
-    }));
+    .map((l) => {
+      const derived = deriveGiDates({
+        notaDate: l.notaDate,
+        tanggalGi: l.sjTanggalGi || l.tanggalJurnal,
+        tanggalDibuat: l.sjTanggalDibuat,
+      });
+      return {
+        ...l,
+        notaDate: l.notaDate || derived.notaDate,
+        expenseDate: l.expenseDate || derived.expenseDate,
+        volume: fromX100(l.volumeX100),
+        hargaSatuan: fromX100(l.hargaSatuanX100),
+        tarifPpnPct: l.tarifPpnBp / 100,
+        tarifPphPct: l.tarifPphBp / 100,
+      };
+    });
+
+  const isPerGi = lines.some((l) => l.suratJalanId !== null && l.suratJalanId !== undefined);
+  const giTransactions = [];
+  if (isPerGi) {
+    const giMap = new Map();
+    for (const l of lines) {
+      if (!l.suratJalanId) continue;
+      const isRoot = l.parentRoMaterialId === null || l.parentRoMaterialId === undefined;
+      if (!giMap.has(l.suratJalanId)) {
+        giMap.set(l.suratJalanId, {
+          id: l.suratJalanId,
+          suratJalanId: l.suratJalanId,
+          tanggalJurnal: l.tanggalJurnal,
+          nomorSuratJalan: l.sjNomorSuratJalan || null,
+          nomorNota: l.sjNomorNota || null,
+          nopol: l.sjNopol || null,
+          notaDate: l.notaDate,
+          expenseDate: l.expenseDate,
+          materialNama: isRoot ? l.materialNama : null,
+          volumeX100: isRoot ? Number(l.volumeX100 || 0) : Number(l.sjVolumeX100 || l.volumeX100 || 0),
+          volume: fromX100(isRoot ? Number(l.volumeX100 || 0) : Number(l.sjVolumeX100 || l.volumeX100 || 0)),
+          rootHargaSatuan: isRoot ? fromX100(l.hargaSatuanX100) : 0,
+          rootDpp: 0,
+          jasaAngkutNama: null,
+          jasaAngkutHargaSatuan: 0,
+          jasaAngkutDpp: 0,
+          totalDpp: 0,
+          totalPpn: 0,
+          totalPph: 0,
+        });
+      }
+      const g = giMap.get(l.suratJalanId);
+      g.totalDpp += Number(l.dpp || 0);
+      g.totalPpn += Number(l.ppnNominal || 0);
+      g.totalPph += Number(l.pphNominal || 0);
+      if (isRoot) {
+        g.materialNama = l.materialNama;
+        g.volumeX100 = Number(l.volumeX100 || 0);
+        g.volume = fromX100(g.volumeX100);
+        g.rootHargaSatuan = fromX100(l.hargaSatuanX100);
+        g.rootDpp += Number(l.dpp || 0);
+      } else {
+        g.jasaAngkutNama = l.materialNama;
+        g.jasaAngkutHargaSatuan = fromX100(l.hargaSatuanX100);
+        g.jasaAngkutDpp += Number(l.dpp || 0);
+      }
+    }
+    for (const g of giMap.values()) giTransactions.push(g);
+  }
 
   const auditLogs = db
     .prepare('SELECT * FROM invoice_audit_logs WHERE invoiceId = ? ORDER BY id DESC')
@@ -63,7 +129,9 @@ function formatInvoiceRow(db, row) {
 
   return {
     ...row,
+    invoiceMode: isPerGi ? 'PER_GI' : 'PER_JOURNAL',
     lines,
+    giTransactions,
     auditLogs,
     documents,
     selfApproved,
@@ -115,7 +183,23 @@ export function listAvailableJurnalsForInvoice(db, roId = null) {
         AND jm.volumeX100 > 0
         AND NOT EXISTS (
           SELECT 1 FROM invoice_line il
-          WHERE il.jurnalMaterialId = jm.id AND il.aktif = 1
+          WHERE il.jurnalMaterialId = jm.id AND il.suratJalanId IS NULL AND il.aktif = 1
+        )
+        AND (
+          NOT EXISTS (
+            SELECT 1 FROM invoice_line il
+            WHERE il.jurnalMaterialId = jm.id AND il.suratJalanId IS NOT NULL AND il.aktif = 1
+          )
+          OR EXISTS (
+            SELECT 1 FROM surat_jalan sj
+            WHERE sj.jurnalId = jm.jurnalId
+              AND sj.status = 'RESMI'
+              AND sj.roMaterialId = COALESCE(rm.parentRoMaterialId, rm.id)
+              AND NOT EXISTS (
+                SELECT 1 FROM invoice_line il
+                WHERE il.jurnalMaterialId = jm.id AND il.suratJalanId = sj.id AND il.aktif = 1
+              )
+          )
         )
         ${roClause}
       ORDER BY r.id DESC, j.tanggal ASC, rm.urutan ASC, jm.id ASC
@@ -286,17 +370,20 @@ export function createInvoiceTx(db, actor, payload) {
     }
   }
 
-  const seenJmIds = new Set();
+  const seenKeys = new Set();
   const selectedJurnalIds = new Set();
+  const hasPerGiLines = Boolean(payload?.allowPartialGi) || candidateLines.some((l) => Boolean(l?.suratJalanId));
   const preparedLines = [];
 
   for (const rawLine of candidateLines) {
     const jmId = Number(rawLine?.jurnalMaterialId ?? rawLine);
+    const suratJalanId = rawLine?.suratJalanId ? Number(rawLine.suratJalanId) : null;
     if (!jmId) throw new HttpError(400, 'jurnalMaterialId tidak valid.');
-    if (seenJmIds.has(jmId)) {
+    const dedupKey = `${jmId}:${suratJalanId ?? 'WHOLE'}`;
+    if (seenKeys.has(dedupKey)) {
       throw new HttpError(400, `Item jurnal #${jmId} duplikat dalam pengajuan Invoice.`);
     }
-    seenJmIds.add(jmId);
+    seenKeys.add(dedupKey);
 
     const jm = db
       .prepare(`
@@ -324,28 +411,88 @@ export function createInvoiceTx(db, actor, payload) {
     if (jm.statusLock !== 'LOCKED') {
       throw new HttpError(400, `Jurnal tanggal ${jm.tanggalJurnal} masih OPEN dan belum dikunci.`);
     }
-    if (jm.volumeX100 <= 0) {
+
+    let lineVolumeX100 = jm.volumeX100;
+    let notaDate = rawLine?.notaDate || null;
+    let expenseDate = rawLine?.expenseDate || null;
+
+    if (suratJalanId) {
+      const sj = db.prepare('SELECT * FROM surat_jalan WHERE id = ?').get(suratJalanId);
+      if (!sj) throw new HttpError(404, `GI #${suratJalanId} tidak ditemukan.`);
+      if (sj.status !== 'RESMI') {
+        throw new HttpError(400, `GI ${sj.nomorSuratJalan || sj.nomorNota || sj.id} belum berstatus RESMI.`);
+      }
+      if (sj.jurnalId !== jm.jurnalId || sj.roId !== ro.id) {
+        throw new HttpError(400, `GI #${suratJalanId} tidak cocok dengan Jurnal/RO.`);
+      }
+      if (rawLine?.volumeX100 !== undefined && rawLine?.volumeX100 !== null) {
+        lineVolumeX100 = Number(rawLine.volumeX100);
+      } else {
+        lineVolumeX100 = sj.volumeX100;
+      }
+      const derived = deriveGiDates(sj);
+      notaDate = notaDate || derived.notaDate;
+      expenseDate = expenseDate || derived.expenseDate;
+    } else {
+      const derived = deriveGiDates({ tanggalGi: jm.tanggalJurnal });
+      notaDate = notaDate || derived.notaDate;
+      expenseDate = expenseDate || derived.expenseDate;
+    }
+
+    if (lineVolumeX100 <= 0) {
       throw new HttpError(400, `Item "${jm.materialNama}" pada ${jm.tanggalJurnal} bervolume 0.`);
     }
 
-    const activeLine = db
+    const activeWholeLine = db
       .prepare(`
         SELECT i.nomorInvoice FROM invoice_line il
         JOIN invoice i ON i.id = il.invoiceId
-        WHERE il.jurnalMaterialId = ? AND il.aktif = 1
+        WHERE il.jurnalMaterialId = ? AND il.suratJalanId IS NULL AND il.aktif = 1
       `)
       .get(jmId);
-    if (activeLine) {
+    if (activeWholeLine) {
       throw new HttpError(
         409,
-        `Item "${jm.materialNama}" tanggal ${jm.tanggalJurnal} sudah masuk Invoice aktif ${activeLine.nomorInvoice}.`,
+        `Item "${jm.materialNama}" tanggal ${jm.tanggalJurnal} sudah masuk Invoice aktif ${activeWholeLine.nomorInvoice}.`,
         'DUPLICATE_ACTIVE_INVOICE_LINE'
       );
     }
 
+    if (suratJalanId) {
+      const activeGiLine = db
+        .prepare(`
+          SELECT i.nomorInvoice FROM invoice_line il
+          JOIN invoice i ON i.id = il.invoiceId
+          WHERE il.jurnalMaterialId = ? AND il.suratJalanId = ? AND il.aktif = 1
+        `)
+        .get(jmId, suratJalanId);
+      if (activeGiLine) {
+        throw new HttpError(
+          409,
+          `GI #${suratJalanId} untuk "${jm.materialNama}" sudah masuk Invoice aktif ${activeGiLine.nomorInvoice}.`,
+          'DUPLICATE_ACTIVE_INVOICE_LINE'
+        );
+      }
+    } else {
+      const activeAnyGiLine = db
+        .prepare(`
+          SELECT i.nomorInvoice FROM invoice_line il
+          JOIN invoice i ON i.id = il.invoiceId
+          WHERE il.jurnalMaterialId = ? AND il.suratJalanId IS NOT NULL AND il.aktif = 1
+        `)
+        .get(jmId);
+      if (activeAnyGiLine) {
+        throw new HttpError(
+          409,
+          `Sebagian GI pada "${jm.materialNama}" tanggal ${jm.tanggalJurnal} sudah masuk Invoice aktif ${activeAnyGiLine.nomorInvoice}. Pilih per GI.`,
+          'DUPLICATE_ACTIVE_INVOICE_LINE'
+        );
+      }
+    }
+
     selectedJurnalIds.add(jm.jurnalId);
 
-    const dpp = calcLineAmount(jm.volumeX100, jm.hargaJualX100);
+    const dpp = calcLineAmount(lineVolumeX100, jm.hargaJualX100);
     const tarifPpnBp = jm.kenaPpn ? 1100 : 0;
     const ppnNominal = calcTaxAmount(dpp, tarifPpnBp);
 
@@ -367,10 +514,13 @@ export function createInvoiceTx(db, actor, payload) {
 
     preparedLines.push({
       jurnalMaterialId: jm.id,
+      suratJalanId,
+      notaDate,
+      expenseDate,
       tanggalJurnal: jm.tanggalJurnal,
       materialNama: jm.materialNama,
       itemType: jm.itemType,
-      volumeX100: jm.volumeX100,
+      volumeX100: lineVolumeX100,
       hargaSatuanX100: jm.hargaJualX100,
       dpp,
       tarifPpnBp,
@@ -380,18 +530,21 @@ export function createInvoiceTx(db, actor, payload) {
     });
   }
 
-  // R-IN-01: Enforce whole-Jurnal selection
-  for (const jId of selectedJurnalIds) {
-    const requiredRows = db
-      .prepare('SELECT id, (SELECT tanggal FROM jurnal WHERE id = jurnalId) AS tanggal FROM jurnal_material WHERE jurnalId = ? AND volumeX100 > 0')
-      .all(jId);
-    for (const reqRow of requiredRows) {
-      if (!seenJmIds.has(reqRow.id)) {
-        throw new HttpError(
-          400,
-          `Jurnal tanggal ${reqRow.tanggal} harus dipilih secara utuh (seluruh item Material & Jasa Angkut dalam Jurnal tersebut).`,
-          'INCOMPLETE_JURNAL_SELECTION'
-        );
+  // R-IN-01: Enforce whole-Jurnal selection only for legacy whole-journal Invoice creation
+  if (!hasPerGiLines) {
+    const seenJmIds = new Set(preparedLines.map((l) => l.jurnalMaterialId));
+    for (const jId of selectedJurnalIds) {
+      const requiredRows = db
+        .prepare('SELECT id, (SELECT tanggal FROM jurnal WHERE id = jurnalId) AS tanggal FROM jurnal_material WHERE jurnalId = ? AND volumeX100 > 0')
+        .all(jId);
+      for (const reqRow of requiredRows) {
+        if (!seenJmIds.has(reqRow.id)) {
+          throw new HttpError(
+            400,
+            `Jurnal tanggal ${reqRow.tanggal} harus dipilih secara utuh (seluruh item Material & Jasa Angkut dalam Jurnal tersebut).`,
+            'INCOMPLETE_JURNAL_SELECTION'
+          );
+        }
       }
     }
   }
@@ -436,16 +589,19 @@ export function createInvoiceTx(db, actor, payload) {
   const invoiceId = Number(invRes.lastInsertRowid);
   const lineStmt = db.prepare(`
     INSERT INTO invoice_line (
-      invoiceId, jurnalMaterialId, tanggalJurnal, materialNama, itemType,
+      invoiceId, jurnalMaterialId, suratJalanId, notaDate, expenseDate, tanggalJurnal, materialNama, itemType,
       volumeX100, hargaSatuanX100, dpp, tarifPpnBp, ppnNominal, tarifPphBp, pphNominal, aktif
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
 
   for (const line of preparedLines) {
     lineStmt.run(
       invoiceId,
       line.jurnalMaterialId,
+      line.suratJalanId ?? null,
+      line.notaDate ?? null,
+      line.expenseDate ?? null,
       line.tanggalJurnal,
       line.materialNama,
       line.itemType,

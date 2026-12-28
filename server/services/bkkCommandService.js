@@ -5,15 +5,18 @@
  * (Journal Program and Financial Management Program) so it can be replaced with
  * HTTP client integration without changing the BKK workflow or validation sequence.
  */
+import crypto from 'crypto';
 import { getWibDate, getWibDateTime } from '../timeUtils.js';
 import { nextSequenceNumber } from './numberingService.js';
 
-function buildCommandRef(db, jenis, fallbackPrefix, entityId) {
+function buildCommandRef(db, jenis, fallbackPrefix, entityId, suffix = null) {
   if (db) {
     return nextSequenceNumber(db, jenis).number;
   }
   const ts = Date.now().toString(36).toUpperCase();
-  return `${fallbackPrefix}-CMD-${entityId}-${ts}`;
+  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const cleanSuffix = suffix ? `-${String(suffix).replace(/[^A-Za-z0-9]/g, '').toUpperCase()}` : '';
+  return `${fallbackPrefix}-CMD-${entityId}${cleanSuffix}-${ts}-${rand}`;
 }
 
 /**
@@ -61,15 +64,17 @@ export function runUploadToFinanceCommand({ db, bkk, actor }) {
  * Replace this body with an HTTP request to the external Finance API when ready.
  * @param {{ db?: object, bkk: object, actor: object }} params
  */
-export function runRequestFinanceApprovalCommand({ bkk, actor }) {
+export function runRequestFinanceApprovalCommand({ bkk, actor, group = null }) {
   const requestedAt = getWibDateTime();
+  const suffix = group?.isMultiMonth ? group.periode : null;
   return {
     command: 'REQUEST_FINANCE_APPROVAL',
     status: 'PENDING_APPROVAL',
     mode: 'DUMMY_COMMAND',
     bkkId: bkk.id,
-    nomorBKK: bkk.nomorBKK,
-    requestRef: buildCommandRef(null, 'REQ', 'REQ-FIN', bkk.id),
+    nomorBKK: group?.noDokumen || bkk.nomorBKK,
+    periode: group?.periode || null,
+    requestRef: buildCommandRef(null, 'REQ', 'REQ-FIN', bkk.id, suffix),
     requestedAt,
     requestedBy: actor?.name || 'System',
   };

@@ -256,6 +256,15 @@ export function normalizeBkkItem(item) {
     bookkeepingStage2At: item.bookkeepingStage2At || null,
     bookkeepingStage2By: item.bookkeepingStage2By || null,
     bookkeepingStage2ById: item.bookkeepingStage2ById || null,
+    bkkMode: item.bkkMode || 'PER_JOURNAL',
+    giTransactions: Array.isArray(item.giTransactions) ? item.giTransactions : [],
+    financeRequests: Array.isArray(item.financeRequests) ? item.financeRequests : [],
+    expenseMonths: Array.isArray(item.expenseMonths) ? item.expenseMonths : [],
+    expenseMonthCount: Number(item.expenseMonthCount || 0),
+    notaDates: Array.isArray(item.notaDates) ? item.notaDates : [],
+    expenseDates: Array.isArray(item.expenseDates) ? item.expenseDates : [],
+    notaDateRange: item.notaDateRange || null,
+    expenseDateRange: item.expenseDateRange || null,
   };
 }
 
@@ -2128,7 +2137,12 @@ export function DataProvider({ children }) {
       const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/print-data`, { headers: getAuthHeaders() });
       if (res.ok) {
         const json = await res.json();
-        return json.data || json.bkk || null;
+        const base = json.data || json.bkk || null;
+        if (!base) return null;
+        return {
+          ...base,
+          transactions: json.transactions || base.transactions || [],
+        };
       }
     } catch (e) {
       console.error('Error fetching BKK print data:', e);

@@ -343,6 +343,9 @@ export function openDatabase(customPath = null) {
     ensureAllIntegerIds(conn);
   }
 
+  ensurePerGiBkkInvoiceColumns(conn);
+  ensureBkkFinanceRequestsTable(conn);
+
   try {
     const hasOldCompanyName = conn
       .prepare("SELECT 1 FROM bank_accounts WHERE LOWER(rekeningAtasNama) = 'pt berkah alam semesta' LIMIT 1")
@@ -2015,6 +2018,189 @@ export function ensureAllIntegerIds(conn) {
   } finally {
     conn.exec('PRAGMA foreign_keys = ON;');
   }
+}
+
+function ensurePerGiBkkInvoiceColumns(conn) {
+  const bkkLineCols = new Set(conn.prepare('PRAGMA table_info(bkk_line)').all().map((c) => c.name));
+  const invLineCols = new Set(conn.prepare('PRAGMA table_info(invoice_line)').all().map((c) => c.name));
+  const bkkIdxNames = new Set(
+    conn.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='bkk_line'").all().map((r) => r.name)
+  );
+  const invIdxNames = new Set(
+    conn.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='invoice_line'").all().map((r) => r.name)
+  );
+
+  const needsBkkAlter = !bkkLineCols.has('suratJalanId') || !bkkLineCols.has('notaDate') || !bkkLineCols.has('expenseDate');
+  const needsInvAlter = !invLineCols.has('suratJalanId') || !invLineCols.has('notaDate') || !invLineCols.has('expenseDate');
+  const needsBkkIdx = bkkIdxNames.has('ux_bkk_line_active') || !bkkIdxNames.has('ux_bkk_line_active_whole') || !bkkIdxNames.has('ux_bkk_line_active_gi');
+  const needsInvIdx = invIdxNames.has('ux_invoice_line_active') || !invIdxNames.has('ux_invoice_line_active_whole') || !invIdxNames.has('ux_invoice_line_active_gi');
+
+  const bkkTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_bkk_line_before_insert'").get();
+  const invTrg = conn.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_invoice_line_before_insert'").get();
+  const needsBkkTrg = !bkkTrg || !String(bkkTrg.sql || '').includes('suratJalanId');
+  const needsInvTrg = !invTrg || !String(invTrg.sql || '').includes('suratJalanId');
+
+  if (!needsBkkAlter && !needsInvAlter && !needsBkkIdx && !needsInvIdx && !needsBkkTrg && !needsInvTrg) return;
+
+  conn.exec('PRAGMA foreign_keys = OFF;');
+  conn.exec('BEGIN IMMEDIATE;');
+  try {
+    if (!bkkLineCols.has('suratJalanId')) {
+      conn.exec('ALTER TABLE bkk_line ADD COLUMN suratJalanId INTEGER REFERENCES surat_jalan(id) ON DELETE RESTRICT;');
+    }
+    if (!bkkLineCols.has('notaDate')) {
+      conn.exec('ALTER TABLE bkk_line ADD COLUMN notaDate TEXT;');
+    }
+    if (!bkkLineCols.has('expenseDate')) {
+      conn.exec('ALTER TABLE bkk_line ADD COLUMN expenseDate TEXT;');
+    }
+    if (!invLineCols.has('suratJalanId')) {
+      conn.exec('ALTER TABLE invoice_line ADD COLUMN suratJalanId INTEGER REFERENCES surat_jalan(id) ON DELETE RESTRICT;');
+    }
+    if (!invLineCols.has('notaDate')) {
+      conn.exec('ALTER TABLE invoice_line ADD COLUMN notaDate TEXT;');
+    }
+    if (!invLineCols.has('expenseDate')) {
+      conn.exec('ALTER TABLE invoice_line ADD COLUMN expenseDate TEXT;');
+    }
+
+    if (needsBkkAlter) {
+      conn.exec(`
+        UPDATE bkk_line
+        SET
+          notaDate = COALESCE(notaDate, tanggalJurnal),
+          expenseDate = COALESCE(expenseDate, date(tanggalJurnal, 'start of month', '+1 month', '-1 day'))
+        WHERE tanggalJurnal IS NOT NULL AND length(tanggalJurnal) >= 10;
+      `);
+    }
+    if (needsInvAlter) {
+      conn.exec(`
+        UPDATE invoice_line
+        SET
+          notaDate = COALESCE(notaDate, tanggalJurnal),
+          expenseDate = COALESCE(expenseDate, date(tanggalJurnal, 'start of month', '+1 month', '-1 day'))
+        WHERE tanggalJurnal IS NOT NULL AND length(tanggalJurnal) >= 10;
+      `);
+    }
+
+    if (needsBkkIdx) {
+      conn.exec(`
+        DROP INDEX IF EXISTS ux_bkk_line_active;
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_bkk_line_active_whole
+          ON bkk_line(jurnalMaterialId)
+          WHERE aktif = 1 AND suratJalanId IS NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_bkk_line_active_gi
+          ON bkk_line(jurnalMaterialId, suratJalanId)
+          WHERE aktif = 1 AND suratJalanId IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_bkk_line_sj
+          ON bkk_line(suratJalanId)
+          WHERE suratJalanId IS NOT NULL;
+      `);
+    }
+    if (needsInvIdx) {
+      conn.exec(`
+        DROP INDEX IF EXISTS ux_invoice_line_active;
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_invoice_line_active_whole
+          ON invoice_line(jurnalMaterialId)
+          WHERE aktif = 1 AND suratJalanId IS NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_invoice_line_active_gi
+          ON invoice_line(jurnalMaterialId, suratJalanId)
+          WHERE aktif = 1 AND suratJalanId IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_invoice_line_sj
+          ON invoice_line(suratJalanId)
+          WHERE suratJalanId IS NOT NULL;
+      `);
+    }
+
+    if (needsBkkTrg) {
+      conn.exec(`
+        DROP TRIGGER IF EXISTS trg_bkk_line_before_insert;
+        CREATE TRIGGER trg_bkk_line_before_insert BEFORE INSERT ON bkk_line
+        BEGIN
+          SELECT RAISE(ABORT,'BKK is not PENDING') WHERE (SELECT status FROM bkk WHERE id = NEW.bkkId) <> 'PENDING';
+          SELECT RAISE(ABORT,'jurnal is not LOCKED')
+            WHERE (SELECT j.statusLock FROM jurnal_material jm JOIN jurnal j ON j.id = jm.jurnalId
+                    WHERE jm.id = NEW.jurnalMaterialId) <> 'LOCKED';
+          SELECT RAISE(ABORT,'jurnal belongs to a different RO than the BKK')
+            WHERE (SELECT j.roId FROM jurnal_material jm JOIN jurnal j ON j.id = jm.jurnalId
+                    WHERE jm.id = NEW.jurnalMaterialId) <> (SELECT roId FROM bkk WHERE id = NEW.bkkId);
+          SELECT RAISE(ABORT,'GI must be RESMI and match the jurnal and RO')
+            WHERE NEW.suratJalanId IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM surat_jalan sj
+                JOIN jurnal_material jm ON jm.id = NEW.jurnalMaterialId
+                WHERE sj.id = NEW.suratJalanId
+                  AND sj.status = 'RESMI'
+                  AND sj.jurnalId = jm.jurnalId
+                  AND sj.roId = (SELECT roId FROM bkk WHERE id = NEW.bkkId)
+              );
+        END;
+      `);
+    }
+    if (needsInvTrg) {
+      conn.exec(`
+        DROP TRIGGER IF EXISTS trg_invoice_line_before_insert;
+        CREATE TRIGGER trg_invoice_line_before_insert BEFORE INSERT ON invoice_line
+        BEGIN
+          SELECT RAISE(ABORT,'invoice is not PENDING') WHERE (SELECT status FROM invoice WHERE id = NEW.invoiceId) <> 'PENDING';
+          SELECT RAISE(ABORT,'jurnal is not LOCKED')
+            WHERE (SELECT j.statusLock FROM jurnal_material jm JOIN jurnal j ON j.id = jm.jurnalId
+                    WHERE jm.id = NEW.jurnalMaterialId) <> 'LOCKED';
+          SELECT RAISE(ABORT,'jurnal belongs to a different RO than the invoice')
+            WHERE (SELECT j.roId FROM jurnal_material jm JOIN jurnal j ON j.id = jm.jurnalId
+                    WHERE jm.id = NEW.jurnalMaterialId) <> (SELECT roId FROM invoice WHERE id = NEW.invoiceId);
+          SELECT RAISE(ABORT,'GI must be RESMI and match the jurnal and RO')
+            WHERE NEW.suratJalanId IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM surat_jalan sj
+                JOIN jurnal_material jm ON jm.id = NEW.jurnalMaterialId
+                WHERE sj.id = NEW.suratJalanId
+                  AND sj.status = 'RESMI'
+                  AND sj.jurnalId = jm.jurnalId
+                  AND sj.roId = (SELECT roId FROM invoice WHERE id = NEW.invoiceId)
+              );
+        END;
+      `);
+    }
+
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
+  } finally {
+    conn.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+function ensureBkkFinanceRequestsTable(conn) {
+  conn.exec(`
+    CREATE TABLE IF NOT EXISTS bkk_finance_requests (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      bkkId              INTEGER NOT NULL REFERENCES bkk(id) ON DELETE RESTRICT,
+      periode            TEXT    NOT NULL CHECK (length(periode) = 7),
+      noDokumen          TEXT    NOT NULL,
+      tanggalNota        TEXT    NOT NULL,
+      tanggalBeban       TEXT    NOT NULL,
+      nominal            INTEGER NOT NULL CHECK (nominal >= 0),
+      financeCommandRef  TEXT,
+      journalCommandRef  TEXT,
+      journalBkkRef      VARCHAR(100),
+      syncStatus         VARCHAR(32) NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (syncStatus IN ('PENDING_APPROVAL','APPROVED','REJECTED')),
+      approvedBy         TEXT,
+      approvedAt         TEXT,
+      paidDate           TEXT,
+      rejectionReason    TEXT,
+      rejectedBy         TEXT,
+      rejectedAt         TEXT,
+      createdAt          TEXT    NOT NULL,
+      updatedAt          TEXT    NOT NULL,
+      UNIQUE (bkkId, periode)
+    );
+    CREATE INDEX IF NOT EXISTS idx_bkk_fin_req_bkk ON bkk_finance_requests(bkkId);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_bkk_fin_req_ref
+      ON bkk_finance_requests(financeCommandRef)
+      WHERE financeCommandRef IS NOT NULL AND trim(financeCommandRef) <> '';
+  `);
 }
 
 let cachedDefaultDb = null;

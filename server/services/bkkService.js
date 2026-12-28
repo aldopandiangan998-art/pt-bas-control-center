@@ -8,6 +8,7 @@ import {
   HttpError,
   calcLineAmount,
   calcTaxAmount,
+  deriveGiDates,
   fromX100,
   getWibDate,
   getWibDateTime,
@@ -22,13 +23,25 @@ import {
   runUploadToJournalCommand,
   runUploadToFinanceCommand,
 } from './bkkCommandService.js';
-import { sendFinanceApprovalRequest } from './financeIntegrationService.js';
+import { groupBkkLinesByExpenseMonth, sendFinanceApprovalRequest } from './financeIntegrationService.js';
 
 const PPH_RATES_BP = {
   NONE: 0,
   PPH23: 200,
   PPH21: 250,
 };
+
+function summarizeDates(dates = []) {
+  const unique = [...new Set(dates.map((d) => String(d || '').trim().slice(0, 10)).filter((d) => isValidDateStr(d)))].sort();
+  if (unique.length === 0) return { min: null, max: null, count: 0, isRange: false, values: [] };
+  return {
+    min: unique[0],
+    max: unique[unique.length - 1],
+    count: unique.length,
+    isRange: unique.length > 1,
+    values: unique,
+  };
+}
 
 function formatBkkRow(db, row) {
   if (!row) return null;
@@ -42,35 +55,119 @@ function formatBkkRow(db, row) {
         j.statusLock AS jurnalStatusLock,
         rm.parentRoMaterialId,
         m.id AS materialId,
-        m.coa AS materialCoa
+        m.coa AS materialCoa,
+        sj.nomorSuratJalan AS sjNomorSuratJalan,
+        sj.nomorNota AS sjNomorNota,
+        sj.nopol AS sjNopol,
+        sj.driver AS sjDriver,
+        sj.tanggalGi AS sjTanggalGi,
+        sj.tanggalDibuat AS sjTanggalDibuat,
+        sj.volumeX100 AS sjVolumeX100,
+        sj.status AS sjStatus
       FROM bkk_line bl
       JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
       JOIN jurnal j ON j.id = jm.jurnalId
       JOIN ro_material rm ON rm.id = jm.roMaterialId
       JOIN materials m ON m.id = rm.materialId
+      LEFT JOIN surat_jalan sj ON sj.id = bl.suratJalanId
       WHERE bl.bkkId = ?
-      ORDER BY bl.tanggalJurnal ASC, bl.id ASC
+      ORDER BY bl.tanggalJurnal ASC, bl.suratJalanId ASC, bl.id ASC
     `)
     .all(row.id)
-    .map((l) => ({
-      ...l,
-      volume: fromX100(l.volumeX100),
-      hargaSatuan: fromX100(l.hargaSatuanX100),
-      tarifPphPct: l.tarifPphBp / 100,
-    }));
+    .map((l) => {
+      const derived = deriveGiDates({
+        notaDate: l.notaDate,
+        tanggalGi: l.sjTanggalGi || l.tanggalJurnal,
+        tanggalDibuat: l.sjTanggalDibuat,
+      });
+      return {
+        ...l,
+        notaDate: l.notaDate || derived.notaDate,
+        expenseDate: l.expenseDate || derived.expenseDate,
+        volume: fromX100(l.volumeX100),
+        hargaSatuan: fromX100(l.hargaSatuanX100),
+        tarifPphPct: l.tarifPphBp / 100,
+      };
+    });
+
+  const isPerGi = lines.some((l) => l.suratJalanId !== null && l.suratJalanId !== undefined);
+  const bkkMode = isPerGi ? 'PER_GI' : 'PER_JOURNAL';
 
   const jurnalIds = [...new Set(lines.map((l) => l.jurnalId).filter(Boolean))];
   const gisByJurnal = new Map();
-  if (jurnalIds.length > 0) {
+  const giTransactions = [];
+
+  if (isPerGi) {
+    const giMap = new Map();
+    for (const l of lines) {
+      if (!l.suratJalanId) continue;
+      const isRoot = l.parentRoMaterialId === null || l.parentRoMaterialId === undefined;
+      if (!giMap.has(l.suratJalanId)) {
+        giMap.set(l.suratJalanId, {
+          id: l.suratJalanId,
+          suratJalanId: l.suratJalanId,
+          jurnalId: l.jurnalId,
+          tanggalJurnal: l.tanggalJurnal,
+          nomorSuratJalan: l.sjNomorSuratJalan || null,
+          nomorNota: l.sjNomorNota || null,
+          nopol: l.sjNopol || null,
+          driver: l.sjDriver || null,
+          tanggalGi: l.sjTanggalGi || l.tanggalJurnal,
+          tanggalDibuat: l.sjTanggalDibuat || null,
+          notaDate: l.notaDate,
+          expenseDate: l.expenseDate,
+          status: l.sjStatus || 'RESMI',
+          materialNama: isRoot ? l.materialNama : null,
+          volumeX100: isRoot ? Number(l.volumeX100 || 0) : Number(l.sjVolumeX100 || l.volumeX100 || 0),
+          volume: fromX100(isRoot ? Number(l.volumeX100 || 0) : Number(l.sjVolumeX100 || l.volumeX100 || 0)),
+          hargaSatuan: isRoot ? fromX100(l.hargaSatuanX100) : 0,
+          rootAmount: 0,
+          rootHargaSatuan: 0,
+          rootJenisPajak: 'NONE',
+          jasaAngkutNama: null,
+          jasaAngkutHargaSatuan: 0,
+          jasaAngkutAmount: 0,
+          jasaAngkutJenisPajak: 'NONE',
+          jumlahBruto: 0,
+          potonganPph: 0,
+        });
+      }
+      const g = giMap.get(l.suratJalanId);
+      g.jumlahBruto += Number(l.jumlahBruto || 0);
+      g.potonganPph += Number(l.potonganPph || 0);
+      if (isRoot) {
+        g.materialNama = l.materialNama;
+        g.volumeX100 = Number(l.volumeX100 || 0);
+        g.volume = fromX100(g.volumeX100);
+        g.hargaSatuan = fromX100(l.hargaSatuanX100);
+        g.rootHargaSatuan = fromX100(l.hargaSatuanX100);
+        g.rootJenisPajak = l.jenisPajak || 'NONE';
+        g.rootAmount += Number(l.jumlahBruto || 0);
+      } else {
+        g.jasaAngkutNama = l.materialNama;
+        g.jasaAngkutHargaSatuan = fromX100(l.hargaSatuanX100);
+        g.jasaAngkutJenisPajak = l.jenisPajak || 'NONE';
+        g.jasaAngkutAmount += Number(l.jumlahBruto || 0);
+      }
+    }
+    for (const g of giMap.values()) {
+      if (!gisByJurnal.has(g.jurnalId)) gisByJurnal.set(g.jurnalId, []);
+      gisByJurnal.get(g.jurnalId).push(g);
+      giTransactions.push(g);
+    }
+  } else if (jurnalIds.length > 0) {
     const sjRows = db
       .prepare(`
         SELECT
           sj.id,
           sj.jurnalId,
+          sj.roMaterialId,
+          sj.nomorSuratJalan,
           sj.nomorNota,
           sj.nopol,
           sj.driver,
           sj.tanggalGi,
+          sj.tanggalDibuat,
           sj.volumeX100,
           sj.status,
           m.name AS materialNama
@@ -82,12 +179,41 @@ function formatBkkRow(db, row) {
         ORDER BY sj.id ASC
       `)
       .all(...jurnalIds);
+
+    // Lookup hargaSatuan from lines for legacy display
+    const rootPriceByJurnalMat = new Map();
+    const childPriceByJurnal = new Map();
+    for (const l of lines) {
+      if (l.parentRoMaterialId === null || l.parentRoMaterialId === undefined) {
+        rootPriceByJurnalMat.set(`${l.jurnalId}:${l.materialNama}`, l);
+      } else {
+        childPriceByJurnal.set(`${l.jurnalId}:${l.parentRoMaterialId}`, l);
+      }
+    }
+
     for (const s of sjRows) {
-      if (!gisByJurnal.has(s.jurnalId)) gisByJurnal.set(s.jurnalId, []);
-      gisByJurnal.get(s.jurnalId).push({
+      const derived = deriveGiDates(s);
+      const rootLine = rootPriceByJurnalMat.get(`${s.jurnalId}:${s.materialNama}`);
+      const childLine = childPriceByJurnal.get(`${s.jurnalId}:${s.roMaterialId}`);
+      const rootAmt = rootLine ? calcLineAmount(s.volumeX100, rootLine.hargaSatuanX100) : 0;
+      const childAmt = childLine ? calcLineAmount(s.volumeX100, childLine.hargaSatuanX100) : 0;
+      const g = {
         ...s,
+        suratJalanId: s.id,
+        tanggalJurnal: s.tanggalGi,
+        notaDate: derived.notaDate,
+        expenseDate: derived.expenseDate,
         volume: fromX100(s.volumeX100),
-      });
+        hargaSatuan: rootLine ? fromX100(rootLine.hargaSatuanX100) : 0,
+        rootAmount: rootAmt,
+        jasaAngkutNama: childLine?.materialNama || null,
+        jasaAngkutHargaSatuan: childLine ? fromX100(childLine.hargaSatuanX100) : 0,
+        jasaAngkutAmount: childAmt,
+        jumlahBruto: rootAmt + childAmt,
+      };
+      if (!gisByJurnal.has(s.jurnalId)) gisByJurnal.set(s.jurnalId, []);
+      gisByJurnal.get(s.jurnalId).push(g);
+      giTransactions.push(g);
     }
   }
 
@@ -134,6 +260,15 @@ function formatBkkRow(db, row) {
     .prepare('SELECT * FROM bkk_documents WHERE bkkId = ? ORDER BY version DESC, id DESC')
     .all(row.id);
 
+  let financeRequests = [];
+  try {
+    financeRequests = db
+      .prepare('SELECT * FROM bkk_finance_requests WHERE bkkId = ? ORDER BY periode ASC, id ASC')
+      .all(row.id);
+  } catch {
+    financeRequests = [];
+  }
+
   const selfApproved =
     row.status === 'APPROVED' &&
     (Boolean(row.createdBy && row.approvedBy && row.createdBy === row.approvedBy) ||
@@ -143,10 +278,29 @@ function formatBkkRow(db, row) {
   const volumeLines = rootLines.length > 0 ? rootLines : lines;
   const totalVolumeX100 = volumeLines.reduce((sum, l) => sum + Number(l.volumeX100 || 0), 0);
 
+  const notaDateSource = giTransactions.length > 0
+    ? giTransactions.map((g) => g.notaDate)
+    : lines.map((l) => l.notaDate);
+  const expenseDateSource = giTransactions.length > 0
+    ? giTransactions.map((g) => g.expenseDate)
+    : lines.map((l) => l.expenseDate);
+  const notaDateRange = summarizeDates(notaDateSource);
+  const expenseDateRange = summarizeDates(expenseDateSource);
+  const expenseMonths = [...new Set(expenseDateRange.values.map((d) => String(d).slice(0, 7)).filter(Boolean))].sort();
+
   return {
     ...row,
+    bkkMode,
     lines,
     journals,
+    giTransactions,
+    financeRequests,
+    expenseMonths,
+    expenseMonthCount: expenseMonths.length,
+    notaDates: notaDateRange.values,
+    expenseDates: expenseDateRange.values,
+    notaDateRange,
+    expenseDateRange,
     bupotRecords: [...bupot23, ...bupot21],
     auditLogs,
     documents,
@@ -156,11 +310,11 @@ function formatBkkRow(db, row) {
   };
 }
 
-export function listAvailableJurnalsForBkk(db, roId = null) {
+export function listAvailableJurnalsWithGisForBkk(db, roId = null) {
   const roClause = roId ? 'AND j.roId = ?' : '';
   const params = roId ? [Number(roId)] : [];
 
-  const rows = db
+  const jmRows = db
     .prepare(`
       SELECT
         jm.id AS jurnalMaterialId,
@@ -198,21 +352,220 @@ export function listAvailableJurnalsForBkk(db, roId = null) {
       WHERE j.statusLock = 'LOCKED'
         AND j.giRecap IS NOT NULL
         AND jm.volumeX100 > 0
-        AND NOT EXISTS (
-          SELECT 1 FROM bkk_line bl
-          WHERE bl.jurnalMaterialId = jm.id AND bl.aktif = 1
-        )
         ${roClause}
       ORDER BY r.id DESC, j.tanggal ASC, rm.urutan ASC, jm.id ASC
     `)
     .all(...params);
 
-  return rows.map((row) => ({
-    ...row,
-    volume: fromX100(row.volumeX100),
-    hargaSatuan: fromX100(row.hargaBeliX100),
-    jumlahBruto: calcLineAmount(row.volumeX100, row.hargaBeliX100),
-  }));
+  if (jmRows.length === 0) return [];
+
+  const jurnalIds = [...new Set(jmRows.map((r) => r.jurnalId))];
+  const placeholders = jurnalIds.map(() => '?').join(',');
+
+  // All RESMI GIs in those LOCKED journals
+  const sjRows = db
+    .prepare(`
+      SELECT
+        sj.*,
+        m.name AS materialNama
+      FROM surat_jalan sj
+      JOIN ro_material rm ON rm.id = sj.roMaterialId
+      JOIN materials m ON m.id = rm.materialId
+      WHERE sj.jurnalId IN (${placeholders})
+        AND sj.status = 'RESMI'
+      ORDER BY sj.id ASC
+    `)
+    .all(...jurnalIds);
+
+  // Active whole-journal BKK lines (suratJalanId IS NULL)
+  const activeWholeRows = db
+    .prepare(`
+      SELECT bl.jurnalMaterialId, b.id AS bkkId, b.nomorBKK
+      FROM bkk_line bl
+      JOIN bkk b ON b.id = bl.bkkId
+      JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
+      WHERE bl.aktif = 1 AND bl.suratJalanId IS NULL AND jm.jurnalId IN (${placeholders})
+    `)
+    .all(...jurnalIds);
+  const wholeBlockByJm = new Map();
+  for (const w of activeWholeRows) {
+    wholeBlockByJm.set(w.jurnalMaterialId, { bkkId: w.bkkId, nomorBKK: w.nomorBKK });
+  }
+
+  // Active per-GI BKK lines (suratJalanId IS NOT NULL)
+  const activeGiRows = db
+    .prepare(`
+      SELECT bl.suratJalanId, bl.jurnalMaterialId, b.id AS bkkId, b.nomorBKK
+      FROM bkk_line bl
+      JOIN bkk b ON b.id = bl.bkkId
+      JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
+      WHERE bl.aktif = 1 AND bl.suratJalanId IS NOT NULL AND jm.jurnalId IN (${placeholders})
+    `)
+    .all(...jurnalIds);
+  const giBlockBySj = new Map();
+  for (const g of activeGiRows) {
+    if (!giBlockBySj.has(g.suratJalanId)) {
+      giBlockBySj.set(g.suratJalanId, { bkkId: g.bkkId, nomorBKK: g.nomorBKK });
+    }
+  }
+
+  // Map root jurnal_material by `${jurnalId}:${roMaterialId}` and paired child by `${jurnalId}:${parentRoMaterialId}`
+  const rootJmMap = new Map();
+  const childJmMap = new Map();
+  const jurnalMap = new Map();
+
+  for (const r of jmRows) {
+    if (r.parentRoMaterialId === null || r.parentRoMaterialId === undefined) {
+      rootJmMap.set(`${r.jurnalId}:${r.roMaterialId}`, r);
+    } else {
+      childJmMap.set(`${r.jurnalId}:${r.parentRoMaterialId}`, r);
+    }
+
+    if (!jurnalMap.has(r.jurnalId)) {
+      jurnalMap.set(r.jurnalId, {
+        jurnalId: r.jurnalId,
+        roId: r.roId,
+        nomorRO: r.nomorRO,
+        nomorPoCustomer: r.nomorPoCustomer,
+        jenisRO: r.jenisRO,
+        bentukMuatan: r.bentukMuatan,
+        customerId: r.customerId,
+        customerNama: r.customerNama,
+        supplierId: r.supplierId,
+        supplierNama: r.supplierNama,
+        supplierBank: r.supplierBank,
+        supplierNoRekening: r.supplierNoRekening,
+        supplierRekeningAtasNama: r.supplierRekeningAtasNama,
+        supplierPenerima: r.supplierPenerima,
+        tanggalJurnal: r.tanggalJurnal,
+        items: [],
+        gis: [],
+      });
+    }
+    jurnalMap.get(r.jurnalId).items.push(r);
+  }
+
+  // Build GI details per journal
+  for (const sj of sjRows) {
+    const jObj = jurnalMap.get(sj.jurnalId);
+    if (!jObj) continue;
+    const rootJm = rootJmMap.get(`${sj.jurnalId}:${sj.roMaterialId}`);
+    if (!rootJm) continue;
+    const childJm = childJmMap.get(`${sj.jurnalId}:${sj.roMaterialId}`) || null;
+
+    const wholeBlock = wholeBlockByJm.get(rootJm.jurnalMaterialId) || null;
+    const giBlock = giBlockBySj.get(sj.id) || null;
+    const activeBlock = giBlock || wholeBlock;
+
+    const { notaDate, expenseDate } = deriveGiDates(sj);
+    const rootNominalBeli = calcLineAmount(sj.volumeX100, rootJm.hargaBeliX100);
+    const pairedJasaAngkut = childJm
+      ? {
+          jurnalMaterialId: childJm.jurnalMaterialId,
+          materialNama: childJm.materialNama,
+          hargaBeliX100: childJm.hargaBeliX100,
+          hargaBeli: fromX100(childJm.hargaBeliX100),
+          nominalBeli: calcLineAmount(sj.volumeX100, childJm.hargaBeliX100),
+        }
+      : null;
+
+    jObj.gis.push({
+      id: sj.id,
+      suratJalanId: sj.id,
+      jurnalId: sj.jurnalId,
+      jurnalMaterialId: rootJm.jurnalMaterialId,
+      roMaterialId: sj.roMaterialId,
+      nomorSuratJalan: sj.nomorSuratJalan || null,
+      nomorNota: sj.nomorNota || null,
+      nopol: sj.nopol || null,
+      driver: sj.driver || null,
+      tanggalGi: sj.tanggalGi,
+      tanggalDibuat: sj.tanggalDibuat,
+      notaDate,
+      expenseDate,
+      materialNama: sj.materialNama || rootJm.materialNama,
+      volumeX100: sj.volumeX100,
+      volume: fromX100(sj.volumeX100),
+      hargaBeliX100: rootJm.hargaBeliX100,
+      hargaBeli: fromX100(rootJm.hargaBeliX100),
+      rootNominalBeli,
+      pairedJasaAngkut,
+      totalNominalBeli: rootNominalBeli + (pairedJasaAngkut ? pairedJasaAngkut.nominalBeli : 0),
+      isAvailable: !activeBlock,
+      activeBkkId: activeBlock?.bkkId || null,
+      activeNomorBkk: activeBlock?.nomorBKK || null,
+    });
+  }
+
+  // Keep only journals that have at least 1 available GI
+  const result = [];
+  for (const jObj of jurnalMap.values()) {
+    const totalGiCount = jObj.gis.length;
+    const availableGis = jObj.gis.filter((g) => g.isAvailable);
+    const availableGiCount = availableGis.length;
+    if (availableGiCount === 0) continue;
+
+    const cashedOutGiCount = totalGiCount - availableGiCount;
+    const availableVolumeX100 = availableGis.reduce((sum, g) => sum + Number(g.volumeX100 || 0), 0);
+    const availableNominalBeli = availableGis.reduce((sum, g) => sum + Number(g.totalNominalBeli || 0), 0);
+
+    result.push({
+      ...jObj,
+      totalGiCount,
+      availableGiCount,
+      cashedOutGiCount,
+      isPartiallyCashedOut: cashedOutGiCount > 0 && availableGiCount > 0,
+      availableVolumeX100,
+      availableVolume: fromX100(availableVolumeX100),
+      availableNominalBeli,
+    });
+  }
+
+  return result;
+}
+
+export function listAvailableJurnalsForBkk(db, roId = null) {
+  const journals = listAvailableJurnalsWithGisForBkk(db, roId);
+  const flatRows = [];
+
+  for (const j of journals) {
+    // Group available GIs by root roMaterialId
+    const availByRootMat = new Map();
+    for (const g of j.gis) {
+      if (!g.isAvailable) continue;
+      if (!availByRootMat.has(g.roMaterialId)) availByRootMat.set(g.roMaterialId, []);
+      availByRootMat.get(g.roMaterialId).push(g);
+    }
+
+    for (const item of j.items) {
+      const isRoot = item.parentRoMaterialId === null || item.parentRoMaterialId === undefined;
+      const targetRootId = isRoot ? item.roMaterialId : item.parentRoMaterialId;
+      const availGis = availByRootMat.get(targetRootId) || [];
+      if (availGis.length === 0) continue;
+
+      const availVolX100 = availGis.reduce((sum, g) => sum + Number(g.volumeX100 || 0), 0);
+      const availNom = isRoot
+        ? availGis.reduce((sum, g) => sum + Number(g.rootNominalBeli || 0), 0)
+        : availGis.reduce((sum, g) => sum + Number(g.pairedJasaAngkut?.nominalBeli || 0), 0);
+
+      flatRows.push({
+        ...item,
+        jumlahSj: availGis.length,
+        volumeX100: availVolX100,
+        volume: fromX100(availVolX100),
+        hargaSatuan: fromX100(item.hargaBeliX100),
+        nominalBeli: availNom,
+        jumlahBruto: availNom,
+        totalGiCount: j.totalGiCount,
+        availableGiCount: j.availableGiCount,
+        cashedOutGiCount: j.cashedOutGiCount,
+        isPartiallyCashedOut: j.isPartiallyCashedOut,
+        gis: isRoot ? j.gis.filter((g) => g.roMaterialId === item.roMaterialId) : [],
+      });
+    }
+  }
+
+  return flatRows;
 }
 
 export function listBkks(db, filters = {}) {
@@ -326,7 +679,9 @@ export function submitBkk(db, actor, payload) {
     penerima,
     rekeningSumber = null,
     parentBkkId = null,
+    mode = null,
     jurnalIds = null,
+    suratJalanIds = null,
     lineTaxes = {},
     lines,
     poNumber = null,
@@ -337,11 +692,14 @@ export function submitBkk(db, actor, payload) {
   if (!roId) throw new HttpError(400, 'RO wajib dipilih untuk pengajuan BKK.');
   if (!isValidDateStr(tanggal)) throw new HttpError(400, 'Tanggal BKK tidak valid (YYYY-MM-DD).');
 
+  const hasSuratJalanIds = Array.isArray(suratJalanIds) && suratJalanIds.length > 0;
   const hasJurnalIds = Array.isArray(jurnalIds) && jurnalIds.length > 0;
   const hasLines = Array.isArray(lines) && lines.length > 0;
-  if (!hasJurnalIds && !hasLines) {
-    throw new HttpError(400, 'Minimal 1 Jurnal Harian LOCKED wajib dipilih.');
+  if (!hasSuratJalanIds && !hasJurnalIds && !hasLines) {
+    throw new HttpError(400, 'Minimal 1 Jurnal Harian LOCKED atau 1 GI (Surat Jalan) wajib dipilih.');
   }
+
+  const normalizedMode = String(mode || (hasSuratJalanIds ? 'PER_GI' : 'PER_JOURNAL')).toUpperCase();
 
   return runInTx(db, () => {
     const ro = db.prepare('SELECT * FROM ro WHERE id = ?').get(Number(roId));
@@ -377,123 +735,302 @@ export function submitBkk(db, actor, payload) {
       );
     }
 
-    let candidateLines = lines;
-    if (hasJurnalIds && !hasLines) {
-      candidateLines = [];
-      for (const rawJId of jurnalIds) {
-        const jId = Number(rawJId);
-        const j = db.prepare('SELECT * FROM jurnal WHERE id = ?').get(jId);
-        if (!j) throw new HttpError(404, `Jurnal #${jId} tidak ditemukan.`);
-        if (j.roId !== ro.id) throw new HttpError(400, `Jurnal #${jId} berasal dari RO berbeda.`);
-        if (j.statusLock !== 'LOCKED') {
-          throw new HttpError(400, `Jurnal tanggal ${j.tanggal} masih OPEN dan belum dikunci.`);
+    const preparedLines = [];
+    const usePerGiFlow = hasSuratJalanIds || (hasJurnalIds && !hasLines);
+
+    if (usePerGiFlow) {
+      let targetSjIds = [];
+      if (hasSuratJalanIds && normalizedMode === 'PER_GI') {
+        targetSjIds = [...new Set(suratJalanIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+        if (targetSjIds.length === 0) {
+          throw new HttpError(400, 'Minimal 1 GI (Surat Jalan) valid wajib dipilih.');
         }
-        const jms = db
-          .prepare('SELECT id FROM jurnal_material WHERE jurnalId = ? AND volumeX100 > 0 ORDER BY id ASC')
-          .all(jId);
-        if (jms.length === 0) {
-          throw new HttpError(400, `Jurnal tanggal ${j.tanggal} tidak memiliki volume kirim resmi.`);
+      } else if (hasJurnalIds) {
+        // PER_JOURNAL mode: resolve all remaining available RESMI GIs in selected journals
+        const seenJIds = [...new Set(jurnalIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+        for (const jId of seenJIds) {
+          const j = db.prepare('SELECT * FROM jurnal WHERE id = ?').get(jId);
+          if (!j) throw new HttpError(404, `Jurnal #${jId} tidak ditemukan.`);
+          if (j.roId !== ro.id) throw new HttpError(400, `Jurnal #${jId} berasal dari RO berbeda.`);
+          if (j.statusLock !== 'LOCKED') {
+            throw new HttpError(400, `Jurnal tanggal ${j.tanggal} masih OPEN dan belum dikunci.`);
+          }
+          const sjCandidates = db
+            .prepare(`
+              SELECT sj.id, sj.roMaterialId, jm.id AS rootJmId
+              FROM surat_jalan sj
+              JOIN jurnal_material jm ON jm.jurnalId = sj.jurnalId AND jm.roMaterialId = sj.roMaterialId
+              WHERE sj.jurnalId = ? AND sj.status = 'RESMI'
+              ORDER BY sj.id ASC
+            `)
+            .all(jId);
+
+          const availForJournal = [];
+          for (const cand of sjCandidates) {
+            const blockedWhole = db
+              .prepare('SELECT 1 FROM bkk_line WHERE jurnalMaterialId = ? AND suratJalanId IS NULL AND aktif = 1 LIMIT 1')
+              .get(cand.rootJmId);
+            const blockedGi = db
+              .prepare('SELECT 1 FROM bkk_line WHERE suratJalanId = ? AND aktif = 1 LIMIT 1')
+              .get(cand.id);
+            if (!blockedWhole && !blockedGi) {
+              availForJournal.push(cand.id);
+            }
+          }
+          if (availForJournal.length === 0) {
+            throw new HttpError(
+              409,
+              `Seluruh GI pada Jurnal tanggal ${j.tanggal} sudah masuk dalam BKK aktif.`,
+              'DUPLICATE_ACTIVE_BKK_LINE'
+            );
+          }
+          targetSjIds.push(...availForJournal);
         }
-        for (const jm of jms) {
-          candidateLines.push({
-            jurnalMaterialId: jm.id,
-            jenisPajak: lineTaxes?.[jm.id] || lineTaxes?.[String(jm.id)] || 'NONE',
+        targetSjIds = [...new Set(targetSjIds)];
+      } else if (hasSuratJalanIds) {
+        targetSjIds = [...new Set(suratJalanIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+      }
+
+      for (const sjId of targetSjIds) {
+        const sj = db
+          .prepare(`
+            SELECT
+              sj.*,
+              j.roId AS jurnalRoId,
+              j.tanggal AS tanggalJurnal,
+              j.statusLock,
+              m.name AS materialNama,
+              COALESCE(m.itemType, 'MATERIAL') AS itemType
+            FROM surat_jalan sj
+            JOIN jurnal j ON j.id = sj.jurnalId
+            JOIN ro_material rm ON rm.id = sj.roMaterialId
+            JOIN materials m ON m.id = rm.materialId
+            WHERE sj.id = ?
+          `)
+          .get(sjId);
+
+        if (!sj) throw new HttpError(404, `GI #${sjId} tidak ditemukan.`);
+        if (sj.roId !== ro.id || sj.jurnalRoId !== ro.id) {
+          throw new HttpError(400, `GI ${sj.nomorNota || sj.nomorSuratJalan || `#${sjId}`} berasal dari RO berbeda.`);
+        }
+        if (sj.statusLock !== 'LOCKED') {
+          throw new HttpError(400, `Jurnal tanggal ${sj.tanggalJurnal} untuk GI #${sjId} masih OPEN dan belum dikunci.`);
+        }
+        if (sj.status !== 'RESMI') {
+          throw new HttpError(400, `GI ${sj.nomorNota || sj.nomorSuratJalan || `#${sjId}`} belum berstatus RESMI.`);
+        }
+        if (sj.volumeX100 <= 0) {
+          throw new HttpError(400, `GI #${sjId} bervolume 0.`);
+        }
+
+        const rootJm = db
+          .prepare(`
+            SELECT jm.*, m.name AS materialNama, COALESCE(m.itemType, 'MATERIAL') AS itemType
+            FROM jurnal_material jm
+            JOIN ro_material rm ON rm.id = jm.roMaterialId
+            JOIN materials m ON m.id = rm.materialId
+            WHERE jm.jurnalId = ? AND jm.roMaterialId = ?
+          `)
+          .get(sj.jurnalId, sj.roMaterialId);
+        if (!rootJm) {
+          throw new HttpError(400, `Data jurnal_material untuk GI #${sjId} tidak ditemukan.`);
+        }
+
+        const activeWhole = db
+          .prepare(`
+            SELECT b.nomorBKK FROM bkk_line bl
+            JOIN bkk b ON b.id = bl.bkkId
+            WHERE bl.jurnalMaterialId = ? AND bl.suratJalanId IS NULL AND bl.aktif = 1
+          `)
+          .get(rootJm.id);
+        if (activeWhole) {
+          throw new HttpError(
+            409,
+            `Jurnal tanggal ${sj.tanggalJurnal} (${rootJm.materialNama}) sudah masuk BKK aktif ${activeWhole.nomorBKK}.`,
+            'DUPLICATE_ACTIVE_BKK_LINE'
+          );
+        }
+
+        const activeGi = db
+          .prepare(`
+            SELECT b.nomorBKK FROM bkk_line bl
+            JOIN bkk b ON b.id = bl.bkkId
+            WHERE bl.suratJalanId = ? AND bl.aktif = 1
+          `)
+          .get(sj.id);
+        if (activeGi) {
+          throw new HttpError(
+            409,
+            `GI ${sj.nomorNota || sj.nomorSuratJalan || `#${sj.id}`} sudah masuk BKK aktif ${activeGi.nomorBKK}.`,
+            'DUPLICATE_ACTIVE_BKK_LINE'
+          );
+        }
+
+        const { notaDate, expenseDate } = deriveGiDates(sj);
+
+        // Root MATERIAL line
+        const rootTax = String(
+          lineTaxes?.[`${sj.id}:${rootJm.id}`] || lineTaxes?.[rootJm.id] || lineTaxes?.[String(rootJm.id)] || 'NONE'
+        ).trim().toUpperCase();
+        if (!['NONE', 'PPH21', 'PPH23'].includes(rootTax)) {
+          throw new HttpError(400, `Jenis pajak BKK "${rootTax}" tidak valid.`);
+        }
+        const rootTarifBp = PPH_RATES_BP[rootTax];
+        const rootBruto = calcLineAmount(sj.volumeX100, rootJm.hargaBeliX100);
+        const rootPph = calcTaxAmount(rootBruto, rootTarifBp);
+
+        preparedLines.push({
+          jurnalMaterialId: rootJm.id,
+          suratJalanId: sj.id,
+          notaDate,
+          expenseDate,
+          tanggalJurnal: sj.tanggalJurnal,
+          materialNama: rootJm.materialNama,
+          itemType: rootJm.itemType,
+          volumeX100: sj.volumeX100,
+          hargaSatuanX100: rootJm.hargaBeliX100,
+          jumlahBruto: rootBruto,
+          jenisPajak: rootTax,
+          tarifPphBp: rootTarifBp,
+          potonganPph: rootPph,
+        });
+
+        // Paired JASA_ANGKUT child line (auto-included using GI volume)
+        const childJm = db
+          .prepare(`
+            SELECT jm.*, m.name AS materialNama, COALESCE(m.itemType, 'JASA_ANGKUT') AS itemType
+            FROM jurnal_material jm
+            JOIN ro_material rm ON rm.id = jm.roMaterialId
+            JOIN materials m ON m.id = rm.materialId
+            WHERE jm.jurnalId = ? AND rm.parentRoMaterialId = ?
+          `)
+          .get(sj.jurnalId, sj.roMaterialId);
+
+        if (childJm) {
+          const childTax = String(
+            lineTaxes?.[`${sj.id}:${childJm.id}`] || lineTaxes?.[childJm.id] || lineTaxes?.[String(childJm.id)] || 'NONE'
+          ).trim().toUpperCase();
+          if (!['NONE', 'PPH21', 'PPH23'].includes(childTax)) {
+            throw new HttpError(400, `Jenis pajak BKK "${childTax}" tidak valid.`);
+          }
+          const childTarifBp = PPH_RATES_BP[childTax];
+          const childBruto = calcLineAmount(sj.volumeX100, childJm.hargaBeliX100);
+          const childPph = calcTaxAmount(childBruto, childTarifBp);
+
+          preparedLines.push({
+            jurnalMaterialId: childJm.id,
+            suratJalanId: sj.id,
+            notaDate,
+            expenseDate,
+            tanggalJurnal: sj.tanggalJurnal,
+            materialNama: childJm.materialNama,
+            itemType: childJm.itemType,
+            volumeX100: sj.volumeX100,
+            hargaSatuanX100: childJm.hargaBeliX100,
+            jumlahBruto: childBruto,
+            jenisPajak: childTax,
+            tarifPphBp: childTarifBp,
+            potonganPph: childPph,
           });
         }
       }
-    }
+    } else {
+      // Legacy whole-journal lines flow
+      const seenJmIds = new Set();
+      const selectedJurnalIds = new Set();
 
-    const seenJmIds = new Set();
-    const selectedJurnalIds = new Set();
-    const preparedLines = [];
+      for (const rawLine of lines) {
+        const jmId = Number(rawLine?.jurnalMaterialId ?? rawLine);
+        if (!jmId) throw new HttpError(400, 'jurnalMaterialId tidak valid.');
+        if (seenJmIds.has(jmId)) {
+          throw new HttpError(400, `Item jurnal #${jmId} duplikat dalam pengajuan BKK.`);
+        }
+        seenJmIds.add(jmId);
 
-    for (const rawLine of candidateLines) {
-      const jmId = Number(rawLine?.jurnalMaterialId ?? rawLine);
-      if (!jmId) throw new HttpError(400, 'jurnalMaterialId tidak valid.');
-      if (seenJmIds.has(jmId)) {
-        throw new HttpError(400, `Item jurnal #${jmId} duplikat dalam pengajuan BKK.`);
-      }
-      seenJmIds.add(jmId);
+        const jm = db
+          .prepare(`
+            SELECT
+              jm.*,
+              j.roId,
+              j.tanggal AS tanggalJurnal,
+              j.statusLock,
+              m.name AS materialNama,
+              COALESCE(m.itemType, 'MATERIAL') AS itemType
+            FROM jurnal_material jm
+            JOIN jurnal j ON j.id = jm.jurnalId
+            JOIN ro_material rm ON rm.id = jm.roMaterialId
+            JOIN materials m ON m.id = rm.materialId
+            WHERE jm.id = ?
+          `)
+          .get(jmId);
 
-      const jm = db
-        .prepare(`
-          SELECT
-            jm.*,
-            j.roId,
-            j.tanggal AS tanggalJurnal,
-            j.statusLock,
-            m.name AS materialNama,
-            COALESCE(m.itemType, 'MATERIAL') AS itemType
-          FROM jurnal_material jm
-          JOIN jurnal j ON j.id = jm.jurnalId
-          JOIN ro_material rm ON rm.id = jm.roMaterialId
-          JOIN materials m ON m.id = rm.materialId
-          WHERE jm.id = ?
-        `)
-        .get(jmId);
+        if (!jm) throw new HttpError(404, `Item jurnal #${jmId} tidak ditemukan.`);
+        if (jm.roId !== ro.id) {
+          throw new HttpError(400, `Item jurnal #${jmId} berasal dari RO berbeda.`);
+        }
+        if (jm.statusLock !== 'LOCKED') {
+          throw new HttpError(400, `Jurnal tanggal ${jm.tanggalJurnal} masih OPEN dan belum dikunci.`);
+        }
+        if (jm.volumeX100 <= 0) {
+          throw new HttpError(400, `Item "${jm.materialNama}" pada ${jm.tanggalJurnal} bervolume 0.`);
+        }
 
-      if (!jm) throw new HttpError(404, `Item jurnal #${jmId} tidak ditemukan.`);
-      if (jm.roId !== ro.id) {
-        throw new HttpError(400, `Item jurnal #${jmId} berasal dari RO berbeda.`);
-      }
-      if (jm.statusLock !== 'LOCKED') {
-        throw new HttpError(400, `Jurnal tanggal ${jm.tanggalJurnal} masih OPEN dan belum dikunci.`);
-      }
-      if (jm.volumeX100 <= 0) {
-        throw new HttpError(400, `Item "${jm.materialNama}" pada ${jm.tanggalJurnal} bervolume 0.`);
-      }
-
-      const activeLine = db
-        .prepare(`
-          SELECT b.nomorBKK FROM bkk_line bl
-          JOIN bkk b ON b.id = bl.bkkId
-          WHERE bl.jurnalMaterialId = ? AND bl.aktif = 1
-        `)
-        .get(jmId);
-      if (activeLine) {
-        throw new HttpError(
-          409,
-          `Item "${jm.materialNama}" tanggal ${jm.tanggalJurnal} sudah masuk BKK aktif ${activeLine.nomorBKK}.`,
-          'DUPLICATE_ACTIVE_BKK_LINE'
-        );
-      }
-
-      selectedJurnalIds.add(jm.jurnalId);
-
-      const jenisPajak = String(rawLine?.jenisPajak || 'NONE').trim().toUpperCase();
-      if (!['NONE', 'PPH21', 'PPH23'].includes(jenisPajak)) {
-        throw new HttpError(400, `Jenis pajak BKK "${jenisPajak}" tidak valid.`);
-      }
-      const tarifPphBp = PPH_RATES_BP[jenisPajak];
-      const jumlahBruto = calcLineAmount(jm.volumeX100, jm.hargaBeliX100);
-      const potonganPph = calcTaxAmount(jumlahBruto, tarifPphBp);
-
-      preparedLines.push({
-        jurnalMaterialId: jm.id,
-        tanggalJurnal: jm.tanggalJurnal,
-        materialNama: jm.materialNama,
-        itemType: jm.itemType,
-        volumeX100: jm.volumeX100,
-        hargaSatuanX100: jm.hargaBeliX100,
-        jumlahBruto,
-        jenisPajak,
-        tarifPphBp,
-        potonganPph,
-      });
-    }
-
-    // R-BK-01: Enforce whole-Jurnal selection (all positive-volume items of a Jurnal together)
-    for (const jId of selectedJurnalIds) {
-      const requiredRows = db
-        .prepare('SELECT id, (SELECT tanggal FROM jurnal WHERE id = jurnalId) AS tanggal FROM jurnal_material WHERE jurnalId = ? AND volumeX100 > 0')
-        .all(jId);
-      for (const reqRow of requiredRows) {
-        if (!seenJmIds.has(reqRow.id)) {
+        const activeLine = db
+          .prepare(`
+            SELECT b.nomorBKK FROM bkk_line bl
+            JOIN bkk b ON b.id = bl.bkkId
+            WHERE bl.jurnalMaterialId = ? AND bl.aktif = 1
+          `)
+          .get(jmId);
+        if (activeLine) {
           throw new HttpError(
-            400,
-            `Jurnal tanggal ${reqRow.tanggal} harus dipilih secara utuh (seluruh item Material & Jasa Angkut dalam Jurnal tersebut).`,
-            'INCOMPLETE_JURNAL_SELECTION'
+            409,
+            `Item "${jm.materialNama}" tanggal ${jm.tanggalJurnal} sudah masuk BKK aktif ${activeLine.nomorBKK}.`,
+            'DUPLICATE_ACTIVE_BKK_LINE'
           );
+        }
+
+        selectedJurnalIds.add(jm.jurnalId);
+
+        const jenisPajak = String(rawLine?.jenisPajak || 'NONE').trim().toUpperCase();
+        if (!['NONE', 'PPH21', 'PPH23'].includes(jenisPajak)) {
+          throw new HttpError(400, `Jenis pajak BKK "${jenisPajak}" tidak valid.`);
+        }
+        const tarifPphBp = PPH_RATES_BP[jenisPajak];
+        const jumlahBruto = calcLineAmount(jm.volumeX100, jm.hargaBeliX100);
+        const potonganPph = calcTaxAmount(jumlahBruto, tarifPphBp);
+        const derived = deriveGiDates({ tanggalGi: jm.tanggalJurnal });
+
+        preparedLines.push({
+          jurnalMaterialId: jm.id,
+          suratJalanId: null,
+          notaDate: derived.notaDate,
+          expenseDate: derived.expenseDate,
+          tanggalJurnal: jm.tanggalJurnal,
+          materialNama: jm.materialNama,
+          itemType: jm.itemType,
+          volumeX100: jm.volumeX100,
+          hargaSatuanX100: jm.hargaBeliX100,
+          jumlahBruto,
+          jenisPajak,
+          tarifPphBp,
+          potonganPph,
+        });
+      }
+
+      // Legacy R-BK-01: Enforce whole-Jurnal selection
+      for (const jId of selectedJurnalIds) {
+        const requiredRows = db
+          .prepare('SELECT id, (SELECT tanggal FROM jurnal WHERE id = jurnalId) AS tanggal FROM jurnal_material WHERE jurnalId = ? AND volumeX100 > 0')
+          .all(jId);
+        for (const reqRow of requiredRows) {
+          if (!seenJmIds.has(reqRow.id)) {
+            throw new HttpError(
+              400,
+              `Jurnal tanggal ${reqRow.tanggal} harus dipilih secara utuh (seluruh item Material & Jasa Angkut dalam Jurnal tersebut).`,
+              'INCOMPLETE_JURNAL_SELECTION'
+            );
+          }
         }
       }
     }
@@ -542,16 +1079,19 @@ export function submitBkk(db, actor, payload) {
     const bkkId = Number(bkkRes.lastInsertRowid);
     const lineStmt = db.prepare(`
       INSERT INTO bkk_line (
-        bkkId, jurnalMaterialId, tanggalJurnal, materialNama, itemType,
+        bkkId, jurnalMaterialId, suratJalanId, notaDate, expenseDate, tanggalJurnal, materialNama, itemType,
         volumeX100, hargaSatuanX100, jumlahBruto, jenisPajak, tarifPphBp, potonganPph, aktif
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `);
 
     for (const line of preparedLines) {
       lineStmt.run(
         bkkId,
         line.jurnalMaterialId,
+        line.suratJalanId ?? null,
+        line.notaDate ?? null,
+        line.expenseDate ?? null,
         line.tanggalJurnal,
         line.materialNama,
         line.itemType,
@@ -568,20 +1108,56 @@ export function submitBkk(db, actor, payload) {
       bkkId,
       action: 'AJUKAN',
       actor,
-      details: { nomorBKK, roId: ro.id, lineCount: preparedLines.length, totalNetto },
+      details: {
+        nomorBKK,
+        roId: ro.id,
+        mode: usePerGiFlow ? normalizedMode : 'PER_JOURNAL',
+        lineCount: preparedLines.length,
+        giCount: [...new Set(preparedLines.map((l) => l.suratJalanId).filter(Boolean))].length,
+        totalNetto,
+      },
     });
 
-    // Automatically generate corresponding Invoice for the same Jurnal lines if not already invoiced
-    const jmIds = preparedLines.map((l) => l.jurnalMaterialId);
-    const existingInvLine = db
-      .prepare(`SELECT id FROM invoice_line WHERE jurnalMaterialId IN (${jmIds.map(() => '?').join(',')}) AND aktif = 1 LIMIT 1`)
-      .get(...jmIds);
+    // Automatically generate corresponding Invoice mirroring the exact same selected GIs/lines
+    const invoiceCandidateLines = [];
+    for (const l of preparedLines) {
+      const blockedWhole = db
+        .prepare('SELECT id FROM invoice_line WHERE jurnalMaterialId = ? AND suratJalanId IS NULL AND aktif = 1 LIMIT 1')
+        .get(l.jurnalMaterialId);
+      if (blockedWhole) continue;
+
+      if (l.suratJalanId) {
+        const blockedGi = db
+          .prepare('SELECT id FROM invoice_line WHERE jurnalMaterialId = ? AND suratJalanId = ? AND aktif = 1 LIMIT 1')
+          .get(l.jurnalMaterialId, l.suratJalanId);
+        if (blockedGi) continue;
+        invoiceCandidateLines.push({
+          jurnalMaterialId: l.jurnalMaterialId,
+          suratJalanId: l.suratJalanId,
+          volumeX100: l.volumeX100,
+          notaDate: l.notaDate,
+          expenseDate: l.expenseDate,
+        });
+      } else {
+        const blockedAnyGi = db
+          .prepare('SELECT id FROM invoice_line WHERE jurnalMaterialId = ? AND suratJalanId IS NOT NULL AND aktif = 1 LIMIT 1')
+          .get(l.jurnalMaterialId);
+        if (blockedAnyGi) continue;
+        invoiceCandidateLines.push({
+          jurnalMaterialId: l.jurnalMaterialId,
+          notaDate: l.notaDate,
+          expenseDate: l.expenseDate,
+        });
+      }
+    }
+
     let autoGeneratedInvoice = null;
-    if (!existingInvLine) {
+    if (invoiceCandidateLines.length > 0) {
       autoGeneratedInvoice = createInvoiceTx(db, actor, {
         roId: ro.id,
         tanggal,
-        lines: jmIds.map((jurnalMaterialId) => ({ jurnalMaterialId })),
+        allowPartialGi: invoiceCandidateLines.some((l) => Boolean(l.suratJalanId)),
+        lines: invoiceCandidateLines,
       });
     }
 
@@ -869,6 +1445,104 @@ export function uploadBkkToFinance(db, actor, bkkId) {
   });
 }
 
+function syncParentBkkFromFinanceRequests(db, bkkId) {
+  const reqs = db
+    .prepare('SELECT * FROM bkk_finance_requests WHERE bkkId = ? ORDER BY periode ASC, id ASC')
+    .all(bkkId);
+  if (reqs.length === 0) return null;
+
+  const finRefs = reqs.map((r) => String(r.financeCommandRef || '').trim()).filter(Boolean);
+  const jrnRefs = reqs.map((r) => String(r.journalCommandRef || '').trim()).filter(Boolean);
+  const bkkRefs = reqs.map((r) => String(r.journalBkkRef || '').trim()).filter(Boolean);
+
+  const allApproved = reqs.every((r) => r.syncStatus === 'APPROVED');
+  const anyRejected = reqs.some((r) => r.syncStatus === 'REJECTED');
+  const rejectedRow = reqs.find((r) => r.syncStatus === 'REJECTED') || null;
+  const approvedRow = [...reqs].reverse().find((r) => r.syncStatus === 'APPROVED') || null;
+
+  const financeRefStr = finRefs.length > 0 ? finRefs.join(', ') : null;
+  const journalRefStr = jrnRefs.length > 0 ? jrnRefs.join(', ') : null;
+  const journalBkkRefStr = bkkRefs.length > 0 ? bkkRefs.join(', ') : null;
+
+  if (allApproved) {
+    const executedAt = approvedRow?.approvedAt || getWibDateTime();
+    const approver = approvedRow?.approvedBy || 'Admin Keuangan';
+    const paidDate = reqs.map((r) => r.paidDate).filter(Boolean).sort().pop() || null;
+    db.prepare(`
+      UPDATE bkk
+      SET financeSyncStatus = 'APPROVED',
+          financeUploaded = 1,
+          financeUploadedAt = ?,
+          financeUploadedBy = ?,
+          financeCommandRef = COALESCE(NULLIF(?, ''), financeCommandRef),
+          journalUploaded = 1,
+          journalUploadedAt = ?,
+          journalUploadedBy = ?,
+          journalCommandRef = COALESCE(NULLIF(?, ''), journalCommandRef),
+          journalBkkRef = COALESCE(NULLIF(?, ''), journalBkkRef),
+          financeApprovedBy = ?,
+          financePaidDate = COALESCE(NULLIF(?, ''), financePaidDate),
+          financeRejectionReason = NULL,
+          financeRejectedBy = NULL,
+          financeRejectedAt = NULL
+      WHERE id = ?
+    `).run(
+      executedAt,
+      approver,
+      financeRefStr,
+      executedAt,
+      approver,
+      journalRefStr,
+      journalBkkRefStr,
+      approver,
+      paidDate,
+      bkkId
+    );
+  } else if (anyRejected) {
+    db.prepare(`
+      UPDATE bkk
+      SET financeSyncStatus = 'REJECTED',
+          financeCommandRef = COALESCE(NULLIF(?, ''), financeCommandRef),
+          journalCommandRef = COALESCE(NULLIF(?, ''), journalCommandRef),
+          journalBkkRef = COALESCE(NULLIF(?, ''), journalBkkRef),
+          financeRejectionReason = ?,
+          financeRejectedBy = ?,
+          financeRejectedAt = ?,
+          financeUploaded = 0,
+          journalUploaded = 0
+      WHERE id = ?
+    `).run(
+      financeRefStr,
+      journalRefStr,
+      journalBkkRefStr,
+      rejectedRow?.rejectionReason || null,
+      rejectedRow?.rejectedBy || null,
+      rejectedRow?.rejectedAt || null,
+      bkkId
+    );
+  } else {
+    db.prepare(`
+      UPDATE bkk
+      SET financeSyncStatus = 'PENDING_APPROVAL',
+          financeCommandRef = COALESCE(NULLIF(?, ''), financeCommandRef),
+          journalCommandRef = COALESCE(NULLIF(?, ''), journalCommandRef),
+          journalBkkRef = COALESCE(NULLIF(?, ''), journalBkkRef),
+          financeRejectionReason = NULL,
+          financeRejectedBy = NULL,
+          financeRejectedAt = NULL
+      WHERE id = ?
+    `).run(financeRefStr, journalRefStr, journalBkkRefStr, bkkId);
+  }
+
+  return {
+    allApproved,
+    anyRejected,
+    finRefs,
+    jrnRefs,
+    bkkRefs,
+  };
+}
+
 export async function requestBkkFinanceApproval(db, actor, bkkId) {
   if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
     throw new HttpError(
@@ -899,8 +1573,25 @@ export async function requestBkkFinanceApproval(db, actor, bkkId) {
     );
   }
 
-  // Outbound HTTP call runs outside SQLite transaction so the DB is never locked on network I/O
-  const cmdResult = await sendFinanceApprovalRequest({ db, bkk, actor });
+  // Group lines by distinct expense month (YYYY-MM).
+  // 1 month -> 1 Finance Transaction ID; 2+ months -> 1 Finance Transaction ID per month under this single BKK.
+  const groups = groupBkkLinesByExpenseMonth(bkk);
+  const existingReqs = new Map(
+    (bkk.financeRequests || []).map((r) => [r.periode, r])
+  );
+
+  // Skip already-APPROVED month groups on retry so we don't duplicate approved transactions in Finance
+  const pendingGroups = groups.filter((g) => existingReqs.get(g.periode)?.syncStatus !== 'APPROVED');
+  if (pendingGroups.length === 0) {
+    throw new HttpError(400, 'Seluruh transaksi bulan pada BKK ini sudah disetujui oleh Keuangan.');
+  }
+
+  // Outbound HTTP calls run outside SQLite transaction so the DB is never locked on network I/O
+  const cmdResults = [];
+  for (const group of pendingGroups) {
+    const cmdResult = await sendFinanceApprovalRequest({ db, bkk, actor, group });
+    cmdResults.push({ group, cmdResult });
+  }
 
   return runInTx(db, () => {
     const latest = db.prepare('SELECT id, status, financeSyncStatus, financeUploaded, journalUploaded FROM bkk WHERE id = ?').get(bkk.id);
@@ -912,29 +1603,66 @@ export async function requestBkkFinanceApproval(db, actor, bkkId) {
       );
     }
 
-    const idTrxKeu = String(cmdResult.idTrxKeu || cmdResult.requestRef || '').trim() || null;
+    const now = getWibDateTime();
+    const upsertStmt = db.prepare(`
+      INSERT INTO bkk_finance_requests (
+        bkkId, periode, noDokumen, tanggalNota, tanggalBeban, nominal,
+        financeCommandRef, syncStatus, rejectionReason, rejectedBy, rejectedAt,
+        createdAt, updatedAt
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', NULL, NULL, NULL, ?, ?)
+      ON CONFLICT(bkkId, periode) DO UPDATE SET
+        noDokumen = excluded.noDokumen,
+        tanggalNota = excluded.tanggalNota,
+        tanggalBeban = excluded.tanggalBeban,
+        nominal = excluded.nominal,
+        financeCommandRef = COALESCE(NULLIF(excluded.financeCommandRef, ''), bkk_finance_requests.financeCommandRef),
+        syncStatus = 'PENDING_APPROVAL',
+        rejectionReason = NULL,
+        rejectedBy = NULL,
+        rejectedAt = NULL,
+        updatedAt = excluded.updatedAt
+    `);
 
-    db.prepare(`
-      UPDATE bkk
-      SET financeSyncStatus = 'PENDING_APPROVAL',
-          financeCommandRef = COALESCE(NULLIF(?, ''), financeCommandRef),
-          financeRejectionReason = NULL,
-          financeRejectedBy = NULL,
-          financeRejectedAt = NULL
-      WHERE id = ?
-    `).run(idTrxKeu, bkk.id);
+    const auditTransactions = [];
+    for (const { group, cmdResult } of cmdResults) {
+      const idTrxKeu = String(cmdResult.idTrxKeu || cmdResult.requestRef || '').trim() || null;
+      upsertStmt.run(
+        bkk.id,
+        group.periode,
+        group.noDokumen,
+        group.tanggalNota,
+        group.tanggalBeban,
+        Number(group.nominal || 0),
+        idTrxKeu,
+        now,
+        now
+      );
+      auditTransactions.push({
+        periode: group.periode,
+        no_dokumen: group.noDokumen,
+        tanggal_nota: group.tanggalNota,
+        tanggal_beban: group.tanggalBeban,
+        nominal: Number(group.nominal || 0),
+        id_trx_keu: idTrxKeu,
+        mode: cmdResult.mode,
+        httpStatus: cmdResult.httpStatus ?? null,
+      });
+    }
+
+    const aggregated = syncParentBkkFromFinanceRequests(db, bkk.id);
 
     writeBkkAudit(db, {
       bkkId: bkk.id,
       action: 'FINANCE_APPROVAL_REQUESTED',
       actor,
       details: {
-        command: cmdResult.command,
-        mode: cmdResult.mode,
-        id_trx_keu: idTrxKeu,
-        requestRef: cmdResult.requestRef,
-        requestedAt: cmdResult.requestedAt,
-        httpStatus: cmdResult.httpStatus ?? null,
+        command: cmdResults[0]?.cmdResult?.command || 'REQUEST_FINANCE_APPROVAL',
+        mode: cmdResults[0]?.cmdResult?.mode || 'DUMMY_COMMAND',
+        transactionCount: groups.length,
+        id_trx_keu: aggregated?.finRefs?.join(', ') || null,
+        transactions: auditTransactions,
+        requestedAt: cmdResults[0]?.cmdResult?.requestedAt || now,
         previousSyncStatus: syncStatus,
       },
     });
@@ -944,6 +1672,13 @@ export async function requestBkkFinanceApproval(db, actor, bkkId) {
 }
 
 function findBkkByFinanceTrxId(db, idTrxKeu) {
+  const reqRow = db
+    .prepare('SELECT * FROM bkk_finance_requests WHERE financeCommandRef = ? LIMIT 1')
+    .get(idTrxKeu);
+  if (reqRow) {
+    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(reqRow.bkkId);
+    if (bkk) return { bkk, reqRow };
+  }
   const bkk = db
     .prepare('SELECT * FROM bkk WHERE financeCommandRef = ? ORDER BY id DESC LIMIT 1')
     .get(idTrxKeu);
@@ -954,13 +1689,28 @@ function findBkkByFinanceTrxId(db, idTrxKeu) {
       'BKK_FINANCE_TRX_NOT_FOUND'
     );
   }
-  return bkk;
+  return { bkk, reqRow: null };
 }
 
 function resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu) {
   if (bkkIdOrNull !== null && bkkIdOrNull !== undefined && String(bkkIdOrNull).trim() !== '') {
     const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkIdOrNull));
     if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    const reqRows = db
+      .prepare('SELECT * FROM bkk_finance_requests WHERE bkkId = ? ORDER BY periode ASC')
+      .all(bkk.id);
+    if (reqRows.length > 0) {
+      const matched = reqRows.find((r) => String(r.financeCommandRef || '').trim() === idTrxKeu);
+      if (!matched) {
+        const expected = reqRows.map((r) => r.financeCommandRef).filter(Boolean).join(', ');
+        throw new HttpError(
+          409,
+          `id_trx_keu "${idTrxKeu}" tidak cocok dengan ID transaksi keuangan BKK ini ("${expected}").`,
+          'BKK_FINANCE_TRX_MISMATCH'
+        );
+      }
+      return { bkk, reqRow: matched };
+    }
     const existingRef = String(bkk.financeCommandRef || '').trim();
     if (existingRef && existingRef !== idTrxKeu) {
       throw new HttpError(
@@ -969,7 +1719,7 @@ function resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu) {
         'BKK_FINANCE_TRX_MISMATCH'
       );
     }
-    return bkk;
+    return { bkk, reqRow: null };
   }
   return findBkkByFinanceTrxId(db, idTrxKeu);
 }
@@ -1009,7 +1759,7 @@ export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
   }
 
   return runInTx(db, () => {
-    const bkk = resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu);
+    const { bkk, reqRow } = resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu);
     if (!['PENDING', 'APPROVED'].includes(bkk.status)) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat disetujui dari Manajemen Keuangan.`);
     }
@@ -1017,42 +1767,62 @@ export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
     const executedAt = getWibDateTime();
     const paidDate = tglPelunasanRaw || getWibDate();
 
-    db.prepare(`
-      UPDATE bkk
-      SET financeSyncStatus = 'APPROVED',
-          financeUploaded = 1,
-          financeUploadedAt = ?,
-          financeUploadedBy = ?,
-          financeCommandRef = ?,
-          journalUploaded = 1,
-          journalUploadedAt = ?,
-          journalUploadedBy = ?,
-          journalCommandRef = ?,
-          journalBkkRef = ?,
-          financeApprovedBy = ?,
-          financePaidDate = COALESCE(NULLIF(?, ''), financePaidDate),
-          financeRejectionReason = NULL,
-          financeRejectedBy = NULL,
-          financeRejectedAt = NULL
-      WHERE id = ?
-    `).run(
-      executedAt,
-      yangMelunasi,
-      idTrxKeu,
-      executedAt,
-      yangMelunasi,
-      jurnalUmh,
-      jurnalBkk,
-      yangMelunasi,
-      paidDate,
-      bkk.id
-    );
+    if (reqRow) {
+      db.prepare(`
+        UPDATE bkk_finance_requests
+        SET syncStatus = 'APPROVED',
+            journalCommandRef = ?,
+            journalBkkRef = ?,
+            approvedBy = ?,
+            approvedAt = ?,
+            paidDate = ?,
+            rejectionReason = NULL,
+            rejectedBy = NULL,
+            rejectedAt = NULL,
+            updatedAt = ?
+        WHERE id = ?
+      `).run(jurnalUmh, jurnalBkk, yangMelunasi, executedAt, paidDate, executedAt, reqRow.id);
+
+      syncParentBkkFromFinanceRequests(db, bkk.id);
+    } else {
+      db.prepare(`
+        UPDATE bkk
+        SET financeSyncStatus = 'APPROVED',
+            financeUploaded = 1,
+            financeUploadedAt = ?,
+            financeUploadedBy = ?,
+            financeCommandRef = ?,
+            journalUploaded = 1,
+            journalUploadedAt = ?,
+            journalUploadedBy = ?,
+            journalCommandRef = ?,
+            journalBkkRef = ?,
+            financeApprovedBy = ?,
+            financePaidDate = COALESCE(NULLIF(?, ''), financePaidDate),
+            financeRejectionReason = NULL,
+            financeRejectedBy = NULL,
+            financeRejectedAt = NULL
+        WHERE id = ?
+      `).run(
+        executedAt,
+        yangMelunasi,
+        idTrxKeu,
+        executedAt,
+        yangMelunasi,
+        jurnalUmh,
+        jurnalBkk,
+        yangMelunasi,
+        paidDate,
+        bkk.id
+      );
+    }
 
     writeBkkAudit(db, {
       bkkId: bkk.id,
       action: 'FINANCE_SYNC_APPROVED',
       actor: actor || { id: null, name: yangMelunasi, role: 'SYSTEM' },
       details: {
+        periode: reqRow?.periode || null,
         id_trx_keu: idTrxKeu,
         yang_melunasi: yangMelunasi,
         tgl_pelunasan: paidDate,
@@ -1088,28 +1858,42 @@ export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
   }
 
   return runInTx(db, () => {
-    const bkk = resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu);
+    const { bkk, reqRow } = resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu);
     if (bkk.status !== 'PENDING') {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat ditolak dari Manajemen Keuangan.`);
     }
-    const syncStatus = String(bkk.financeSyncStatus || 'NONE').toUpperCase();
-    if (syncStatus === 'APPROVED' || (bkk.financeUploaded && bkk.journalUploaded)) {
+    const syncStatus = String(reqRow?.syncStatus || bkk.financeSyncStatus || 'NONE').toUpperCase();
+    if (syncStatus === 'APPROVED' || (!reqRow && bkk.financeUploaded && bkk.journalUploaded)) {
       throw new HttpError(400, 'BKK yang sudah disetujui dan disinkronkan tidak dapat ditolak.');
     }
 
     const rejectedAt = getWibDateTime();
     const rejectedBy = String(actor?.name || 'Financial Management System').trim();
 
-    db.prepare(`
-      UPDATE bkk
-      SET financeSyncStatus = 'REJECTED',
-          financeRejectionReason = ?,
-          financeRejectedBy = ?,
-          financeRejectedAt = ?,
-          financeUploaded = 0,
-          journalUploaded = 0
-      WHERE id = ?
-    `).run(alasanReject, rejectedBy, rejectedAt, bkk.id);
+    if (reqRow) {
+      db.prepare(`
+        UPDATE bkk_finance_requests
+        SET syncStatus = 'REJECTED',
+            rejectionReason = ?,
+            rejectedBy = ?,
+            rejectedAt = ?,
+            updatedAt = ?
+        WHERE id = ?
+      `).run(alasanReject, rejectedBy, rejectedAt, rejectedAt, reqRow.id);
+
+      syncParentBkkFromFinanceRequests(db, bkk.id);
+    } else {
+      db.prepare(`
+        UPDATE bkk
+        SET financeSyncStatus = 'REJECTED',
+            financeRejectionReason = ?,
+            financeRejectedBy = ?,
+            financeRejectedAt = ?,
+            financeUploaded = 0,
+            journalUploaded = 0
+        WHERE id = ?
+      `).run(alasanReject, rejectedBy, rejectedAt, bkk.id);
+    }
 
     writeBkkAudit(db, {
       bkkId: bkk.id,
@@ -1117,6 +1901,7 @@ export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
       actor: actor || { id: null, name: rejectedBy, role: 'SYSTEM' },
       reason: alasanReject,
       details: {
+        periode: reqRow?.periode || null,
         id_trx_keu: idTrxKeu,
         alasan_reject: alasanReject,
         rejectedBy,
@@ -1572,6 +2357,7 @@ export function hardDeleteBkk(db, actor, bkkId) {
       db.prepare('UPDATE bkk SET parentBkkId = ? WHERE parentBkkId = ?').run(bkk.parentBkkId ?? null, bkk.id);
       db.prepare('DELETE FROM pph21_records WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM pph23_records WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM bkk_finance_requests WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_documents WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_audit_logs WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_line WHERE bkkId = ?').run(bkk.id);

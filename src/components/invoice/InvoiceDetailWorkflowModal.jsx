@@ -294,8 +294,100 @@ export default function InvoiceDetailWorkflowModal({
                 </div>
               </div>
 
-              {/* Rincian Kalkulasi per Jurnal & Item */}
-              {Array.isArray(invoiceItem.lines) && invoiceItem.lines.length > 0 && (
+              {/* Rincian GI / Surat Jalan (1 row per GI) atau fallback per Jurnal */}
+              {Array.isArray(invoiceItem.giTransactions) && invoiceItem.giTransactions.length > 0 ? (() => {
+                const gis = invoiceItem.giTransactions;
+                const totalGiVol = gis.reduce((s, g) => s + (Number(g.volume) || 0), 0);
+                const totalRootDpp = gis.reduce((s, g) => s + (Number(g.rootDpp) || 0), 0);
+                const totalJasaDpp = gis.reduce((s, g) => s + (Number(g.jasaAngkutDpp) || 0), 0);
+                const totalDppSum = gis.reduce((s, g) => s + (Number(g.totalDpp) || 0), 0);
+                const hasJasa = totalJasaDpp > 0 || gis.some((g) => Boolean(g.jasaAngkutNama));
+                return (
+                  <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
+                    <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">
+                          {tr(
+                            `Rincian GI / Surat Jalan (${gis.length} GI)`,
+                            `GI / Surat Jalan Details (${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'})`
+                          )}
+                        </span>
+                        <span className="text-[9px] px-2 py-0.5 rounded-full border border-[#F4511E]/30 bg-[#F4511E]/10 text-[#FF8A65] font-semibold">
+                          Per GI
+                        </span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-[11px] font-mono">
+                        <thead>
+                          <tr className="bg-[#14171A] text-[10px] text-neutral-500 uppercase border-b border-[#262A2F]">
+                            <th className="py-2 px-3 whitespace-nowrap">{tr('No. Nota / GI', 'Ticket / GI No.')}</th>
+                            <th className="py-2 px-3 whitespace-nowrap">{tr('Nopol', 'Plate No.')}</th>
+                            <th className="py-2 px-3">{tr('Material / Layanan', 'Material / Service')}</th>
+                            <th className="py-2 px-3 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
+                            <th className="py-2 px-3 whitespace-nowrap">{tr('Tgl Biaya', 'Expense Date')}</th>
+                            <th className="py-2 px-3 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
+                            <th className="py-2 px-3 text-right whitespace-nowrap">{tr('DPP', 'DPP')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#22262A]">
+                          {gis.map((g, idx) => (
+                            <tr key={g.suratJalanId || g.id || idx} className="hover:bg-[#1E2226]/60">
+                              <td className="py-2 px-3 text-white font-semibold whitespace-nowrap">
+                                <div>{g.nomorNota || g.nomorSuratJalan || `GI-${g.suratJalanId || g.id}`}</div>
+                                {g.tanggalJurnal && (
+                                  <div className="text-[10px] font-normal text-neutral-500">{tr('Jurnal:', 'Journal:')} {g.tanggalJurnal}</div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-neutral-300 whitespace-nowrap">{g.nopol || '-'}</td>
+                              <td className="py-2 px-3 text-white font-sans">
+                                <div>
+                                  <span className="font-semibold">{g.materialNama || '-'}</span>{' '}
+                                  <span className="text-[10px] font-mono text-neutral-400">({formatCurrency(g.rootDpp)})</span>
+                                </div>
+                                {g.jasaAngkutNama && (
+                                  <div className="text-[10px] text-neutral-400">
+                                    + {g.jasaAngkutNama} <span className="font-mono">({formatCurrency(g.jasaAngkutDpp)})</span>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-neutral-300 whitespace-nowrap">{g.notaDate || '-'}</td>
+                              <td className="py-2 px-3 text-neutral-300 whitespace-nowrap">{g.expenseDate || '-'}</td>
+                              <td className="py-2 px-3 text-right text-neutral-300 whitespace-nowrap">
+                                {Number(g.volume || 0).toFixed(2)} m³
+                              </td>
+                              <td className="py-2 px-3 text-right font-bold text-amber-400 whitespace-nowrap">
+                                {formatCurrency(g.totalDpp)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="bg-[#14171A] border-t-2 border-[#262A2F] font-semibold">
+                            <td colSpan={3} className="py-2 px-3 text-[10px] text-neutral-400 font-sans">
+                              <span className="font-bold text-white">{tr(`Total: ${gis.length} GI`, `Total: ${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'}`)}</span>
+                              {hasJasa && (
+                                <span className="ml-2 font-mono">
+                                  (Material: {formatCurrency(totalRootDpp)} + {tr('Jasa Angkut', 'Freight')}: {formatCurrency(totalJasaDpp)})
+                                </span>
+                              )}
+                            </td>
+                            <td colSpan={2} className="py-2 px-3 text-right text-[10px] text-neutral-500 uppercase font-sans">
+                              {tr('Total DPP', 'Total DPP')}
+                            </td>
+                            <td className="py-2 px-3 text-right text-white font-bold whitespace-nowrap">
+                              {totalGiVol.toFixed(2)} m³
+                            </td>
+                            <td className="py-2 px-3 text-right font-bold text-amber-400 whitespace-nowrap">
+                              {formatCurrency(totalDppSum)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })() : Array.isArray(invoiceItem.lines) && invoiceItem.lines.length > 0 && (
                 <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
                   <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between">
                     <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">

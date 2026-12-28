@@ -8,7 +8,7 @@
  * When FINANCE_API_URL is empty, it falls back to the dummy command layer in
  * bkkCommandService.js so local development continues to work seamlessly.
  */
-import { HttpError, getWibDateTime } from '../timeUtils.js';
+import { HttpError, deriveGiDates, getLastDayOfMonth, getWibDateTime } from '../timeUtils.js';
 import { runRequestFinanceApprovalCommand } from './bkkCommandService.js';
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -79,50 +79,118 @@ function resolveKeterangan(bkk, lines) {
   return baseText || String(bkk.nomorBKK || '').trim();
 }
 
-export function buildFinanceApprovalPayload({ bkk }) {
+/**
+ * Groups a BKK's lines by distinct expense month (YYYY-MM).
+ * - Single month -> 1 group keeping exact bkk.nomorBKK and bkk.totalNetto.
+ * - Multiple months -> 1 group per distinct YYYY-MM month with its own noDokumen,
+ *   tanggalNota (earliest notaDate in that month), tanggalBeban (last day of that month),
+ *   and exact netto nominal sum for that month.
+ */
+export function groupBkkLinesByExpenseMonth(bkk) {
   const lines = Array.isArray(bkk.lines) ? bkk.lines : [];
+  if (lines.length === 0) {
+    const fallbackNota = String(bkk.tanggal || '').slice(0, 10);
+    const fallbackBeban = getLastDayOfMonth(fallbackNota) || fallbackNota;
+    const periode = (fallbackBeban || fallbackNota || '').slice(0, 7) || 'UNKNOWN';
+    return [
+      {
+        periode,
+        noDokumen: bkk.nomorBKK || '',
+        tanggalNota: fallbackNota,
+        tanggalBeban: fallbackBeban,
+        nominal: Number(bkk.totalNetto ?? bkk.totalBruto ?? 0),
+        lines: [],
+        isMultiMonth: false,
+      },
+    ];
+  }
+
+  const byMonth = new Map();
+  for (const line of lines) {
+    const derived = deriveGiDates({
+      notaDate: line.notaDate,
+      tanggalGi: line.sjTanggalGi || line.tanggalJurnal,
+      tanggalDibuat: line.sjTanggalDibuat,
+    });
+    const notaDate = line.notaDate || derived.notaDate || String(bkk.tanggal || '').slice(0, 10);
+    const expenseDate = line.expenseDate || derived.expenseDate || getLastDayOfMonth(notaDate) || notaDate;
+    const periode = String(expenseDate || notaDate || bkk.tanggal || '').slice(0, 7) || 'UNKNOWN';
+
+    if (!byMonth.has(periode)) {
+      byMonth.set(periode, {
+        periode,
+        lines: [],
+        notaDates: [],
+        expenseDates: [],
+        nominal: 0,
+      });
+    }
+    const g = byMonth.get(periode);
+    g.lines.push(line);
+    if (notaDate) g.notaDates.push(notaDate);
+    if (expenseDate) g.expenseDates.push(expenseDate);
+    g.nominal += Number(line.jumlahBruto || 0) - Number(line.potonganPph || 0);
+  }
+
+  const sortedPeriods = Array.from(byMonth.keys()).sort();
+  const isMultiMonth = sortedPeriods.length > 1;
+
+  return sortedPeriods.map((periode) => {
+    const g = byMonth.get(periode);
+    const sortedNota = [...g.notaDates].sort();
+    const sortedExpense = [...g.expenseDates].sort();
+    const tanggalNota = sortedNota[0] || String(bkk.tanggal || '').slice(0, 10);
+    const tanggalBeban = sortedExpense[sortedExpense.length - 1] || getLastDayOfMonth(tanggalNota) || tanggalNota;
+    const noDokumen = isMultiMonth ? `${bkk.nomorBKK || ''}-${periode}` : (bkk.nomorBKK || '');
+
+    return {
+      periode,
+      noDokumen,
+      tanggalNota,
+      tanggalBeban,
+      nominal: isMultiMonth ? g.nominal : Number(bkk.totalNetto ?? g.nominal),
+      lines: g.lines,
+      isMultiMonth,
+    };
+  });
+}
+
+export function buildFinanceApprovalPayload({ bkk, group = null }) {
+  const lines = Array.isArray(group?.lines) && group.lines.length > 0
+    ? group.lines
+    : (Array.isArray(bkk.lines) ? bkk.lines : []);
   const kodeLokasi = String(process.env.FINANCE_KODE_LOKASI || 'BAS').trim() || 'BAS';
 
-  const noDokumen = bkk.nomorBKK || '';
+  const noDokumen = group?.noDokumen || bkk.nomorBKK || '';
+  const baseKeterangan = resolveKeterangan(bkk, lines);
+  const keterangan = group?.isMultiMonth
+    ? `${baseKeterangan} (Periode ${group.periode})`
+    : baseKeterangan;
 
   return {
     no_dokumen: noDokumen,
-    tanggal_nota: bkk.tanggal || '',
-    tanggal_beban: resolveTanggalBeban(bkk, lines),
+    tanggal_nota: group?.tanggalNota || bkk.tanggal || '',
+    tanggal_beban: group?.tanggalBeban || resolveTanggalBeban(bkk, lines),
     kode_lokasi: kodeLokasi,
     coa: resolvePrimaryCoa(lines),
     id_supplier: normalizeSupplierId(bkk.supplierIdProgram),
-    nominal: Number(bkk.totalNetto ?? bkk.totalBruto ?? 0),
+    nominal: group ? Number(group.nominal || 0) : Number(bkk.totalNetto ?? bkk.totalBruto ?? 0),
     nomor_faktur: noDokumen,
-    keterangan: resolveKeterangan(bkk, lines),
+    keterangan,
   };
 }
 
 /**
- * Send a Cashout (BKK) approval request to the external Finance API.
+ * Send a Cashout (BKK) approval request (optionally scoped to a specific month group)
+ * to the external Finance API.
  * Must be called OUTSIDE of a SQLite transaction because HTTP fetch is async.
- *
- * @param {{ db?: object, bkk: object, actor: object }} params
- * @returns {Promise<{
- *   command: string,
- *   status: string,
- *   mode: 'LIVE_API' | 'DUMMY_COMMAND',
- *   bkkId: number,
- *   nomorBKK: string,
- *   idTrxKeu: string | null,
- *   requestRef: string | null,
- *   requestedAt: string,
- *   requestedBy: string,
- *   httpStatus?: number,
- *   response?: unknown
- * }>}
  */
-export async function sendFinanceApprovalRequest({ db, bkk, actor }) {
+export async function sendFinanceApprovalRequest({ db, bkk, actor, group = null }) {
   const financeApiUrl = String(process.env.FINANCE_API_URL || '').trim();
 
   // Fallback to dummy command mode if external Finance API URL is not configured yet
   if (!financeApiUrl) {
-    const dummy = runRequestFinanceApprovalCommand({ db, bkk, actor });
+    const dummy = runRequestFinanceApprovalCommand({ db, bkk, actor, group });
     return {
       ...dummy,
       idTrxKeu: dummy.requestRef || null,
@@ -131,7 +199,7 @@ export async function sendFinanceApprovalRequest({ db, bkk, actor }) {
 
   const requestedAt = getWibDateTime();
   const timeoutMs = Number(process.env.FINANCE_API_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
-  const payload = buildFinanceApprovalPayload({ bkk });
+  const payload = buildFinanceApprovalPayload({ bkk, group });
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

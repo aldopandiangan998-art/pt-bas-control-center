@@ -74,6 +74,40 @@ export function isValidDateStr(value) {
   );
 }
 
+/**
+ * Returns the last calendar day of the month for a YYYY-MM-DD date string (UTC-safe, leap-year aware).
+ * Example: '2026-01-03' -> '2026-01-31', '2028-02-01' -> '2028-02-29'.
+ */
+export function getLastDayOfMonth(dateStr) {
+  if (!dateStr) return null;
+  const trimmed = String(dateStr).trim().slice(0, 10);
+  if (!isValidDateStr(trimmed)) return null;
+  const [y, m] = trimmed.split('-').map(Number);
+  const lastDt = new Date(Date.UTC(y, m, 0));
+  const ly = lastDt.getUTCFullYear();
+  const lm = String(lastDt.getUTCMonth() + 1).padStart(2, '0');
+  const ld = String(lastDt.getUTCDate()).padStart(2, '0');
+  return `${ly}-${lm}-${ld}`;
+}
+
+/**
+ * Derives { notaDate, expenseDate } for a GI (surat_jalan) row.
+ * Nota Date uses tanggalGi (business/Surat Jalan date), falling back to date portion of tanggalDibuat.
+ * Expense Date is the last calendar day of the month of Nota Date.
+ */
+export function deriveGiDates(sj) {
+  if (!sj) return { notaDate: null, expenseDate: null };
+  const rawGi = sj.notaDate || sj.tanggalGi || String(sj.tanggalDibuat || '').slice(0, 10);
+  const notaDate = rawGi ? String(rawGi).trim().slice(0, 10) : null;
+  if (!notaDate || !isValidDateStr(notaDate)) {
+    return { notaDate: notaDate || null, expenseDate: null };
+  }
+  return {
+    notaDate,
+    expenseDate: getLastDayOfMonth(notaDate),
+  };
+}
+
 /** Positive half-up integer rounding helper. */
 export function roundHalfUp(value) {
   const num = Number(value);
@@ -190,7 +224,11 @@ export function runInTx(db, fn) {
 
 const SQLITE_MESSAGE_MAP = [
   ['ux_sj_nomor_nota', 409, 'Nomor Nota sudah terdaftar pada GI lain (termasuk GI yang dibatalkan).', 'DUPLICATE_NOMOR_NOTA'],
+  ['ux_bkk_line_active_whole', 409, 'Item jurnal sudah masuk dalam BKK aktif (PENDING atau APPROVED).', 'DUPLICATE_ACTIVE_BKK_LINE'],
+  ['ux_bkk_line_active_gi', 409, 'GI (Surat Jalan) tersebut sudah masuk dalam BKK aktif (PENDING atau APPROVED).', 'DUPLICATE_ACTIVE_BKK_LINE'],
   ['ux_bkk_line_active', 409, 'Item jurnal sudah masuk dalam BKK aktif (PENDING atau APPROVED).', 'DUPLICATE_ACTIVE_BKK_LINE'],
+  ['ux_invoice_line_active_whole', 409, 'Item jurnal sudah masuk dalam Invoice aktif (PENDING atau APPROVED).', 'DUPLICATE_ACTIVE_INVOICE_LINE'],
+  ['ux_invoice_line_active_gi', 409, 'GI (Surat Jalan) tersebut sudah masuk dalam Invoice aktif (PENDING atau APPROVED).', 'DUPLICATE_ACTIVE_INVOICE_LINE'],
   ['ux_invoice_line_active', 409, 'Item jurnal sudah masuk dalam Invoice aktif (PENDING atau APPROVED).', 'DUPLICATE_ACTIVE_INVOICE_LINE'],
   ['ux_armada_nopol', 409, 'Nomor polisi armada sudah terdaftar.', 'DUPLICATE_NOPOL'],
   ['ux_suppliers_idProgram', 409, 'Kode ID Program supplier sudah terdaftar.', 'DUPLICATE_SUPPLIER_CODE'],

@@ -19,7 +19,7 @@ import {
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, deriveGiDates, summarizeDateRange } from '../../utils/formatters';
 import { Modal, Button } from '../../components/ui';
 
 export default function BkkDetailWorkflowModal({
@@ -566,6 +566,32 @@ export default function BkkDetailWorkflowModal({
                     {tr('Rincian Tagihan & Referensi', 'Billing & Reference IDs')}
                   </span>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Tanggal Nota (Nota Date)', 'Nota Date')}</span>
+                      <span className={`font-mono tabular-nums block mt-0.5 ${strongText}`}>
+                        {(() => {
+                          const dates = (bkkItem.giTransactions?.length > 0
+                            ? bkkItem.giTransactions.map((g) => g.notaDate)
+                            : (bkkItem.lines || []).map((l) => l.notaDate || deriveGiDates({ tanggalGi: l.tanggalJurnal }).notaDate)
+                          );
+                          const summary = summarizeDateRange(dates);
+                          return summary.count > 1 ? `${summary.label} (${summary.count})` : summary.label;
+                        })()}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Tanggal Biaya (Expense Date)', 'Expense Date')}</span>
+                      <span className={`font-mono tabular-nums block mt-0.5 ${strongText}`}>
+                        {(() => {
+                          const dates = (bkkItem.giTransactions?.length > 0
+                            ? bkkItem.giTransactions.map((g) => g.expenseDate)
+                            : (bkkItem.lines || []).map((l) => l.expenseDate || deriveGiDates({ tanggalGi: l.tanggalJurnal }).expenseDate)
+                          );
+                          const summary = summarizeDateRange(dates);
+                          return summary.count > 1 ? `${summary.label} (${summary.count})` : summary.label;
+                        })()}
+                      </span>
+                    </div>
                     <div className="col-span-2 min-w-0">
                       <span className={`text-[10px] block ${mutedText}`}>{tr('Periode Pengiriman', 'Delivery Period')}</span>
                       <span className={`font-mono tabular-nums break-words block mt-0.5 ${strongText}`}>
@@ -748,10 +774,145 @@ export default function BkkDetailWorkflowModal({
                 </div>
               </div>
 
-              {/* BLOCK 3: Journal Calculation Table */}
-              {Array.isArray(bkkItem.lines) && bkkItem.lines.length > 0 && (
+              {/* BLOCK 3: Unified GI / Surat Jalan Calculation Table (1 row per GI) */}
+              {Array.isArray(bkkItem.giTransactions) && bkkItem.giTransactions.length > 0 ? (() => {
+                const gis = bkkItem.giTransactions;
+                const journalCount = new Set(gis.map((g) => g.jurnalId || g.tanggalJurnal).filter(Boolean)).size;
+                const totalGiVolume = gis.reduce((sum, g) => sum + (Number(g.volume) || 0), 0);
+                const totalRootAmount = gis.reduce((sum, g) => sum + (Number(g.rootAmount) || 0), 0);
+                const totalJasaAmount = gis.reduce((sum, g) => sum + (Number(g.jasaAngkutAmount) || 0), 0);
+                const totalAmount = gis.reduce((sum, g) => sum + (Number(g.jumlahBruto) || 0), 0);
+                const hasJasa = totalJasaAmount > 0 || gis.some((g) => Boolean(g.jasaAngkutNama));
+                return (
+                  <div className={`border rounded-xl overflow-hidden ${cardSurface}`}>
+                    <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 flex-wrap ${dividerClass}`}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                          {tr(
+                            `Rincian GI / Surat Jalan (${gis.length} GI${journalCount > 0 ? ` • ${journalCount} Jurnal` : ''})`,
+                            `GI / Surat Jalan Details (${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'}${journalCount > 0 ? ` • ${journalCount} ${journalCount === 1 ? 'Journal' : 'Journals'}` : ''})`
+                          )}
+                        </span>
+                        {bkkItem.bkkMode === 'PER_GI' && (
+                          <span className={`text-[9px] px-2 py-0.5 rounded-full border font-semibold ${accentNotice}`}>
+                            Per GI
+                          </span>
+                        )}
+                      </div>
+                      {Number(bkkItem.totalPotonganPph) > 0 && (
+                        <span className={`text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-full border ${accentNotice}`}>
+                          {tr('Potongan PPh:', 'PPh Deduction:')} -{formatCurrency(bkkItem.totalPotonganPph)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs font-sans">
+                        <thead>
+                          <tr className={`text-[10px] font-semibold uppercase tracking-wider border-b ${dividerClass} ${isDark ? 'bg-[#121518] text-neutral-400' : 'bg-white text-slate-500'}`}>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('No. Nota / GI', 'Ticket / GI No.')}</th>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Nopol', 'Plate No.')}</th>
+                            <th className="py-2.5 px-3.5">{tr('Material / Layanan', 'Material / Service')}</th>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Biaya', 'Expense Date')}</th>
+                            <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
+                            <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Total', 'Total')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className={`divide-y ${isDark ? 'divide-[#22262A]' : 'divide-slate-200'}`}>
+                          {gis.map((g, idx) => {
+                            const { notaDate, expenseDate } = deriveGiDates(g);
+                            const rootTax = g.rootJenisPajak && g.rootJenisPajak !== 'NONE' ? g.rootJenisPajak : null;
+                            const jasaTax = g.jasaAngkutJenisPajak && g.jasaAngkutJenisPajak !== 'NONE' ? g.jasaAngkutJenisPajak : null;
+                            return (
+                              <tr key={g.suratJalanId || g.id || idx} className={isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-white/80'}>
+                                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                                  <div className={`font-mono tabular-nums font-semibold ${strongText}`}>
+                                    {g.nomorNota || g.nomorSuratJalan || `GI-${g.suratJalanId || g.id}`}
+                                  </div>
+                                  {g.tanggalJurnal && (
+                                    <div className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                      {tr('Jurnal:', 'Journal:')} {g.tanggalJurnal}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
+                                  {g.nopol || '-'}
+                                </td>
+                                <td className={`py-2.5 px-3.5 ${strongText}`}>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-semibold">{g.materialNama || '-'}</span>
+                                    <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                      ({formatCurrency(g.rootAmount)})
+                                    </span>
+                                    {rootTax && (
+                                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full border font-semibold ${neutralPill}`}>
+                                        {rootTax}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {g.jasaAngkutNama && (
+                                    <div className={`flex items-center gap-1.5 flex-wrap text-[10px] mt-0.5 ${mutedText}`}>
+                                      <span>+ {g.jasaAngkutNama}</span>
+                                      <span className="font-mono tabular-nums">
+                                        ({formatCurrency(g.jasaAngkutAmount)})
+                                      </span>
+                                      {jasaTax && (
+                                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full border font-semibold ${neutralPill}`}>
+                                          {jasaTax}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
+                                  {notaDate ? formatDate(notaDate) : '-'}
+                                </td>
+                                <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
+                                  {expenseDate ? formatDate(expenseDate) : '-'}
+                                </td>
+                                <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
+                                  {Number(g.volume || 0).toFixed(2)} m³
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                                  {formatCurrency(g.jumlahBruto)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className={`border-t-2 font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
+                            <td colSpan={3} className={`py-2.5 px-3.5 text-[11px] ${mutedText}`}>
+                              <span className={`font-bold ${strongText}`}>
+                                {tr(`Total: ${gis.length} GI`, `Total: ${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'}`)}
+                              </span>
+                              {journalCount > 0 && (
+                                <span> &bull; {journalCount} {tr('Jurnal', journalCount === 1 ? 'Journal' : 'Journals')}</span>
+                              )}
+                              {hasJasa && (
+                                <span className="block sm:inline sm:ml-2 font-mono tabular-nums text-[10px]">
+                                  (Material: {formatCurrency(totalRootAmount)} + {tr('Jasa Angkut', 'Freight')}: {formatCurrency(totalJasaAmount)})
+                                </span>
+                              )}
+                            </td>
+                            <td colSpan={2} className={`py-2.5 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
+                              {tr('Total Keseluruhan', 'Grand Total')}
+                            </td>
+                            <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap ${strongText}`}>
+                              {totalGiVolume.toFixed(2)} m³
+                            </td>
+                            <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                              {formatCurrency(totalAmount)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })() : Array.isArray(bkkItem.lines) && bkkItem.lines.length > 0 && (
                 <div className={`border rounded-xl overflow-hidden ${cardSurface}`}>
-                  <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 ${dividerClass}`}>
+                  <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 flex-wrap ${dividerClass}`}>
                     <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
                       {tr(`Rincian Kalkulasi Jurnal (${bkkItem.lines.length} Baris)`, `Journal Calculation Details (${bkkItem.lines.length} Rows)`)}
                     </span>
@@ -766,6 +927,8 @@ export default function BkkDetailWorkflowModal({
                       <thead>
                         <tr className={`text-[10px] font-semibold uppercase tracking-wider border-b ${dividerClass} ${isDark ? 'bg-[#121518] text-neutral-400' : 'bg-white text-slate-500'}`}>
                           <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Jurnal', 'Journal Date')}</th>
+                          <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
+                          <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Biaya', 'Expense Date')}</th>
                           <th className="py-2.5 px-3.5">{tr('Item / Layanan', 'Item / Service')}</th>
                           <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
                           <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Harga Beli', 'Purchase Price')}</th>
@@ -773,28 +936,41 @@ export default function BkkDetailWorkflowModal({
                         </tr>
                       </thead>
                       <tbody className={`divide-y ${isDark ? 'divide-[#22262A]' : 'divide-slate-200'}`}>
-                        {bkkItem.lines.map((ln, idx) => (
-                          <tr key={ln.id || idx} className={isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-white/80'}>
-                            <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${mutedText}`}>{ln.tanggalJurnal}</td>
-                            <td className={`py-2.5 px-3.5 font-semibold ${strongText}`}>
-                              {ln.materialNama}
-                              {ln.jenisPajak && ln.jenisPajak !== 'NONE' && (
-                                <span className={`ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full border font-semibold ${neutralPill}`}>
-                                  {ln.jenisPajak}
-                                </span>
-                              )}
-                            </td>
-                            <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
-                              {Number(ln.volume || 0).toFixed(2)} m³
-                            </td>
-                            <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
-                              {formatCurrency(ln.hargaSatuan)}
-                            </td>
-                            <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
-                              {formatCurrency(ln.jumlahBruto)}
-                            </td>
-                          </tr>
-                        ))}
+                        {bkkItem.lines.map((ln, idx) => {
+                          const { notaDate, expenseDate } = deriveGiDates({
+                            notaDate: ln.notaDate,
+                            tanggalGi: ln.sjTanggalGi || ln.tanggalJurnal,
+                            tanggalDibuat: ln.sjTanggalDibuat,
+                          });
+                          return (
+                            <tr key={ln.id || idx} className={isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-white/80'}>
+                              <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${mutedText}`}>{ln.tanggalJurnal}</td>
+                              <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
+                                {notaDate ? formatDate(notaDate) : '-'}
+                              </td>
+                              <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
+                                {expenseDate ? formatDate(expenseDate) : '-'}
+                              </td>
+                              <td className={`py-2.5 px-3.5 font-semibold ${strongText}`}>
+                                {ln.materialNama}
+                                {ln.jenisPajak && ln.jenisPajak !== 'NONE' && (
+                                  <span className={`ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full border font-semibold ${neutralPill}`}>
+                                    {ln.jenisPajak}
+                                  </span>
+                                )}
+                              </td>
+                              <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
+                                {Number(ln.volume || 0).toFixed(2)} m³
+                              </td>
+                              <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
+                                {formatCurrency(ln.hargaSatuan)}
+                              </td>
+                              <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                                {formatCurrency(ln.jumlahBruto)}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -862,27 +1038,119 @@ export default function BkkDetailWorkflowModal({
                   </div>
                 )}
 
-                {/* Unified 3-Column External Reference IDs */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
-                  {renderRefBox({
-                    key: 'finance',
-                    label: tr('ID Transaksi Keuangan', 'Finance ID'),
-                    value: bkkItem.financeCommandRef,
-                    testId: 'bkk-finance-ref-value',
-                  })}
-                  {renderRefBox({
-                    key: 'journal',
-                    label: tr('ID Journal UMH', 'Journal UMH ID'),
-                    value: bkkItem.journalCommandRef,
-                    testId: 'bkk-journal-ref-value',
-                  })}
-                  {renderRefBox({
-                    key: 'journalBkk',
-                    label: tr('ID Journal BKK', 'Journal BKK ID'),
-                    value: bkkItem.journalBkkRef,
-                    testId: 'bkk-journal-bkk-ref-value',
-                  })}
-                </div>
+                {/* Multi-Month Split Notice (before or after sending when BKK covers 2+ distinct expense months) */}
+                {(() => {
+                  const finReqs = Array.isArray(bkkItem.financeRequests) ? bkkItem.financeRequests : [];
+                  const expMonths = Array.isArray(bkkItem.expenseMonths) ? bkkItem.expenseMonths : [];
+                  const isMulti = finReqs.length > 1 || expMonths.length > 1;
+                  if (!isMulti) return null;
+                  const count = finReqs.length > 1 ? finReqs.length : expMonths.length;
+                  const label = (finReqs.length > 1 ? finReqs.map((r) => r.periode) : expMonths).join(', ');
+                  return (
+                    <div className={`p-3 rounded-xl border flex items-start gap-2.5 text-[11px] ${accentNotice}`}>
+                      <Info className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
+                      <span>
+                        {tr(
+                          `Cashout ini mencakup ${count} bulan berbeda (${label}). Sistem otomatis menghasilkan ${count} ID Transaksi Keuangan (1 per bulan) dalam 1 dokumen BKK.`,
+                          `This Cashout covers ${count} different months (${label}). The system automatically generates ${count} Finance Transaction IDs (1 per month) within 1 BKK document.`
+                        )}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {/* External Reference IDs: per-month cards for multi-month BKK, or unified 3-column layout for single-month */}
+                {Array.isArray(bkkItem.financeRequests) && bkkItem.financeRequests.length > 1 ? (
+                  <div className="space-y-2.5">
+                    {bkkItem.financeRequests.map((req) => {
+                      const reqStatus = String(req.syncStatus || 'PENDING_APPROVAL').toUpperCase();
+                      const reqBadgeClass = reqStatus === 'APPROVED'
+                        ? 'bg-[#F4511E] border-[#F4511E] text-white'
+                        : reqStatus === 'REJECTED'
+                          ? accentNotice
+                          : neutralPill;
+                      const reqBadgeLabel = reqStatus === 'APPROVED'
+                        ? tr('Disetujui', 'Approved')
+                        : reqStatus === 'REJECTED'
+                          ? tr('Ditolak', 'Rejected')
+                          : tr('Menunggu', 'Pending');
+                      return (
+                        <div key={req.id || req.periode} className={`border rounded-xl p-3 space-y-2.5 ${tileSurface}`}>
+                          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`font-mono font-bold text-xs ${strongText}`}>
+                                {tr('Periode', 'Period')} {req.periode}
+                              </span>
+                              <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                {req.noDokumen}
+                              </span>
+                              <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                &bull; {tr('Nota:', 'Nota:')} {req.tanggalNota ? formatDate(req.tanggalNota) : '-'}
+                              </span>
+                              <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                &bull; {tr('Beban:', 'Expense:')} {req.tanggalBeban ? formatDate(req.tanggalBeban) : '-'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono tabular-nums font-bold text-xs text-[#F4511E]">
+                                {formatCurrency(req.nominal)}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border whitespace-nowrap ${reqBadgeClass}`}>
+                                {reqBadgeLabel}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-stretch">
+                            {renderRefBox({
+                              key: `finance-${req.periode}`,
+                              label: tr('ID Transaksi Keuangan', 'Finance ID'),
+                              value: req.financeCommandRef,
+                              testId: `bkk-finance-ref-value-${req.periode}`,
+                            })}
+                            {renderRefBox({
+                              key: `journal-${req.periode}`,
+                              label: tr('ID Journal UMH', 'Journal UMH ID'),
+                              value: req.journalCommandRef,
+                              testId: `bkk-journal-ref-value-${req.periode}`,
+                            })}
+                            {renderRefBox({
+                              key: `journalBkk-${req.periode}`,
+                              label: tr('ID Journal BKK', 'Journal BKK ID'),
+                              value: req.journalBkkRef,
+                              testId: `bkk-journal-bkk-ref-value-${req.periode}`,
+                            })}
+                          </div>
+                          {reqStatus === 'REJECTED' && req.rejectionReason && (
+                            <div className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${accentNotice}`}>
+                              {tr('Alasan Penolakan:', 'Rejection Reason:')} {req.rejectionReason}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+                    {renderRefBox({
+                      key: 'finance',
+                      label: tr('ID Transaksi Keuangan', 'Finance ID'),
+                      value: bkkItem.financeCommandRef,
+                      testId: 'bkk-finance-ref-value',
+                    })}
+                    {renderRefBox({
+                      key: 'journal',
+                      label: tr('ID Journal UMH', 'Journal UMH ID'),
+                      value: bkkItem.journalCommandRef,
+                      testId: 'bkk-journal-ref-value',
+                    })}
+                    {renderRefBox({
+                      key: 'journalBkk',
+                      label: tr('ID Journal BKK', 'Journal BKK ID'),
+                      value: bkkItem.journalBkkRef,
+                      testId: 'bkk-journal-bkk-ref-value',
+                    })}
+                  </div>
+                )}
 
                 {/* Single Unified Upload / Approval Request Action */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

@@ -35,7 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatDate, deriveGiDates } from '../../utils/formatters';
 import { Modal, Button, Card, Badge, SearchBar, Checkbox, IndeterminateCheckbox, Select } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
 import BkkDetailWorkflowModal from '../../components/bkk/BkkDetailWorkflowModal';
@@ -209,6 +209,11 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                 &rarr; {tr('Induk:', 'Parent:')} {item.parentDocId}
               </span>
             )}
+            {item.bkkMode === 'PER_GI' && (
+              <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${accentChip}`}>
+                {tr('Per GI', 'Per GI')}
+              </span>
+            )}
           </div>
           <div className="shrink-0">{statusBadge}</div>
         </div>
@@ -323,16 +328,25 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                           </span>
                         </button>
                         {isGiOpen && Array.isArray(j.gis) && j.gis.length > 0 && (
-                          <div className={`pt-1 border-t space-y-0.5 text-[10px] ${divider} ${mutedText}`}>
-                            {j.gis.map((g, giIdx) => (
-                              <div key={g.id || giIdx} className="flex items-center justify-between gap-2">
-                                <span className="truncate">
-                                  <span className={`font-mono ${strongText}`}>{g.nopol}</span> &bull; {g.materialNama}
-                                  {g.nomorNota ? ` (${tr('Nota:', 'Ticket:')} ${g.nomorNota})` : ''}
-                                </span>
-                                <span className={`font-mono tabular-nums shrink-0 ${strongText}`}>{Number(g.volume || 0).toFixed(2)} m³</span>
-                              </div>
-                            ))}
+                          <div className={`pt-1 border-t space-y-1 text-[10px] ${divider} ${mutedText}`}>
+                            {j.gis.map((g, giIdx) => {
+                              const { notaDate, expenseDate } = deriveGiDates(g);
+                              return (
+                                <div key={g.id || giIdx} className="space-y-0.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="truncate">
+                                      <span className={`font-mono ${strongText}`}>{g.nopol}</span> &bull; {g.materialNama}
+                                      {g.nomorNota ? ` (${tr('Nota:', 'Ticket:')} ${g.nomorNota})` : ''}
+                                    </span>
+                                    <span className={`font-mono tabular-nums shrink-0 ${strongText}`}>{Number(g.volume || 0).toFixed(2)} m³</span>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2 text-[9px] opacity-85">
+                                    <span>{tr('Tgl Nota:', 'Nota:')} <span className="font-mono">{notaDate ? formatDate(notaDate) : '-'}</span></span>
+                                    <span>{tr('Tgl Biaya:', 'Expense:')} <span className="font-mono">{expenseDate ? formatDate(expenseDate) : '-'}</span></span>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -487,6 +501,12 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
               </span>
             )}
 
+            {item.bkkMode === 'PER_GI' && (
+              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md font-semibold ${accentChip}`}>
+                Per GI
+              </span>
+            )}
+
             {journals.length > 0 && (
               <button
                 type="button"
@@ -533,20 +553,29 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                     </button>
                     {isGiOpen && Array.isArray(j.gis) && j.gis.length > 0 && (
                       <div className={`pt-1.5 border-t grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] ${divider} ${mutedText}`}>
-                        {j.gis.map((g, giIdx) => (
-                          <div
-                            key={g.id || giIdx}
-                            className={`flex items-center justify-between gap-2 px-2 py-1 rounded border ${subBox}`}
-                          >
-                            <span className="truncate">
-                              <strong className={`font-mono ${strongText}`}>{g.nopol}</strong> &bull; {g.materialNama}
-                              {g.nomorNota ? ` • ${tr('Nota:', 'Ticket:')} ${g.nomorNota}` : ''}
-                            </span>
-                            <span className={`font-mono tabular-nums font-semibold shrink-0 ${strongText}`}>
-                              {Number(g.volume || 0).toFixed(2)} m³
-                            </span>
-                          </div>
-                        ))}
+                        {j.gis.map((g, giIdx) => {
+                          const { notaDate, expenseDate } = deriveGiDates(g);
+                          return (
+                            <div
+                              key={g.id || giIdx}
+                              className={`flex flex-col gap-0.5 px-2 py-1 rounded border ${subBox}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate">
+                                  <strong className={`font-mono ${strongText}`}>{g.nopol}</strong> &bull; {g.materialNama}
+                                  {g.nomorNota ? ` • ${tr('Nota:', 'Ticket:')} ${g.nomorNota}` : ''}
+                                </span>
+                                <span className={`font-mono tabular-nums font-semibold shrink-0 ${strongText}`}>
+                                  {Number(g.volume || 0).toFixed(2)} m³
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-[9px] opacity-85">
+                                <span>{tr('Tgl Nota:', 'Nota:')} <span className="font-mono">{notaDate ? formatDate(notaDate) : '-'}</span></span>
+                                <span>{tr('Tgl Biaya:', 'Expense:')} <span className="font-mono">{expenseDate ? formatDate(expenseDate) : '-'}</span></span>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -700,7 +729,10 @@ export default function BkkPage() {
   const [formAmount, setFormAmount] = useState(0);
   const [formJurnalId, setFormJurnalId] = useState('');
   const [formPreOrderId, setFormPreOrderId] = useState('');
+  const [selectionMode, setSelectionMode] = useState('PER_JOURNAL'); // 'PER_JOURNAL' | 'PER_GI'
   const [selectedJurnalIds, setSelectedJurnalIds] = useState([]);
+  const [selectedGiIds, setSelectedGiIds] = useState([]);
+  const [expandedCreateJurnalIds, setExpandedCreateJurnalIds] = useState(() => new Set());
 
   const [keteranganList, setKeteranganList] = useState([
     { id: 1, type: 'general', deskripsi: '' },
@@ -799,7 +831,7 @@ export default function BkkPage() {
     }));
   }, [availableOrders, formCustomerId, customers]);
 
-  // Step 4: Available LOCKED Journals for the selected RO (grouped by jurnalId)
+  // Step 2: Available LOCKED Journals for the selected RO (grouped by jurnalId, with per-GI details)
   const availableJurnalsForRo = useMemo(() => {
     if (!formRoNumber) return [];
     const map = new Map();
@@ -812,10 +844,16 @@ export default function BkkPage() {
           jurnalId: jId,
           tanggalJurnal: o.tanggalJurnal || '-',
           jumlahSj: Number(o.jumlahSj || 0),
+          totalGiCount: Number(o.totalGiCount || 0),
+          availableGiCount: Number(o.availableGiCount || 0),
+          cashedOutGiCount: Number(o.cashedOutGiCount || 0),
+          isPartiallyCashedOut: Boolean(o.isPartiallyCashedOut),
           totalVolume: 0,
           totalNominalBeli: 0,
           materials: [],
           jurnalMaterialIds: [],
+          gis: [],
+          _seenGiIds: new Set(),
         });
       }
       const grp = map.get(jId);
@@ -828,25 +866,83 @@ export default function BkkPage() {
       if (o.material && !grp.materials.includes(o.material)) {
         grp.materials.push(o.material);
       }
+      if (Array.isArray(o.gis)) {
+        for (const g of o.gis) {
+          const gid = Number(g.suratJalanId || g.id);
+          if (!gid || grp._seenGiIds.has(gid)) continue;
+          grp._seenGiIds.add(gid);
+          const { notaDate, expenseDate } = deriveGiDates(g);
+          grp.gis.push({
+            ...g,
+            id: gid,
+            suratJalanId: gid,
+            notaDate,
+            expenseDate,
+          });
+        }
+      }
     }
-    return Array.from(map.values()).sort((a, b) =>
-      String(a.tanggalJurnal || '').localeCompare(String(b.tanggalJurnal || '')) || a.jurnalId - b.jurnalId
-    );
+    return Array.from(map.values())
+      .map((grp) => {
+        const sortedGis = [...grp.gis].sort((a, b) => a.id - b.id);
+        const totalGi = grp.totalGiCount || sortedGis.length;
+        const availGis = sortedGis.filter((g) => g.isAvailable !== false);
+        const availCount = grp.availableGiCount || availGis.length;
+        const cashedCount = grp.cashedOutGiCount || Math.max(0, totalGi - availCount);
+        return {
+          ...grp,
+          gis: sortedGis,
+          totalGiCount: totalGi,
+          availableGiCount: availCount,
+          cashedOutGiCount: cashedCount,
+          isPartiallyCashedOut: grp.isPartiallyCashedOut || (cashedCount > 0 && availCount > 0),
+        };
+      })
+      .sort((a, b) =>
+        String(a.tanggalJurnal || '').localeCompare(String(b.tanggalJurnal || '')) || a.jurnalId - b.jurnalId
+      );
   }, [availableOrders, formRoNumber]);
 
+  const allAvailableGisForRo = useMemo(() => {
+    return availableJurnalsForRo.flatMap((j) => j.gis.filter((g) => g.isAvailable !== false));
+  }, [availableJurnalsForRo]);
+
   const selectedJurnalsSummary = useMemo(() => {
+    if (selectionMode === 'PER_GI') {
+      const selectedGiSet = new Set(selectedGiIds.map(Number));
+      const chosenGis = allAvailableGisForRo.filter((g) => selectedGiSet.has(Number(g.suratJalanId || g.id)));
+      const totalVolume = Number(chosenGis.reduce((sum, g) => sum + Number(g.volume || 0), 0).toFixed(2));
+      const totalNominalBeli = chosenGis.reduce((sum, g) => sum + Number(g.totalNominalBeli || g.rootNominalBeli || 0), 0);
+      const mats = [...new Set(chosenGis.map((g) => g.materialNama).filter(Boolean))];
+      const hasJasa = chosenGis.some((g) => Boolean(g.pairedJasaAngkut));
+      const jSet = new Set(chosenGis.map((g) => g.jurnalId));
+      return {
+        mode: 'PER_GI',
+        count: chosenGis.length,
+        journalCount: jSet.size,
+        giCount: chosenGis.length,
+        totalVolume,
+        totalNominalBeli,
+        materialLabel: (mats.join(' + ') || formMaterial || 'SIRTU') + (hasJasa ? ' + JASA ANGKUT' : ''),
+      };
+    }
+
     const selectedSet = new Set(selectedJurnalIds.map(Number));
     const chosen = availableJurnalsForRo.filter((j) => selectedSet.has(j.jurnalId));
     const totalVolume = Number(chosen.reduce((sum, j) => sum + j.totalVolume, 0).toFixed(2));
     const totalNominalBeli = chosen.reduce((sum, j) => sum + j.totalNominalBeli, 0);
+    const giCount = chosen.reduce((sum, j) => sum + (j.availableGiCount || j.jumlahSj || 0), 0);
     const mats = [...new Set(chosen.flatMap((j) => j.materials))];
     return {
+      mode: 'PER_JOURNAL',
       count: chosen.length,
+      journalCount: chosen.length,
+      giCount,
       totalVolume,
       totalNominalBeli,
       materialLabel: mats.join(' + ') || formMaterial || 'SIRTU',
     };
-  }, [availableJurnalsForRo, selectedJurnalIds, formMaterial]);
+  }, [selectionMode, availableJurnalsForRo, allAvailableGisForRo, selectedJurnalIds, selectedGiIds, formMaterial]);
 
   // Current matched journal based on active form numbers
   const currentMatchedJournal = useMemo(() => {
@@ -869,6 +965,8 @@ export default function BkkPage() {
     setFormPoNumber('');
     setFormJurnalId('');
     setSelectedJurnalIds([]);
+    setSelectedGiIds([]);
+    setExpandedCreateJurnalIds(new Set());
     setFormVolume(0);
     setFormHargaBeli(0);
     setFormAmount(0);
@@ -885,6 +983,8 @@ export default function BkkPage() {
       setFormJurnalId('');
       setFormPreOrderId('');
       setSelectedJurnalIds([]);
+      setSelectedGiIds([]);
+      setExpandedCreateJurnalIds(new Set());
       return;
     }
 
@@ -898,6 +998,8 @@ export default function BkkPage() {
     setFormMaterial(matched?.material || 'SIRTU');
     setFormPreOrderId(matchedRo?.preOrderId || matched?.preOrderId || '');
     setSelectedJurnalIds([]);
+    setSelectedGiIds([]);
+    setExpandedCreateJurnalIds(new Set());
     setFormJurnalId('');
     setFormVolume(0);
     setFormHargaBeli(Number(matched?.hargaBeli) || 0);
@@ -913,6 +1015,32 @@ export default function BkkPage() {
     }
   };
 
+  const handleChangeSelectionMode = (nextMode) => {
+    if (nextMode === selectionMode) return;
+    setSelectionMode(nextMode);
+    if (nextMode === 'PER_GI') {
+      // Auto-expand journals so individual GI rows are immediately visible
+      setExpandedCreateJurnalIds(new Set(availableJurnalsForRo.map((j) => j.jurnalId)));
+      // Carry over selected journals' available GIs as convenience
+      if (selectedJurnalIds.length > 0 && selectedGiIds.length === 0) {
+        const jSet = new Set(selectedJurnalIds.map(Number));
+        const carried = availableJurnalsForRo
+          .filter((j) => jSet.has(j.jurnalId))
+          .flatMap((j) => j.gis.filter((g) => g.isAvailable !== false).map((g) => Number(g.suratJalanId || g.id)));
+        setSelectedGiIds([...new Set(carried)]);
+      }
+    }
+  };
+
+  const handleToggleCreateJurnalExpand = (jurnalId) => {
+    setExpandedCreateJurnalIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(jurnalId)) next.delete(jurnalId);
+      else next.add(jurnalId);
+      return next;
+    });
+  };
+
   const handleToggleJurnal = (jurnalId) => {
     const idNum = Number(jurnalId);
     setSelectedJurnalIds((prev) =>
@@ -920,7 +1048,35 @@ export default function BkkPage() {
     );
   };
 
+  const handleToggleGi = (giId) => {
+    const idNum = Number(giId);
+    setSelectedGiIds((prev) =>
+      prev.includes(idNum) ? prev.filter((id) => id !== idNum) : [...prev, idNum]
+    );
+  };
+
+  const handleToggleAllGisInJurnal = (jurnal) => {
+    const availIds = jurnal.gis.filter((g) => g.isAvailable !== false).map((g) => Number(g.suratJalanId || g.id));
+    if (availIds.length === 0) return;
+    const allSelected = availIds.every((id) => selectedGiIds.includes(id));
+    if (allSelected) {
+      const removeSet = new Set(availIds);
+      setSelectedGiIds((prev) => prev.filter((id) => !removeSet.has(id)));
+    } else {
+      setSelectedGiIds((prev) => [...new Set([...prev, ...availIds])]);
+    }
+  };
+
   const handleSelectAllJurnals = () => {
+    if (selectionMode === 'PER_GI') {
+      const allAvailIds = allAvailableGisForRo.map((g) => Number(g.suratJalanId || g.id));
+      if (allAvailIds.length > 0 && selectedGiIds.length === allAvailIds.length) {
+        setSelectedGiIds([]);
+      } else {
+        setSelectedGiIds(allAvailIds);
+      }
+      return;
+    }
     if (selectedJurnalIds.length === availableJurnalsForRo.length) {
       setSelectedJurnalIds([]);
     } else {
@@ -1101,7 +1257,12 @@ export default function BkkPage() {
       return;
     }
 
-    if (selectedJurnalIds.length === 0) {
+    if (selectionMode === 'PER_GI') {
+      if (selectedGiIds.length === 0) {
+        addToast(tr('Pilih minimal 1 GI (Surat Jalan) yang tersedia untuk diajukan BKK.', 'Select at least 1 available GI (Surat Jalan) to submit a BKK.'), 'error');
+        return;
+      }
+    } else if (selectedJurnalIds.length === 0) {
       addToast(tr('Pilih minimal 1 Jurnal yang sudah berstatus LOCKED untuk diajukan BKK.', 'Select at least 1 LOCKED Journal to submit a BKK.'), 'error');
       return;
     }
@@ -1121,7 +1282,10 @@ export default function BkkPage() {
 
       const newBkkData = {
         roId: Number(formPreOrderId),
-        jurnalIds: selectedJurnalIds.map(Number),
+        mode: selectionMode,
+        ...(selectionMode === 'PER_GI'
+          ? { suratJalanIds: selectedGiIds.map(Number) }
+          : { jurnalIds: selectedJurnalIds.map(Number) }),
         tanggal: today,
         timestamp: `${today} ${new Date().toTimeString().slice(0, 8)}`,
         supplierId: formSupplierId,
@@ -1135,7 +1299,7 @@ export default function BkkPage() {
         customer: cust?.name || currentMatchedJournal?.customer || '-',
         poNumber: formPoNumber.trim() || null,
         nomorRO: formRoNumber || currentMatchedJournal?.nomorRO,
-        jurnalId: selectedJurnalIds[0] || null,
+        jurnalId: selectionMode === 'PER_JOURNAL' ? (selectedJurnalIds[0] || null) : null,
         preOrderId: Number(formPreOrderId),
         material: selectedJurnalsSummary.materialLabel,
         volume: resolvedVol,
@@ -1158,6 +1322,8 @@ export default function BkkPage() {
         setFormJurnalId('');
         setFormPreOrderId('');
         setSelectedJurnalIds([]);
+        setSelectedGiIds([]);
+        setExpandedCreateJurnalIds(new Set());
         await loadAvailableOrders(true);
         switchBkkTab('list');
       }
@@ -1594,7 +1760,7 @@ export default function BkkPage() {
 
             {/* ── SECTION 2: LOCKED DAILY JOURNALS ── */}
             <div className={`border rounded-xl p-4 sm:p-5 space-y-3 ${sectionCardClass}`}>
-              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${dividerLineClass}`}>
                 <div className="flex items-center gap-2">
                   <span className="w-5 h-5 rounded-md bg-[#F4511E] text-white text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center shrink-0">
                     2
@@ -1603,15 +1769,49 @@ export default function BkkPage() {
                     {tr('Jurnal Harian (Status LOCKED)', 'Daily Journals (LOCKED Status)')} <span className="text-[#F4511E]">*</span>
                   </h3>
                 </div>
-                {availableJurnalsForRo.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSelectAllJurnals}
-                    className="text-xs text-[#F4511E] hover:underline font-semibold cursor-pointer"
-                  >
-                    {selectedJurnalIds.length === availableJurnalsForRo.length ? tr('Batal Pilih Semua', 'Deselect All') : tr('Pilih Semua', 'Select All')}
-                  </button>
-                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Mode Toggle: Per Journal / Per GI */}
+                  <div className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${subSurfaceClass}`}>
+                    <button
+                      type="button"
+                      onClick={() => handleChangeSelectionMode('PER_JOURNAL')}
+                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                        selectionMode === 'PER_JOURNAL'
+                          ? 'bg-[#F4511E] text-white shadow-sm'
+                          : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {tr('Per Jurnal', 'Per Journal')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChangeSelectionMode('PER_GI')}
+                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                        selectionMode === 'PER_GI'
+                          ? 'bg-[#F4511E] text-white shadow-sm'
+                          : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {tr('Per GI (Surat Jalan)', 'Per GI (Surat Jalan)')}
+                    </button>
+                  </div>
+
+                  {availableJurnalsForRo.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleSelectAllJurnals}
+                      className="text-xs text-[#F4511E] hover:underline font-semibold cursor-pointer"
+                    >
+                      {selectionMode === 'PER_GI'
+                        ? (allAvailableGisForRo.length > 0 && selectedGiIds.length === allAvailableGisForRo.length
+                          ? tr('Batal Pilih Semua GI', 'Deselect All GIs')
+                          : tr(`Pilih Semua GI (${allAvailableGisForRo.length})`, `Select All GIs (${allAvailableGisForRo.length})`))
+                        : (selectedJurnalIds.length === availableJurnalsForRo.length
+                          ? tr('Batal Pilih Semua', 'Deselect All')
+                          : tr('Pilih Semua', 'Select All'))}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {!formRoNumber ? (
@@ -1624,49 +1824,174 @@ export default function BkkPage() {
                   <span>{tr('Tidak ada Jurnal LOCKED yang tersisa untuk RO ini (semua sudah masuk BKK atau masih OPEN).', 'No remaining LOCKED Journals for this RO (all are already in a BKK or still OPEN).')}</span>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-0.5">
+                <div className="space-y-2.5 max-h-[28rem] overflow-y-auto custom-scrollbar pr-0.5">
                   {availableJurnalsForRo.map((j) => {
-                    const isChecked = selectedJurnalIds.includes(j.jurnalId);
+                    const isExpanded = expandedCreateJurnalIds.has(j.jurnalId);
+                    const availGis = j.gis.filter((g) => g.isAvailable !== false);
+                    const availGiIds = availGis.map((g) => Number(g.suratJalanId || g.id));
+                    const selectedInJournalCount = availGiIds.filter((id) => selectedGiIds.includes(id)).length;
+                    const isAllGisInJournalSelected = availGiIds.length > 0 && selectedInJournalCount === availGiIds.length;
+                    const isJournalChecked = selectionMode === 'PER_GI'
+                      ? isAllGisInJournalSelected
+                      : selectedJurnalIds.includes(j.jurnalId);
+                    const isJournalPartialSelected = selectionMode === 'PER_GI' && selectedInJournalCount > 0 && !isAllGisInJournalSelected;
+
                     return (
-                      <label
+                      <div
                         key={j.jurnalId}
-                        className={`flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition-colors text-xs ${
-                          isChecked
+                        className={`rounded-xl border transition-colors text-xs overflow-hidden ${
+                          isJournalChecked || isJournalPartialSelected
                             ? accentNoticeClass
                             : isDark
-                              ? 'bg-[#171A1E] border-[#252A32] text-neutral-300 hover:border-[#F4511E]/50'
-                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-[#F4511E]/50'
+                              ? 'bg-[#171A1E] border-[#252A32] text-neutral-300'
+                              : 'bg-slate-50 border-slate-200 text-slate-700'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleToggleJurnal(j.jurnalId)}
-                            className="w-4 h-4 accent-[#F4511E] rounded cursor-pointer shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className={`font-mono tabular-nums font-bold ${textStrongClass}`}>{j.tanggalJurnal}</span>
-                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${neutralPillClass}`}>
-                                LOCKED
-                              </span>
-                              <span className={`text-[11px] font-semibold truncate ${labelMutedClass}`}>
-                                {j.materials.join(' + ')}
-                              </span>
-                            </div>
-                            <div className={`text-[11px] mt-0.5 ${labelMutedClass}`}>
-                              <span className="font-mono tabular-nums">{j.jumlahSj}</span> GI &bull;{' '}
-                              <strong className={`font-mono tabular-nums ${textStrongClass}`}>{j.totalVolume} m³</strong>
-                            </div>
+                        {/* Journal Header Row */}
+                        <div className="flex items-center justify-between gap-3 p-3">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <input
+                              type="checkbox"
+                              checked={isJournalChecked}
+                              ref={(el) => {
+                                if (el) el.indeterminate = isJournalPartialSelected;
+                              }}
+                              onChange={() =>
+                                selectionMode === 'PER_GI'
+                                  ? handleToggleAllGisInJurnal(j)
+                                  : handleToggleJurnal(j.jurnalId)
+                              }
+                              className="w-4 h-4 accent-[#F4511E] rounded cursor-pointer shrink-0"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleToggleCreateJurnalExpand(j.jurnalId)}
+                              className="min-w-0 flex-1 text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className={`font-mono tabular-nums font-bold ${textStrongClass}`}>{j.tanggalJurnal}</span>
+                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${neutralPillClass}`}>
+                                  LOCKED
+                                </span>
+                                {j.isPartiallyCashedOut && (
+                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-500">
+                                    {tr(`${j.availableGiCount}/${j.totalGiCount} GI tersedia`, `${j.availableGiCount}/${j.totalGiCount} GIs available`)}
+                                  </span>
+                                )}
+                                <span className={`text-[11px] font-semibold truncate ${labelMutedClass}`}>
+                                  {j.materials.join(' + ')}
+                                </span>
+                              </div>
+                              <div className={`text-[11px] mt-0.5 ${labelMutedClass}`}>
+                                <span className="font-mono tabular-nums">
+                                  {selectionMode === 'PER_GI' && selectedInJournalCount > 0
+                                    ? tr(`${selectedInJournalCount}/${j.availableGiCount} GI dipilih`, `${selectedInJournalCount}/${j.availableGiCount} GIs selected`)
+                                    : `${j.availableGiCount || j.jumlahSj} GI`}
+                                </span>{' '}
+                                &bull; <strong className={`font-mono tabular-nums ${textStrongClass}`}>{j.totalVolume} m³</strong>
+                              </div>
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-mono tabular-nums font-bold text-[#F4511E]">
+                              {formatCurrency(j.totalNominalBeli)}
+                            </span>
+                            {j.gis.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleCreateJurnalExpand(j.jurnalId)}
+                                className={`p-1 rounded-md border transition-colors cursor-pointer ${subSurfaceClass}`}
+                                title={tr('Lihat rincian GI / Surat Jalan', 'Toggle GI / Surat Jalan details')}
+                              >
+                                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                              </button>
+                            )}
                           </div>
                         </div>
-                        <div className="text-right shrink-0">
-                          <span className="text-xs font-mono tabular-nums font-bold text-[#F4511E]">
-                            {formatCurrency(j.totalNominalBeli)}
-                          </span>
-                        </div>
-                      </label>
+
+                        {/* Expandable GI / Surat Jalan List */}
+                        {isExpanded && j.gis.length > 0 && (
+                          <div className={`border-t px-3 py-2 space-y-1.5 ${dividerLineClass} ${isDark ? 'bg-[#121518]/60' : 'bg-white/70'}`}>
+                            {j.gis.map((g) => {
+                              const gid = Number(g.suratJalanId || g.id);
+                              const isAvail = g.isAvailable !== false;
+                              const isGiChecked = selectionMode === 'PER_GI'
+                                ? selectedGiIds.includes(gid)
+                                : (isAvail && selectedJurnalIds.includes(j.jurnalId));
+                              const { notaDate, expenseDate } = deriveGiDates(g);
+                              const giDisplayNo = g.nomorNota || g.nomorSuratJalan || `GI-${gid}`;
+
+                              return (
+                                <label
+                                  key={gid}
+                                  className={`flex items-start justify-between gap-2.5 p-2 rounded-lg border text-[11px] transition-colors ${
+                                    !isAvail
+                                      ? isDark
+                                        ? 'bg-[#171A1E]/40 border-[#252A32]/60 text-neutral-500 opacity-65 cursor-not-allowed'
+                                        : 'bg-slate-100 border-slate-200 text-slate-400 opacity-75 cursor-not-allowed'
+                                      : isGiChecked
+                                        ? isDark
+                                          ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white cursor-pointer'
+                                          : 'bg-orange-50 border-orange-300 text-slate-900 cursor-pointer'
+                                        : isDark
+                                          ? 'bg-[#171A1E] border-[#252A32] text-neutral-300 hover:border-[#F4511E]/40 cursor-pointer'
+                                          : 'bg-white border-slate-200 text-slate-700 hover:border-[#F4511E]/40 cursor-pointer'
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-2 min-w-0">
+                                    <input
+                                      type="checkbox"
+                                      checked={isGiChecked}
+                                      disabled={!isAvail || selectionMode !== 'PER_GI'}
+                                      onChange={() => handleToggleGi(gid)}
+                                      className="w-3.5 h-3.5 mt-0.5 accent-[#F4511E] rounded cursor-pointer disabled:cursor-not-allowed shrink-0"
+                                    />
+                                    <div className="min-w-0 space-y-0.5">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className={`font-mono font-bold ${isAvail ? textStrongClass : ''}`}>{giDisplayNo}</span>
+                                        {g.nopol && (
+                                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono border ${neutralPillClass}`}>
+                                            {g.nopol}
+                                          </span>
+                                        )}
+                                        <span className="truncate font-medium">{g.materialNama}</span>
+                                        {!isAvail && (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                                            {tr('Sudah BKK:', 'Cashed Out:')} {g.activeNomorBkk || 'BKK'}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] ${labelMutedClass}`}>
+                                        <span>
+                                          Vol: <strong className={`font-mono tabular-nums ${isAvail ? textStrongClass : ''}`}>{Number(g.volume || 0).toFixed(2)} m³</strong>
+                                        </span>
+                                        <span>
+                                          {tr('Tgl Nota:', 'Nota Date:')} <strong className="font-mono tabular-nums">{notaDate ? formatDate(notaDate) : '-'}</strong>
+                                        </span>
+                                        <span>
+                                          {tr('Tgl Biaya:', 'Expense Date:')} <strong className="font-mono tabular-nums">{expenseDate ? formatDate(expenseDate) : '-'}</strong>
+                                        </span>
+                                      </div>
+                                      {g.pairedJasaAngkut && (
+                                        <div className={`text-[9px] ${labelMutedClass}`}>
+                                          {tr('Termasuk', 'Includes')} {g.pairedJasaAngkut.materialNama}:{' '}
+                                          <span className="font-mono tabular-nums">{formatCurrency(g.pairedJasaAngkut.nominalBeli)}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <span className={`font-mono tabular-nums font-bold ${isAvail ? 'text-[#F4511E]' : ''}`}>
+                                      {formatCurrency(g.totalNominalBeli || g.rootNominalBeli || 0)}
+                                    </span>
+                                  </div>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1795,10 +2120,14 @@ export default function BkkPage() {
               <div className="grid grid-cols-3 gap-2.5">
                 <div className={`border rounded-xl p-3 text-center ${subSurfaceClass}`}>
                   <span className={`text-[10px] font-semibold uppercase tracking-wider block ${labelMutedClass}`}>
-                    {tr('Jurnal Dipilih', 'Selected Journals')}
+                    {selectionMode === 'PER_GI'
+                      ? tr('GI Dipilih', 'Selected GIs')
+                      : tr('Jurnal Dipilih', 'Selected Journals')}
                   </span>
                   <span className={`text-sm font-mono tabular-nums font-bold block mt-1 ${textStrongClass}`}>
-                    {selectedJurnalsSummary.count}
+                    {selectionMode === 'PER_GI'
+                      ? `${selectedJurnalsSummary.giCount} (${selectedJurnalsSummary.journalCount} J)`
+                      : selectedJurnalsSummary.journalCount}
                   </span>
                 </div>
                 <div className={`border rounded-xl p-3 text-center ${subSurfaceClass}`}>
@@ -1824,7 +2153,12 @@ export default function BkkPage() {
                 variant="primary"
                 size="sm"
                 icon={Lock}
-                disabled={!formCustomerId || !formRoNumber || selectedJurnalIds.length === 0 || isSubmitting}
+                disabled={
+                  !formCustomerId ||
+                  !formRoNumber ||
+                  (selectionMode === 'PER_GI' ? selectedGiIds.length === 0 : selectedJurnalIds.length === 0) ||
+                  isSubmitting
+                }
                 className="w-full h-10 text-xs font-semibold justify-center bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white cursor-pointer"
               >
                 {isSubmitting ? tr('Mengajukan...', 'Submitting...') : tr('Ajukan Bukti Kas Keluar (Menunggu Persetujuan)', 'Submit Cash Out (Awaiting Approval)')}

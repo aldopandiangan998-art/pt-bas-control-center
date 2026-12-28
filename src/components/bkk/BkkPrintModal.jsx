@@ -4,10 +4,45 @@ import { Printer, X, Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useApp } from '../../context/AppContext';
-import { terbilangRupiah } from '../../utils/formatters';
+import { terbilangRupiah, formatDate, deriveGiDates } from '../../utils/formatters';
 
 function buildInitialPrintData(bkkItem) {
   if (!bkkItem) return null;
+  const giTx = Array.isArray(bkkItem.giTransactions) && bkkItem.giTransactions.length > 0
+    ? bkkItem.giTransactions.map((g) => {
+        const { notaDate, expenseDate } = deriveGiDates(g);
+        return {
+          tanggal: g.tanggalJurnal || bkkItem.tanggal || '-',
+          notaDate,
+          expenseDate,
+          nomorNota: g.nomorNota || g.nomorSuratJalan || '-',
+          nopol: g.nopol || '-',
+          material: g.materialNama + (g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''),
+          description: `${g.materialNama || '-'}${g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''}${g.nopol ? ` (${g.nopol})` : ''}`,
+          volume: Number(g.volume) || 0,
+          hargaSatuan: Number(g.hargaSatuan) || 0,
+          subtotal: Number(g.jumlahBruto) || 0,
+          amount: Number(g.jumlahBruto) || 0,
+        };
+      })
+    : (() => {
+        const { notaDate, expenseDate } = deriveGiDates({ tanggalGi: bkkItem.tanggal });
+        return [
+          {
+            tanggal: bkkItem.tanggal || '-',
+            notaDate,
+            expenseDate,
+            material: bkkItem.material || 'LIMESTONE',
+            description: bkkItem.material || '-',
+            ritaseCount: bkkItem.ritaseCount || 1,
+            volume: Number(bkkItem.volume ?? bkkItem.kubikasi ?? 0),
+            hargaSatuan: Number(bkkItem.hargaSatuan) || 0,
+            subtotal: Number(bkkItem.amount) || 0,
+            amount: Number(bkkItem.amount) || 0,
+          },
+        ];
+      })();
+
   return {
     bkkId: bkkItem.id,
     coNumber: bkkItem.kodeTransaksi || bkkItem.id,
@@ -24,16 +59,7 @@ function buildInitialPrintData(bkkItem) {
       atasNama: bkkItem.supplierRekeningAtasNama || bkkItem.penerima || 'EKO WAHYUDI PRAYOGO',
       penerima: bkkItem.penerima || 'EKO WAHYUDI PRAYOGO',
     },
-    transactions: [
-      {
-        tanggal: bkkItem.tanggal || '-',
-        material: bkkItem.material || 'LIMESTONE',
-        ritaseCount: bkkItem.ritaseCount || 1,
-        volume: Number(bkkItem.volume ?? bkkItem.kubikasi ?? 0),
-        hargaSatuan: Number(bkkItem.hargaSatuan) || 0,
-        subtotal: Number(bkkItem.amount) || 0,
-      },
-    ],
+    transactions: giTx,
     totalVolume: Number(bkkItem.volume ?? bkkItem.kubikasi ?? 0),
     totalAmount: Number(bkkItem.amount) || 0,
     status: bkkItem.status,
@@ -388,48 +414,90 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-t-2 border-b-2 border-black font-black text-black">
-                      <th className="py-1.5 px-1 text-left w-[36%] font-extrabold">{tr('Item# / Deskripsi', 'Item# / Description')}</th>
-                      <th className="py-1.5 px-1 text-right w-[22%] font-extrabold">{tr('Harga Satuan', 'Unit Price')}</th>
-                      <th className="py-1.5 px-1 text-right w-[18%] font-extrabold">{tr('Jumlah (CBM)', 'Qty (CBM)')}</th>
-                      <th className="py-1.5 px-1 text-right w-[24%] font-extrabold">{tr('Jumlah', 'Amount')}</th>
+                      <th className="py-1.5 px-1 text-left w-[26%] font-extrabold">{tr('Item# / Deskripsi', 'Item# / Description')}</th>
+                      <th className="py-1.5 px-1 text-center w-[14%] font-extrabold">{tr('Tgl Nota', 'Nota Date')}</th>
+                      <th className="py-1.5 px-1 text-center w-[14%] font-extrabold">{tr('Tgl Biaya', 'Expense Date')}</th>
+                      <th className="py-1.5 px-1 text-right w-[16%] font-extrabold">{tr('Harga Satuan', 'Unit Price')}</th>
+                      <th className="py-1.5 px-1 text-right w-[11%] font-extrabold">{tr('Qty (CBM)', 'Qty (CBM)')}</th>
+                      <th className="py-1.5 px-1 text-right w-[19%] font-extrabold">{tr('Jumlah', 'Amount')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {/* Material Item Row */}
                     <tr>
-                      <td colSpan={4} className="pt-2 pb-1 px-1 font-bold text-black uppercase tracking-tight text-xs">
+                      <td colSpan={6} className="pt-2 pb-1 px-1 font-bold text-black uppercase tracking-tight text-xs">
                         {materialTitle}
                       </td>
                     </tr>
 
-                    {/* Distinct Delivery Date Rows (Requirement 4) */}
-                    {printData?.transactions?.map((item, idx) => (
-                      <tr key={item.tanggal || idx}>
-                        <td className="py-1 px-1 text-left font-mono font-medium text-black">
-                          {item.tanggal}
-                        </td>
-                        <td className="py-1 px-1 text-right font-mono font-bold text-black">
-                          {formatIdr(item.hargaSatuan)}
-                        </td>
-                        <td className="py-1 px-1 text-right font-mono font-bold text-black">
-                          {(Number(item.volume) || 0).toFixed(2)}
-                        </td>
-                        <td className="py-1 px-1 text-right font-mono font-bold text-black">
-                          {formatIdr(item.subtotal)}
-                        </td>
-                      </tr>
-                    ))}
+                    {/* Distinct Delivery / GI Rows */}
+                    {printData?.transactions?.map((item, idx) => {
+                      const { notaDate, expenseDate } = deriveGiDates({
+                        notaDate: item.notaDate,
+                        tanggalGi: item.tanggalJurnal || item.tanggal,
+                      });
+                      const rowLabel = item.nomorNota && item.nomorNota !== '-'
+                        ? `${item.nomorNota}${item.nopol && item.nopol !== '-' ? ` (${item.nopol})` : ''}`
+                        : (item.description || item.tanggal || item.tanggalJurnal || '-');
+                      const rowAmount = item.subtotal ?? item.amount ?? item.jumlahBruto ?? 0;
+                      const jasaAmt = Number(item.jasaAngkutAmount || 0);
+                      const rootAmt = item.rootAmount !== undefined ? Number(item.rootAmount) : (rowAmount - jasaAmt);
+                      return (
+                        <tr key={item.id || item.tanggal || idx}>
+                          <td className="py-1 px-1 text-left font-mono font-medium text-black">
+                            <div>{rowLabel}</div>
+                            {jasaAmt > 0 && (
+                              <div className="text-[9px] text-neutral-700 font-normal">
+                                Mat: {formatIdr(rootAmt)} + Jasa: {formatIdr(jasaAmt)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-1 px-1 text-center font-mono text-black whitespace-nowrap align-top">
+                            {notaDate ? formatDate(notaDate) : '-'}
+                          </td>
+                          <td className="py-1 px-1 text-center font-mono text-black whitespace-nowrap align-top">
+                            {expenseDate ? formatDate(expenseDate) : '-'}
+                          </td>
+                          <td className="py-1 px-1 text-right font-mono font-bold text-black whitespace-nowrap align-top">
+                            {formatIdr(item.hargaSatuan)}
+                          </td>
+                          <td className="py-1 px-1 text-right font-mono font-bold text-black whitespace-nowrap align-top">
+                            {(Number(item.volume) || 0).toFixed(2)}
+                          </td>
+                          <td className="py-1 px-1 text-right font-mono font-bold text-black whitespace-nowrap align-top">
+                            {formatIdr(rowAmount)}
+                          </td>
+                        </tr>
+                      );
+                    })}
 
                     {/* Total Summary Row with Gray Shading */}
-                    <tr className="bg-[#EAECEF] border-t border-neutral-300 font-extrabold text-black">
-                      <td colSpan={3} className="py-2 px-2 text-right uppercase text-[11px] leading-tight">
-                        <div>{tr('JUMLAH PEMBAYARAN', 'PAYMENT AMOUNT')}</div>
-                        <div>{tr('(PEMBULATAN)', '(ROUNDED)')}</div>
-                      </td>
-                      <td className="py-2 px-1 text-right font-mono font-black text-xs text-black">
-                        {formatIdr(grandTotalAmount)}
-                      </td>
-                    </tr>
+                    {(() => {
+                      const txList = printData?.transactions || [];
+                      const txVolSum = txList.reduce((s, x) => s + (Number(x.volume) || 0), 0);
+                      const txJasaSum = txList.reduce((s, x) => s + (Number(x.jasaAngkutAmount) || 0), 0);
+                      const txRootSum = txList.reduce((s, x) => s + (x.rootAmount !== undefined ? Number(x.rootAmount) : (Number(x.subtotal ?? x.amount ?? 0) - Number(x.jasaAngkutAmount || 0))), 0);
+                      return (
+                        <tr className="bg-[#EAECEF] border-t border-neutral-300 font-extrabold text-black">
+                          <td colSpan={4} className="py-2 px-2 text-right uppercase text-[10px] leading-tight">
+                            <div>
+                              {tr(`JUMLAH PEMBAYARAN (${txList.length} GI)`, `PAYMENT AMOUNT (${txList.length} ${txList.length === 1 ? 'GI' : 'GIs'})`)}
+                            </div>
+                            {txJasaSum > 0 && (
+                              <div className="text-[9px] font-mono font-semibold text-neutral-700 normal-case">
+                                Mat: {formatIdr(txRootSum)} + Jasa: {formatIdr(txJasaSum)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-1 text-right font-mono font-black text-[11px] text-black whitespace-nowrap">
+                            {txVolSum.toFixed(2)}
+                          </td>
+                          <td className="py-2 px-1 text-right font-mono font-black text-xs text-black whitespace-nowrap">
+                            {formatIdr(grandTotalAmount)}
+                          </td>
+                        </tr>
+                      );
+                    })()}
                   </tbody>
                 </table>
               </div>

@@ -30,7 +30,7 @@ import {
   Pencil,
   Check,
 } from 'lucide-react';
-import { formatCurrency, formatVolume } from '../../utils/formatters';
+import { formatCurrency, formatVolume, formatDate, deriveGiDates, summarizeDateRange } from '../../utils/formatters';
 import { Button, Badge, Card, Input, Select, Modal, SearchBar, Checkbox } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { useData } from '../../context/DataContext';
@@ -1776,6 +1776,32 @@ export default function RekapanPage() {
               </div>
             </div>
 
+            {/* Nota Date & Expense Date Summary Strip */}
+            {selectedOrderForModal.suratJalanDetails.length > 0 && (() => {
+              const notaSummary = summarizeDateRange(selectedOrderForModal.suratJalanDetails.map((sj) => deriveGiDates(sj).notaDate));
+              const expenseSummary = summarizeDateRange(selectedOrderForModal.suratJalanDetails.map((sj) => deriveGiDates(sj).expenseDate));
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className={`border rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 ${subSurfaceClass}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider ${labelMutedClass}`}>
+                      {tr('Tanggal Nota (Nota Date)', 'Nota Date')}
+                    </span>
+                    <span className={`font-mono tabular-nums font-semibold ${textStrongClass}`}>
+                      {notaSummary.count > 1 ? `${notaSummary.label} (${notaSummary.count})` : notaSummary.label}
+                    </span>
+                  </div>
+                  <div className={`border rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 ${subSurfaceClass}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider ${labelMutedClass}`}>
+                      {tr('Tanggal Biaya (Expense Date)', 'Expense Date')}
+                    </span>
+                    <span className={`font-mono tabular-nums font-semibold ${textStrongClass}`}>
+                      {expenseSummary.count > 1 ? `${expenseSummary.label} (${expenseSummary.count})` : expenseSummary.label}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Table of Waybills */}
             {selectedOrderForModal.suratJalanDetails.length === 0 ? (
               <div className={`p-8 rounded-xl border border-dashed text-center text-xs space-y-2 ${subSurfaceClass} ${labelMutedClass}`}>
@@ -1798,6 +1824,8 @@ export default function RekapanPage() {
                       <th className="py-2.5 px-3 whitespace-nowrap">{tr('Nopol Armada', 'Fleet Plate No.')}</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">{tr('Tgl Surat Jalan & Waktu', 'Good Issue Date & Time')}</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">{tr('Jadwal Kirim', 'Delivery Schedule')}</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">{tr('Tgl Biaya', 'Expense Date')}</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">{tr('No. Nota Timbangan', 'Weighbridge Ticket No.')}</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">{tr('Dimensi Bak (P×L×T)', 'Bed Dimensions (L×W×H)')}</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">{tr('Volume Riil', 'Actual Volume')}</th>
@@ -1838,6 +1866,12 @@ export default function RekapanPage() {
                         </td>
                         <td className={`py-2.5 px-3 font-mono tabular-nums whitespace-nowrap ${labelMutedClass}`}>
                           {sj.tanggalJadwal || sj.tanggalDibuat || sj.tanggal || '-'}
+                        </td>
+                        <td className={`py-2.5 px-3 font-mono tabular-nums whitespace-nowrap ${textStrongClass}`}>
+                          {deriveGiDates(sj).notaDate ? formatDate(deriveGiDates(sj).notaDate) : '-'}
+                        </td>
+                        <td className={`py-2.5 px-3 font-mono tabular-nums whitespace-nowrap ${textStrongClass}`}>
+                          {deriveGiDates(sj).expenseDate ? formatDate(deriveGiDates(sj).expenseDate) : '-'}
                         </td>
                         <td className="py-2.5 px-3 min-w-[170px]">
                           {editingNotaSjId === sj.id ? (
@@ -1913,9 +1947,16 @@ export default function RekapanPage() {
                           {formatVolume(sj.volumeAkhir)}
                         </td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${neutralPillClass}`}>
-                            {(!sj.status || sj.status === 'Selesai') ? tr('Selesai', 'Completed') : sj.status}
-                          </span>
+                          <div className="flex flex-col items-center gap-1">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${neutralPillClass}`}>
+                              {(!sj.status || sj.status === 'Selesai') ? tr('Selesai', 'Completed') : sj.status}
+                            </span>
+                            {sj.activeNomorBkk && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 whitespace-nowrap">
+                                {sj.activeNomorBkk}
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

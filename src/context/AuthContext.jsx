@@ -19,8 +19,6 @@ export function AuthProvider({ children }) {
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed.filter(
             (u) =>
-              u.id !== 'usr-2' &&
-              u.id !== 'usr-3' &&
               u.email?.toLowerCase() !== 'admin@ptbas.co.id' &&
               u.email?.toLowerCase() !== 'admin.dummy@ptbas.co.id'
           );
@@ -44,8 +42,6 @@ export function AuthProvider({ children }) {
         const parsed = JSON.parse(sessionSaved);
         if (parsed && parsed.email) {
           if (
-            parsed.id === 'usr-2' ||
-            parsed.id === 'usr-3' ||
             parsed.email?.toLowerCase() === 'admin@ptbas.co.id' ||
             parsed.email?.toLowerCase() === 'admin.dummy@ptbas.co.id'
           ) {
@@ -60,8 +56,6 @@ export function AuthProvider({ children }) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.email) {
           if (
-            parsed.id === 'usr-2' ||
-            parsed.id === 'usr-3' ||
             parsed.email?.toLowerCase() === 'admin@ptbas.co.id' ||
             parsed.email?.toLowerCase() === 'admin.dummy@ptbas.co.id'
           ) {
@@ -89,8 +83,6 @@ export function AuthProvider({ children }) {
           const sanitized = data
             .filter(
               (u) =>
-                u.id !== 'usr-2' &&
-                u.id !== 'usr-3' &&
                 u.email?.toLowerCase() !== 'admin@ptbas.co.id' &&
                 u.email?.toLowerCase() !== 'admin.dummy@ptbas.co.id'
             )
@@ -132,8 +124,6 @@ export function AuthProvider({ children }) {
           const sanitized = data
             .filter(
               (u) =>
-                u.id !== 'usr-2' &&
-                u.id !== 'usr-3' &&
                 u.email?.toLowerCase() !== 'admin@ptbas.co.id' &&
                 u.email?.toLowerCase() !== 'admin.dummy@ptbas.co.id'
             )
@@ -188,7 +178,7 @@ export function AuthProvider({ children }) {
       try {
         const raw = sessionStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(AUTH_STORAGE_KEY);
         if (raw) activeUser = JSON.parse(raw);
-      } catch (e) {}
+      } catch (e) { }
     }
     const headers = { ...extraHeaders };
     if (activeUser) {
@@ -241,14 +231,8 @@ export function AuthProvider({ children }) {
       return {
         success: false,
         isPendingApproval: data.isPendingApproval || false,
-        isRejectedApproval: data.isRejectedApproval || false,
-        verificationStatus: data.verificationStatus || null,
         userName: data.userName || null,
         userEmail: data.userEmail || cleanEmail,
-        createdAt: data.createdAt || null,
-        approvedBy: data.approvedBy || null,
-        approvedAt: data.approvedAt || null,
-        rejectionReason: data.rejectionReason || null,
         message: data.message || 'Email atau kata sandi tidak valid.',
       };
     } catch (err) {
@@ -258,39 +242,13 @@ export function AuthProvider({ children }) {
       );
 
       if (user) {
-        const isRejected = String(user.status || '').toUpperCase() === 'REJECTED';
-        if (isRejected) {
-          return {
-            success: false,
-            isPendingApproval: false,
-            isRejectedApproval: true,
-            verificationStatus: 'REJECTED',
-            userName: user.name,
-            userEmail: user.email,
-            createdAt: user.created_at || user.registeredAt || null,
-            approvedBy: user.approvedBy || null,
-            approvedAt: user.approvedAt || null,
-            rejectionReason: user.rejectionReason || null,
-            message: tr(
-              `Pendaftaran akun Anda ditolak oleh Super Admin${user.rejectionReason ? `: ${user.rejectionReason}` : '.'}`,
-              `Your account registration was rejected by Super Admin${user.rejectionReason ? `: ${user.rejectionReason}` : '.'}`
-            ),
-          };
-        }
-
         // Cek apakah akun aktif atau pending
         if (user.aktif === 0 || user.aktif === false) {
           return {
             success: false,
             isPendingApproval: true,
-            isRejectedApproval: false,
-            verificationStatus: 'PENDING',
             userName: user.name,
             userEmail: user.email,
-            createdAt: user.created_at || user.registeredAt || null,
-            approvedBy: null,
-            approvedAt: null,
-            rejectionReason: null,
             message: tr(
               'Akun Anda sedang menunggu persetujuan dari Super Admin. Silakan hubungi Super Admin untuk aktivasi.',
               'Your account is awaiting Super Admin approval. Please contact the Super Admin for activation.'
@@ -299,7 +257,7 @@ export function AuthProvider({ children }) {
         }
 
         // Preserve database/stored role (only root superadmin is locked to superadmin)
-        const isRootSuperAdmin = user.id === 'usr-1' || cleanEmail === 'superadmin@ptbas.co.id';
+        const isRootSuperAdmin = Number(user.id) === 1 || cleanEmail === 'superadmin@ptbas.co.id';
         const resolvedRole = isRootSuperAdmin
           ? 'superadmin'
           : (String(user.role || '').toLowerCase().replace(/[\s_-]+/g, '') === 'superadmin' ? 'superadmin' : 'admin');
@@ -354,20 +312,14 @@ export function AuthProvider({ children }) {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        setUsers((prev) => {
-          const exists = prev.some((u) => u.id === data.user?.id || u.email?.toLowerCase() === cleanEmail);
-          return exists
-            ? prev.map((u) => (u.id === data.user?.id || u.email?.toLowerCase() === cleanEmail ? data.user : u))
-            : [...prev, data.user];
-        });
-        const isApproved =
-          String(data.user?.status || '').toUpperCase() === 'APPROVED' || data.user?.aktif === 1;
-        if (isApproved) {
+        setUsers((prev) => [...prev, data.user]);
+        // Jangan auto-login jika butuh persetujuan Super Admin
+        if (!data.pendingApproval) {
           setCurrentUser(data.user);
         }
         return {
           success: true,
-          pendingApproval: !isApproved,
+          pendingApproval: data.pendingApproval,
           user: data.user,
           message: data.message,
         };
@@ -379,8 +331,7 @@ export function AuthProvider({ children }) {
       };
     } catch (err) {
       // Fallback
-      const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
-      if (existing && String(existing.status || '').toUpperCase() !== 'REJECTED') {
+      if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
         return {
           success: false,
           message: tr(`Email ${email} sudah terdaftar dalam sistem PT BAS.`, `Email ${email} is already registered in PT BAS system.`),
@@ -388,7 +339,7 @@ export function AuthProvider({ children }) {
       }
 
       const newUser = {
-        id: existing ? existing.id : `usr-${Date.now()}`,
+        id: `usr-${Date.now()}`,
         name: name.trim(),
         email: cleanEmail,
         password,
@@ -399,17 +350,10 @@ export function AuthProvider({ children }) {
         birth_date: birth_date || null,
         gender: gender || 'Laki-laki',
         aktif: isSuper ? 1 : 0, // Admin butuh approval
-        status: isSuper ? 'APPROVED' : 'PENDING',
-        approvedBy: null,
-        approvedAt: null,
-        rejectionReason: null,
-        created_at: new Date().toISOString(),
         registeredAt: new Date().toISOString(),
       };
 
-      setUsers((prev) =>
-        existing ? prev.map((u) => (u.id === existing.id ? newUser : u)) : [...prev, newUser]
-      );
+      setUsers((prev) => [...prev, newUser]);
       if (isSuper) {
         setCurrentUser(newUser);
       }
@@ -426,144 +370,23 @@ export function AuthProvider({ children }) {
   };
 
   /**
-   * Check latest verification status for a pending/rejected account
+   * Super Admin approval: Aktifkan akun pengguna
    */
-  const checkVerificationStatus = async (email) => {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    if (!cleanEmail) return { success: false, message: tr('Email tidak valid.', 'Invalid email.') };
-    try {
-      const res = await fetch(`/api/auth/verification-status?email=${encodeURIComponent(cleanEmail)}`);
-      const data = await res.json();
-      if (res.ok && data.success) {
-        return {
-          success: true,
-          verificationStatus: data.verificationStatus,
-          userName: data.userName,
-          userEmail: data.userEmail,
-          branch: data.branch,
-          createdAt: data.createdAt,
-          approvedBy: data.approvedBy || null,
-          approvedAt: data.approvedAt || null,
-          rejectionReason: data.rejectionReason || null,
-        };
-      }
-      return { success: false, message: data.message || tr('Gagal memeriksa status.', 'Failed to check status.') };
-    } catch (e) {
-      const user = users.find((u) => u.email?.toLowerCase() === cleanEmail);
-      if (!user) {
-        return { success: false, message: tr('Akun tidak ditemukan.', 'Account not found.') };
-      }
-      const status = String(user.status || (user.aktif ? 'APPROVED' : 'PENDING')).toUpperCase();
-      return {
-        success: true,
-        verificationStatus: status,
-        userName: user.name,
-        userEmail: user.email,
-        branch: user.branch || 'Hub Gresik',
-        createdAt: user.created_at || user.registeredAt || null,
-        approvedBy: user.approvedBy || null,
-        approvedAt: user.approvedAt || null,
-        rejectionReason: user.rejectionReason || null,
-      };
-    }
-  };
-
-  /**
-   * Super Admin approval: Aktifkan akun pengguna dengan penetapan role (ADMIN / SUPERADMIN)
-   */
-  const approveUser = async (userId, role = 'ADMIN') => {
-    const finalRole = String(role || 'ADMIN').toUpperCase() === 'SUPERADMIN' ? 'SUPERADMIN' : 'ADMIN';
-    const finalLabel = finalRole === 'SUPERADMIN' ? 'Super Admin' : 'Admin';
+  const approveUser = async (userId) => {
     try {
       const res = await fetch(`/api/users/${userId}/approve`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthRequestHeaders(),
-        },
-        body: JSON.stringify({ role: finalRole }),
+        headers: getAuthRequestHeaders(),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setUsers((prev) =>
-          prev.map((u) =>
-            u.id === userId
-              ? { ...u, ...(data.user || { status: 'APPROVED', aktif: 1, role: finalRole, roleLabel: finalLabel }) }
-              : u
-          )
-        );
-        return { success: true, message: data.message, user: data.user };
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, aktif: 1 } : u)));
+        return { success: true, message: data.message };
       }
       return { success: false, message: data.message || tr('Gagal menyetujui akun pengguna.', 'Failed to approve user account.') };
     } catch (e) {
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === userId
-            ? { ...u, status: 'APPROVED', aktif: 1, role: finalRole, roleLabel: finalLabel }
-            : u
-        )
-      );
+      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, aktif: 1 } : u)));
       return { success: true, message: tr('Akun berhasil disetujui (offline).', 'Account approved successfully (offline).') };
-    }
-  };
-
-  /**
-   * Super Admin rejection: Tolak permohonan pendaftaran akun beserta alasan
-   */
-  const rejectUser = async (userId, reason) => {
-    const trimmedReason = String(reason || '').trim();
-    try {
-      const res = await fetch(`/api/users/${userId}/reject`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthRequestHeaders(),
-        },
-        body: JSON.stringify({ reason: trimmedReason }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setUsers((prev) => {
-          const updated = prev.map((u) =>
-            u.id === userId
-              ? {
-                  ...u,
-                  ...(data.user || {
-                    status: 'REJECTED',
-                    aktif: 0,
-                    rejectionReason: trimmedReason,
-                  }),
-                }
-              : u
-          );
-          try {
-            localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated));
-          } catch (err) {}
-          return updated;
-        });
-        return { success: true, message: data.message || tr('Pendaftaran akun ditolak.', 'Account registration rejected.') };
-      }
-      return { success: false, message: data.message || tr('Gagal menolak pendaftaran akun.', 'Failed to reject account registration.') };
-    } catch (e) {
-      setUsers((prev) => {
-        const updated = prev.map((u) =>
-          u.id === userId
-            ? {
-                ...u,
-                status: 'REJECTED',
-                aktif: 0,
-                rejectionReason: trimmedReason,
-                approvedBy: currentUser?.name || 'Super Admin',
-                approvedAt: new Date().toISOString(),
-              }
-            : u
-        );
-        try {
-          localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated));
-        } catch (err) {}
-        return updated;
-      });
-      return { success: true, message: tr('Pendaftaran akun ditolak (offline).', 'Account registration rejected (offline).') };
     }
   };
 
@@ -605,7 +428,7 @@ export function AuthProvider({ children }) {
           const updated = prev.filter((u) => u.id !== userId);
           try {
             localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated));
-          } catch (err) {}
+          } catch (err) { }
           return updated;
         });
         return { success: true, message: data.message || tr('Pengguna berhasil dihapus.', 'User deleted successfully.') };
@@ -616,7 +439,7 @@ export function AuthProvider({ children }) {
         const updated = prev.filter((u) => u.id !== userId);
         try {
           localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updated));
-        } catch (err) {}
+        } catch (err) { }
         return updated;
       });
       return { success: true, message: tr('Pengguna berhasil dihapus (offline mode).', 'User deleted successfully (offline mode).') };
@@ -888,7 +711,7 @@ export function AuthProvider({ children }) {
     try {
       sessionStorage.removeItem(AUTH_STORAGE_KEY);
       localStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch (e) {}
+    } catch (e) { }
   };
 
   /**
@@ -912,9 +735,7 @@ export function AuthProvider({ children }) {
         permissions,
         login,
         register,
-        checkVerificationStatus,
         approveUser,
-        rejectUser,
         toggleUserStatus,
         deleteUser,
         refreshUsers,

@@ -67,10 +67,10 @@ export function validateRoItems(db, { jenisRO, supplierId, jenisWajibPajak, item
   `);
 
   const fetchSupplierMaterial = (materialId, label, { requireSupplierMapping = false } = {}) => {
-    if (!materialId) {
+    if (materialId === null || materialId === undefined || materialId === '') {
       throw new HttpError(400, `${label}: materialId wajib dipilih.`);
     }
-    const row = getMaterialStmt.get(supplierId, String(materialId));
+    const row = getMaterialStmt.get(Number(supplierId), Number(materialId));
     if (!row || !row.aktif) {
       throw new HttpError(400, `${label}: material "${materialId}" tidak ditemukan atau tidak aktif.`);
     }
@@ -134,10 +134,10 @@ export function validateRoItems(db, { jenisRO, supplierId, jenisWajibPajak, item
     if (!raw || !raw.materialId) {
       throw new HttpError(400, `Baris item #${i + 1}: Material wajib dipilih.`);
     }
-    if (seenRootMaterialIds.has(raw.materialId)) {
+    if (seenRootMaterialIds.has(String(raw.materialId))) {
       throw new HttpError(400, `Material "${raw.materialId}" duplikat dalam satu RO.`);
     }
-    seenRootMaterialIds.add(raw.materialId);
+    seenRootMaterialIds.add(String(raw.materialId));
 
     const mat = fetchSupplierMaterial(raw.materialId, `Item #${i + 1}`);
     const itemType = getItemType(mat);

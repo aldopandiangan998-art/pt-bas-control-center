@@ -8,8 +8,14 @@ function normalizeActor(actor) {
   if (!actor) {
     return { actorId: null, actorName: 'SYSTEM', actorRole: 'SYSTEM' };
   }
+  const rawId = actor.id;
+  let actorId = null;
+  if (rawId !== null && rawId !== undefined && rawId !== '') {
+    const n = Number(rawId);
+    if (Number.isInteger(n) && n > 0) actorId = n;
+  }
   return {
-    actorId: actor.id || null,
+    actorId,
     actorName: actor.name || 'SYSTEM',
     actorRole: String(actor.role || 'ADMIN').toUpperCase(),
   };

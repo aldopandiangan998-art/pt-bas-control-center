@@ -162,25 +162,23 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
   const userInitials = currentUser?.name
     ? currentUser.name
-        .split(' ')
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((n) => n[0].toUpperCase())
-        .join('')
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((n) => n[0].toUpperCase())
+      .join('')
     : 'U';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
       <div
-        className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden font-sans transition-colors max-h-[90vh] flex flex-col ${
-          isDark ? 'bg-[#0E1218] border-[#222E40] text-neutral-200' : 'bg-white border-slate-200 text-slate-800'
-        }`}
+        className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden font-sans transition-colors max-h-[90vh] flex flex-col ${isDark ? 'bg-[#0E1218] border-[#222E40] text-neutral-200' : 'bg-white border-slate-200 text-slate-800'
+          }`}
       >
         {/* Modal Top Header */}
         <div
-          className={`px-5 py-4 border-b flex items-center justify-between shrink-0 ${
-            isDark ? 'bg-[#0A0D12] border-[#1C2636]' : 'bg-slate-50 border-slate-200'
-          }`}
+          className={`px-5 py-4 border-b flex items-center justify-between shrink-0 ${isDark ? 'bg-[#0A0D12] border-[#1C2636]' : 'bg-slate-50 border-slate-200'
+            }`}
         >
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#F4511E]/20 text-[#F4511E] flex items-center justify-center font-bold">
@@ -202,9 +200,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
           <button
             type="button"
             onClick={onClose}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
-            }`}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200'
+              }`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -212,20 +209,18 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
         {/* Modal Subtabs */}
         <div
-          className={`flex items-center gap-1 px-5 pt-3 border-b shrink-0 ${
-            isDark ? 'bg-[#0E1218] border-[#1C2636]' : 'bg-white border-slate-200'
-          }`}
+          className={`flex items-center gap-1 px-5 pt-3 border-b shrink-0 ${isDark ? 'bg-[#0E1218] border-[#1C2636]' : 'bg-white border-slate-200'
+            }`}
         >
           <button
             type="button"
             onClick={() => setActiveTab('profile')}
-            className={`pb-2.5 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'profile'
-                ? 'border-[#F4511E] text-[#F4511E]'
-                : isDark
+            className={`pb-2.5 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${activeTab === 'profile'
+              ? 'border-[#F4511E] text-[#F4511E]'
+              : isDark
                 ? 'border-transparent text-neutral-400 hover:text-white'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
+              }`}
           >
             <User className="w-3.5 h-3.5" />
             <span>{tr('Data Profil', 'Profile Data')}</span>
@@ -234,13 +229,12 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
           <button
             type="button"
             onClick={() => setActiveTab('password')}
-            className={`pb-2.5 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'password'
-                ? 'border-[#F4511E] text-[#F4511E]'
-                : isDark
+            className={`pb-2.5 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${activeTab === 'password'
+              ? 'border-[#F4511E] text-[#F4511E]'
+              : isDark
                 ? 'border-transparent text-neutral-400 hover:text-white'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Lock className="w-3.5 h-3.5" />
             <span>{tr('Keamanan & Sandi', 'Security & Password')}</span>
@@ -251,11 +245,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
           {/* User Banner */}
           <div
-            className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-              isDark
-                ? 'bg-gradient-to-r from-[#121824] to-[#0D111A] border-[#1F2C40]'
-                : 'bg-gradient-to-r from-orange-50/70 to-slate-50 border-orange-200/60'
-            }`}
+            className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${isDark
+              ? 'bg-gradient-to-r from-[#121824] to-[#0D111A] border-[#1F2C40]'
+              : 'bg-gradient-to-r from-orange-50/70 to-slate-50 border-orange-200/60'
+              }`}
           >
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#F4511E] to-[#FF7043] text-white flex items-center justify-center font-extrabold text-base shadow-md shrink-0 overflow-hidden">
@@ -300,7 +293,7 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
             <div className={`text-right sm:border-l pl-0 sm:pl-3 font-mono ${isDark ? 'border-[#1F2C40]' : 'border-slate-200'}`}>
               <div className="text-[10px] text-neutral-500 uppercase">{tr('ID Pengguna', 'User ID')}</div>
-              <div className="text-xs font-bold text-[#F4511E]">{currentUser?.id || 'usr-1'}</div>
+              <div className="text-xs font-bold text-[#F4511E]">{currentUser?.id ?? '-'}</div>
             </div>
           </div>
 
@@ -311,9 +304,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 {/* 1. Nama Lengkap */}
                 <div>
                   <label
-                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${
-                      isDark ? 'text-neutral-300' : 'text-slate-700'
-                    }`}
+                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'
+                      }`}
                   >
                     {tr('Nama Lengkap', 'Full Name')} <span className="text-[#F4511E]">*</span>
                   </label>
@@ -325,11 +317,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       value={profileForm.name}
                       onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
                       placeholder={tr('Masukkan nama lengkap', 'Enter full name')}
-                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
-                        isDark
-                          ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E]'
-                          : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E]'
-                      }`}
+                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${isDark
+                        ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E]'
+                        : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E]'
+                        }`}
                     />
                   </div>
                 </div>
@@ -338,9 +329,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label
-                      className={`block text-[11px] font-bold uppercase tracking-wider font-mono ${
-                        isDark ? 'text-neutral-300' : 'text-slate-700'
-                      }`}
+                      className={`block text-[11px] font-bold uppercase tracking-wider font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'
+                        }`}
                     >
                       {tr('Email Gmail Terdaftar', 'Registered Gmail')}
                     </label>
@@ -352,9 +342,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       type="email"
                       disabled
                       value={profileForm.email}
-                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border font-mono cursor-not-allowed opacity-90 ${
-                        isDark ? 'bg-[#0B0F15] border-[#1C2636] text-neutral-300' : 'bg-slate-100 border-slate-300 text-slate-600'
-                      }`}
+                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border font-mono cursor-not-allowed opacity-90 ${isDark ? 'bg-[#0B0F15] border-[#1C2636] text-neutral-300' : 'bg-slate-100 border-slate-300 text-slate-600'
+                        }`}
                     />
                   </div>
                 </div>
@@ -362,9 +351,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 {/* 3. Tanggal Lahir */}
                 <div>
                   <label
-                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${
-                      isDark ? 'text-neutral-300' : 'text-slate-700'
-                    }`}
+                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'
+                      }`}
                   >
                     {tr('Tanggal Lahir', 'Date of Birth')}
                   </label>
@@ -374,11 +362,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       type="date"
                       value={profileForm.birth_date}
                       onChange={(e) => setProfileForm({ ...profileForm, birth_date: e.target.value })}
-                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
-                        isDark
-                          ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E] [color-scheme:dark]'
-                          : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E] [color-scheme:light]'
-                      }`}
+                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${isDark
+                        ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E] [color-scheme:dark]'
+                        : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E] [color-scheme:light]'
+                        }`}
                     />
                   </div>
                 </div>
@@ -386,20 +373,18 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 {/* 4. Jenis Kelamin */}
                 <div>
                   <label
-                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${
-                      isDark ? 'text-neutral-300' : 'text-slate-700'
-                    }`}
+                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'
+                      }`}
                   >
                     {tr('Jenis Kelamin', 'Gender')}
                   </label>
                   <select
                     value={profileForm.gender}
                     onChange={(e) => setProfileForm({ ...profileForm, gender: e.target.value })}
-                    className={`w-full text-xs px-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] cursor-pointer ${
-                      isDark
-                        ? 'bg-[#141B24] border-[#253245] text-white focus:border-[#F4511E]'
-                        : 'bg-slate-50 border-slate-300 text-slate-900 focus:border-[#F4511E]'
-                    }`}
+                    className={`w-full text-xs px-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] cursor-pointer ${isDark
+                      ? 'bg-[#141B24] border-[#253245] text-white focus:border-[#F4511E]'
+                      : 'bg-slate-50 border-slate-300 text-slate-900 focus:border-[#F4511E]'
+                      }`}
                   >
                     <option value="Laki-laki">{tr('Laki-laki', 'Male')}</option>
                     <option value="Perempuan">{tr('Perempuan', 'Female')}</option>
@@ -409,9 +394,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                 {/* 5. Nomor Telepon */}
                 <div className="sm:col-span-2">
                   <label
-                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${
-                      isDark ? 'text-neutral-300' : 'text-slate-700'
-                    }`}
+                    className={`block text-[11px] font-bold uppercase tracking-wider mb-1 font-mono ${isDark ? 'text-neutral-300' : 'text-slate-700'
+                      }`}
                   >
                     {tr('Nomor Telepon / WhatsApp Operasional', 'Operational Phone / WhatsApp Number')}
                   </label>
@@ -422,11 +406,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                       value={profileForm.phone}
                       onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
                       placeholder={tr('Contoh: 0811-3001-992', 'e.g. 0811-3001-992')}
-                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${
-                        isDark
-                          ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E]'
-                          : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E]'
-                      }`}
+                      className={`w-full text-xs pl-9 pr-3 py-2 rounded-lg border transition-colors outline-none focus:ring-1 focus:ring-[#F4511E] ${isDark
+                        ? 'bg-[#141B24] border-[#253245] text-white placeholder-neutral-500 focus:border-[#F4511E]'
+                        : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#F4511E]'
+                        }`}
                     />
                   </div>
                 </div>
@@ -450,9 +433,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
             <div className="space-y-4">
               {/* Form Ubah Sandi */}
               <div
-                className={`p-4 rounded-xl border ${
-                  isDark ? 'bg-[#111620] border-[#1E2B3E]' : 'bg-slate-50 border-slate-200'
-                }`}
+                className={`p-4 rounded-xl border ${isDark ? 'bg-[#111620] border-[#1E2B3E]' : 'bg-slate-50 border-slate-200'
+                  }`}
               >
                 <div className="flex items-center gap-2 mb-3">
                   <KeyRound className="w-4 h-4 text-amber-500" />
@@ -476,11 +458,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                           value={passwordForm.oldPassword}
                           onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })}
                           placeholder="••••••••"
-                          className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${
-                            isDark
-                              ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
-                              : 'bg-white border-slate-300 text-slate-900 focus:border-amber-500'
-                          }`}
+                          className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${isDark
+                            ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
+                            : 'bg-white border-slate-300 text-slate-900 focus:border-amber-500'
+                            }`}
                         />
                         <button
                           type="button"
@@ -505,11 +486,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                           value={passwordForm.newPassword}
                           onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
                           placeholder={tr('Min. 6 karakter', 'Min. 6 chars')}
-                          className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${
-                            isDark
-                              ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
-                              : 'bg-white border-slate-300 text-slate-900 focus:border-amber-500'
-                          }`}
+                          className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${isDark
+                            ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
+                            : 'bg-white border-slate-300 text-slate-900 focus:border-amber-500'
+                            }`}
                         />
                         <button
                           type="button"
@@ -534,11 +514,10 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
                           value={passwordForm.confirmPassword}
                           onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
                           placeholder={tr('Ulangi sandi', 'Repeat password')}
-                          className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${
-                            isDark
-                              ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
-                              : 'bg-white border-slate-300 text-slate-900 focus:border-amber-500'
-                          }`}
+                          className={`w-full text-xs pl-8 pr-8 py-2 rounded-lg border outline-none focus:ring-1 focus:ring-amber-500 ${isDark
+                            ? 'bg-[#161E2C] border-[#253245] text-white focus:border-amber-500'
+                            : 'bg-white border-slate-300 text-slate-900 focus:border-amber-500'
+                            }`}
                         />
                         <button
                           type="button"
@@ -571,9 +550,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
               {/* Fitur Reset Password Gmail (Opsi B) */}
               <div
-                className={`p-4 rounded-xl border ${
-                  isDark ? 'bg-gradient-to-r from-[#14101A] to-[#121622] border-[#2C243D]' : 'bg-orange-50/70 border-orange-200'
-                }`}
+                className={`p-4 rounded-xl border ${isDark ? 'bg-gradient-to-r from-[#14101A] to-[#121622] border-[#2C243D]' : 'bg-orange-50/70 border-orange-200'
+                  }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -610,9 +588,8 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
                 {latestResetUrl && (
                   <div
-                    className={`mt-3 p-2.5 rounded-lg border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs font-mono ${
-                      isDark ? 'bg-[#0B0F15] border-[#24334A] text-neutral-300' : 'bg-white border-orange-200 text-slate-800'
-                    }`}
+                    className={`mt-3 p-2.5 rounded-lg border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs font-mono ${isDark ? 'bg-[#0B0F15] border-[#24334A] text-neutral-300' : 'bg-white border-orange-200 text-slate-800'
+                      }`}
                   >
                     <div className="truncate max-w-sm">
                       <span className="text-[#F4511E] font-bold">{tr('Link Reset:', 'Reset Link:')}</span>{' '}
@@ -649,16 +626,14 @@ export default function UserProfileModal({ isOpen, onClose, initialTab = 'profil
 
         {/* Modal Bottom Footer */}
         <div
-          className={`px-5 py-3 border-t flex justify-end shrink-0 ${
-            isDark ? 'bg-[#0A0D12] border-[#1C2636]' : 'bg-slate-50 border-slate-200'
-          }`}
+          className={`px-5 py-3 border-t flex justify-end shrink-0 ${isDark ? 'bg-[#0A0D12] border-[#1C2636]' : 'bg-slate-50 border-slate-200'
+            }`}
         >
           <button
             type="button"
             onClick={onClose}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-              isDark ? 'bg-[#18202C] hover:bg-[#222E40] text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isDark ? 'bg-[#18202C] hover:bg-[#222E40] text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+              }`}
           >
             {tr('Tutup', 'Close')}
           </button>

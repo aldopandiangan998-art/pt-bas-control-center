@@ -82,7 +82,7 @@ function getFreshMasterDDL() {
     );
 
     CREATE TABLE IF NOT EXISTS materials (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       category TEXT,
       pphRate REAL,
@@ -94,13 +94,13 @@ function getFreshMasterDDL() {
       coaPendapatan TEXT,
       aktif INTEGER DEFAULT 1,
       itemType TEXT DEFAULT 'MATERIAL',
-      materialId TEXT
+      materialId INTEGER
     );
 
     CREATE TABLE IF NOT EXISTS supplier_materials (
-      id TEXT PRIMARY KEY,
-      supplierId INT NOT NULL,
-      materialId TEXT NOT NULL,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      supplierId INTEGER NOT NULL,
+      materialId INTEGER NOT NULL,
       hargaBeliDefault REAL DEFAULT 0,
       aktif INTEGER DEFAULT 1,
       created_at TEXT,
@@ -108,7 +108,7 @@ function getFreshMasterDDL() {
     );
 
     CREATE TABLE IF NOT EXISTS armada (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       nopol TEXT NOT NULL,
       panjangCm REAL,
       lebarCm REAL,
@@ -121,7 +121,7 @@ function getFreshMasterDDL() {
     );
 
     CREATE TABLE IF NOT EXISTS banks (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       namaBank TEXT NOT NULL,
       namaAlias TEXT,
       kodeSwift TEXT,
@@ -130,18 +130,18 @@ function getFreshMasterDDL() {
     );
 
     CREATE TABLE IF NOT EXISTS bank_accounts (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       bank TEXT NOT NULL,
       jenisRekening TEXT,
       nomorRekening TEXT NOT NULL,
       rekeningAtasNama TEXT NOT NULL,
       namaAlias TEXT,
-      supplierId INT,
+      supplierId INTEGER,
       aktif INTEGER DEFAULT 1
     );
 
     CREATE TABLE IF NOT EXISTS currencies (
-      id TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       code TEXT NOT NULL,
       isoCode TEXT,
       name TEXT NOT NULL,
@@ -222,15 +222,15 @@ export function seedFreshDatabase(db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const mats = [
-    ['mat-1', 'BASE COURSE', 'Padat', 2.65, 'm3', 40000, 50000, '110-90', '112-10', '410-10', 1, 'MATERIAL', null],
-    ['mat-2', 'BATU BOULDER', 'Padat', 2.65, 'm3', 32580, 45800, '110-91', '112-10', '410-10', 1, 'MATERIAL', null],
-    ['mat-3', 'JASA ANGKUT', 'Jasa', 2.0, 'm3', 20408, 20408, '510-10', '112-10', '410-20', 1, 'JASA_ANGKUT', 'mat-8'],
-    ['mat-4', 'LIMESTONE', 'Padat', 2.65, 'm3', 38991, 42857, '110-92', '112-10', '410-10', 1, 'MATERIAL', null],
-    ['mat-5', 'PARAS', 'Curah', 2.0, 'm3', 41000, 45000, '110-93', '112-10', '410-10', 1, 'MATERIAL', null],
-    ['mat-6', 'PASIR', 'Curah', 2.0, 'm3', 40000, 50000, '110-94', '112-10', '410-10', 1, 'MATERIAL', null],
-    ['mat-7', 'PAVING STONE', 'Padat', 2.65, 'm3', 71000, 76000, '110-95', '112-10', '410-10', 0, 'MATERIAL', null],
-    ['mat-8', 'SIRTU', 'Curah', 2.0, 'm3', 50765, 67233, '110-96', '112-10', '410-10', 1, 'MATERIAL', null],
-    ['mat-9', 'SIRTU AYAK', 'Curah', 2.0, 'm3', 25000, 37000, '110-97', '112-10', '410-10', 1, 'MATERIAL', null],
+    [1, 'BASE COURSE', 'Padat', 2.65, 'm3', 40000, 50000, '110-90', '112-10', '410-10', 1, 'MATERIAL', null],
+    [2, 'BATU BOULDER', 'Padat', 2.65, 'm3', 32580, 45800, '110-91', '112-10', '410-10', 1, 'MATERIAL', null],
+    [3, 'JASA ANGKUT', 'Jasa', 2.0, 'm3', 20408, 20408, '510-10', '112-10', '410-20', 1, 'JASA_ANGKUT', 8],
+    [4, 'LIMESTONE', 'Padat', 2.65, 'm3', 38991, 42857, '110-92', '112-10', '410-10', 1, 'MATERIAL', null],
+    [5, 'PARAS', 'Curah', 2.0, 'm3', 41000, 45000, '110-93', '112-10', '410-10', 1, 'MATERIAL', null],
+    [6, 'PASIR', 'Curah', 2.0, 'm3', 40000, 50000, '110-94', '112-10', '410-10', 1, 'MATERIAL', null],
+    [7, 'PAVING STONE', 'Padat', 2.65, 'm3', 71000, 76000, '110-95', '112-10', '410-10', 0, 'MATERIAL', null],
+    [8, 'SIRTU', 'Curah', 2.0, 'm3', 50765, 67233, '110-96', '112-10', '410-10', 1, 'MATERIAL', null],
+    [9, 'SIRTU AYAK', 'Curah', 2.0, 'm3', 25000, 37000, '110-97', '112-10', '410-10', 1, 'MATERIAL', null],
   ];
   for (const m of mats) insertMat.run(...m);
 
@@ -248,12 +248,12 @@ export function seedFreshDatabase(db) {
   for (const s of sups) insertSup.run(...s);
 
   const insertSm = db.prepare(`
-    INSERT INTO supplier_materials (id, supplierId, materialId, hargaBeliDefault, aktif, created_at)
-    VALUES (?, ?, ?, ?, 1, ?)
+    INSERT INTO supplier_materials (supplierId, materialId, hargaBeliDefault, aktif, created_at)
+    VALUES (?, ?, ?, 1, ?)
   `);
   for (const sup of sups) {
     for (const mat of mats.filter((x) => x[10] === 1)) {
-      insertSm.run(`sm-sup-${sup[0]}-${mat[0]}`, sup[0], mat[0], mat[5], now);
+      insertSm.run(sup[0], mat[0], mat[5], now);
     }
   }
 
@@ -272,29 +272,29 @@ export function seedFreshDatabase(db) {
     INSERT INTO armada (id, nopol, panjangCm, lebarCm, tinggiCm, merk, vin, mesin, tahun, aktif)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
-  insertArmada.run('arm-1', '21606', 650, 250, 200, 'Hino Ranger 500', 'VIN-882109', 'J08E-882', 2022);
-  insertArmada.run('arm-2', 'A9041ZN', 788, 250, 210, 'Mitsubishi Fuso Fighter', 'VIN-772910', '6M60-771', 2021);
-  insertArmada.run('arm-6', 'W 9821 UB', 650, 250, 200, 'Hino Ranger 500', 'VIN-990123', 'J08E-991', 2023);
+  insertArmada.run(1, '21606', 650, 250, 200, 'Hino Ranger 500', 'VIN-882109', 'J08E-882', 2022);
+  insertArmada.run(2, 'A9041ZN', 788, 250, 210, 'Mitsubishi Fuso Fighter', 'VIN-772910', '6M60-771', 2021);
+  insertArmada.run(6, 'W 9821 UB', 650, 250, 200, 'Hino Ranger 500', 'VIN-990123', 'J08E-991', 2023);
 
   const insertBank = db.prepare(`
     INSERT INTO banks (id, namaBank, namaAlias, kodeSwift, kodeBank, aktif)
     VALUES (?, ?, ?, ?, ?, 1)
   `);
-  insertBank.run('bank-1', 'Bank Central Asia', 'BCA', 'CENAIDJA', '014');
-  insertBank.run('bank-2', 'Bank Mandiri', 'Mandiri', 'BMRIIDJA', '008');
+  insertBank.run(1, 'Bank Central Asia', 'BCA', 'CENAIDJA', '014');
+  insertBank.run(2, 'Bank Mandiri', 'Mandiri', 'BMRIIDJA', '008');
 
   const insertAcc = db.prepare(`
     INSERT INTO bank_accounts (id, bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId, aktif)
     VALUES (?, ?, ?, ?, ?, ?, ?, 1)
   `);
-  insertAcc.run('acc-1', 'BCA', 'Giro Bisnis', '0188920199', 'PT Bintang Andalan Semesta', 'BCA Operasional Gresik', null);
-  insertAcc.run('acc-2', 'Bank Mandiri', 'Giro Utama', '1420019283741', 'PT Bintang Andalan Semesta', 'Mandiri Penerimaan Proyek', null);
+  insertAcc.run(1, 'BCA', 'Giro Bisnis', '0188920199', 'PT Bintang Andalan Semesta', 'BCA Operasional Gresik', null);
+  insertAcc.run(2, 'Bank Mandiri', 'Giro Utama', '1420019283741', 'PT Bintang Andalan Semesta', 'Mandiri Penerimaan Proyek', null);
 
   const insertCurr = db.prepare(`
     INSERT INTO currencies (id, code, isoCode, name, englishName, symbol, country, pemisahRibuan, pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase, deskripsi, lingkupModul, aktif)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
-  insertCurr.run('curr-idr', 'IDR', '360', 'Rupiah Indonesia', 'Indonesian Rupiah', 'Rp', 'Indonesia', 'Titik (.)', 'Koma (,)', 'Rp 18.712.800,00', '2 Digit Koma', '24,50 m3', 'PPN 11%', 1, 'Mata uang basis PT BAS.', JSON.stringify(['Buku Besar (GL)', 'BKK', 'Invoice', 'RO']));
+  insertCurr.run(1, 'IDR', '360', 'Rupiah Indonesia', 'Indonesian Rupiah', 'Rp', 'Indonesia', 'Titik (.)', 'Koma (,)', 'Rp 18.712.800,00', '2 Digit Koma', '24,50 m3', 'PPN 11%', 1, 'Mata uang basis PT BAS.', JSON.stringify(['Buku Besar (GL)', 'BKK', 'Invoice', 'RO']));
 }
 
 export function openDatabase(customPath = null) {
@@ -340,6 +340,7 @@ export function openDatabase(customPath = null) {
   } else {
     ensureSchemaUpgrades(conn);
     ensureUsersIntegerId(conn);
+    ensureAllIntegerIds(conn);
   }
 
   try {
@@ -434,11 +435,11 @@ function ensureSchemaUpgrades(conn) {
     { name: 'bookkeepingStage1Done', ddl: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'bookkeepingStage1At', ddl: 'TEXT' },
     { name: 'bookkeepingStage1By', ddl: 'TEXT' },
-    { name: 'bookkeepingStage1ById', ddl: 'TEXT' },
+    { name: 'bookkeepingStage1ById', ddl: 'INTEGER' },
     { name: 'bookkeepingStage2Done', ddl: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'bookkeepingStage2At', ddl: 'TEXT' },
     { name: 'bookkeepingStage2By', ddl: 'TEXT' },
-    { name: 'bookkeepingStage2ById', ddl: 'TEXT' },
+    { name: 'bookkeepingStage2ById', ddl: 'INTEGER' },
   ];
   const missingBkkBookkeepingCols = bkkBookkeepingColDefs.filter(
     (col) => !bkkCols.some((c) => c.name === col.name)
@@ -786,7 +787,7 @@ function ensureSchemaUpgrades(conn) {
           jurnalId         BIGINT       NOT NULL REFERENCES jurnal(id) ON DELETE RESTRICT,
           tanggalGi        TEXT         NOT NULL,
           tanggalDibuat    TEXT         NOT NULL,
-          armadaId         TEXT         REFERENCES armada(id) ON DELETE RESTRICT,
+          armadaId         INTEGER      REFERENCES armada(id) ON DELETE RESTRICT,
           nopol            TEXT         NOT NULL,
           driver           TEXT,
           panjangCm        REAL,
@@ -801,7 +802,16 @@ function ensureSchemaUpgrades(conn) {
           cancelledAt      TEXT,
           cancelReason     TEXT
         );
-        INSERT INTO surat_jalan_new SELECT * FROM surat_jalan;
+        INSERT INTO surat_jalan_new (
+          id, nomorSuratJalan, nomorNota, roId, roMaterialId, jurnalId, tanggalGi, tanggalDibuat,
+          armadaId, nopol, driver, panjangCm, lebarCm, tinggiCm, koreksiTinggiCm,
+          volumeX100, status, createdById, createdBy, cancelledBy, cancelledAt, cancelReason
+        )
+        SELECT
+          id, nomorSuratJalan, nomorNota, roId, roMaterialId, jurnalId, tanggalGi, tanggalDibuat,
+          armadaId, nopol, driver, panjangCm, lebarCm, tinggiCm, koreksiTinggiCm,
+          volumeX100, status, createdById, createdBy, cancelledBy, cancelledAt, cancelReason
+        FROM surat_jalan;
         DROP TABLE surat_jalan;
         ALTER TABLE surat_jalan_new RENAME TO surat_jalan;
       `);
@@ -999,6 +1009,1003 @@ function ensureUsersIntegerId(conn) {
 
     for (const trg of triggers) {
       if (trg.sql) conn.exec(trg.sql);
+    }
+
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
+  } finally {
+    conn.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+function parseNumericOrNull(val) {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.trunc(val);
+  const str = String(val).trim();
+  if (!str) return null;
+  if (/^\d+(\.0+)?$/.test(str)) return Math.trunc(Number(str));
+  return null;
+}
+
+function buildPrefixedIdMap(rows, regex, { fixedOrder = null } = {}) {
+  const map = new Map();
+  const used = new Set();
+  let nextId = 1;
+
+  const allocNext = () => {
+    while (used.has(nextId)) nextId += 1;
+    used.add(nextId);
+    return nextId++;
+  };
+
+  if (fixedOrder) {
+    for (const r of rows) {
+      const key = String(r.id);
+      if (fixedOrder.has(key)) {
+        const assigned = fixedOrder.get(key);
+        if (!used.has(assigned)) {
+          used.add(assigned);
+          map.set(key, assigned);
+        }
+      }
+    }
+  }
+
+  // First pass: keep existing numeric IDs or trailing numbers from prefixed IDs
+  for (const r of rows) {
+    const key = String(r.id);
+    if (map.has(key)) continue;
+    const direct = parseNumericOrNull(r.id);
+    if (direct !== null && direct > 0 && !used.has(direct)) {
+      used.add(direct);
+      map.set(key, direct);
+      continue;
+    }
+    const m = regex ? key.match(regex) : null;
+    if (m) {
+      const num = Math.trunc(Number(m[1]));
+      if (num > 0 && !used.has(num)) {
+        used.add(num);
+        map.set(key, num);
+      }
+    }
+  }
+
+  // Second pass: assign sequential IDs to anything remaining
+  for (const r of rows) {
+    const key = String(r.id);
+    if (!map.has(key)) {
+      map.set(key, allocNext());
+    }
+  }
+
+  return map;
+}
+
+function resolveUserIdValue(val, validUserIds) {
+  if (val === null || val === undefined || val === '') return null;
+  const direct = parseNumericOrNull(val);
+  if (direct !== null) {
+    return validUserIds.has(direct) ? direct : null;
+  }
+  const str = String(val).trim();
+  const m = str.match(/^usr-(\d+)$/i);
+  if (m) {
+    const n = Math.trunc(Number(m[1]));
+    return validUserIds.has(n) ? n : null;
+  }
+  return null;
+}
+
+function resolveMappedId(val, idMap) {
+  if (val === null || val === undefined || val === '') return null;
+  const key = String(val).trim();
+  if (idMap.has(key)) return idMap.get(key);
+  const direct = parseNumericOrNull(val);
+  if (direct !== null) return direct;
+  return null;
+}
+
+function columnIsText(conn, tableName, colName) {
+  const cols = conn.prepare(`PRAGMA table_info("${tableName}")`).all();
+  const col = cols.find((c) => c.name === colName);
+  return Boolean(col && String(col.type || '').toUpperCase().includes('TEXT'));
+}
+
+function tableHasColumn(conn, tableName, colName) {
+  const cols = conn.prepare(`PRAGMA table_info("${tableName}")`).all();
+  return cols.some((c) => c.name === colName);
+}
+
+export function ensureAllIntegerIds(conn) {
+  const existingTables = new Set(
+    conn.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
+  );
+  if (!existingTables.has('materials')) return;
+
+  const needsMaterials = columnIsText(conn, 'materials', 'id') || columnIsText(conn, 'materials', 'materialId');
+  const needsSupplierMaterials =
+    existingTables.has('supplier_materials') &&
+    (columnIsText(conn, 'supplier_materials', 'id') ||
+      columnIsText(conn, 'supplier_materials', 'supplierId') ||
+      columnIsText(conn, 'supplier_materials', 'materialId'));
+  const needsArmada = existingTables.has('armada') && columnIsText(conn, 'armada', 'id');
+  const needsBanks = existingTables.has('banks') && columnIsText(conn, 'banks', 'id');
+  const needsBankAccounts =
+    existingTables.has('bank_accounts') &&
+    (columnIsText(conn, 'bank_accounts', 'id') || columnIsText(conn, 'bank_accounts', 'supplierId'));
+  const needsCurrencies = existingTables.has('currencies') && columnIsText(conn, 'currencies', 'id');
+  const needsRo = existingTables.has('ro') && columnIsText(conn, 'ro', 'createdById');
+  const needsRoMaterial = existingTables.has('ro_material') && columnIsText(conn, 'ro_material', 'materialId');
+  const needsSuratJalan =
+    existingTables.has('surat_jalan') &&
+    (columnIsText(conn, 'surat_jalan', 'armadaId') || columnIsText(conn, 'surat_jalan', 'createdById'));
+  const needsBkk =
+    existingTables.has('bkk') &&
+    (columnIsText(conn, 'bkk', 'createdById') ||
+      columnIsText(conn, 'bkk', 'bookkeepingStage1ById') ||
+      columnIsText(conn, 'bkk', 'bookkeepingStage2ById') ||
+      tableHasColumn(conn, 'bkk', 'boo'));
+  const needsInvoice = existingTables.has('invoice') && columnIsText(conn, 'invoice', 'createdById');
+  const needsJurnalAudit = existingTables.has('jurnal_audit_logs') && columnIsText(conn, 'jurnal_audit_logs', 'actorId');
+  const needsBkkAudit = existingTables.has('bkk_audit_logs') && columnIsText(conn, 'bkk_audit_logs', 'actorId');
+  const needsInvoiceAudit = existingTables.has('invoice_audit_logs') && columnIsText(conn, 'invoice_audit_logs', 'actorId');
+
+  const anythingToMigrate =
+    needsMaterials ||
+    needsSupplierMaterials ||
+    needsArmada ||
+    needsBanks ||
+    needsBankAccounts ||
+    needsCurrencies ||
+    needsRo ||
+    needsRoMaterial ||
+    needsSuratJalan ||
+    needsBkk ||
+    needsInvoice ||
+    needsJurnalAudit ||
+    needsBkkAudit ||
+    needsInvoiceAudit;
+
+  if (!anythingToMigrate) return;
+
+  const validUserIds = new Set(conn.prepare('SELECT id FROM users').all().map((u) => Number(u.id)));
+
+  // Build ID maps upfront
+  const matRows = conn.prepare('SELECT * FROM materials ORDER BY rowid ASC').all();
+  const matMap = needsMaterials
+    ? buildPrefixedIdMap(matRows, /^mat-(\d+)$/i)
+    : new Map(matRows.map((r) => [String(r.id), Number(r.id)]));
+
+  const armRows = existingTables.has('armada') ? conn.prepare('SELECT * FROM armada ORDER BY rowid ASC').all() : [];
+  const armMap = needsArmada
+    ? buildPrefixedIdMap(armRows, /^arm-(\d+)$/i)
+    : new Map(armRows.map((r) => [String(r.id), Number(r.id)]));
+
+  const bankRows = existingTables.has('banks') ? conn.prepare('SELECT * FROM banks ORDER BY rowid ASC').all() : [];
+  const bankMap = needsBanks
+    ? buildPrefixedIdMap(bankRows, /^bank-(\d+)$/i)
+    : new Map(bankRows.map((r) => [String(r.id), Number(r.id)]));
+
+  const accRows = existingTables.has('bank_accounts')
+    ? conn.prepare('SELECT * FROM bank_accounts ORDER BY rowid ASC').all()
+    : [];
+  const accMap = needsBankAccounts
+    ? buildPrefixedIdMap(accRows, /^acc-(\d+)$/i)
+    : new Map(accRows.map((r) => [String(r.id), Number(r.id)]));
+
+  const currRows = existingTables.has('currencies')
+    ? conn.prepare('SELECT * FROM currencies ORDER BY isBase DESC, code ASC, rowid ASC').all()
+    : [];
+  const currFixedOrder = new Map([
+    ['curr-idr', 1],
+    ['curr-usd', 2],
+    ['curr-eur', 3],
+  ]);
+  const currMap = needsCurrencies
+    ? buildPrefixedIdMap(currRows, /^curr-(\d+)$/i, { fixedOrder: currFixedOrder })
+    : new Map(currRows.map((r) => [String(r.id), Number(r.id)]));
+
+  const supRows = existingTables.has('suppliers') ? conn.prepare('SELECT id FROM suppliers').all() : [];
+  const validSupplierIds = new Set(supRows.map((s) => Number(s.id)));
+
+  const resolveSupplierRefId = (val) => {
+    if (val === null || val === undefined || val === '') return null;
+    const direct = parseNumericOrNull(val);
+    if (direct !== null) return validSupplierIds.has(direct) ? direct : direct;
+    const m = String(val).trim().match(/^sup-(\d+)$/i);
+    if (m) return Math.trunc(Number(m[1]));
+    return null;
+  };
+
+  conn.exec('PRAGMA foreign_keys = OFF;');
+  conn.exec('BEGIN IMMEDIATE;');
+  try {
+    const allTriggers = conn
+      .prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL")
+      .all();
+    const allIndexes = conn
+      .prepare("SELECT tbl_name, name, sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL")
+      .all();
+
+    for (const trg of allTriggers) {
+      conn.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
+    }
+
+    const rebuildIndexes = new Set();
+
+    // 1. materials
+    if (needsMaterials) {
+      rebuildIndexes.add('materials');
+      conn.exec(`
+        CREATE TABLE materials_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          category TEXT,
+          pphRate REAL,
+          defaultUnit TEXT,
+          beli REAL,
+          jual REAL,
+          coa TEXT,
+          coaPiutang TEXT,
+          coaPendapatan TEXT,
+          aktif INTEGER DEFAULT 1,
+          itemType TEXT DEFAULT 'MATERIAL',
+          materialId INTEGER
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO materials_int_new (
+          id, name, category, pphRate, defaultUnit, beli, jual,
+          coa, coaPiutang, coaPendapatan, aktif, itemType, materialId
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of matRows) {
+        ins.run(
+          matMap.get(String(r.id)),
+          r.name,
+          r.category ?? null,
+          r.pphRate ?? null,
+          r.defaultUnit ?? null,
+          r.beli ?? null,
+          r.jual ?? null,
+          r.coa ?? null,
+          r.coaPiutang ?? null,
+          r.coaPendapatan ?? null,
+          r.aktif ?? 1,
+          r.itemType ?? 'MATERIAL',
+          resolveMappedId(r.materialId, matMap)
+        );
+      }
+      conn.exec('DROP TABLE materials; ALTER TABLE materials_int_new RENAME TO materials;');
+    }
+
+    // 2. supplier_materials
+    if (needsSupplierMaterials) {
+      rebuildIndexes.add('supplier_materials');
+      const smRows = conn.prepare('SELECT * FROM supplier_materials ORDER BY rowid ASC').all();
+      const sortedSm = [...smRows].sort((a, b) => {
+        const sa = resolveSupplierRefId(a.supplierId) ?? 0;
+        const sb = resolveSupplierRefId(b.supplierId) ?? 0;
+        if (sa !== sb) return sa - sb;
+        const ma = resolveMappedId(a.materialId, matMap) ?? 0;
+        const mb = resolveMappedId(b.materialId, matMap) ?? 0;
+        return ma - mb;
+      });
+      conn.exec(`
+        CREATE TABLE supplier_materials_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          supplierId INTEGER NOT NULL,
+          materialId INTEGER NOT NULL,
+          hargaBeliDefault REAL DEFAULT 0,
+          aktif INTEGER DEFAULT 1,
+          created_at TEXT,
+          UNIQUE(supplierId, materialId)
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT OR REPLACE INTO supplier_materials_int_new (
+          id, supplierId, materialId, hargaBeliDefault, aktif, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      let seq = 1;
+      for (const r of sortedSm) {
+        const supId = resolveSupplierRefId(r.supplierId);
+        const matId = resolveMappedId(r.materialId, matMap);
+        if (supId === null || matId === null) continue;
+        ins.run(seq++, supId, matId, r.hargaBeliDefault ?? 0, r.aktif ?? 1, r.created_at ?? null);
+      }
+      conn.exec('DROP TABLE supplier_materials; ALTER TABLE supplier_materials_int_new RENAME TO supplier_materials;');
+    }
+
+    // 3. armada
+    if (needsArmada) {
+      rebuildIndexes.add('armada');
+      conn.exec(`
+        CREATE TABLE armada_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nopol TEXT NOT NULL,
+          panjangCm REAL,
+          lebarCm REAL,
+          tinggiCm REAL,
+          merk TEXT,
+          vin TEXT,
+          mesin TEXT,
+          tahun INTEGER,
+          aktif INTEGER DEFAULT 1
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO armada_int_new (
+          id, nopol, panjangCm, lebarCm, tinggiCm, merk, vin, mesin, tahun, aktif
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of armRows) {
+        ins.run(
+          armMap.get(String(r.id)),
+          r.nopol,
+          r.panjangCm ?? null,
+          r.lebarCm ?? null,
+          r.tinggiCm ?? null,
+          r.merk ?? null,
+          r.vin ?? null,
+          r.mesin ?? null,
+          r.tahun ?? null,
+          r.aktif ?? 1
+        );
+      }
+      conn.exec('DROP TABLE armada; ALTER TABLE armada_int_new RENAME TO armada;');
+    }
+
+    // 4. banks
+    if (needsBanks) {
+      rebuildIndexes.add('banks');
+      conn.exec(`
+        CREATE TABLE banks_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          namaBank TEXT NOT NULL,
+          namaAlias TEXT,
+          kodeSwift TEXT,
+          kodeBank TEXT,
+          aktif INTEGER DEFAULT 1
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO banks_int_new (id, namaBank, namaAlias, kodeSwift, kodeBank, aktif)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of bankRows) {
+        ins.run(
+          bankMap.get(String(r.id)),
+          r.namaBank,
+          r.namaAlias ?? null,
+          r.kodeSwift ?? null,
+          r.kodeBank ?? null,
+          r.aktif ?? 1
+        );
+      }
+      conn.exec('DROP TABLE banks; ALTER TABLE banks_int_new RENAME TO banks;');
+    }
+
+    // 5. bank_accounts
+    if (needsBankAccounts) {
+      rebuildIndexes.add('bank_accounts');
+      conn.exec(`
+        CREATE TABLE bank_accounts_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          bank TEXT NOT NULL,
+          jenisRekening TEXT,
+          nomorRekening TEXT NOT NULL,
+          rekeningAtasNama TEXT NOT NULL,
+          namaAlias TEXT,
+          supplierId INTEGER,
+          aktif INTEGER DEFAULT 1
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO bank_accounts_int_new (
+          id, bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId, aktif
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of accRows) {
+        ins.run(
+          accMap.get(String(r.id)),
+          r.bank,
+          r.jenisRekening ?? null,
+          r.nomorRekening,
+          r.rekeningAtasNama,
+          r.namaAlias ?? null,
+          resolveSupplierRefId(r.supplierId),
+          r.aktif ?? 1
+        );
+      }
+      conn.exec('DROP TABLE bank_accounts; ALTER TABLE bank_accounts_int_new RENAME TO bank_accounts;');
+    }
+
+    // 6. currencies
+    if (needsCurrencies) {
+      rebuildIndexes.add('currencies');
+      conn.exec(`
+        CREATE TABLE currencies_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          code TEXT NOT NULL,
+          isoCode TEXT,
+          name TEXT NOT NULL,
+          englishName TEXT,
+          symbol TEXT,
+          country TEXT,
+          pemisahRibuan TEXT,
+          pemisahDesimal TEXT,
+          formatSample TEXT,
+          presisi TEXT,
+          formatPresisi TEXT,
+          pajak TEXT,
+          isBase INTEGER DEFAULT 0,
+          deskripsi TEXT,
+          lingkupModul TEXT,
+          aktif INTEGER DEFAULT 1
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO currencies_int_new (
+          id, code, isoCode, name, englishName, symbol, country, pemisahRibuan,
+          pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase,
+          deskripsi, lingkupModul, aktif
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of currRows) {
+        ins.run(
+          currMap.get(String(r.id)),
+          r.code,
+          r.isoCode ?? null,
+          r.name,
+          r.englishName ?? null,
+          r.symbol ?? null,
+          r.country ?? null,
+          r.pemisahRibuan ?? null,
+          r.pemisahDesimal ?? null,
+          r.formatSample ?? null,
+          r.presisi ?? null,
+          r.formatPresisi ?? null,
+          r.pajak ?? null,
+          r.isBase ?? 0,
+          r.deskripsi ?? null,
+          r.lingkupModul ?? null,
+          r.aktif ?? 1
+        );
+      }
+      conn.exec('DROP TABLE currencies; ALTER TABLE currencies_int_new RENAME TO currencies;');
+    }
+
+    // 7. ro
+    if (needsRo) {
+      rebuildIndexes.add('ro');
+      const rows = conn.prepare('SELECT * FROM ro ORDER BY id ASC').all();
+      conn.exec(`
+        CREATE TABLE ro_int_new (
+          id                  BIGINT       PRIMARY KEY,
+          nomorRO             VARCHAR(100) NOT NULL UNIQUE,
+          nomorPoCustomer     VARCHAR(100) UNIQUE,
+          customerId          INT          NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+          supplierId          INT          REFERENCES suppliers(id) ON DELETE RESTRICT,
+          tanggalRO           TEXT         NOT NULL,
+          tanggalMulaiKontrak TEXT         NOT NULL,
+          jenisRO             TEXT         NOT NULL CHECK (jenisRO IN ('JASA_ANGKUT_MATERIAL','MATERIAL_SAJA','JASA_ANGKUT_SAJA')),
+          bentukMuatan        TEXT         NOT NULL DEFAULT 'CURAH' CHECK (bentukMuatan IN ('CURAH','BORONG')),
+          "top"               TEXT,
+          mataUang            TEXT,
+          jenisWajibPajak     TEXT,
+          status              TEXT         NOT NULL DEFAULT 'MENUNGGU_APPROVAL' CHECK (status IN ('MENUNGGU_APPROVAL','APPROVED','REJECTED','SELESAI')),
+          createdById         INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
+          createdBy           TEXT         NOT NULL,
+          createdAt           TEXT         NOT NULL,
+          approvedBy          TEXT,
+          approvedAt          TEXT,
+          rejectionReason     TEXT,
+          selesaiAt           TEXT
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO ro_int_new (
+          id, nomorRO, nomorPoCustomer, customerId, supplierId, tanggalRO, tanggalMulaiKontrak,
+          jenisRO, bentukMuatan, "top", mataUang, jenisWajibPajak, status,
+          createdById, createdBy, createdAt, approvedBy, approvedAt, rejectionReason, selesaiAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of rows) {
+        ins.run(
+          r.id,
+          r.nomorRO,
+          r.nomorPoCustomer ?? null,
+          r.customerId,
+          r.supplierId ?? null,
+          r.tanggalRO,
+          r.tanggalMulaiKontrak,
+          r.jenisRO,
+          r.bentukMuatan,
+          r.top ?? null,
+          r.mataUang ?? null,
+          r.jenisWajibPajak ?? null,
+          r.status,
+          resolveUserIdValue(r.createdById, validUserIds),
+          r.createdBy,
+          r.createdAt,
+          r.approvedBy ?? null,
+          r.approvedAt ?? null,
+          r.rejectionReason ?? null,
+          r.selesaiAt ?? null
+        );
+      }
+      conn.exec('DROP TABLE ro; ALTER TABLE ro_int_new RENAME TO ro;');
+    }
+
+    // 8. ro_material
+    if (needsRoMaterial) {
+      rebuildIndexes.add('ro_material');
+      const rows = conn.prepare('SELECT * FROM ro_material ORDER BY id ASC').all();
+      conn.exec(`
+        CREATE TABLE ro_material_int_new (
+          id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+          roId                BIGINT  NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
+          materialId          INTEGER NOT NULL REFERENCES materials(id) ON DELETE RESTRICT,
+          parentRoMaterialId  INTEGER REFERENCES ro_material(id) ON DELETE RESTRICT,
+          targetVolumeX100    INTEGER NOT NULL CHECK (targetVolumeX100 > 0),
+          hargaJualX100       INTEGER NOT NULL CHECK (hargaJualX100 >= 0),
+          hargaBeliX100       INTEGER NOT NULL CHECK (hargaBeliX100 >= 0),
+          kenaPpn             INTEGER NOT NULL DEFAULT 0 CHECK (kenaPpn IN (0,1)),
+          urutan              INTEGER NOT NULL DEFAULT 0,
+          CHECK (parentRoMaterialId IS NULL OR hargaBeliX100 = hargaJualX100)
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO ro_material_int_new (
+          id, roId, materialId, parentRoMaterialId, targetVolumeX100,
+          hargaJualX100, hargaBeliX100, kenaPpn, urutan
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of rows) {
+        ins.run(
+          r.id,
+          r.roId,
+          resolveMappedId(r.materialId, matMap),
+          r.parentRoMaterialId ?? null,
+          r.targetVolumeX100,
+          r.hargaJualX100,
+          r.hargaBeliX100,
+          r.kenaPpn ?? 0,
+          r.urutan ?? 0
+        );
+      }
+      conn.exec('DROP TABLE ro_material; ALTER TABLE ro_material_int_new RENAME TO ro_material;');
+    }
+
+    // 9. surat_jalan
+    if (needsSuratJalan) {
+      rebuildIndexes.add('surat_jalan');
+      const rows = conn.prepare('SELECT * FROM surat_jalan ORDER BY id ASC').all();
+      conn.exec(`
+        CREATE TABLE surat_jalan_int_new (
+          id               BIGINT       PRIMARY KEY,
+          nomorSuratJalan  VARCHAR(100) UNIQUE,
+          nomorNota        VARCHAR(100) CHECK (nomorNota IS NULL OR length(trim(nomorNota)) > 0),
+          roId             BIGINT       NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
+          roMaterialId     INTEGER      NOT NULL REFERENCES ro_material(id) ON DELETE RESTRICT,
+          jurnalId         BIGINT       NOT NULL REFERENCES jurnal(id) ON DELETE RESTRICT,
+          tanggalGi        TEXT         NOT NULL,
+          tanggalDibuat    TEXT         NOT NULL,
+          armadaId         INTEGER      REFERENCES armada(id) ON DELETE RESTRICT,
+          nopol            TEXT         NOT NULL,
+          driver           TEXT,
+          panjangCm        REAL,
+          lebarCm          REAL,
+          tinggiCm         REAL,
+          koreksiTinggiCm  REAL,
+          volumeX100       INTEGER      NOT NULL CHECK (volumeX100 > 0),
+          status           TEXT         NOT NULL DEFAULT 'SEMENTARA' CHECK (status IN ('SEMENTARA','RESMI','DIBATALKAN')),
+          createdById      INTEGER      REFERENCES users(id) ON DELETE RESTRICT,
+          createdBy        TEXT         NOT NULL,
+          cancelledBy      TEXT,
+          cancelledAt      TEXT,
+          cancelReason     TEXT
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO surat_jalan_int_new (
+          id, nomorSuratJalan, nomorNota, roId, roMaterialId, jurnalId, tanggalGi, tanggalDibuat,
+          armadaId, nopol, driver, panjangCm, lebarCm, tinggiCm, koreksiTinggiCm,
+          volumeX100, status, createdById, createdBy, cancelledBy, cancelledAt, cancelReason
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of rows) {
+        ins.run(
+          r.id,
+          r.nomorSuratJalan ?? null,
+          r.nomorNota ?? null,
+          r.roId,
+          r.roMaterialId,
+          r.jurnalId,
+          r.tanggalGi,
+          r.tanggalDibuat,
+          resolveMappedId(r.armadaId, armMap),
+          r.nopol,
+          r.driver ?? null,
+          r.panjangCm ?? null,
+          r.lebarCm ?? null,
+          r.tinggiCm ?? null,
+          r.koreksiTinggiCm ?? null,
+          r.volumeX100,
+          r.status,
+          resolveUserIdValue(r.createdById, validUserIds),
+          r.createdBy,
+          r.cancelledBy ?? null,
+          r.cancelledAt ?? null,
+          r.cancelReason ?? null
+        );
+      }
+      conn.exec('DROP TABLE surat_jalan; ALTER TABLE surat_jalan_int_new RENAME TO surat_jalan;');
+    }
+
+    // 10. bkk
+    if (needsBkk) {
+      rebuildIndexes.add('bkk');
+      const rows = conn.prepare('SELECT * FROM bkk ORDER BY id ASC').all();
+      conn.exec(`
+        CREATE TABLE bkk_int_new (
+          id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+          nomorBKK                TEXT    NOT NULL UNIQUE,
+          roId                    BIGINT  NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
+          supplierId              INT     NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+          tanggal                 TEXT    NOT NULL,
+          bank                    TEXT    NOT NULL CHECK (length(trim(bank)) > 0),
+          noRekening              TEXT    NOT NULL CHECK (length(trim(noRekening)) > 0),
+          rekeningAtasNama        TEXT    NOT NULL CHECK (length(trim(rekeningAtasNama)) > 0),
+          penerima                TEXT,
+          rekeningSumber          TEXT,
+          subDetail               TEXT,
+          totalBruto              INTEGER NOT NULL CHECK (totalBruto >= 0),
+          totalPotonganPph        INTEGER NOT NULL DEFAULT 0 CHECK (totalPotonganPph >= 0),
+          totalNetto              INTEGER NOT NULL CHECK (totalNetto >= 0),
+          status                  TEXT    NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','DITOLAK','DITARIK')),
+          tanggalLunas            TEXT,
+          createdById             INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          createdBy               TEXT    NOT NULL,
+          createdAt               TEXT    NOT NULL,
+          approvedBy              TEXT,
+          approvedAt              TEXT,
+          rejectionReason         TEXT,
+          withdrawnBy             TEXT,
+          withdrawnAt             TEXT,
+          parentBkkId             INTEGER REFERENCES bkk(id) ON DELETE RESTRICT,
+          journalUploaded         INTEGER NOT NULL DEFAULT 0 CHECK (journalUploaded IN (0,1)),
+          journalUploadedAt       TEXT,
+          journalUploadedBy       TEXT,
+          journalCommandRef       TEXT,
+          financeUploaded         INTEGER NOT NULL DEFAULT 0 CHECK (financeUploaded IN (0,1)),
+          financeUploadedAt       TEXT,
+          financeUploadedBy       TEXT,
+          financeCommandRef       TEXT,
+          journalBkkRef           VARCHAR(100),
+          financeSyncStatus       VARCHAR(32) NOT NULL DEFAULT 'NONE',
+          financeRejectionReason  TEXT,
+          financeRejectedBy       TEXT,
+          financeRejectedAt       TEXT,
+          rekeningSumberAtasNama  TEXT,
+          nomorReferensiPembukuan TEXT,
+          tanggalPembukuanTahap1  TEXT,
+          tanggalPembukuanTahap2  TEXT,
+          financeApprovedBy       TEXT,
+          financePaidDate         TEXT,
+          bookkeepingStage1Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage1Done IN (0,1)),
+          bookkeepingStage1At     TEXT,
+          bookkeepingStage1By     TEXT,
+          bookkeepingStage1ById   INTEGER,
+          bookkeepingStage2Done   INTEGER NOT NULL DEFAULT 0 CHECK (bookkeepingStage2Done IN (0,1)),
+          bookkeepingStage2At     TEXT,
+          bookkeepingStage2By     TEXT,
+          bookkeepingStage2ById   INTEGER,
+          CHECK (totalNetto = totalBruto - totalPotonganPph)
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO bkk_int_new (
+          id, nomorBKK, roId, supplierId, tanggal, bank, noRekening, rekeningAtasNama,
+          penerima, rekeningSumber, subDetail, totalBruto, totalPotonganPph, totalNetto,
+          status, tanggalLunas, createdById, createdBy, createdAt, approvedBy, approvedAt,
+          rejectionReason, withdrawnBy, withdrawnAt, parentBkkId,
+          journalUploaded, journalUploadedAt, journalUploadedBy, journalCommandRef,
+          financeUploaded, financeUploadedAt, financeUploadedBy, financeCommandRef,
+          journalBkkRef, financeSyncStatus, financeRejectionReason, financeRejectedBy, financeRejectedAt,
+          rekeningSumberAtasNama, nomorReferensiPembukuan, tanggalPembukuanTahap1, tanggalPembukuanTahap2,
+          financeApprovedBy, financePaidDate,
+          bookkeepingStage1Done, bookkeepingStage1At, bookkeepingStage1By, bookkeepingStage1ById,
+          bookkeepingStage2Done, bookkeepingStage2At, bookkeepingStage2By, bookkeepingStage2ById
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?, ?
+        )
+      `);
+      for (const r of rows) {
+        ins.run(
+          r.id,
+          r.nomorBKK,
+          r.roId,
+          r.supplierId,
+          r.tanggal,
+          r.bank,
+          r.noRekening,
+          r.rekeningAtasNama,
+          r.penerima ?? null,
+          r.rekeningSumber ?? null,
+          r.subDetail ?? null,
+          r.totalBruto,
+          r.totalPotonganPph ?? 0,
+          r.totalNetto,
+          r.status,
+          r.tanggalLunas ?? null,
+          resolveUserIdValue(r.createdById, validUserIds),
+          r.createdBy,
+          r.createdAt,
+          r.approvedBy ?? null,
+          r.approvedAt ?? null,
+          r.rejectionReason ?? null,
+          r.withdrawnBy ?? null,
+          r.withdrawnAt ?? null,
+          r.parentBkkId ?? null,
+          r.journalUploaded ?? 0,
+          r.journalUploadedAt ?? null,
+          r.journalUploadedBy ?? null,
+          r.journalCommandRef ?? null,
+          r.financeUploaded ?? 0,
+          r.financeUploadedAt ?? null,
+          r.financeUploadedBy ?? null,
+          r.financeCommandRef ?? null,
+          r.journalBkkRef ?? null,
+          r.financeSyncStatus ?? 'NONE',
+          r.financeRejectionReason ?? null,
+          r.financeRejectedBy ?? null,
+          r.financeRejectedAt ?? null,
+          r.rekeningSumberAtasNama ?? null,
+          r.nomorReferensiPembukuan ?? null,
+          r.tanggalPembukuanTahap1 ?? null,
+          r.tanggalPembukuanTahap2 ?? null,
+          r.financeApprovedBy ?? null,
+          r.financePaidDate ?? null,
+          r.bookkeepingStage1Done ?? 0,
+          r.bookkeepingStage1At ?? null,
+          r.bookkeepingStage1By ?? null,
+          resolveUserIdValue(r.bookkeepingStage1ById, validUserIds),
+          r.bookkeepingStage2Done ?? 0,
+          r.bookkeepingStage2At ?? null,
+          r.bookkeepingStage2By ?? null,
+          resolveUserIdValue(r.bookkeepingStage2ById, validUserIds)
+        );
+      }
+      conn.exec('DROP TABLE bkk; ALTER TABLE bkk_int_new RENAME TO bkk;');
+    }
+
+    // 11. invoice
+    if (needsInvoice) {
+      rebuildIndexes.add('invoice');
+      const rows = conn.prepare('SELECT * FROM invoice ORDER BY id ASC').all();
+      const invCols = conn.prepare('PRAGMA table_info(invoice)').all().map((c) => c.name);
+      const hasValCols = invCols.includes('journalUploaded');
+      conn.exec(`
+        CREATE TABLE invoice_int_new (
+          id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+          nomorInvoice       TEXT    NOT NULL UNIQUE,
+          roId               BIGINT  NOT NULL REFERENCES ro(id) ON DELETE RESTRICT,
+          customerId         INT     NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+          tanggal            TEXT    NOT NULL,
+          customerNama       TEXT    NOT NULL,
+          customerAlamat     TEXT,
+          npwp               TEXT,
+          kirimKeRekening    TEXT,
+          rekeningAtasNama   TEXT,
+          totalDpp           INTEGER NOT NULL CHECK (totalDpp >= 0),
+          totalPpn           INTEGER NOT NULL DEFAULT 0 CHECK (totalPpn >= 0),
+          totalPph           INTEGER NOT NULL DEFAULT 0 CHECK (totalPph >= 0),
+          totalTagihan       INTEGER NOT NULL CHECK (totalTagihan >= 0),
+          status             TEXT    NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','DITOLAK','DITARIK')),
+          statusBayar        TEXT    NOT NULL DEFAULT 'BELUM_DIBAYAR' CHECK (statusBayar IN ('BELUM_DIBAYAR','LUNAS')),
+          tanggalBayar       TEXT,
+          paidMarkedBy       TEXT,
+          paidMarkedAt       TEXT,
+          nomorFakturPajak   TEXT,
+          createdById        INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          createdBy          TEXT    NOT NULL,
+          createdAt          TEXT    NOT NULL,
+          approvedBy         TEXT,
+          approvedAt         TEXT,
+          rejectionReason    TEXT,
+          withdrawnBy        TEXT,
+          withdrawnAt        TEXT,
+          parentInvoiceId    INTEGER REFERENCES invoice(id) ON DELETE RESTRICT${hasValCols ? `,
+          journalUploaded    INTEGER NOT NULL DEFAULT 0,
+          journalUploadedAt  TEXT,
+          journalUploadedBy  TEXT,
+          journalCommandRef  TEXT,
+          financeUploaded    INTEGER NOT NULL DEFAULT 0,
+          financeUploadedAt  TEXT,
+          financeUploadedBy  TEXT,
+          financeCommandRef  TEXT` : ''},
+          CHECK (totalTagihan = totalDpp + totalPpn - totalPph),
+          CHECK (statusBayar = 'BELUM_DIBAYAR' OR (status = 'APPROVED' AND tanggalBayar IS NOT NULL))
+        );
+      `);
+      const ins = hasValCols
+        ? conn.prepare(`
+            INSERT INTO invoice_int_new (
+              id, nomorInvoice, roId, customerId, tanggal, customerNama, customerAlamat, npwp,
+              kirimKeRekening, rekeningAtasNama, totalDpp, totalPpn, totalPph, totalTagihan,
+              status, statusBayar, tanggalBayar, paidMarkedBy, paidMarkedAt, nomorFakturPajak,
+              createdById, createdBy, createdAt, approvedBy, approvedAt, rejectionReason,
+              withdrawnBy, withdrawnAt, parentInvoiceId,
+              journalUploaded, journalUploadedAt, journalUploadedBy, journalCommandRef,
+              financeUploaded, financeUploadedAt, financeUploadedBy, financeCommandRef
+            ) VALUES (
+              ?, ?, ?, ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
+              ?, ?, ?,
+              ?, ?, ?, ?,
+              ?, ?, ?, ?
+            )
+          `)
+        : conn.prepare(`
+            INSERT INTO invoice_int_new (
+              id, nomorInvoice, roId, customerId, tanggal, customerNama, customerAlamat, npwp,
+              kirimKeRekening, rekeningAtasNama, totalDpp, totalPpn, totalPph, totalTagihan,
+              status, statusBayar, tanggalBayar, paidMarkedBy, paidMarkedAt, nomorFakturPajak,
+              createdById, createdBy, createdAt, approvedBy, approvedAt, rejectionReason,
+              withdrawnBy, withdrawnAt, parentInvoiceId
+            ) VALUES (
+              ?, ?, ?, ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
+              ?, ?, ?
+            )
+          `);
+      for (const r of rows) {
+        const base = [
+          r.id,
+          r.nomorInvoice,
+          r.roId,
+          r.customerId,
+          r.tanggal,
+          r.customerNama,
+          r.customerAlamat ?? null,
+          r.npwp ?? null,
+          r.kirimKeRekening ?? null,
+          r.rekeningAtasNama ?? null,
+          r.totalDpp,
+          r.totalPpn ?? 0,
+          r.totalPph ?? 0,
+          r.totalTagihan,
+          r.status,
+          r.statusBayar,
+          r.tanggalBayar ?? null,
+          r.paidMarkedBy ?? null,
+          r.paidMarkedAt ?? null,
+          r.nomorFakturPajak ?? null,
+          resolveUserIdValue(r.createdById, validUserIds),
+          r.createdBy,
+          r.createdAt,
+          r.approvedBy ?? null,
+          r.approvedAt ?? null,
+          r.rejectionReason ?? null,
+          r.withdrawnBy ?? null,
+          r.withdrawnAt ?? null,
+          r.parentInvoiceId ?? null,
+        ];
+        if (hasValCols) {
+          ins.run(
+            ...base,
+            r.journalUploaded ?? 0,
+            r.journalUploadedAt ?? null,
+            r.journalUploadedBy ?? null,
+            r.journalCommandRef ?? null,
+            r.financeUploaded ?? 0,
+            r.financeUploadedAt ?? null,
+            r.financeUploadedBy ?? null,
+            r.financeCommandRef ?? null
+          );
+        } else {
+          ins.run(...base);
+        }
+      }
+      conn.exec('DROP TABLE invoice; ALTER TABLE invoice_int_new RENAME TO invoice;');
+    }
+
+    // 12. Audit logs (jurnal_audit_logs, bkk_audit_logs, invoice_audit_logs)
+    const auditConfigs = [
+      { flag: needsJurnalAudit, table: 'jurnal_audit_logs', fkCol: 'jurnalId', fkTable: 'jurnal' },
+      { flag: needsBkkAudit, table: 'bkk_audit_logs', fkCol: 'bkkId', fkTable: 'bkk' },
+      { flag: needsInvoiceAudit, table: 'invoice_audit_logs', fkCol: 'invoiceId', fkTable: 'invoice' },
+    ];
+    for (const cfg of auditConfigs) {
+      if (!cfg.flag) continue;
+      rebuildIndexes.add(cfg.table);
+      const rows = conn.prepare(`SELECT * FROM ${cfg.table} ORDER BY id ASC`).all();
+      conn.exec(`
+        CREATE TABLE ${cfg.table}_int_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ${cfg.fkCol} INTEGER NOT NULL REFERENCES ${cfg.fkTable}(id) ON DELETE RESTRICT,
+          action TEXT NOT NULL,
+          actorId INTEGER,
+          actorName TEXT NOT NULL,
+          actorRole TEXT NOT NULL,
+          reason TEXT,
+          details TEXT,
+          "timestamp" TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+      `);
+      const ins = conn.prepare(`
+        INSERT INTO ${cfg.table}_int_new (
+          id, ${cfg.fkCol}, action, actorId, actorName, actorRole, reason, details, "timestamp", created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of rows) {
+        let nextDetails = r.details ?? null;
+        if (cfg.table === 'bkk_audit_logs' && typeof nextDetails === 'string' && nextDetails.includes('usr-')) {
+          try {
+            const parsed = JSON.parse(nextDetails);
+            if (parsed && typeof parsed === 'object') {
+              if ('bookkeepingStage1ById' in parsed) {
+                parsed.bookkeepingStage1ById = resolveUserIdValue(parsed.bookkeepingStage1ById, validUserIds);
+              }
+              if ('bookkeepingStage2ById' in parsed) {
+                parsed.bookkeepingStage2ById = resolveUserIdValue(parsed.bookkeepingStage2ById, validUserIds);
+              }
+              nextDetails = JSON.stringify(parsed);
+            }
+          } catch { }
+        }
+        ins.run(
+          r.id,
+          r[cfg.fkCol],
+          r.action,
+          resolveUserIdValue(r.actorId, validUserIds),
+          r.actorName,
+          r.actorRole,
+          r.reason ?? null,
+          nextDetails,
+          r.timestamp,
+          r.created_at
+        );
+      }
+      conn.exec(`DROP TABLE ${cfg.table}; ALTER TABLE ${cfg.table}_int_new RENAME TO ${cfg.table};`);
+    }
+
+    // Recreate indexes for rebuilt tables
+    for (const idx of allIndexes) {
+      if (rebuildIndexes.has(idx.tbl_name) && idx.sql) {
+        conn.exec(idx.sql);
+      }
+    }
+
+    // Recreate all triggers
+    for (const trg of allTriggers) {
+      if (trg.sql) conn.exec(trg.sql);
+    }
+
+    // Verify foreign keys before committing
+    const fkErrors = conn.prepare('PRAGMA foreign_key_check').all();
+    if (fkErrors.length > 0) {
+      throw new Error(`FOREIGN_KEY_CHECK_FAILED after integer ID migration: ${JSON.stringify(fkErrors)}`);
     }
 
     conn.exec('COMMIT;');

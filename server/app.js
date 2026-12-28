@@ -233,7 +233,10 @@ export function createApp({
     const idHeader = (req.headers['x-user-id'] || req.query?.user_id || '').trim();
 
     if (emailHeader || idHeader) {
-      const userRow = db.prepare('SELECT * FROM users WHERE id = ? OR LOWER(email) = ?').get(idHeader || '', emailHeader || '');
+      const numericId = /^\d+$/.test(idHeader) ? Number(idHeader) : -1;
+      const userRow = db
+        .prepare('SELECT * FROM users WHERE id = ? OR LOWER(email) = ?')
+        .get(numericId, emailHeader || '');
       if (userRow) return sanitizeUser(userRow);
     }
 
@@ -305,7 +308,7 @@ export function createApp({
       const expectedBuf = Buffer.from(configuredKey);
       if (providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf)) {
         req.user = {
-          id: 'system-finance',
+          id: null,
           name: String(req.body?.yang_melunasi || req.body?.actorName || 'Financial Management System').trim(),
           role: 'SYSTEM',
           status: 'APPROVED',
@@ -626,8 +629,8 @@ export function createApp({
   // USER MANAGEMENT ROUTES
   // ==========================================
   app.put('/api/users/profile/:id', (req, res) => {
-    const { id } = req.params;
-    if (req.user.id !== id && req.user.role !== 'SUPERADMIN') {
+    const id = Number(req.params.id);
+    if (Number(req.user.id) !== id && req.user.role !== 'SUPERADMIN') {
       return res.status(403).json({ success: false, message: 'Anda hanya dapat mengubah profil Anda sendiri.' });
     }
     const { name, phone, birth_date, gender, avatar } = req.body || {};
@@ -660,8 +663,8 @@ export function createApp({
   });
 
   app.put('/api/users/avatar/:id', (req, res) => {
-    const { id } = req.params;
-    if (req.user.id !== id && req.user.role !== 'SUPERADMIN') {
+    const id = Number(req.params.id);
+    if (Number(req.user.id) !== id && req.user.role !== 'SUPERADMIN') {
       return res.status(403).json({ success: false, message: 'Akses ditolak.' });
     }
     const { avatar } = req.body || {};
@@ -673,8 +676,8 @@ export function createApp({
   });
 
   app.put('/api/users/change-password/:id', (req, res) => {
-    const { id } = req.params;
-    if (req.user.id !== id && req.user.role !== 'SUPERADMIN') {
+    const id = Number(req.params.id);
+    if (Number(req.user.id) !== id && req.user.role !== 'SUPERADMIN') {
       return res.status(403).json({ success: false, message: 'Akses ditolak.' });
     }
     const { oldPassword, newPassword } = req.body || {};
@@ -735,14 +738,14 @@ export function createApp({
     if (!newPassword || String(newPassword).trim().length < 6) {
       return res.status(400).json({ success: false, message: 'Kata sandi baru minimal 6 karakter.' });
     }
-    const user = db.prepare('SELECT id, name FROM users WHERE id = ?').get(req.params.id);
+    const user = db.prepare('SELECT id, name FROM users WHERE id = ?').get(Number(req.params.id));
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(String(newPassword).trim()), user.id);
     res.json({ success: true, message: `Kata sandi ${user.name} berhasil diperbarui.` });
   });
 
   app.put('/api/users/:id', requireSuperAdmin, (req, res) => {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const { name, email, role, branch, phone, birth_date, gender, aktif, password, newPassword } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Nama lengkap wajib diisi.' });
@@ -793,7 +796,7 @@ export function createApp({
   });
 
   app.put('/api/users/:id/approve', requireSuperAdmin, (req, res) => {
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.params.id));
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     const reqRole = req.body?.role ? String(req.body.role).toUpperCase() : user.role;
     const finalRole = reqRole === 'SUPERADMIN' ? 'SUPERADMIN' : 'ADMIN';
@@ -808,7 +811,7 @@ export function createApp({
   });
 
   app.put('/api/users/:id/reject', requireSuperAdmin, (req, res) => {
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.params.id));
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     if (user.id === 1 || user.role === 'SUPERADMIN') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat ditolak.' });
@@ -829,7 +832,7 @@ export function createApp({
   });
 
   app.put('/api/users/:id/toggle-status', requireSuperAdmin, (req, res) => {
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.params.id));
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     if (user.id === 1 || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat dinonaktifkan.' });
@@ -840,7 +843,7 @@ export function createApp({
   });
 
   app.delete('/api/users/:id', requireSuperAdmin, (req, res) => {
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.params.id));
     if (!user) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     if (user.id === 1 || user.email?.toLowerCase() === 'superadmin@ptbas.co.id') {
       return res.status(400).json({ success: false, message: 'Akun Super Admin utama tidak dapat dihapus.' });
@@ -894,18 +897,20 @@ export function createApp({
   });
 
   function syncMaterialSuppliers(matId, supplierIds, defaultBuyPrice = 0) {
-    db.prepare('UPDATE supplier_materials SET aktif = 0 WHERE materialId = ?').run(matId);
+    const numMatId = Number(matId);
+    db.prepare('UPDATE supplier_materials SET aktif = 0 WHERE materialId = ?').run(numMatId);
     const insertSup = db.prepare(`
-      INSERT INTO supplier_materials (id, supplierId, materialId, hargaBeliDefault, aktif, created_at)
-      VALUES (?, ?, ?, ?, 1, ?)
+      INSERT INTO supplier_materials (supplierId, materialId, hargaBeliDefault, aktif, created_at)
+      VALUES (?, ?, ?, 1, ?)
       ON CONFLICT(supplierId, materialId) DO UPDATE SET
         hargaBeliDefault = CASE WHEN excluded.hargaBeliDefault > 0 THEN excluded.hargaBeliDefault ELSE supplier_materials.hargaBeliDefault END,
         aktif = 1
     `);
     const now = getWibDateTime();
     for (const supId of supplierIds) {
-      if (!supId) continue;
-      insertSup.run(`sm-${supId}-${matId}`, supId, matId, Number(defaultBuyPrice || 0), now);
+      const numSupId = Number(supId);
+      if (!Number.isInteger(numSupId) || numSupId <= 0) continue;
+      insertSup.run(numSupId, numMatId, Number(defaultBuyPrice || 0), now);
     }
   }
 
@@ -920,6 +925,7 @@ export function createApp({
       coaPiutang = '',
       coaPendapatan = '',
       itemType,
+      materialId = null,
       supplierIds,
     } = req.body || {};
     if (!name || !String(name).trim()) {
@@ -929,32 +935,40 @@ export function createApp({
       String(itemType || (String(category).toLowerCase() === 'jasa' ? 'JASA_ANGKUT' : 'MATERIAL')).toUpperCase() === 'JASA_ANGKUT'
         ? 'JASA_ANGKUT'
         : 'MATERIAL';
-    const id = `mat-${Date.now()}`;
+    const resolvedMatRef =
+      materialId !== null && materialId !== undefined && materialId !== '' && Number.isFinite(Number(materialId))
+        ? Number(materialId)
+        : null;
+    let createdId;
     runInTx(db, () => {
-      db.prepare(`
-        INSERT INTO materials (id, name, category, pphRate, defaultUnit, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType)
-        VALUES (?, ?, ?, ?, 'm3', ?, ?, ?, ?, ?, 1, ?)
-      `).run(id, String(name).trim().toUpperCase(), category, Number(pphRate || 2), Number(beli || 0), Number(jual || 0), coa, coaPiutang, coaPendapatan, resolvedType);
+      const ins = db.prepare(`
+        INSERT INTO materials (name, category, pphRate, defaultUnit, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType, materialId)
+        VALUES (?, ?, ?, 'm3', ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(String(name).trim().toUpperCase(), category, Number(pphRate || 2), Number(beli || 0), Number(jual || 0), coa, coaPiutang, coaPendapatan, resolvedType, resolvedMatRef);
+      createdId = Number(ins.lastInsertRowid);
       if (Array.isArray(supplierIds) && supplierIds.length > 0) {
-        syncMaterialSuppliers(id, supplierIds, Number(beli || 0));
+        syncMaterialSuppliers(createdId, supplierIds, Number(beli || 0));
       }
     });
-    res.status(201).json({ success: true, id });
+    res.status(201).json({ success: true, id: createdId });
   });
 
   app.put('/api/master/materials/:id', requireSuperAdmin, (req, res) => {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const current = db.prepare('SELECT * FROM materials WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Material tidak ditemukan.' });
-    const { name, category, pphRate, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType, supplierIds } = req.body || {};
+    const { name, category, pphRate, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType, materialId, supplierIds } = req.body || {};
     const resolvedType = itemType
       ? (String(itemType).toUpperCase() === 'JASA_ANGKUT' ? 'JASA_ANGKUT' : 'MATERIAL')
       : getItemType(current);
     const nextBeli = beli !== undefined ? Number(beli) : current.beli;
+    const nextMatRef = materialId !== undefined
+      ? (materialId !== null && materialId !== '' && Number.isFinite(Number(materialId)) ? Number(materialId) : null)
+      : current.materialId;
     runInTx(db, () => {
       db.prepare(`
         UPDATE materials
-        SET name = ?, category = ?, pphRate = ?, defaultUnit = 'm3', beli = ?, jual = ?, coa = ?, coaPiutang = ?, coaPendapatan = ?, aktif = ?, itemType = ?
+        SET name = ?, category = ?, pphRate = ?, defaultUnit = 'm3', beli = ?, jual = ?, coa = ?, coaPiutang = ?, coaPendapatan = ?, aktif = ?, itemType = ?, materialId = ?
         WHERE id = ?
       `).run(
         name ? String(name).trim().toUpperCase() : current.name,
@@ -967,6 +981,7 @@ export function createApp({
         coaPendapatan ?? current.coaPendapatan,
         aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
         resolvedType,
+        nextMatRef,
         id
       );
       if (Array.isArray(supplierIds)) {
@@ -977,15 +992,16 @@ export function createApp({
   });
 
   app.patch('/api/master/materials/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT aktif FROM materials WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT aktif FROM materials WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Material tidak ditemukan.' });
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE materials SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE materials SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/materials/:id', requireSuperAdmin, (req, res) => {
-    const id = req.params.id;
+    const id = Number(req.params.id);
     runInTx(db, () => {
       db.prepare('DELETE FROM supplier_materials WHERE materialId = ?').run(id);
       db.prepare('DELETE FROM materials WHERE id = ?').run(id);
@@ -1032,12 +1048,12 @@ export function createApp({
         AND sm.aktif = 1
         AND m.aktif = 1
       ORDER BY m.name ASC
-    `).all(req.params.id);
+    `).all(Number(req.params.id));
     res.json(rows.map((r) => ({ ...r, itemType: getItemType(r), defaultUnit: 'm3' })));
   });
 
   app.post('/api/master/suppliers/:id/materials', requireSuperAdmin, (req, res) => {
-    const sup = db.prepare('SELECT id FROM suppliers WHERE id = ?').get(req.params.id);
+    const sup = db.prepare('SELECT id FROM suppliers WHERE id = ?').get(Number(req.params.id));
     if (!sup) return res.status(404).json({ success: false, message: 'Supplier tidak ditemukan.' });
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     const replaceFull = req.body?.replaceFull !== false;
@@ -1046,20 +1062,21 @@ export function createApp({
         syncSupplierMaterials(sup.id, items);
       } else {
         const insertMat = db.prepare(`
-          INSERT INTO supplier_materials (id, supplierId, materialId, hargaBeliDefault, aktif, created_at)
-          VALUES (?, ?, ?, ?, 1, ?)
+          INSERT INTO supplier_materials (supplierId, materialId, hargaBeliDefault, aktif, created_at)
+          VALUES (?, ?, ?, 1, ?)
           ON CONFLICT(supplierId, materialId) DO UPDATE SET
             hargaBeliDefault = excluded.hargaBeliDefault,
             aktif = 1
         `);
         const now = getWibDateTime();
         for (const item of items) {
-          const matId = item.materialId || item.id;
+          const matId = Number(item.materialId || item.id);
+          if (!Number.isInteger(matId) || matId <= 0) continue;
           const defaultPrice =
             item.hargaBeliDefault !== undefined
               ? Number(item.hargaBeliDefault)
               : db.prepare('SELECT beli FROM materials WHERE id = ?').get(matId)?.beli || 0;
-          insertMat.run(`sm-${sup.id}-${matId}`, sup.id, matId, defaultPrice, now);
+          insertMat.run(Number(sup.id), matId, defaultPrice, now);
         }
       }
     });
@@ -1067,22 +1084,24 @@ export function createApp({
   });
 
   function syncSupplierMaterials(supId, targetMaterials) {
-    db.prepare('UPDATE supplier_materials SET aktif = 0 WHERE supplierId = ?').run(supId);
+    const numSupId = Number(supId);
+    db.prepare('UPDATE supplier_materials SET aktif = 0 WHERE supplierId = ?').run(numSupId);
     const insertMat = db.prepare(`
-      INSERT INTO supplier_materials (id, supplierId, materialId, hargaBeliDefault, aktif, created_at)
-      VALUES (?, ?, ?, ?, 1, ?)
+      INSERT INTO supplier_materials (supplierId, materialId, hargaBeliDefault, aktif, created_at)
+      VALUES (?, ?, ?, 1, ?)
       ON CONFLICT(supplierId, materialId) DO UPDATE SET
         hargaBeliDefault = excluded.hargaBeliDefault,
         aktif = 1
     `);
     const now = getWibDateTime();
     for (const item of targetMaterials) {
-      const matId = item.materialId || item.id;
+      const matId = Number(item.materialId || item.id);
+      if (!Number.isInteger(matId) || matId <= 0) continue;
       const defaultPrice =
         item.hargaBeliDefault !== undefined
           ? Number(item.hargaBeliDefault)
           : db.prepare('SELECT beli FROM materials WHERE id = ?').get(matId)?.beli || 0;
-      insertMat.run(`sm-${supId}-${matId}`, supId, matId, defaultPrice, now);
+      insertMat.run(numSupId, matId, defaultPrice, now);
     }
   }
 
@@ -1115,7 +1134,7 @@ export function createApp({
   });
 
   app.put('/api/master/suppliers/:id', requireSuperAdmin, (req, res) => {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const current = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Supplier tidak ditemukan.' });
     const { name, idProgram, penerima, telepon, pkp, bank, noRekening, rekeningAtasNama, aktif, materialIds, materials } = req.body || {};
@@ -1145,15 +1164,16 @@ export function createApp({
   });
 
   app.patch('/api/master/suppliers/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT aktif FROM suppliers WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT aktif FROM suppliers WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Supplier tidak ditemukan.' });
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE suppliers SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE suppliers SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/suppliers/:id', requireSuperAdmin, (req, res) => {
-    const id = req.params.id;
+    const id = Number(req.params.id);
     runInTx(db, () => {
       db.prepare('DELETE FROM supplier_materials WHERE supplierId = ?').run(id);
       db.prepare('DELETE FROM suppliers WHERE id = ?').run(id);
@@ -1179,7 +1199,8 @@ export function createApp({
   });
 
   app.put('/api/master/customers/:id', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Customer tidak ditemukan.' });
     const { name, alias, badanUsaha, alamat, npwp, telepon, kodePrefix, aktif } = req.body || {};
     db.prepare(`
@@ -1195,21 +1216,22 @@ export function createApp({
       telepon ?? current.telepon,
       kodePrefix ?? current.kodePrefix,
       aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
-      req.params.id
+      id
     );
     res.json({ success: true });
   });
 
   app.patch('/api/master/customers/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT aktif FROM customers WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT aktif FROM customers WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Customer tidak ditemukan.' });
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE customers SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE customers SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/customers/:id', requireSuperAdmin, (req, res) => {
-    db.prepare('DELETE FROM customers WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM customers WHERE id = ?').run(Number(req.params.id));
     res.json({ success: true });
   });
 
@@ -1223,16 +1245,16 @@ export function createApp({
     if (!nopol || !String(nopol).trim()) {
       return res.status(400).json({ success: false, message: 'Nopol armada wajib diisi.' });
     }
-    const id = `arm-${Date.now()}`;
-    db.prepare(`
-      INSERT INTO armada (id, nopol, panjangCm, lebarCm, tinggiCm, merk, vin, mesin, tahun, aktif)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-    `).run(id, String(nopol).trim().toUpperCase(), panjangCm || 0, lebarCm || 0, tinggiCm || 0, merk || '', vin || '', mesin || '', tahun || null);
-    res.status(201).json({ success: true, id });
+    const ins = db.prepare(`
+      INSERT INTO armada (nopol, panjangCm, lebarCm, tinggiCm, merk, vin, mesin, tahun, aktif)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(String(nopol).trim().toUpperCase(), panjangCm || 0, lebarCm || 0, tinggiCm || 0, merk || '', vin || '', mesin || '', tahun || null);
+    res.status(201).json({ success: true, id: Number(ins.lastInsertRowid) });
   });
 
   app.put('/api/master/armada/:id', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT * FROM armada WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT * FROM armada WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Armada tidak ditemukan.' });
     const { nopol, panjangCm, lebarCm, tinggiCm, merk, vin, mesin, tahun, aktif } = req.body || {};
     db.prepare(`
@@ -1249,21 +1271,22 @@ export function createApp({
       mesin ?? current.mesin,
       tahun ?? current.tahun,
       aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
-      req.params.id
+      id
     );
     res.json({ success: true });
   });
 
   app.patch('/api/master/armada/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT aktif FROM armada WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT aktif FROM armada WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Armada tidak ditemukan.' });
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE armada SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE armada SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/armada/:id', requireSuperAdmin, (req, res) => {
-    db.prepare('DELETE FROM armada WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM armada WHERE id = ?').run(Number(req.params.id));
     res.json({ success: true });
   });
 
@@ -1274,16 +1297,16 @@ export function createApp({
 
   app.post('/api/master/banks', requireSuperAdmin, (req, res) => {
     const { namaBank, namaAlias, kodeSwift, kodeBank } = req.body || {};
-    const id = `bank-${Date.now()}`;
-    db.prepare(`
-      INSERT INTO banks (id, namaBank, namaAlias, kodeSwift, kodeBank, aktif)
-      VALUES (?, ?, ?, ?, ?, 1)
-    `).run(id, namaBank, namaAlias || namaBank, kodeSwift || '', kodeBank || '');
-    res.status(201).json({ success: true, id });
+    const ins = db.prepare(`
+      INSERT INTO banks (namaBank, namaAlias, kodeSwift, kodeBank, aktif)
+      VALUES (?, ?, ?, ?, 1)
+    `).run(namaBank, namaAlias || namaBank, kodeSwift || '', kodeBank || '');
+    res.status(201).json({ success: true, id: Number(ins.lastInsertRowid) });
   });
 
   app.put('/api/master/banks/:id', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT * FROM banks WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT * FROM banks WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Bank tidak ditemukan.' });
     const { namaBank, namaAlias, kodeSwift, kodeBank, aktif } = req.body || {};
     db.prepare(`
@@ -1294,21 +1317,22 @@ export function createApp({
       kodeSwift ?? current.kodeSwift,
       kodeBank ?? current.kodeBank,
       aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
-      req.params.id
+      id
     );
     res.json({ success: true });
   });
 
   app.patch('/api/master/banks/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT aktif FROM banks WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT aktif FROM banks WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Bank tidak ditemukan.' });
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE banks SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE banks SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/banks/:id', requireSuperAdmin, (req, res) => {
-    db.prepare('DELETE FROM banks WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM banks WHERE id = ?').run(Number(req.params.id));
     res.json({ success: true });
   });
 
@@ -1319,18 +1343,25 @@ export function createApp({
 
   app.post('/api/master/bank-accounts', requireSuperAdmin, (req, res) => {
     const { bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId } = req.body || {};
-    const id = `acc-${Date.now()}`;
-    db.prepare(`
-      INSERT INTO bank_accounts (id, bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId, aktif)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-    `).run(id, bank, jenisRekening || 'Giro Operasional', nomorRekening, rekeningAtasNama, namaAlias || '', supplierId || null);
-    res.status(201).json({ success: true, id });
+    const parsedSupplierId =
+      supplierId !== null && supplierId !== undefined && supplierId !== '' && Number.isFinite(Number(supplierId))
+        ? Number(supplierId)
+        : null;
+    const ins = db.prepare(`
+      INSERT INTO bank_accounts (bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId, aktif)
+      VALUES (?, ?, ?, ?, ?, ?, 1)
+    `).run(bank, jenisRekening || 'Giro Operasional', nomorRekening, rekeningAtasNama, namaAlias || '', parsedSupplierId);
+    res.status(201).json({ success: true, id: Number(ins.lastInsertRowid) });
   });
 
   app.put('/api/master/bank-accounts/:id', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT * FROM bank_accounts WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT * FROM bank_accounts WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Rekening tidak ditemukan.' });
     const { bank, jenisRekening, nomorRekening, rekeningAtasNama, namaAlias, supplierId, aktif } = req.body || {};
+    const parsedSupplierId = supplierId !== undefined
+      ? (supplierId !== null && supplierId !== '' && Number.isFinite(Number(supplierId)) ? Number(supplierId) : null)
+      : current.supplierId;
     db.prepare(`
       UPDATE bank_accounts
       SET bank = ?, jenisRekening = ?, nomorRekening = ?, rekeningAtasNama = ?, namaAlias = ?, supplierId = ?, aktif = ?
@@ -1341,23 +1372,24 @@ export function createApp({
       nomorRekening ?? current.nomorRekening,
       rekeningAtasNama ?? current.rekeningAtasNama,
       namaAlias ?? current.namaAlias,
-      supplierId !== undefined ? (supplierId || null) : current.supplierId,
+      parsedSupplierId,
       aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
-      req.params.id
+      id
     );
     res.json({ success: true });
   });
 
   app.patch('/api/master/bank-accounts/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT aktif FROM bank_accounts WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT aktif FROM bank_accounts WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Rekening tidak ditemukan.' });
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE bank_accounts SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE bank_accounts SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/bank-accounts/:id', requireSuperAdmin, (req, res) => {
-    db.prepare('DELETE FROM bank_accounts WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM bank_accounts WHERE id = ?').run(Number(req.params.id));
     res.json({ success: true });
   });
 
@@ -1378,16 +1410,16 @@ export function createApp({
 
   app.post('/api/master/currencies', requireSuperAdmin, (req, res) => {
     const { code, isoCode, name, englishName, symbol, country, pemisahRibuan, pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase, deskripsi, lingkupModul } = req.body || {};
-    const id = `curr-${String(code).toLowerCase()}`;
-    db.prepare(`
-      INSERT INTO currencies (id, code, isoCode, name, englishName, symbol, country, pemisahRibuan, pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase, deskripsi, lingkupModul, aktif)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-    `).run(id, String(code).toUpperCase(), isoCode || '', name, englishName || '', symbol || '', country || '', pemisahRibuan || 'Titik (.)', pemisahDesimal || 'Koma (,)', formatSample || '', presisi || '2 Digit Desimal', formatPresisi || '', pajak || 'Non-PPN', isBase ? 1 : 0, deskripsi || '', JSON.stringify(Array.isArray(lingkupModul) ? lingkupModul : []));
-    res.status(201).json({ success: true, id });
+    const ins = db.prepare(`
+      INSERT INTO currencies (code, isoCode, name, englishName, symbol, country, pemisahRibuan, pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase, deskripsi, lingkupModul, aktif)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(String(code).toUpperCase(), isoCode || '', name, englishName || '', symbol || '', country || '', pemisahRibuan || 'Titik (.)', pemisahDesimal || 'Koma (,)', formatSample || '', presisi || '2 Digit Desimal', formatPresisi || '', pajak || 'Non-PPN', isBase ? 1 : 0, deskripsi || '', JSON.stringify(Array.isArray(lingkupModul) ? lingkupModul : []));
+    res.status(201).json({ success: true, id: Number(ins.lastInsertRowid) });
   });
 
   app.put('/api/master/currencies/:id', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT * FROM currencies WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT * FROM currencies WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Mata uang tidak ditemukan.' });
     const { code, isoCode, name, englishName, symbol, country, pemisahRibuan, pemisahDesimal, formatSample, presisi, formatPresisi, pajak, isBase, deskripsi, lingkupModul, aktif } = req.body || {};
     db.prepare(`
@@ -1411,28 +1443,30 @@ export function createApp({
       deskripsi ?? current.deskripsi,
       lingkupModul !== undefined ? JSON.stringify(Array.isArray(lingkupModul) ? lingkupModul : []) : current.lingkupModul,
       aktif !== undefined ? (aktif ? 1 : 0) : current.aktif,
-      req.params.id
+      id
     );
     res.json({ success: true });
   });
 
   app.patch('/api/master/currencies/:id/toggle', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT isBase, aktif FROM currencies WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT isBase, aktif FROM currencies WHERE id = ?').get(id);
     if (!current) return res.status(404).json({ success: false, message: 'Mata uang tidak ditemukan.' });
     if (current.isBase) {
       return res.status(400).json({ success: false, message: 'Mata uang basis tidak dapat dinonaktifkan.' });
     }
     const nextState = current.aktif ? 0 : 1;
-    db.prepare('UPDATE currencies SET aktif = ? WHERE id = ?').run(nextState, req.params.id);
+    db.prepare('UPDATE currencies SET aktif = ? WHERE id = ?').run(nextState, id);
     res.json({ success: true, aktif: nextState });
   });
 
   app.delete('/api/master/currencies/:id', requireSuperAdmin, (req, res) => {
-    const current = db.prepare('SELECT isBase FROM currencies WHERE id = ?').get(req.params.id);
+    const id = Number(req.params.id);
+    const current = db.prepare('SELECT isBase FROM currencies WHERE id = ?').get(id);
     if (current?.isBase) {
       return res.status(400).json({ success: false, message: 'Mata uang basis tidak dapat dihapus.' });
     }
-    db.prepare('DELETE FROM currencies WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM currencies WHERE id = ?').run(id);
     res.json({ success: true });
   });
 
@@ -1652,8 +1686,8 @@ export function createApp({
     let roMaterialId = b.roMaterialId;
     if (!roMaterialId && roId) {
       const item = b.materialId
-        ? db.prepare('SELECT id FROM ro_material WHERE roId = ? AND materialId = ? AND parentRoMaterialId IS NULL LIMIT 1').get(roId, b.materialId)
-        : db.prepare('SELECT id FROM ro_material WHERE roId = ? AND parentRoMaterialId IS NULL ORDER BY urutan ASC LIMIT 1').get(roId);
+        ? db.prepare('SELECT id FROM ro_material WHERE roId = ? AND materialId = ? AND parentRoMaterialId IS NULL LIMIT 1').get(Number(roId), Number(b.materialId))
+        : db.prepare('SELECT id FROM ro_material WHERE roId = ? AND parentRoMaterialId IS NULL ORDER BY urutan ASC LIMIT 1').get(Number(roId));
       if (item) roMaterialId = item.id;
     }
 

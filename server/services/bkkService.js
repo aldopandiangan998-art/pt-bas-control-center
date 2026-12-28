@@ -225,7 +225,7 @@ export function listBkks(db, filters = {}) {
   }
   if (filters.supplierId) {
     clauses.push('b.supplierId = ?');
-    params.push(filters.supplierId);
+    params.push(Number(filters.supplierId));
   }
   if (filters.status) {
     clauses.push('b.status = ?');
@@ -533,7 +533,7 @@ export function submitBkk(db, actor, payload) {
         totalBruto,
         totalPotonganPph,
         totalNetto,
-        actor.id || null,
+        Number.isInteger(Number(actor.id)) && Number(actor.id) > 0 ? Number(actor.id) : null,
         actor.name,
         now,
         parentBkkId ? Number(parentBkkId) : null
@@ -603,7 +603,7 @@ export function withdrawBkk(db, actor, bkkId, reason = null) {
       throw new HttpError(400, `Hanya BKK berstatus PENDING yang dapat ditarik (saat ini: ${bkk.status}).`);
     }
     const isSuperAdmin = String(actor.role).toUpperCase() === 'SUPERADMIN';
-    const isCreator = bkk.createdById && actor.id && bkk.createdById === actor.id;
+    const isCreator = bkk.createdById && actor.id && Number(bkk.createdById) === Number(actor.id);
     if (!isSuperAdmin && !isCreator) {
       throw new HttpError(403, 'Hanya pembuat BKK atau Super Admin yang dapat menarik BKK.');
     }
@@ -1051,7 +1051,7 @@ export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
     writeBkkAudit(db, {
       bkkId: bkk.id,
       action: 'FINANCE_SYNC_APPROVED',
-      actor: actor || { id: 'system-finance', name: yangMelunasi, role: 'SYSTEM' },
+      actor: actor || { id: null, name: yangMelunasi, role: 'SYSTEM' },
       details: {
         id_trx_keu: idTrxKeu,
         yang_melunasi: yangMelunasi,
@@ -1114,7 +1114,7 @@ export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
     writeBkkAudit(db, {
       bkkId: bkk.id,
       action: 'FINANCE_SYNC_REJECTED',
-      actor: actor || { id: 'system-finance', name: rejectedBy, role: 'SYSTEM' },
+      actor: actor || { id: null, name: rejectedBy, role: 'SYSTEM' },
       reason: alasanReject,
       details: {
         id_trx_keu: idTrxKeu,
@@ -1235,7 +1235,7 @@ export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
 
     const now = getWibDateTime();
     const actorName = actor?.name || actor?.email || 'Admin';
-    const actorId = actor?.id || null;
+    const actorId = Number.isInteger(Number(actor?.id)) && Number(actor?.id) > 0 ? Number(actor.id) : null;
     const stageNum = payload.stage !== undefined ? Number(payload.stage) : null;
 
     if (stageNum === 1) {

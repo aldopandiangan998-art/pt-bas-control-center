@@ -92,7 +92,7 @@ export function getAuthHeaders() {
   return {
     'x-user-role': 'superadmin',
     'x-user-email': 'superadmin@ptbas.co.id',
-    'x-user-id': 'usr-1',
+    'x-user-id': '1',
     'x-user-name': 'David Rusiah (Super Admin / Direktur)',
   };
 }
@@ -198,7 +198,7 @@ export function generatePoNumber(custNameOrObj, existingPos = [], date = new Dat
 function isUserSuperAdmin(user) {
   if (!user) return false;
   const email = (user.email || '').toLowerCase().trim();
-  if (user.id === 'usr-1' || email === 'superadmin@ptbas.co.id') return true;
+  if (Number(user.id) === 1 || email === 'superadmin@ptbas.co.id') return true;
   const normalizedRole = String(user.role || '').toLowerCase().replace(/[\s_-]+/g, '');
   return normalizedRole === 'superadmin' || normalizedRole === 'direktur' || normalizedRole === 'direksi';
 }
@@ -311,7 +311,7 @@ export function normalizeInvoiceItem(item) {
 
 export const INITIAL_CURRENCIES = [
   {
-    id: 'curr-idr',
+    id: 1,
     code: 'IDR',
     isoCode: '360',
     name: 'Rupiah Indonesia',
@@ -330,7 +330,7 @@ export const INITIAL_CURRENCIES = [
     aktif: true,
   },
   {
-    id: 'curr-usd',
+    id: 2,
     code: 'USD',
     isoCode: '840',
     name: 'Dolar Amerika Serikat',
@@ -349,7 +349,7 @@ export const INITIAL_CURRENCIES = [
     aktif: true,
   },
   {
-    id: 'curr-eur',
+    id: 3,
     code: 'EUR',
     isoCode: '978',
     name: 'Euro Uni Eropa',
@@ -417,7 +417,7 @@ export function DataProvider({ children }) {
   // Data Material per Screenshot e79f026e
   const [materials, setMaterials] = useState(() => loadStorage(STORAGE_KEYS.materials, [
     {
-      id: 'mat-1',
+      id: 1,
       name: 'BASE COURSE',
       beli: 40000.0,
       jual: 50000.0,
@@ -430,7 +430,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-2',
+      id: 2,
       name: 'BATU BOULDER',
       beli: 32580.0,
       jual: 45800.0,
@@ -443,7 +443,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-3',
+      id: 3,
       name: 'JASA ANGKUT',
       beli: 20408.0,
       jual: 20408.0,
@@ -452,14 +452,14 @@ export function DataProvider({ children }) {
       coaPendapatan: '410-03',
       category: 'Jasa',
       itemType: 'JASA_ANGKUT',
-      materialId: 'mat-8',
+      materialId: 8,
       pphRate: 2.0,
       satuan: '',
       defaultUnit: '',
       aktif: true,
     },
     {
-      id: 'mat-4',
+      id: 4,
       name: 'LIMESTONE',
       beli: 38991.0,
       jual: 42857.0,
@@ -472,7 +472,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-5',
+      id: 5,
       name: 'PARAS',
       beli: 41000.0,
       jual: 45000.0,
@@ -485,7 +485,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-6',
+      id: 6,
       name: 'PASIR',
       beli: 40000.0,
       jual: 50000.0,
@@ -498,7 +498,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-7',
+      id: 7,
       name: 'PAVING STONE',
       beli: 71000.0,
       jual: 76000.0,
@@ -511,7 +511,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-8',
+      id: 8,
       name: 'SIRTU',
       beli: 50765.0,
       jual: 67233.0,
@@ -524,7 +524,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'mat-9',
+      id: 9,
       name: 'SIRTU AYAK',
       beli: 25000.0,
       jual: 37000.0,
@@ -541,7 +541,7 @@ export function DataProvider({ children }) {
   // Data Supplier per Screenshot 38e7625c
   const [suppliers, setSuppliers] = useState(() => loadStorage(STORAGE_KEYS.suppliers, [
     {
-      id: 'sup-1',
+      id: 1,
       name: 'UKHY DIAN',
       idProgram: 'SUP-001',
       penerima: 'UKHY DIAN',
@@ -553,7 +553,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-2',
+      id: 2,
       name: 'PT. TENANG JAYA SEJAHTERA',
       idProgram: 'SUP-002',
       penerima: 'ARIF NURCAHYADI',
@@ -565,7 +565,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-3',
+      id: 3,
       name: 'PT SOYO APIK',
       idProgram: 'SUP-003',
       penerima: 'PT SOYO APIK',
@@ -577,7 +577,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-4',
+      id: 4,
       name: 'PAK TEGUH (BARU)',
       idProgram: 'SUP-004',
       penerima: 'EKO WAHYUDI PRAYOGO',
@@ -589,7 +589,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-5',
+      id: 5,
       name: 'PAK TEGUH',
       idProgram: 'SUP-005',
       penerima: 'EKO WAHYUDI PRAYOGO',
@@ -601,7 +601,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-6',
+      id: 6,
       name: 'PAK KAMBYA',
       idProgram: 'SUP-006',
       penerima: 'KAMBYA',
@@ -613,7 +613,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-7',
+      id: 7,
       name: 'PAK HALIDI',
       idProgram: 'SUP-007',
       penerima: 'MOCHAMMAD HALIDI ARSYAD',
@@ -625,7 +625,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'sup-8',
+      id: 8,
       name: 'ADITA JUSTIA SAPUTRA',
       idProgram: 'SUP-008',
       penerima: 'PAK ADIT',
@@ -641,7 +641,7 @@ export function DataProvider({ children }) {
   // Data Customer per Screenshot cbe2d441 & e339cc44
   const [customers, setCustomers] = useState(() => loadStorage(STORAGE_KEYS.customers, [
     {
-      id: 'cust-1',
+      id: 1,
       kodePrefix: 'LW 655',
       name: 'PT LION WINGS',
       jenisBadanUsaha: 'PT',
@@ -652,7 +652,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'cust-2',
+      id: 2,
       kodePrefix: 'SI 901',
       name: 'PT SEMEN INDONESIA',
       jenisBadanUsaha: 'PT',
@@ -663,7 +663,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'cust-3',
+      id: 3,
       kodePrefix: 'PG 102',
       name: 'PT PETROKIMIA GRESIK',
       jenisBadanUsaha: 'PT',
@@ -674,7 +674,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'cust-4',
+      id: 4,
       kodePrefix: 'ADM 044',
       name: 'ASCO DWI MOBILINDO, PT',
       jenisBadanUsaha: 'PT',
@@ -685,7 +685,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'cust-5',
+      id: 5,
       kodePrefix: 'AS 734',
       name: 'PT ANEKA SISTEM',
       jenisBadanUsaha: 'PT',
@@ -696,7 +696,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'cust-6',
+      id: 6,
       kodePrefix: 'BAS 724',
       name: 'PT BINTANG ANDALAN SEMESTA',
       jenisBadanUsaha: 'PT',
@@ -711,7 +711,7 @@ export function DataProvider({ children }) {
   // Data Armada Dump Truck per Screenshot bf8de022 & d26f8f80
   const [armadaList, setArmadaList] = useState(() => loadStorage(STORAGE_KEYS.armada, [
     {
-      id: 'arm-1',
+      id: 1,
       nopol: 'W 9821 UB',
       panjangCm: 650,
       lebarCm: 250,
@@ -724,7 +724,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'arm-2',
+      id: 2,
       nopol: 'W 8812 UA',
       panjangCm: 620,
       lebarCm: 240,
@@ -737,7 +737,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'arm-3',
+      id: 3,
       nopol: 'L 9402 UK',
       panjangCm: 640,
       lebarCm: 245,
@@ -750,7 +750,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'arm-4',
+      id: 4,
       nopol: 'W 9041 ZN',
       panjangCm: 650,
       lebarCm: 250,
@@ -763,7 +763,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'arm-5',
+      id: 5,
       nopol: 'B 9110 TDA',
       panjangCm: 600,
       lebarCm: 230,
@@ -776,7 +776,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'arm-6',
+      id: 6,
       nopol: 'N 8820 UF',
       panjangCm: 660,
       lebarCm: 250,
@@ -789,7 +789,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'arm-7',
+      id: 7,
       nopol: '21606',
       panjangCm: 650,
       lebarCm: 240,
@@ -806,7 +806,7 @@ export function DataProvider({ children }) {
   // Data Bank per Screenshot 6584ca21 & ef502847
   const [banks, setBanks] = useState(() => loadStorage(STORAGE_KEYS.banks, [
     {
-      id: 'bank-1',
+      id: 1,
       namaBank: 'Bank Central Asia',
       namaAlias: 'BCA',
       kodeSwift: 'CENAIDJA',
@@ -814,7 +814,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'bank-2',
+      id: 2,
       namaBank: 'Bank Mandiri',
       namaAlias: 'Mandiri',
       kodeSwift: 'BMRIIDJA',
@@ -822,7 +822,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'bank-3',
+      id: 3,
       namaBank: 'Bank Rakyat Indonesia',
       namaAlias: 'BRI',
       kodeSwift: 'BRINIDJA',
@@ -830,7 +830,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'bank-4',
+      id: 4,
       namaBank: 'Bank Negara Indonesia',
       namaAlias: 'BNI',
       kodeSwift: 'BNINIDJA',
@@ -842,7 +842,7 @@ export function DataProvider({ children }) {
   // Data Rekening Bank PT BAS per Screenshot 5b565e7a
   const [bankAccounts, setBankAccounts] = useState(() => loadStorage(STORAGE_KEYS.bankAccounts, [
     {
-      id: 'acc-1',
+      id: 1,
       bank: 'BCA',
       jenisRekening: 'Giro Bisnis',
       nomorRekening: '0188920199',
@@ -851,7 +851,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'acc-2',
+      id: 2,
       bank: 'Bank Mandiri',
       jenisRekening: 'Giro Utama',
       nomorRekening: '1420019283741',
@@ -860,7 +860,7 @@ export function DataProvider({ children }) {
       aktif: true,
     },
     {
-      id: 'acc-3',
+      id: 3,
       bank: 'Bank Central Asia',
       jenisRekening: 'Tabungan Escrow',
       nomorRekening: '0503800800',
@@ -877,7 +877,7 @@ export function DataProvider({ children }) {
 
   // Data Pengguna (Users)
   const [usersList, setUsersList] = useState([
-    { id: 'usr-1', name: 'David Rusiah', role: 'Super Admin', email: 'superadmin@ptbas.co.id', phone: '0811-3001-992', aktif: true },
+    { id: 1, name: 'David Rusiah', role: 'Super Admin', email: 'superadmin@ptbas.co.id', phone: '0811-3001-992', aktif: true },
   ]);
 
   // ==========================================
@@ -3196,7 +3196,6 @@ export function DataProvider({ children }) {
       : newMat.suppliers || [];
     const item = {
       ...newMat,
-      id: newMat.id || `mat-${Date.now()}`,
       beli: Number(newMat.beli) || 0,
       jual: Number(newMat.jual) || 0,
       pphRate: newMat.category === 'Padat' ? 2.65 : 2.0,
@@ -3204,7 +3203,8 @@ export function DataProvider({ children }) {
       aktif: newMat.aktif !== undefined ? newMat.aktif : true,
       suppliers: resolvedSuppliers,
     };
-    setMaterials((prev) => [...prev, item]);
+    const tempId = Date.now();
+    setMaterials((prev) => [...prev, { ...item, id: tempId }]);
     try {
       await masterFetch('/api/master/materials', {
         method: 'POST',
@@ -3291,11 +3291,11 @@ export function DataProvider({ children }) {
   const addSupplier = async (newSup) => {
     const item = {
       ...newSup,
-      id: newSup.id || `sup-${Date.now()}`,
       aktif: newSup.aktif !== undefined ? newSup.aktif : true,
     };
+    const tempId = newSup.id !== undefined && Number.isFinite(Number(newSup.id)) ? Number(newSup.id) : Date.now();
     setSuppliers((prev) => {
-      const updated = [...prev, item];
+      const updated = [...prev, { ...item, id: tempId }];
       try { localStorage.setItem(STORAGE_KEYS.suppliers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
@@ -3374,12 +3374,12 @@ export function DataProvider({ children }) {
     const jbuPrefix = (newCust.jenisBadanUsaha || '').split('-')[0] || newCust.jenisBadanUsaha;
     const item = {
       ...newCust,
-      id: newCust.id || `cust-${Date.now()}`,
       aktif: newCust.aktif !== undefined ? newCust.aktif : true,
       alias: newCust.alias || `${jbuPrefix} ${newCust.name}`.trim(),
     };
+    const tempId = Date.now();
     setCustomers((prev) => {
-      const updated = [...prev, item];
+      const updated = [...prev, { ...item, id: tempId }];
       try { localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(updated)); } catch (e) { }
       return updated;
     });
@@ -3462,11 +3462,10 @@ export function DataProvider({ children }) {
 
     const item = {
       ...newArmada,
-      id: newArmada.id || `arm-${Date.now()}`,
       kapasitas,
       aktif: newArmada.aktif !== undefined ? newArmada.aktif : true,
     };
-    setArmadaList((prev) => [...prev, item]);
+    setArmadaList((prev) => [...prev, { ...item, id: Date.now() }]);
     try {
       await masterFetch('/api/master/armada', {
         method: 'POST',
@@ -3549,10 +3548,9 @@ export function DataProvider({ children }) {
   const addBank = async (newBank) => {
     const item = {
       ...newBank,
-      id: newBank.id || `bank-${Date.now()}`,
       aktif: newBank.aktif !== undefined ? newBank.aktif : true,
     };
-    setBanks((prev) => [...prev, item]);
+    setBanks((prev) => [...prev, { ...item, id: Date.now() }]);
     try {
       await masterFetch('/api/master/banks', {
         method: 'POST',
@@ -3628,10 +3626,9 @@ export function DataProvider({ children }) {
   const addBankAccount = async (newAcc) => {
     const item = {
       ...newAcc,
-      id: newAcc.id || `acc-${Date.now()}`,
       aktif: newAcc.aktif !== undefined ? newAcc.aktif : true,
     };
-    setBankAccounts((prev) => [...prev, item]);
+    setBankAccounts((prev) => [...prev, { ...item, id: Date.now() }]);
     try {
       await masterFetch('/api/master/bank-accounts', {
         method: 'POST',
@@ -3722,10 +3719,8 @@ export function DataProvider({ children }) {
 
   const addCurrency = async (newCurr) => {
     const code = (newCurr.code || '').toUpperCase().trim();
-    const id = newCurr.id || `curr-${code.toLowerCase()}`;
     const item = {
       ...newCurr,
-      id,
       code,
       symbol: newCurr.symbol || code,
       isBase: false,
@@ -3735,7 +3730,7 @@ export function DataProvider({ children }) {
         : ['Pre Order Customer', 'Kontrak Vendor Valas'],
     };
 
-    setCurrencies((prev) => [...prev, item]);
+    setCurrencies((prev) => [...prev, { ...item, id: Date.now() }]);
 
     try {
       await masterFetch('/api/master/currencies', {

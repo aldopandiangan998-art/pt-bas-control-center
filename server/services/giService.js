@@ -245,7 +245,7 @@ export function createGi(db, actor, payload) {
     // Resolve armada & nopol & kubikasi
     let armada = null;
     if (armadaId) {
-      armada = db.prepare('SELECT * FROM armada WHERE id = ?').get(String(armadaId));
+      armada = db.prepare('SELECT * FROM armada WHERE id = ?').get(Number(armadaId));
       if (!armada) throw new HttpError(400, 'Armada tidak ditemukan.');
     }
 
@@ -362,7 +362,7 @@ export function createGi(db, actor, payload) {
         effT || null,
         effK || 0,
         volumeX100,
-        actor.id || null,
+        Number.isInteger(Number(actor.id)) && Number(actor.id) > 0 ? Number(actor.id) : null,
         actor.name
       );
     const usedAfterX100 = usedBeforeX100 + volumeX100;

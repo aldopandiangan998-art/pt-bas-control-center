@@ -21,8 +21,8 @@ import { createInvoiceTx } from './invoiceService.js';
 import {
   runUploadToJournalCommand,
   runUploadToFinanceCommand,
-  runRequestFinanceApprovalCommand,
 } from './bkkCommandService.js';
+import { sendFinanceApprovalRequest } from './financeIntegrationService.js';
 
 const PPH_RATES_BP = {
   NONE: 0,
@@ -40,11 +40,14 @@ function formatBkkRow(db, row) {
         jm.jurnalId,
         jm.jumlahSj,
         j.statusLock AS jurnalStatusLock,
-        rm.parentRoMaterialId
+        rm.parentRoMaterialId,
+        m.id AS materialId,
+        m.coa AS materialCoa
       FROM bkk_line bl
       JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
       JOIN jurnal j ON j.id = jm.jurnalId
       JOIN ro_material rm ON rm.id = jm.roMaterialId
+      JOIN materials m ON m.id = rm.materialId
       WHERE bl.bkkId = ?
       ORDER BY bl.tanggalJurnal ASC, bl.id ASC
     `)
@@ -242,10 +245,21 @@ export function listBkks(db, filters = {}) {
         r.nomorPoCustomer,
         r.jenisRO,
         r.bentukMuatan,
+        COALESCE(NULLIF(r.mataUang, ''), 'IDR') AS mataUang,
         s.name AS supplierNama,
         s.idProgram AS supplierIdProgram,
         c.name AS customerNama,
-        u.email AS createdByEmail
+        u.email AS createdByEmail,
+        (
+          SELECT i.nomorInvoice
+          FROM invoice_line il
+          JOIN invoice i ON i.id = il.invoiceId
+          WHERE il.jurnalMaterialId IN (
+            SELECT bl.jurnalMaterialId FROM bkk_line bl WHERE bl.bkkId = b.id AND bl.aktif = 1
+          )
+            AND il.aktif = 1
+          LIMIT 1
+        ) AS linkedNomorInvoice
       FROM bkk b
       JOIN ro r ON r.id = b.roId
       JOIN suppliers s ON s.id = b.supplierId
@@ -272,10 +286,21 @@ export function getBkkDetail(db, bkkId) {
         r.nomorPoCustomer,
         r.jenisRO,
         r.bentukMuatan,
+        COALESCE(NULLIF(r.mataUang, ''), 'IDR') AS mataUang,
         s.name AS supplierNama,
         s.idProgram AS supplierIdProgram,
         c.name AS customerNama,
-        u.email AS createdByEmail
+        u.email AS createdByEmail,
+        (
+          SELECT i.nomorInvoice
+          FROM invoice_line il
+          JOIN invoice i ON i.id = il.invoiceId
+          WHERE il.jurnalMaterialId IN (
+            SELECT bl.jurnalMaterialId FROM bkk_line bl WHERE bl.bkkId = b.id AND bl.aktif = 1
+          )
+            AND il.aktif = 1
+          LIMIT 1
+        ) AS linkedNomorInvoice
       FROM bkk b
       JOIN ro r ON r.id = b.roId
       JOIN suppliers s ON s.id = b.supplierId
@@ -844,7 +869,7 @@ export function uploadBkkToFinance(db, actor, bkkId) {
   });
 }
 
-export function requestBkkFinanceApproval(db, actor, bkkId) {
+export async function requestBkkFinanceApproval(db, actor, bkkId) {
   if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
     throw new HttpError(
       403,
@@ -852,33 +877,52 @@ export function requestBkkFinanceApproval(db, actor, bkkId) {
     );
   }
 
+  const bkk = getBkkDetail(db, bkkId);
+  if (bkk.status !== 'PENDING') {
+    throw new HttpError(
+      400,
+      `BKK berstatus ${bkk.status} tidak dapat dikirim untuk persetujuan Keuangan.`
+    );
+  }
+  const syncStatus = String(bkk.financeSyncStatus || 'NONE').toUpperCase();
+  if (syncStatus === 'APPROVED' || (bkk.financeUploaded && bkk.journalUploaded)) {
+    throw new HttpError(400, 'BKK sudah disetujui dan disinkronkan oleh Program Manajemen Keuangan.');
+  }
+  if (syncStatus === 'PENDING_APPROVAL') {
+    throw new HttpError(400, 'Permintaan persetujuan sedang menunggu respon dari Tim Keuangan.');
+  }
+  if (!String(bkk.supplierIdProgram || '').trim()) {
+    throw new HttpError(
+      400,
+      'ID Supplier (ID Program) pada Data Master Supplier wajib diisi sebelum mengirim permintaan ke API Manajemen Keuangan.',
+      'BKK_SUPPLIER_ID_PROGRAM_REQUIRED'
+    );
+  }
+
+  // Outbound HTTP call runs outside SQLite transaction so the DB is never locked on network I/O
+  const cmdResult = await sendFinanceApprovalRequest({ db, bkk, actor });
+
   return runInTx(db, () => {
-    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
-    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
-    if (bkk.status !== 'PENDING') {
+    const latest = db.prepare('SELECT id, status, financeSyncStatus, financeUploaded, journalUploaded FROM bkk WHERE id = ?').get(bkk.id);
+    if (!latest) throw new HttpError(404, 'BKK tidak ditemukan.');
+    if (latest.status !== 'PENDING') {
       throw new HttpError(
         400,
-        `BKK berstatus ${bkk.status} tidak dapat dikirim untuk persetujuan Keuangan.`
+        `BKK berstatus ${latest.status} tidak dapat dikirim untuk persetujuan Keuangan.`
       );
     }
-    const syncStatus = String(bkk.financeSyncStatus || 'NONE').toUpperCase();
-    if (syncStatus === 'APPROVED' || (bkk.financeUploaded && bkk.journalUploaded)) {
-      throw new HttpError(400, 'BKK sudah disetujui dan disinkronkan oleh Program Manajemen Keuangan.');
-    }
-    if (syncStatus === 'PENDING_APPROVAL') {
-      throw new HttpError(400, 'Permintaan persetujuan sedang menunggu respon dari Tim Keuangan.');
-    }
 
-    const cmdResult = runRequestFinanceApprovalCommand({ db, bkk, actor });
+    const idTrxKeu = String(cmdResult.idTrxKeu || cmdResult.requestRef || '').trim() || null;
 
     db.prepare(`
       UPDATE bkk
       SET financeSyncStatus = 'PENDING_APPROVAL',
+          financeCommandRef = COALESCE(NULLIF(?, ''), financeCommandRef),
           financeRejectionReason = NULL,
           financeRejectedBy = NULL,
           financeRejectedAt = NULL
       WHERE id = ?
-    `).run(bkk.id);
+    `).run(idTrxKeu, bkk.id);
 
     writeBkkAudit(db, {
       bkkId: bkk.id,
@@ -887,8 +931,10 @@ export function requestBkkFinanceApproval(db, actor, bkkId) {
       details: {
         command: cmdResult.command,
         mode: cmdResult.mode,
+        id_trx_keu: idTrxKeu,
         requestRef: cmdResult.requestRef,
         requestedAt: cmdResult.requestedAt,
+        httpStatus: cmdResult.httpStatus ?? null,
         previousSyncStatus: syncStatus,
       },
     });
@@ -897,37 +943,79 @@ export function requestBkkFinanceApproval(db, actor, bkkId) {
   });
 }
 
-export function approveBkkFromFinance(db, actor, bkkId, payload = {}) {
-  const financeCommandRef = String(payload.financeCommandRef ?? payload.financeId ?? '').trim();
-  const journalCommandRef = String(payload.journalCommandRef ?? payload.journalUmhId ?? '').trim();
-  const journalBkkRef = String(payload.journalBkkRef ?? payload.journalBkkId ?? '').trim();
-  const approverName = String(payload.approvedBy ?? payload.financeApprovedBy ?? '').trim();
+function findBkkByFinanceTrxId(db, idTrxKeu) {
+  const bkk = db
+    .prepare('SELECT * FROM bkk WHERE financeCommandRef = ? ORDER BY id DESC LIMIT 1')
+    .get(idTrxKeu);
+  if (!bkk) {
+    throw new HttpError(
+      404,
+      `BKK dengan id_trx_keu "${idTrxKeu}" tidak ditemukan.`,
+      'BKK_FINANCE_TRX_NOT_FOUND'
+    );
+  }
+  return bkk;
+}
 
-  if (!financeCommandRef || !journalCommandRef || !journalBkkRef) {
+function resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu) {
+  if (bkkIdOrNull !== null && bkkIdOrNull !== undefined && String(bkkIdOrNull).trim() !== '') {
+    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkIdOrNull));
+    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    const existingRef = String(bkk.financeCommandRef || '').trim();
+    if (existingRef && existingRef !== idTrxKeu) {
+      throw new HttpError(
+        409,
+        `id_trx_keu "${idTrxKeu}" tidak cocok dengan ID transaksi keuangan BKK ini ("${existingRef}").`,
+        'BKK_FINANCE_TRX_MISMATCH'
+      );
+    }
+    return bkk;
+  }
+  return findBkkByFinanceTrxId(db, idTrxKeu);
+}
+
+export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
+  const idTrxKeu = String(payload.id_trx_keu ?? '').trim();
+  const yangMelunasi = String(payload.yang_melunasi ?? '').trim();
+  const tglPelunasanRaw = String(payload.tgl_pelunasan ?? '').trim();
+  const jurnalUmh = String(payload.jurnal_umh ?? '').trim();
+  const jurnalBkk = String(payload.jurnal_bkk ?? '').trim();
+  const remoteStatus = payload.status !== undefined && payload.status !== null
+    ? String(payload.status).trim()
+    : null;
+
+  if (!idTrxKeu || !jurnalUmh || !jurnalBkk) {
     throw new HttpError(
       400,
-      'financeCommandRef, journalCommandRef, dan journalBkkRef wajib diisi saat menyetujui BKK dari Manajemen Keuangan.',
+      'id_trx_keu, jurnal_umh, dan jurnal_bkk wajib diisi saat menyetujui BKK dari Manajemen Keuangan.',
       'BKK_FINANCE_APPROVE_MISSING_REFS'
     );
   }
 
-  if (!approverName) {
+  if (!yangMelunasi) {
     throw new HttpError(
       400,
-      'approvedBy (nama penyetuju dari Tim Keuangan) wajib diisi saat menyetujui BKK dari Manajemen Keuangan.',
+      'yang_melunasi (nama penyetuju dari Tim Keuangan) wajib diisi saat menyetujui BKK dari Manajemen Keuangan.',
       'BKK_FINANCE_APPROVE_MISSING_APPROVER'
     );
   }
 
+  if (tglPelunasanRaw && !isValidDateStr(tglPelunasanRaw)) {
+    throw new HttpError(
+      400,
+      'Format tgl_pelunasan harus YYYY-MM-DD.',
+      'BKK_FINANCE_APPROVE_INVALID_DATE'
+    );
+  }
+
   return runInTx(db, () => {
-    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
-    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    const bkk = resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu);
     if (!['PENDING', 'APPROVED'].includes(bkk.status)) {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat disetujui dari Manajemen Keuangan.`);
     }
 
     const executedAt = getWibDateTime();
-    const paidDate = payload.financePaidDate || payload.paidDate || getWibDate();
+    const paidDate = tglPelunasanRaw || getWibDate();
 
     db.prepare(`
       UPDATE bkk
@@ -949,13 +1037,13 @@ export function approveBkkFromFinance(db, actor, bkkId, payload = {}) {
       WHERE id = ?
     `).run(
       executedAt,
-      approverName,
-      financeCommandRef,
+      yangMelunasi,
+      idTrxKeu,
       executedAt,
-      approverName,
-      journalCommandRef,
-      journalBkkRef,
-      approverName,
+      yangMelunasi,
+      jurnalUmh,
+      jurnalBkk,
+      yangMelunasi,
       paidDate,
       bkk.id
     );
@@ -963,13 +1051,14 @@ export function approveBkkFromFinance(db, actor, bkkId, payload = {}) {
     writeBkkAudit(db, {
       bkkId: bkk.id,
       action: 'FINANCE_SYNC_APPROVED',
-      actor: actor || { id: 'system-finance', name: approverName, role: 'SYSTEM' },
+      actor: actor || { id: 'system-finance', name: yangMelunasi, role: 'SYSTEM' },
       details: {
-        financeCommandRef,
-        journalCommandRef,
-        journalBkkRef,
-        approvedBy: approverName,
-        financePaidDate: paidDate,
+        id_trx_keu: idTrxKeu,
+        yang_melunasi: yangMelunasi,
+        tgl_pelunasan: paidDate,
+        jurnal_umh: jurnalUmh,
+        jurnal_bkk: jurnalBkk,
+        status: remoteStatus,
         approvedAt: executedAt,
       },
     });
@@ -978,19 +1067,28 @@ export function approveBkkFromFinance(db, actor, bkkId, payload = {}) {
   });
 }
 
-export function rejectBkkFromFinance(db, actor, bkkId, payload = {}) {
-  const reason = String(payload.reason ?? payload.rejectionReason ?? '').trim();
-  if (!reason) {
+export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
+  const idTrxKeu = String(payload.id_trx_keu ?? '').trim();
+  const alasanReject = String(payload.alasan_reject ?? '').trim();
+
+  if (!idTrxKeu) {
     throw new HttpError(
       400,
-      'Alasan penolakan (reason) wajib diisi.',
+      'id_trx_keu wajib diisi saat menolak BKK dari Manajemen Keuangan.',
+      'BKK_FINANCE_REJECT_MISSING_TRX_ID'
+    );
+  }
+
+  if (!alasanReject) {
+    throw new HttpError(
+      400,
+      'alasan_reject wajib diisi saat menolak BKK dari Manajemen Keuangan.',
       'BKK_FINANCE_REJECT_REASON_REQUIRED'
     );
   }
 
   return runInTx(db, () => {
-    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
-    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    const bkk = resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu);
     if (bkk.status !== 'PENDING') {
       throw new HttpError(400, `BKK berstatus ${bkk.status} tidak dapat ditolak dari Manajemen Keuangan.`);
     }
@@ -1000,8 +1098,7 @@ export function rejectBkkFromFinance(db, actor, bkkId, payload = {}) {
     }
 
     const rejectedAt = getWibDateTime();
-    const rejectedBy =
-      String(payload.rejectedBy || actor?.name || 'Financial Management System').trim();
+    const rejectedBy = String(actor?.name || 'Financial Management System').trim();
 
     db.prepare(`
       UPDATE bkk
@@ -1012,15 +1109,16 @@ export function rejectBkkFromFinance(db, actor, bkkId, payload = {}) {
           financeUploaded = 0,
           journalUploaded = 0
       WHERE id = ?
-    `).run(reason, rejectedBy, rejectedAt, bkk.id);
+    `).run(alasanReject, rejectedBy, rejectedAt, bkk.id);
 
     writeBkkAudit(db, {
       bkkId: bkk.id,
       action: 'FINANCE_SYNC_REJECTED',
       actor: actor || { id: 'system-finance', name: rejectedBy, role: 'SYSTEM' },
-      reason,
+      reason: alasanReject,
       details: {
-        rejectionReason: reason,
+        id_trx_keu: idTrxKeu,
+        alasan_reject: alasanReject,
         rejectedBy,
         rejectedAt,
       },

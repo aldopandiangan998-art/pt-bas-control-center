@@ -61,7 +61,7 @@ export function runUploadToFinanceCommand({ db, bkk, actor }) {
  * Replace this body with an HTTP request to the external Finance API when ready.
  * @param {{ db?: object, bkk: object, actor: object }} params
  */
-export function runRequestFinanceApprovalCommand({ db, bkk, actor }) {
+export function runRequestFinanceApprovalCommand({ bkk, actor }) {
   const requestedAt = getWibDateTime();
   return {
     command: 'REQUEST_FINANCE_APPROVAL',
@@ -69,7 +69,7 @@ export function runRequestFinanceApprovalCommand({ db, bkk, actor }) {
     mode: 'DUMMY_COMMAND',
     bkkId: bkk.id,
     nomorBKK: bkk.nomorBKK,
-    requestRef: buildCommandRef(db, 'REQ', 'REQ-FIN', bkk.id),
+    requestRef: buildCommandRef(null, 'REQ', 'REQ-FIN', bkk.id),
     requestedAt,
     requestedBy: actor?.name || 'System',
   };

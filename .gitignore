@@ -21,4 +21,9 @@ dist-ssr
 # Local SQLite databases
 server/data/*.db*
 
+# Environment variables
+.env
+.env.*
+!.env.example
+
 

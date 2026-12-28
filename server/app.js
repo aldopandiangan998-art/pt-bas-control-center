@@ -300,15 +300,19 @@ export function createApp({
   const requireFinanceWebhookOrAuth = (req, res, next) => {
     const apiKey = String(req.headers['x-api-key'] || '').trim();
     const configuredKey = String(process.env.FINANCE_WEBHOOK_API_KEY || '').trim();
-    if (apiKey && configuredKey && apiKey === configuredKey) {
-      req.user = {
-        id: 'system-finance',
-        name: String(req.body?.approvedBy || req.body?.rejectedBy || req.body?.actorName || 'Financial Management System').trim(),
-        role: 'SYSTEM',
-        status: 'APPROVED',
-        aktif: 1,
-      };
-      return next();
+    if (apiKey && configuredKey) {
+      const providedBuf = Buffer.from(apiKey);
+      const expectedBuf = Buffer.from(configuredKey);
+      if (providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+        req.user = {
+          id: 'system-finance',
+          name: String(req.body?.yang_melunasi || req.body?.actorName || 'Financial Management System').trim(),
+          role: 'SYSTEM',
+          status: 'APPROVED',
+          aktif: 1,
+        };
+        return next();
+      }
     }
     return requireAuth(req, res, next);
   };
@@ -566,6 +570,28 @@ export function createApp({
   });
 
   // External Financial Management Program callbacks (accepts x-api-key or Bearer auth)
+  // Primary routes: match BKK by id_trx_keu in request body
+  app.post('/api/bkk/finance-approve', requireFinanceWebhookOrAuth, (req, res) => {
+    const updated = bkkService.approveBkkFromFinance(db, req.user, null, req.body || {});
+    res.json({
+      success: true,
+      message: 'BKK berhasil disetujui dan ID referensi dari Manajemen Keuangan & Jurnal telah disimpan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.post('/api/bkk/finance-reject', requireFinanceWebhookOrAuth, (req, res) => {
+    const updated = bkkService.rejectBkkFromFinance(db, req.user, null, req.body || {});
+    res.json({
+      success: true,
+      message: 'Penolakan BKK dari Manajemen Keuangan berhasil dicatat.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  // Compatibility routes: accept :id in URL alongside id_trx_keu in body
   app.post('/api/bkk/:id/finance-approve', requireFinanceWebhookOrAuth, (req, res) => {
     const updated = bkkService.approveBkkFromFinance(db, req.user, req.params.id, req.body || {});
     res.json({
@@ -1954,15 +1980,15 @@ export function createApp({
   app.post('/api/bkk/:id/print', handleBkkRecordPrint);
   app.post('/api/bkk/:id/record-print', handleBkkRecordPrint);
 
-  app.post('/api/bkk/:id/request-finance-approval', (req, res) => {
-    const updated = bkkService.requestBkkFinanceApproval(db, req.user, req.params.id);
+  app.post('/api/bkk/:id/request-finance-approval', asyncRoute(async (req, res) => {
+    const updated = await bkkService.requestBkkFinanceApproval(db, req.user, req.params.id);
     res.json({
       success: true,
       message: 'Permintaan persetujuan berhasil dikirim ke Program Manajemen Keuangan.',
       data: updated,
       bkk: formatBkkForFrontend(updated),
     });
-  });
+  }));
 
   app.post('/api/bkk/:id/upload-journal', (req, res) => {
     const updated = bkkService.uploadBkkToJournal(db, req.user, req.params.id);

@@ -1766,7 +1766,7 @@ export default function SuratJalanPage() {
 
         {/* Right Column (5 cols) — Sticky Blueprint & Verification Summary */}
         <div className="lg:col-span-5 relative">
-          <div className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto custom-scrollbar lg:pr-0.5 space-y-4">
+          <div className="lg:sticky lg:top-4 space-y-4">
             <TruckVisualizer
               panjangCm={Number(formData.panjangCm) || 0}
               lebarCm={Number(formData.lebarCm) || 0}

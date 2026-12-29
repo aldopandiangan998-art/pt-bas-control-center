@@ -418,7 +418,7 @@ export default function CalendarPage() {
   const getTierStyle = (tier) => {
     if (tier === 'EXPIRED') {
       return {
-        label: tr('Lewat Batas', 'Expired'),
+        label: tr('Lewat Jatuh Tempo', 'Overdue'),
         badge: isDark ? 'bg-red-500/20 text-red-300 border-red-500/40' : 'bg-red-100 text-red-700 border-red-200',
         border: isDark ? 'border-red-500/35 bg-red-500/[0.06]' : 'border-red-200 bg-red-50/70',
       };
@@ -489,7 +489,7 @@ export default function CalendarPage() {
         <Card className="p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className={`text-xs font-mono ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
-              {tr('Lewat Batas (Exp)', 'Overdue (Expired)')}
+              {tr('Lewat Jatuh Tempo', 'Overdue')}
             </span>
             <AlertTriangle className="w-4 h-4 text-red-500" />
           </div>
@@ -758,7 +758,7 @@ export default function CalendarPage() {
             <div className="hidden sm:flex items-center gap-3 text-[11px] font-mono">
               <span className="inline-flex items-center gap-1 text-red-500">
                 <span className="w-2 h-2 rounded-full bg-red-500" />
-                {tr('Kedaluwarsa / Hari H', 'Expired / Today')}
+                {tr('Lewat Jatuh Tempo / Hari H', 'Overdue / Today')}
               </span>
               <span className="inline-flex items-center gap-1 text-amber-500">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
@@ -1048,7 +1048,7 @@ export default function CalendarPage() {
               <div className="flex items-center gap-2 min-w-0">
                 <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
                 <h3 className={`text-sm font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  {tr('Daftar Peringatan Akan Kedaluwarsa', 'Active Expiry Watchlist')}
+                  {tr('Daftar Peringatan Lewat Jatuh Tempo', 'Active Overdue Watchlist')}
                 </h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1143,7 +1143,7 @@ export default function CalendarPage() {
                 {filteredWatchlist.length === 0 ? (
                   <p className={`text-xs py-6 text-center ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                     {tr(
-                      'Tidak ada dokumen yang mendekati kedaluwarsa sesuai filter.',
+                      'Tidak ada dokumen yang mendekati atau lewat jatuh tempo sesuai filter.',
                       'No documents nearing expiry matching this filter.'
                     )}
                   </p>

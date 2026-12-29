@@ -108,7 +108,7 @@ export default function NotificationCenter({ compact = false }) {
 
   const getTierLabel = (tier) => {
     if (!tier) return null;
-    if (tier === 'EXPIRED') return tr('Kedaluwarsa', 'Expired');
+    if (tier === 'EXPIRED') return tr('Lewat Jatuh Tempo', 'Overdue');
     if (tier === 'H-0') return tr('Hari H', 'Due Today');
     return tier;
   };

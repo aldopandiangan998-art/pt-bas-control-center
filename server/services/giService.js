@@ -336,7 +336,7 @@ export function createGi(db, actor, payload) {
     }
 
     const giId = Number(db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM surat_jalan').get().nextId);
-    const { number: nomorSuratJalan } = nextSequenceNumber(db, 'SJ', tanggalGi);
+    const { number: nomorSuratJalan } = nextSequenceNumber(db, 'GI', tanggalGi);
     db.prepare(`
         INSERT INTO surat_jalan (
           id, nomorSuratJalan, nomorNota, roId, roMaterialId, jurnalId, tanggalGi, tanggalDibuat,

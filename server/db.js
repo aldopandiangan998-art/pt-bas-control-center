@@ -216,6 +216,21 @@ export function seedFreshDatabase(db) {
     now,
     now
   );
+  insertUser.run(
+    3,
+    'Developer',
+    'developer@ptbas.co.id',
+    hashPassword('dev123'),
+    'DEVELOPER',
+    'Developer',
+    'Hub Gresik',
+    '-',
+    1,
+    'APPROVED',
+    'SYSTEM',
+    now,
+    now
+  );
 
   const insertMat = db.prepare(`
     INSERT INTO materials (id, name, category, pphRate, defaultUnit, beli, jual, coa, coaPiutang, coaPendapatan, aktif, itemType, materialId)
@@ -341,6 +356,7 @@ export function openDatabase(customPath = null) {
     ensureSchemaUpgrades(conn);
     ensureUsersIntegerId(conn);
     ensureAllIntegerIds(conn);
+    ensureEnglishDocNumbering(conn);
   }
 
   ensurePerGiBkkInvoiceColumns(conn);
@@ -2201,6 +2217,51 @@ function ensureBkkFinanceRequestsTable(conn) {
       ON bkk_finance_requests(financeCommandRef)
       WHERE financeCommandRef IS NOT NULL AND trim(financeCommandRef) <> '';
   `);
+}
+
+function ensureEnglishDocNumbering(conn) {
+  try {
+    conn.exec('BEGIN IMMEDIATE;');
+    const docSeqMeta = conn
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'doc_sequence'")
+      .get();
+    if (docSeqMeta?.sql && !docSeqMeta.sql.includes("'GI'")) {
+      conn.exec(`
+        CREATE TABLE doc_sequence_new (
+          jenis TEXT NOT NULL CHECK (jenis IN ('RO','GI','SJ','CO','INV','BP21','BP23','FIN','JRN')),
+          periode TEXT NOT NULL,
+          lastNumber INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (jenis, periode)
+        );
+      `);
+      conn.exec(`
+        INSERT INTO doc_sequence_new (jenis, periode, lastNumber)
+        SELECT CASE WHEN jenis = 'SJ' THEN 'GI' ELSE jenis END, periode, lastNumber
+        FROM doc_sequence;
+      `);
+      conn.exec('DROP TABLE doc_sequence;');
+      conn.exec('ALTER TABLE doc_sequence_new RENAME TO doc_sequence;');
+    } else {
+      conn.prepare("UPDATE doc_sequence SET jenis = 'GI' WHERE jenis = 'SJ'").run();
+    }
+
+    const triggers = conn
+      .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'surat_jalan'")
+      .all();
+    for (const trg of triggers) {
+      conn.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
+    }
+
+    conn.prepare("UPDATE surat_jalan SET nomorSuratJalan = 'GI/' || SUBSTR(nomorSuratJalan, 4) WHERE nomorSuratJalan LIKE 'SJ/%'").run();
+
+    for (const trg of triggers) {
+      if (trg.sql) conn.exec(trg.sql);
+    }
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
+  }
 }
 
 let cachedDefaultDb = null;

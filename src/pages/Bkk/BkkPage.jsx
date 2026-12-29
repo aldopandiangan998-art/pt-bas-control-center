@@ -313,21 +313,15 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
               {showJournalsDropdown && (
                 <div className="mt-1.5 space-y-1">
                   {journals.map((j) => {
-                    const isGiOpen = openJurnalGiIds.has(j.jurnalId);
                     return (
                       <div key={j.jurnalId} className={`border rounded-lg px-2.5 py-1.5 space-y-1 ${innerBox}`}>
-                        <button
-                          type="button"
-                          onClick={(e) => toggleJurnalGi(e, j.jurnalId)}
-                          className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
-                        >
+                        <div className="w-full flex items-center justify-between gap-2 text-left">
                           <span className={`font-mono tabular-nums font-semibold ${strongText}`}>{j.tanggal}</span>
                           <span className="flex items-center gap-1 font-mono tabular-nums text-[#F4511E] font-medium">
                             <span>{j.giCount ?? (j.gis?.length || 0)} GI &bull; {Number(j.totalVolume || 0).toFixed(2)} m³</span>
-                            <ChevronDown className={`w-3 h-3 transition-transform ${mutedText} ${isGiOpen ? 'rotate-180' : ''}`} />
                           </span>
-                        </button>
-                        {isGiOpen && Array.isArray(j.gis) && j.gis.length > 0 && (
+                        </div>
+                        {Array.isArray(j.gis) && j.gis.length > 0 && (
                           <div className={`pt-1 border-t space-y-1 text-[10px] ${divider} ${mutedText}`}>
                             {j.gis.map((g, giIdx) => {
                               const { notaDate, expenseDate } = deriveGiDates(g);
@@ -535,11 +529,7 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                 const isGiOpen = openJurnalGiIds.has(j.jurnalId);
                 return (
                   <div key={j.jurnalId} className={`border rounded-md px-2.5 py-1.5 space-y-1 ${innerBox}`}>
-                    <button
-                      type="button"
-                      onClick={(e) => toggleJurnalGi(e, j.jurnalId)}
-                      className="w-full flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer"
-                    >
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 text-left">
                       <div className="flex items-center gap-2">
                         <span className={`font-mono tabular-nums font-semibold ${strongText}`}>{j.tanggal}</span>
                         <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${neutralChip}`}>
@@ -548,31 +538,31 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                       </div>
                       <span className="flex items-center gap-1.5 font-mono tabular-nums text-[#F4511E] font-semibold">
                         <span>{j.giCount ?? (j.gis?.length || 0)} GI &bull; {Number(j.totalVolume || 0).toFixed(2)} m³</span>
-                        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mutedText} ${isGiOpen ? 'rotate-180' : ''}`} />
                       </span>
-                    </button>
-                    {isGiOpen && Array.isArray(j.gis) && j.gis.length > 0 && (
-                      <div className={`pt-1.5 border-t grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] ${divider} ${mutedText}`}>
+                    </div>
+                    {Array.isArray(j.gis) && j.gis.length > 0 && (
+                      <div className={`pt-1.5 border-t space-y-1 text-[10px] ${divider} ${mutedText}`}>
                         {j.gis.map((g, giIdx) => {
                           const { notaDate, expenseDate } = deriveGiDates(g);
                           return (
                             <div
                               key={g.id || giIdx}
-                              className={`flex flex-col gap-0.5 px-2 py-1 rounded border ${subBox}`}
+                              className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded border ${subBox}`}
                             >
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
                                 <span className="truncate">
                                   <strong className={`font-mono ${strongText}`}>{g.nopol}</strong> &bull; {g.materialNama}
                                   {g.nomorNota ? ` • ${tr('Nota:', 'Ticket:')} ${g.nomorNota}` : ''}
                                 </span>
-                                <span className={`font-mono tabular-nums font-semibold shrink-0 ${strongText}`}>
-                                  {Number(g.volume || 0).toFixed(2)} m³
+                                <span className="text-[9px] opacity-85">
+                                  {tr('Tgl Nota:', 'Nota:')} <span className="font-mono">{notaDate ? formatDate(notaDate) : '-'}</span>
+                                  {' • '}
+                                  {tr('Tgl Biaya:', 'Expense:')} <span className="font-mono">{expenseDate ? formatDate(expenseDate) : '-'}</span>
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between gap-2 text-[9px] opacity-85">
-                                <span>{tr('Tgl Nota:', 'Nota:')} <span className="font-mono">{notaDate ? formatDate(notaDate) : '-'}</span></span>
-                                <span>{tr('Tgl Biaya:', 'Expense:')} <span className="font-mono">{expenseDate ? formatDate(expenseDate) : '-'}</span></span>
-                              </div>
+                              <span className={`font-mono tabular-nums font-semibold shrink-0 ${strongText}`}>
+                                {Number(g.volume || 0).toFixed(2)} m³
+                              </span>
                             </div>
                           );
                         })}

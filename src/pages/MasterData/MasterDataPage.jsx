@@ -5233,54 +5233,6 @@ export default function MasterDataPage() {
             className="font-mono"
           />
 
-          {/* Section: Supplier Penyedia */}
-          <div className="space-y-2 pt-2 border-t border-[#24282C]">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-                {tr('Supplier Penyedia (Opsional)', 'Providing Suppliers (Optional)')}
-              </label>
-              <span className="text-[10px] font-mono text-[#FF7043]">
-                {materialForm.supplierIds.length} {tr('dipilih', 'selected')}
-              </span>
-            </div>
-            <div className="max-h-36 overflow-y-auto p-2 bg-[#12161A] border border-[#24282C] rounded-xl space-y-1">
-              {suppliers.filter((s) => s.aktif).length === 0 ? (
-                <p className="text-xs text-neutral-500 italic p-1">
-                  {tr('Belum ada data supplier aktif.', 'No active suppliers yet.')}
-                </p>
-              ) : (
-                suppliers
-                  .filter((s) => s.aktif)
-                  .map((sup) => {
-                    const supKey = normalizeSupplierId(sup.id);
-                    const checked = materialForm.supplierIds.includes(supKey);
-                    return (
-                      <label
-                        key={sup.id}
-                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 cursor-pointer text-xs"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            const next = e.target.checked
-                              ? [...materialForm.supplierIds, supKey]
-                              : materialForm.supplierIds.filter((id) => id !== supKey);
-                            setMaterialForm({ ...materialForm, supplierIds: next });
-                          }}
-                          className="accent-[#F4511E] w-3.5 h-3.5 cursor-pointer"
-                        />
-                        <span className="text-neutral-200 font-medium truncate">{sup.name}</span>
-                        {sup.bank && (
-                          <span className="ml-auto text-[10px] font-mono text-neutral-500 shrink-0">{sup.bank}</span>
-                        )}
-                      </label>
-                    );
-                  })
-              )}
-            </div>
-          </div>
-
           <div className="pt-3 border-t border-[#24282C] flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
               {tr('Batal', 'Cancel')}

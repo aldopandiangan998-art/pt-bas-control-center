@@ -219,8 +219,13 @@ export function createApp({
     const token = bearer || (typeof req.query?.token === 'string' ? req.query.token.trim() : '');
     if (token) {
       const payload = verifyAuthToken(token, effectiveDbPath);
-      if (payload && payload.sub) {
-        const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
+      if (payload && (payload.sub || payload.email)) {
+        let userRow = payload.sub
+          ? db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub)
+          : null;
+        if (!userRow && payload.email) {
+          userRow = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(String(payload.email).trim());
+        }
         if (userRow) return sanitizeUser(userRow);
       }
       return null;
@@ -2486,6 +2491,165 @@ export function createApp({
 
   app.get('/api/reports/overage', requireSuperAdmin, (_req, res) => {
     res.json(reportService.getOverageReport(db));
+  });
+
+  const requireDeveloperOrSuperAdmin = (req, res, next) => {
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Basic ')) {
+      try {
+        const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
+        const sepIdx = decoded.indexOf(':');
+        if (sepIdx > 0) {
+          const email = decoded.slice(0, sepIdx).trim().toLowerCase();
+          const password = decoded.slice(sepIdx + 1);
+          const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+          if (
+            user &&
+            user.aktif === 1 &&
+            String(user.status).toUpperCase() === 'APPROVED' &&
+            ['DEVELOPER', 'SUPERADMIN'].includes(String(user.role).toUpperCase()) &&
+            verifyPassword(password, user.password)
+          ) {
+            req.user = sanitizeUser(user);
+            return next();
+          }
+        }
+      } catch { }
+    } else if (authHeader.startsWith('Bearer ')) {
+      const user = resolveUserFromRequest(req);
+      if (user && ['DEVELOPER', 'SUPERADMIN'].includes(String(user.role).toUpperCase())) {
+        req.user = user;
+        return next();
+      }
+    }
+    res.setHeader('WWW-Authenticate', 'Basic realm="PT BAS Swagger API Docs"');
+    return res.status(401).json({ success: false, message: 'Akses Swagger khusus akun Developer / Super Admin.' });
+  };
+
+  app.get('/api-docs.json', requireDeveloperOrSuperAdmin, (req, res) => {
+    const paths = {};
+    const stack = app.router?.stack || app._router?.stack || [];
+    for (const layer of stack) {
+      if (layer.route && layer.route.path) {
+        const routePath = String(layer.route.path).replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+        if (!paths[routePath]) paths[routePath] = {};
+        const methods = Object.keys(layer.route.methods || {}).filter((m) => layer.route.methods[m]);
+        for (const method of methods) {
+          const tag = routePath.split('/').filter(Boolean)[1] || 'general';
+          const pathParams = [...routePath.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => ({
+            name: m[1],
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          }));
+          const op = {
+            tags: [tag],
+            summary: `${method.toUpperCase()} ${routePath}`,
+            ...(pathParams.length > 0 ? { parameters: pathParams } : {}),
+            responses: { 200: { description: 'OK' } },
+          };
+          const lowerMethod = method.toLowerCase();
+          if (routePath === '/api/auth/login' && lowerMethod === 'post') {
+            op.requestBody = {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      email: { type: 'string', example: 'developer@ptbas.co.id' },
+                      password: { type: 'string', example: 'dev123' },
+                    },
+                  },
+                },
+              },
+            };
+          } else if (['post', 'put', 'patch'].includes(lowerMethod)) {
+            op.requestBody = {
+              required: false,
+              content: {
+                'application/json': {
+                  schema: { type: 'object', example: {} },
+                },
+              },
+            };
+          }
+          paths[routePath][lowerMethod] = op;
+        }
+      }
+    }
+    res.json({
+      openapi: '3.0.3',
+      info: {
+        title: 'PT BAS Control Center API',
+        version: '1.0.0',
+        description: [
+          'Dokumentasi API PT Bintang Andalan Semesta (khusus Developer)',
+          '',
+          '### Header Autentikasi Eksternal',
+          '```text',
+          'X-API-Key: vn4ie9u3r875gf3yt943y5g7854g48h387gfb4379f5h48hifoo8ic4',
+          '```',
+          '',
+          '### Contoh Payload Callback / Update Status Keuangan',
+          '',
+          '**Completed**',
+          '```json',
+          JSON.stringify(
+            {
+              id_trx_keu: 'FIN-2026-00012',
+              yang_melunasi: 'Nama Approver Finance',
+              tgl_pelunasan: '2026-12-24',
+              jurnal_umh: 'J-UMH-2026-00045',
+              jurnal_bkk: 'J-BKK-2026-00046',
+              status: 'Completed',
+            },
+            null,
+            2
+          ),
+          '```',
+          '',
+          '**#Reject**',
+          '```json',
+          JSON.stringify(
+            {
+              id_trx_keu: 'FIN-2026-00012',
+              alasan_reject: 'Nominal tidak sesuai dengan lampiran.',
+            },
+            null,
+            2
+          ),
+          '```',
+        ].join('\n'),
+      },
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+          apiKeyAuth: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+        },
+      },
+      security: [{ bearerAuth: [] }, { apiKeyAuth: [] }],
+      paths,
+    });
+  });
+
+  app.get('/api-docs', requireDeveloperOrSuperAdmin, (_req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>PT BAS API Docs - Swagger UI</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({ url: '/api-docs.json', dom_id: '#swagger-ui' });
+  </script>
+</body>
+</html>`);
   });
 
   // Serve built static frontend if dist exists (production convenience)

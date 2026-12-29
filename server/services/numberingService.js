@@ -9,7 +9,7 @@ import { HttpError, getWibDate, getWibPeriode } from '../timeUtils.js';
 
 const PREFIX_PATTERNS = {
   RO: (year, month, seq) => `RO/BAS/${year}/${month}/${seq}`,
-  SJ: (year, month, seq) => `SJ/BAS/${year}/${month}/${seq}`,
+  GI: (year, month, seq) => `GI/BAS/${year}/${month}/${seq}`,
   CO: (year, month, seq) => `CO/BAS/${year}/${month}/${seq}`,
   INV: (year, month, seq) => `INV/BAS/${year}/${month}/${seq}`,
   BP21: (year, month, seq) => `BUPOT-21/BAS/${year}/${month}/${seq}`,

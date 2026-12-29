@@ -386,13 +386,13 @@ export default function BkkDetailWorkflowModal({
         addToast(
           stage === 1
             ? tr(
-                'Pembukuan Tahap 1 berhasil disimpan. Tahap 4 (Pembukuan Tahap 2) kini aktif.',
-                'Bookkeeping Stage 1 saved. Stage 4 (Bookkeeping Stage 2) is now enabled.'
-              )
+              'Pembukuan Tahap 1 berhasil disimpan. Tahap 4 (Pembukuan Tahap 2) kini aktif.',
+              'Bookkeeping Stage 1 saved. Stage 4 (Bookkeeping Stage 2) is now enabled.'
+            )
             : tr(
-                'Pembukuan Tahap 2 berhasil disimpan. Seluruh 4 tahap selesai — status Cashout otomatis berubah menjadi Lunas (Paid).',
-                'Bookkeeping Stage 2 saved. All 4 stages completed — Cashout status is now Paid.'
-              ),
+              'Pembukuan Tahap 2 berhasil disimpan. Seluruh 4 tahap selesai — status Cashout otomatis berubah menjadi Lunas (Paid).',
+              'Bookkeeping Stage 2 saved. All 4 stages completed — Cashout status is now Paid.'
+            ),
           'success'
         );
         await loadAuditTrail();
@@ -606,9 +606,22 @@ export default function BkkDetailWorkflowModal({
                     </div>
                     <div className="min-w-0">
                       <span className={`text-[10px] block ${mutedText}`}>{tr('Jenis Layanan', 'Service Type')}</span>
-                      <span className={`font-medium truncate block mt-0.5 ${strongText}`} title={bkkItem.jenis || 'CURAH | JASA ANGKUT + MATERIAL'}>
-                        {bkkItem.jenis || 'CURAH | JASA ANGKUT + MATERIAL'}
-                      </span>
+                      {(() => {
+                        const cleanMat = (bkkItem.material || 'MATERIAL')
+                          .replace(/\s*\(Curah\)/i, '')
+                          .replace(/\s*\(Padat\)/i, '')
+                          .replace(/\s*\+\s*JASA\s+ANGKUT/gi, '')
+                          .replace(/JASA\s+ANGKUT(\s*\+)?\s*/gi, '')
+                          .trim()
+                          .toUpperCase();
+                        const orderType = /BORONG/i.test(bkkItem.jenis || '') ? 'BORONG' : 'CURAH';
+                        const cleanJenis = `${cleanMat} | ${orderType}`;
+                        return (
+                          <span className={`font-medium truncate block mt-0.5 ${strongText}`} title={cleanJenis}>
+                            {cleanJenis}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div className="min-w-0">
                       <span className={`text-[10px] block ${mutedText}`}>{tr('ID Transaksi Keuangan', 'Finance Tx ID')}</span>
@@ -741,20 +754,20 @@ export default function BkkDetailWorkflowModal({
                   <span className={`text-[11px] ${mutedText}`}>
                     {financeUploaded
                       ? tr(
-                          'Supplier tidak dapat diubah setelah disetujui oleh Manajemen Keuangan.',
-                          'Supplier cannot be changed after Finance approval.'
-                        )
+                        'Supplier tidak dapat diubah setelah disetujui oleh Manajemen Keuangan.',
+                        'Supplier cannot be changed after Finance approval.'
+                      )
                       : isFinanceSyncPending
                         ? tr(
-                            'Supplier dikunci sementara menunggu persetujuan Tim Keuangan.',
-                            'Supplier is locked while awaiting Finance team approval.'
-                          )
+                          'Supplier dikunci sementara menunggu persetujuan Tim Keuangan.',
+                          'Supplier is locked while awaiting Finance team approval.'
+                        )
                         : !canEditSupplier
                           ? tr('Supplier terkunci untuk status Cashout ini.', 'Supplier is locked for this Cashout status.')
                           : tr(
-                              'Supplier dapat diubah sebelum permintaan persetujuan dikirim ke Manajemen Keuangan.',
-                              'Supplier can be edited before sending the approval request to Finance.'
-                            )}
+                            'Supplier dapat diubah sebelum permintaan persetujuan dikirim ke Manajemen Keuangan.',
+                            'Supplier can be edited before sending the approval request to Finance.'
+                          )}
                   </span>
                   <Button
                     size="sm"
@@ -850,19 +863,6 @@ export default function BkkDetailWorkflowModal({
                                       </span>
                                     )}
                                   </div>
-                                  {g.jasaAngkutNama && (
-                                    <div className={`flex items-center gap-1.5 flex-wrap text-[10px] mt-0.5 ${mutedText}`}>
-                                      <span>+ {g.jasaAngkutNama}</span>
-                                      <span className="font-mono tabular-nums">
-                                        ({formatCurrency(g.jasaAngkutAmount)})
-                                      </span>
-                                      {jasaTax && (
-                                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full border font-semibold ${neutralPill}`}>
-                                          {jasaTax}
-                                        </span>
-                                      )}
-                                    </div>
-                                  )}
                                 </td>
                                 <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
                                   {notaDate ? formatDate(notaDate) : '-'}
@@ -874,7 +874,7 @@ export default function BkkDetailWorkflowModal({
                                   {Number(g.volume || 0).toFixed(2)} m³
                                 </td>
                                 <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
-                                  {formatCurrency(g.jumlahBruto)}
+                                  {formatCurrency(g.rootAmount)}
                                 </td>
                               </tr>
                             );
@@ -889,11 +889,6 @@ export default function BkkDetailWorkflowModal({
                               {journalCount > 0 && (
                                 <span> &bull; {journalCount} {tr('Jurnal', journalCount === 1 ? 'Journal' : 'Journals')}</span>
                               )}
-                              {hasJasa && (
-                                <span className="block sm:inline sm:ml-2 font-mono tabular-nums text-[10px]">
-                                  (Material: {formatCurrency(totalRootAmount)} + {tr('Jasa Angkut', 'Freight')}: {formatCurrency(totalJasaAmount)})
-                                </span>
-                              )}
                             </td>
                             <td colSpan={2} className={`py-2.5 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
                               {tr('Total Keseluruhan', 'Grand Total')}
@@ -902,7 +897,7 @@ export default function BkkDetailWorkflowModal({
                               {totalGiVolume.toFixed(2)} m³
                             </td>
                             <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
-                              {formatCurrency(totalAmount)}
+                              {formatCurrency(totalRootAmount)}
                             </td>
                           </tr>
                         </tfoot>
@@ -1157,23 +1152,23 @@ export default function BkkDetailWorkflowModal({
                   <p className={`text-[11px] leading-relaxed ${mutedText}`}>
                     {isFinanceSyncApproved
                       ? tr(
-                          `Disinkronkan oleh ${bkkItem.financeUploadedBy || 'Financial Management System'} pada ${formatDate(bkkItem.financeUploadedAt)}. Pembukuan Tahap 3 & 4 kini aktif.`,
-                          `Synced by ${bkkItem.financeUploadedBy || 'Financial Management System'} on ${formatDate(bkkItem.financeUploadedAt)}. Bookkeeping Stages 3 & 4 are now active.`
-                        )
+                        `Disinkronkan oleh ${bkkItem.financeUploadedBy || 'Financial Management System'} pada ${formatDate(bkkItem.financeUploadedAt)}. Pembukuan Tahap 3 & 4 kini aktif.`,
+                        `Synced by ${bkkItem.financeUploadedBy || 'Financial Management System'} on ${formatDate(bkkItem.financeUploadedAt)}. Bookkeeping Stages 3 & 4 are now active.`
+                      )
                       : isFinanceSyncPending
                         ? tr(
-                            'Permintaan telah dikirim. Menunggu Tim Keuangan menyetujui atau menolak melalui Program Manajemen Keuangan.',
-                            'Request has been sent. Waiting for the Finance team to approve or reject in the Financial Management Program.'
-                          )
+                          'Permintaan telah dikirim. Menunggu Tim Keuangan menyetujui atau menolak melalui Program Manajemen Keuangan.',
+                          'Request has been sent. Waiting for the Finance team to approve or reject in the Financial Management Program.'
+                        )
                         : isFinanceSyncRejected
                           ? tr(
-                              'Perbaiki data yang diperlukan (misalnya rincian supplier) lalu kirim ulang permintaan persetujuan.',
-                              'Review and update any required details (such as supplier info), then re-submit the approval request.'
-                            )
+                            'Perbaiki data yang diperlukan (misalnya rincian supplier) lalu kirim ulang permintaan persetujuan.',
+                            'Review and update any required details (such as supplier info), then re-submit the approval request.'
+                          )
                           : tr(
-                              'Satu pengajuan untuk sinkronisasi Manajemen Keuangan dan Program Jurnal (UMH & BKK).',
-                              'Single request covering both Financial Management and Journal Program (UMH & BKK).'
-                            )}
+                            'Satu pengajuan untuk sinkronisasi Manajemen Keuangan dan Program Jurnal (UMH & BKK).',
+                            'Single request covering both Financial Management and Journal Program (UMH & BKK).'
+                          )}
                   </p>
 
                   <Button
@@ -1273,13 +1268,12 @@ export default function BkkDetailWorkflowModal({
                 <div className="space-y-3">
                   {/* 3. Bookkeeping Stage 1 (Balanced 2-col grid + completion badge & locking) */}
                   <div
-                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${
-                      stage1Done
-                        ? `${tileSurface} border-[#F4511E]/40`
-                        : !uploadsCompleted
-                          ? `${tileSurface} opacity-75`
-                          : tileSurface
-                    }`}
+                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${stage1Done
+                      ? `${tileSurface} border-[#F4511E]/40`
+                      : !uploadsCompleted
+                        ? `${tileSurface} opacity-75`
+                        : tileSurface
+                      }`}
                   >
                     <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
                       <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
@@ -1401,19 +1395,19 @@ export default function BkkDetailWorkflowModal({
                       <span className={`text-[11px] ${mutedText}`}>
                         {stage1Done
                           ? tr(
-                              `Selesai oleh ${bkkItem.bookkeepingStage1By || 'Admin'} pada ${formatDate(bkkItem.bookkeepingStage1At)}`,
-                              `Completed by ${bkkItem.bookkeepingStage1By || 'Admin'} on ${formatDate(bkkItem.bookkeepingStage1At)}`
-                            )
+                            `Selesai oleh ${bkkItem.bookkeepingStage1By || 'Admin'} pada ${formatDate(bkkItem.bookkeepingStage1At)}`,
+                            `Completed by ${bkkItem.bookkeepingStage1By || 'Admin'} on ${formatDate(bkkItem.bookkeepingStage1At)}`
+                          )
                           : !uploadsCompleted
                             ? tr(
-                                'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
-                                'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
-                              )
+                              'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
+                              'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
+                            )
                             : !isStage1FormValid
                               ? tr(
-                                  'Wajib isi Tanggal Pembukuan, Nomor Referensi, dan Kirim dari Rekening untuk mengaktifkan Simpan.',
-                                  'Bookkeeping Date, Reference Number, and Send from Account are required to enable Save.'
-                                )
+                                'Wajib isi Tanggal Pembukuan, Nomor Referensi, dan Kirim dari Rekening untuk mengaktifkan Simpan.',
+                                'Bookkeeping Date, Reference Number, and Send from Account are required to enable Save.'
+                              )
                               : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 3.', 'Ready to save — click Save to complete Stage 3.')}
                       </span>
                       <Button
@@ -1424,13 +1418,12 @@ export default function BkkDetailWorkflowModal({
                         disabled={!canSaveStage1}
                         onClick={() => handleSaveBookkeepingStage(1)}
                         data-testid="bkk-save-stage-1-btn"
-                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${
-                          stage1Done
-                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
-                            : canSaveStage1
-                              ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                              : 'opacity-50 cursor-not-allowed'
-                        }`}
+                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${stage1Done
+                          ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
+                          : canSaveStage1
+                            ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                            : 'opacity-50 cursor-not-allowed'
+                          }`}
                       >
                         {stage1Done ? tr('Tersimpan', 'Saved') : tr('Simpan', 'Save')}
                       </Button>
@@ -1439,13 +1432,12 @@ export default function BkkDetailWorkflowModal({
 
                   {/* 4. Bookkeeping Stage 2 (Balanced 2-col row + completion badge & locking) */}
                   <div
-                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${
-                      stage2Done
-                        ? `${tileSurface} border-[#F4511E]/40`
-                        : !uploadsCompleted || !stage1Done
-                          ? `${tileSurface} opacity-75`
-                          : tileSurface
-                    }`}
+                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${stage2Done
+                      ? `${tileSurface} border-[#F4511E]/40`
+                      : !uploadsCompleted || !stage1Done
+                        ? `${tileSurface} opacity-75`
+                        : tileSurface
+                      }`}
                   >
                     <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
                       <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
@@ -1515,24 +1507,24 @@ export default function BkkDetailWorkflowModal({
                       <span className={`text-[11px] ${mutedText}`}>
                         {stage2Done
                           ? tr(
-                              `Selesai oleh ${bkkItem.bookkeepingStage2By || 'Admin'} pada ${formatDate(bkkItem.bookkeepingStage2At)}`,
-                              `Completed by ${bkkItem.bookkeepingStage2By || 'Admin'} on ${formatDate(bkkItem.bookkeepingStage2At)}`
-                            )
+                            `Selesai oleh ${bkkItem.bookkeepingStage2By || 'Admin'} pada ${formatDate(bkkItem.bookkeepingStage2At)}`,
+                            `Completed by ${bkkItem.bookkeepingStage2By || 'Admin'} on ${formatDate(bkkItem.bookkeepingStage2At)}`
+                          )
                           : !uploadsCompleted
                             ? tr(
-                                'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
-                                'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
-                              )
+                              'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
+                              'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
+                            )
                             : !stage1Done
                               ? tr(
-                                  'Terkunci: selesaikan Tahap 3 (Pembukuan Tahap 1) terlebih dahulu.',
-                                  'Locked: complete Stage 3 (Bookkeeping Stage 1) first.'
-                                )
+                                'Terkunci: selesaikan Tahap 3 (Pembukuan Tahap 1) terlebih dahulu.',
+                                'Locked: complete Stage 3 (Bookkeeping Stage 1) first.'
+                              )
                               : !isStage2FormValid
                                 ? tr(
-                                    'Wajib isi Tanggal Pembukuan untuk mengaktifkan Simpan.',
-                                    'Bookkeeping Date is required to enable Save.'
-                                  )
+                                  'Wajib isi Tanggal Pembukuan untuk mengaktifkan Simpan.',
+                                  'Bookkeeping Date is required to enable Save.'
+                                )
                                 : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 4.', 'Ready to save — click Save to complete Stage 4.')}
                       </span>
                       <Button
@@ -1543,13 +1535,12 @@ export default function BkkDetailWorkflowModal({
                         disabled={!canSaveStage2}
                         onClick={() => handleSaveBookkeepingStage(2)}
                         data-testid="bkk-save-stage-2-btn"
-                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${
-                          stage2Done
-                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
-                            : canSaveStage2
-                              ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
-                              : 'opacity-50 cursor-not-allowed'
-                        }`}
+                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${stage2Done
+                          ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
+                          : canSaveStage2
+                            ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                            : 'opacity-50 cursor-not-allowed'
+                          }`}
                       >
                         {stage2Done ? tr('Tersimpan', 'Saved') : tr('Simpan', 'Save')}
                       </Button>
@@ -1610,7 +1601,13 @@ export default function BkkDetailWorkflowModal({
                               {log.action}
                             </span>
                             <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
-                              {log.timestamp ? formatDate(log.timestamp) : '-'}
+                              {(() => {
+                                if (!log.timestamp) return '-';
+                                const d = new Date(log.timestamp.includes('T') ? log.timestamp : log.timestamp.replace(' ', 'T'));
+                                if (isNaN(d.getTime())) return log.timestamp;
+                                const pad = (n) => String(n).padStart(2, '0');
+                                return `${formatDate(log.timestamp)} • ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} WIB`;
+                              })()}
                             </span>
                           </div>
 

@@ -167,8 +167,8 @@ export default function Sidebar() {
         'Data Rekening Bank': 'Data Rekening Bank',
         'Data Pengguna': 'Data Pengguna',
         'Data Mata Uang': 'Data Mata Uang',
-        'Approval Registrasi Admin': 'Persetujuan Registrasi Admin',
-        'Persetujuan Registrasi Admin': 'Persetujuan Registrasi Admin',
+        'Approval Registrasi Admin': 'Registrasi Admin',
+        'Persetujuan Registrasi Admin': 'Registrasi Admin',
         'Approval RO': 'Persetujuan Pesanan Masuk',
         'Pengaturan': 'Pengaturan',
       };
@@ -193,7 +193,7 @@ export default function Sidebar() {
       'Laporan': 'Reports',
       'Data Master': 'Master Data',
       'Approval Registrasi Admin': 'Admin Registration Approval',
-      'Persetujuan Registrasi Admin': 'Admin Registration Approval',
+      'Persetujuan Registrasi Admin': 'Admin Registration',
       'Pengaturan': 'Settings',
       'Approval RO': 'Receiver Order Approval',
       'Persetujuan RO': 'Receiver Order Approval',
@@ -433,7 +433,7 @@ export default function Sidebar() {
         </div>
 
         {/* Categorized Navigation Item List */}
-        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pt-3 pb-8 space-y-3.5 custom-scrollbar" aria-label="Menu Utama">
+        <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pt-3 pb-8 space-y-3.5 custom-scrollbar" aria-label="Menu Utama">
           {filteredNavCategories.map((cat, catIdx) => (
             <div key={cat.category} className="space-y-1">
               {/* Category Header (when expanded) or divider (when collapsed) */}

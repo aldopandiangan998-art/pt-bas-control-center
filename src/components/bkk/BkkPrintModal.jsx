@@ -172,7 +172,10 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
     }, 100);
   };
 
-  const grandTotalAmount = Number(printData?.totalAmount || bkkItem.amount || 0);
+  const txListForTotal = printData?.transactions || [];
+  const grandTotalAmount = txListForTotal.length > 0
+    ? txListForTotal.reduce((s, x) => s + (x.rootAmount !== undefined ? Number(x.rootAmount) : (Number(x.subtotal ?? x.amount ?? 0) - Number(x.jasaAngkutAmount || 0))), 0)
+    : Number(printData?.totalAmount || bkkItem.amount || 0);
   const amountInWords = terbilangRupiah(grandTotalAmount);
 
   // Helper format currency to match reference screenshot: IDR 67,000.00
@@ -188,6 +191,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
   const cleanMaterial = rawMaterial
     .replace(/\s*\(Curah\)/i, '')
     .replace(/\s*\(Padat\)/i, '')
+    .replace(/\s*\+\s*JASA\s+ANGKUT/gi, '')
     .trim()
     .toUpperCase();
   const materialTitle = `${cleanMaterial} | CURAH`;
@@ -261,11 +265,6 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                 <span className="hidden md:inline">{tr('Dokumen Ditolak / Ditarik', 'Document Rejected / Withdrawn')}</span>
               </div>
             )}
-            {canPrint && isPendingApproval && (
-              <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-mono font-bold">
-                <span>{tr('MENUNGGU APPROVAL', 'PENDING APPROVAL')}</span>
-              </div>
-            )}
             <button
               type="button"
               onClick={handlePrint}
@@ -327,11 +326,6 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                 <h1 className="text-xl sm:text-[22px] font-black tracking-tight text-black uppercase leading-none">
                   {tr('BUKTI KAS KELUAR (KEPERLUAN INTERNAL)', 'CASH OUT (INTERNAL USE)')}
                 </h1>
-                {isPendingApproval && (
-                  <span className="px-2.5 py-1 border border-black text-[10px] font-bold uppercase tracking-wider text-black">
-                    {tr('MENUNGGU APPROVAL', 'PENDING APPROVAL')}
-                  </span>
-                )}
               </div>
 
               {/* 2. TOP INFORMATION SECTION (Two Columns with Slanted Badges) */}
@@ -439,18 +433,13 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                       const rowLabel = item.nomorNota && item.nomorNota !== '-'
                         ? `${item.nomorNota}${item.nopol && item.nopol !== '-' ? ` (${item.nopol})` : ''}`
                         : (item.description || item.tanggal || item.tanggalJurnal || '-');
-                      const rowAmount = item.subtotal ?? item.amount ?? item.jumlahBruto ?? 0;
+                      const rawRowAmount = item.subtotal ?? item.amount ?? item.jumlahBruto ?? 0;
                       const jasaAmt = Number(item.jasaAngkutAmount || 0);
-                      const rootAmt = item.rootAmount !== undefined ? Number(item.rootAmount) : (rowAmount - jasaAmt);
+                      const rowAmount = item.rootAmount !== undefined ? Number(item.rootAmount) : (rawRowAmount - jasaAmt);
                       return (
                         <tr key={item.id || item.tanggal || idx}>
                           <td className="py-1 px-1 text-left font-mono font-medium text-black">
                             <div>{rowLabel}</div>
-                            {jasaAmt > 0 && (
-                              <div className="text-[9px] text-neutral-700 font-normal">
-                                Mat: {formatIdr(rootAmt)} + Jasa: {formatIdr(jasaAmt)}
-                              </div>
-                            )}
                           </td>
                           <td className="py-1 px-1 text-center font-mono text-black whitespace-nowrap align-top">
                             {notaDate ? formatDate(notaDate) : '-'}
@@ -483,11 +472,6 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                             <div>
                               {tr(`JUMLAH PEMBAYARAN (${txList.length} GI)`, `PAYMENT AMOUNT (${txList.length} ${txList.length === 1 ? 'GI' : 'GIs'})`)}
                             </div>
-                            {txJasaSum > 0 && (
-                              <div className="text-[9px] font-mono font-semibold text-neutral-700 normal-case">
-                                Mat: {formatIdr(txRootSum)} + Jasa: {formatIdr(txJasaSum)}
-                              </div>
-                            )}
                           </td>
                           <td className="py-2 px-1 text-right font-mono font-black text-[11px] text-black whitespace-nowrap">
                             {txVolSum.toFixed(2)}

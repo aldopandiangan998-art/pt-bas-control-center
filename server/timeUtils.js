@@ -145,6 +145,89 @@ export function fromX100(x100) {
 }
 
 /**
+ * Parses a finite numeric value into exact decimal BigInt parts: { digits: BigInt, scale: number }.
+ * Handles regular decimals and scientific notation (e.g. "1.5e-7").
+ */
+function toDecimalParts(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    throw new HttpError(400, 'Nilai numerik tidak valid.');
+  }
+  const str = String(value).trim();
+  const normalized = /e/i.test(str) ? num.toString() : str;
+  const match = normalized.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  if (!match) {
+    const fallback = num.toString();
+    if (/e/i.test(fallback)) {
+      const expParts = fallback.toLowerCase().split('e');
+      const base = expParts[0];
+      const exp = Number(expParts[1]);
+      const neg = base.startsWith('-');
+      const clean = base.replace('-', '');
+      const dotIdx = clean.indexOf('.');
+      const digitsStr = clean.replace('.', '');
+      const fracLen = dotIdx >= 0 ? clean.length - dotIdx - 1 : 0;
+      const scale = fracLen - exp;
+      if (scale >= 0) {
+        return { digits: BigInt((neg ? '-' : '') + digitsStr), scale };
+      }
+      return { digits: BigInt((neg ? '-' : '') + digitsStr + '0'.repeat(-scale)), scale: 0 };
+    }
+    throw new HttpError(400, 'Format angka tidak valid.');
+  }
+  const [, sign, intPart, fracPart = '', expStr] = match;
+  const exp = expStr ? Number(expStr) : 0;
+  const digitsStr = intPart + fracPart;
+  const rawScale = fracPart.length - exp;
+  if (rawScale >= 0) {
+    return { digits: BigInt((sign || '') + digitsStr), scale: rawScale };
+  }
+  return { digits: BigInt((sign || '') + digitsStr + '0'.repeat(-rawScale)), scale: 0 };
+}
+
+function decimalPartsToNumber(digits, scale) {
+  if (digits === 0n) return 0;
+  const neg = digits < 0n;
+  let str = (neg ? -digits : digits).toString();
+  if (scale <= 0) {
+    return Number((neg ? '-' : '') + str + '0'.repeat(-scale));
+  }
+  if (str.length <= scale) {
+    str = '0'.repeat(scale - str.length + 1) + str;
+  }
+  const intPart = str.slice(0, str.length - scale);
+  const fracPart = str.slice(str.length - scale).replace(/0+$/, '');
+  return Number((neg ? '-' : '') + (fracPart ? `${intPart}.${fracPart}` : intPart));
+}
+
+/** Exact decimal multiplication with no rounding. */
+export function exactMultiply(a, b) {
+  const pa = toDecimalParts(a);
+  const pb = toDecimalParts(b);
+  return decimalPartsToNumber(pa.digits * pb.digits, pa.scale + pb.scale);
+}
+
+/** Exact decimal addition with no rounding. */
+export function exactAdd(a, b) {
+  const pa = toDecimalParts(a);
+  const pb = toDecimalParts(b);
+  const scale = Math.max(pa.scale, pb.scale);
+  const da = pa.digits * (10n ** BigInt(scale - pa.scale));
+  const db = pb.digits * (10n ** BigInt(scale - pb.scale));
+  return decimalPartsToNumber(da + db, scale);
+}
+
+/** Exact decimal sum of an array of numbers with no rounding. */
+export function exactSum(values = []) {
+  if (!Array.isArray(values) || values.length === 0) return 0;
+  let total = 0;
+  for (const v of values) {
+    total = exactAdd(total, v || 0);
+  }
+  return total;
+}
+
+/**
  * Computes line rupiah amount using exact BigInt half-up arithmetic:
  * (volumeX100 * hargaSatuanX100 + 5000) / 10000
  */

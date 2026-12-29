@@ -8,7 +8,7 @@
  * When FINANCE_API_URL is empty, it falls back to the dummy command layer in
  * bkkCommandService.js so local development continues to work seamlessly.
  */
-import { HttpError, deriveGiDates, getLastDayOfMonth, getWibDateTime } from '../timeUtils.js';
+import { HttpError, deriveGiDates, exactAdd, getLastDayOfMonth, getWibDateTime } from '../timeUtils.js';
 import { runRequestFinanceApprovalCommand } from './bkkCommandService.js';
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -134,6 +134,13 @@ export function groupBkkLinesByExpenseMonth(bkk) {
 
   const sortedPeriods = Array.from(byMonth.keys()).sort();
   const isMultiMonth = sortedPeriods.length > 1;
+  const latestPeriod = sortedPeriods[sortedPeriods.length - 1];
+  const adjustments = Array.isArray(bkk.adjustments) ? bkk.adjustments : [];
+  const adjByPeriod = new Map();
+  for (const adj of adjustments) {
+    const targetPeriod = adj.periode && byMonth.has(adj.periode) ? adj.periode : latestPeriod;
+    adjByPeriod.set(targetPeriod, exactAdd(adjByPeriod.get(targetPeriod) || 0, Number(adj.signedAmount || 0)));
+  }
 
   return sortedPeriods.map((periode) => {
     const g = byMonth.get(periode);
@@ -142,13 +149,16 @@ export function groupBkkLinesByExpenseMonth(bkk) {
     const tanggalNota = sortedNota[0] || String(bkk.tanggal || '').slice(0, 10);
     const tanggalBeban = sortedExpense[sortedExpense.length - 1] || getLastDayOfMonth(tanggalNota) || tanggalNota;
     const noDokumen = isMultiMonth ? `${bkk.nomorBKK || ''}-${periode}` : (bkk.nomorBKK || '');
+    const adjustmentAmount = adjByPeriod.get(periode) || 0;
+    const periodNominal = exactAdd(g.nominal, adjustmentAmount);
 
     return {
       periode,
       noDokumen,
       tanggalNota,
       tanggalBeban,
-      nominal: isMultiMonth ? g.nominal : Number(bkk.totalNetto ?? g.nominal),
+      adjustmentAmount,
+      nominal: isMultiMonth ? periodNominal : Number(bkk.totalNetto ?? periodNominal),
       lines: g.lines,
       isMultiMonth,
     };

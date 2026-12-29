@@ -35,7 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import { formatCurrency, formatVolume, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatCurrencyExact, formatExactNumber, formatVolume, formatDate } from '../../utils/formatters';
 import { openAuthenticatedDocument } from '../../utils/documentPreview';
 import { Button, Badge, Card, Modal, Select } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
@@ -718,6 +718,38 @@ export default function ApprovalBkkPage() {
                         {tr('Penerima:', 'Recipient:')} <strong className="text-white">{item.penerima || item.perusahaan}</strong> &bull; {tr('Rekening:', 'Account:')} <span className="font-mono text-neutral-300">{item.rekeningTujuan || '-'}</span>
                       </div>
 
+                      {Array.isArray(item.adjustments) && item.adjustments.length > 0 && (
+                        <div className="mt-1.5 rounded-lg bg-[#14171A] border border-[#24282E] p-2 space-y-1">
+                          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                            <span>{tr('Penyesuaian Keterangan', 'Description Adjustments')}</span>
+                            <span className="text-[#F4511E] font-bold">
+                              {tr('Net:', 'Net:')} {Number(item.totalAdjustment || 0) > 0 ? '+' : ''}
+                              {formatCurrencyExact(Number(item.totalAdjustment || 0))}
+                            </span>
+                          </div>
+                          {item.adjustments.map((adj, idx) => {
+                            const isDed = adj.type === 'deduction';
+                            const sign = isDed ? '−' : '+';
+                            const opSym = adj.operator === 'x' ? '×' : (adj.operator || '×');
+                            return (
+                              <div key={adj.id || idx} className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                                <span className="text-neutral-300 truncate">
+                                  <span className="text-[#F4511E] font-semibold">
+                                    [{isDed ? tr('Potongan', 'Deduction') : tr('Tambahan', 'Addition')}]
+                                  </span>{' '}
+                                  {adj.periode ? `[${adj.periode}] ` : ''}
+                                  {adj.deskripsi ? `${adj.deskripsi} — ` : ''}
+                                  {formatExactNumber(adj.quantity)} m³ {opSym} {formatCurrencyExact(adj.price)}
+                                </span>
+                                <span className="font-bold shrink-0 text-[#F4511E]">
+                                  {sign} {formatCurrencyExact(adj.amount)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       {item.rejectionReason && (
                         <div className="mt-1.5 p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
                           <strong>{tr('Catatan Penolakan/Revisi:', 'Rejection/Revision Notes:')}</strong> {item.rejectionReason}
@@ -795,11 +827,16 @@ export default function ApprovalBkkPage() {
                   <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#22262B]">
                     <div className="text-left sm:text-right">
                       <div className="text-lg font-black text-white font-mono">
-                        {formatCurrency(amountNum)}
+                        {formatCurrencyExact(amountNum)}
                       </div>
                       <div className="text-xs font-mono text-neutral-400">
                         {volumeNum.toFixed(2)} {item.satuan || 'm³'} &bull; Rp {(Number(item.hargaSatuan) || 0).toLocaleString('id-ID')}/m³
                       </div>
+                      {Array.isArray(item.adjustments) && item.adjustments.length > 0 && (
+                        <div className="text-[10px] font-mono text-neutral-400 mt-0.5">
+                          {tr('Dasar:', 'Base:')} {formatCurrencyExact(Number(item.totalBruto || 0) - Number(item.totalPotonganPph || 0))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">

@@ -4,7 +4,7 @@ import { Printer, X, Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useApp } from '../../context/AppContext';
-import { terbilangRupiah, formatDate, deriveGiDates } from '../../utils/formatters';
+import { terbilangRupiah, formatCurrencyExact, formatExactNumber, formatDate, deriveGiDates } from '../../utils/formatters';
 
 function buildInitialPrintData(bkkItem) {
   if (!bkkItem) return null;
@@ -60,6 +60,8 @@ function buildInitialPrintData(bkkItem) {
       penerima: bkkItem.penerima || 'EKO WAHYUDI PRAYOGO',
     },
     transactions: giTx,
+    adjustments: Array.isArray(bkkItem.adjustments) ? bkkItem.adjustments : [],
+    totalAdjustment: Number(bkkItem.totalAdjustment || 0),
     totalVolume: Number(bkkItem.volume ?? bkkItem.kubikasi ?? 0),
     totalAmount: Number(bkkItem.amount) || 0,
     status: bkkItem.status,
@@ -172,16 +174,15 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
     }, 100);
   };
 
-  const grandTotalAmount = Number(printData?.totalAmount || bkkItem.amount || 0);
+  const adjustments = Array.isArray(printData?.adjustments)
+    ? printData.adjustments
+    : (Array.isArray(bkkItem?.adjustments) ? bkkItem.adjustments : []);
+  const totalAdjustment = Number(printData?.totalAdjustment ?? bkkItem?.totalAdjustment ?? 0);
+  const grandTotalAmount = Number(printData?.totalNetto ?? printData?.totalAmount ?? bkkItem.amount ?? 0);
   const amountInWords = terbilangRupiah(grandTotalAmount);
 
-  // Helper format currency to match reference screenshot: IDR 67,000.00
-  const formatIdr = (val) => {
-    return `IDR ${(Number(val) || 0).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
-  };
+  // Helper format currency preserving exact decimals (no rounding)
+  const formatIdr = (val) => formatCurrencyExact(val, 2, 'IDR');
 
   // Resolve Material Name for table sub-header
   const rawMaterial = printData?.transactions?.[0]?.material || bkkItem.material || 'LIMESTONE';
@@ -471,6 +472,51 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                       );
                     })}
 
+                    {/* Description Adjustments (Deductions / Additions) */}
+                    {adjustments.length > 0 && (
+                      <>
+                        <tr>
+                          <td colSpan={6} className="pt-2.5 pb-1 px-1 font-bold text-black uppercase tracking-tight text-[11px] border-t border-dashed border-neutral-400">
+                            {tr('PENYESUAIAN (POTONGAN / TAMBAHAN)', 'ADJUSTMENTS (DEDUCTION / ADDITION)')}
+                          </td>
+                        </tr>
+                        {adjustments.map((adj, idx) => {
+                          const isDed = adj.type === 'deduction';
+                          const sign = isDed ? '-' : '+';
+                          const opSym = adj.operator === 'x' ? '×' : (adj.operator || '×');
+                          return (
+                            <tr key={adj.id || `adj-${idx}`}>
+                              <td className="py-1 px-1 text-left font-mono text-black">
+                                <div>
+                                  [{isDed ? tr('POTONGAN', 'DEDUCTION') : tr('TAMBAHAN', 'ADDITION')}] {adj.deskripsi || '-'}
+                                </div>
+                                {adj.periode && (
+                                  <div className="text-[9px] text-neutral-700">
+                                    {tr('Periode:', 'Period:')} {adj.periode}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-1 px-1 text-center font-mono text-black whitespace-nowrap align-top">
+                                -
+                              </td>
+                              <td className="py-1 px-1 text-center font-mono text-black whitespace-nowrap align-top">
+                                {adj.periode || '-'}
+                              </td>
+                              <td className="py-1 px-1 text-right font-mono font-bold text-black whitespace-nowrap align-top">
+                                {opSym} {formatIdr(adj.price)}
+                              </td>
+                              <td className="py-1 px-1 text-right font-mono font-bold text-black whitespace-nowrap align-top">
+                                {formatExactNumber(adj.quantity)}
+                              </td>
+                              <td className="py-1 px-1 text-right font-mono font-bold text-black whitespace-nowrap align-top">
+                                {sign} {formatIdr(adj.amount)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </>
+                    )}
+
                     {/* Total Summary Row with Gray Shading */}
                     {(() => {
                       const txList = printData?.transactions || [];
@@ -483,9 +529,11 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                             <div>
                               {tr(`JUMLAH PEMBAYARAN (${txList.length} GI)`, `PAYMENT AMOUNT (${txList.length} ${txList.length === 1 ? 'GI' : 'GIs'})`)}
                             </div>
-                            {txJasaSum > 0 && (
+                            {(txJasaSum > 0 || adjustments.length > 0) && (
                               <div className="text-[9px] font-mono font-semibold text-neutral-700 normal-case">
-                                Mat: {formatIdr(txRootSum)} + Jasa: {formatIdr(txJasaSum)}
+                                {txJasaSum > 0 ? `Mat: ${formatIdr(txRootSum)} + Jasa: ${formatIdr(txJasaSum)}` : ''}
+                                {txJasaSum > 0 && adjustments.length > 0 ? ' | ' : ''}
+                                {adjustments.length > 0 ? `${tr('Penyesuaian:', 'Adj:')} ${totalAdjustment > 0 ? '+' : ''}${formatIdr(totalAdjustment)}` : ''}
                               </div>
                             )}
                           </td>

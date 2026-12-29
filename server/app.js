@@ -1860,7 +1860,9 @@ export function createApp({
       amount: totalNetto,
       totalBruto,
       totalPotonganPph: Number(b.totalPotonganPph || 0),
+      totalAdjustment: Number(b.totalAdjustment || 0),
       totalNetto,
+      adjustments: Array.isArray(b.adjustments) ? b.adjustments : [],
       volume: totalVolume,
       kubikasi: totalVolume,
       satuan: 'm³',
@@ -2101,6 +2103,21 @@ export function createApp({
     res.json({
       success: true,
       message: 'Perubahan supplier BKK berhasil disimpan.',
+      data: updated,
+      bkk: formatBkkForFrontend(updated),
+    });
+  });
+
+  app.patch('/api/bkk/:id/adjustments', requireSuperAdmin, (req, res) => {
+    const updated = bkkService.updateBkkAdjustments(
+      db,
+      req.user,
+      req.params.id,
+      Array.isArray(req.body?.adjustments) ? req.body.adjustments : []
+    );
+    res.json({
+      success: true,
+      message: 'Penyesuaian BKK berhasil diperbarui.',
       data: updated,
       bkk: formatBkkForFrontend(updated),
     });

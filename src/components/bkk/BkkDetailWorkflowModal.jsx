@@ -15,12 +15,27 @@ import {
   Copy,
   Check,
   Save,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import { formatCurrency, formatDate, deriveGiDates, summarizeDateRange } from '../../utils/formatters';
-import { Modal, Button } from '../../components/ui';
+import {
+  formatCurrency,
+  formatCurrencyExact,
+  formatExactNumber,
+  formatDate,
+  deriveGiDates,
+  summarizeDateRange,
+  exactAdd,
+  exactMultiply,
+  exactSum,
+} from '../../utils/formatters';
+import { Modal, Button, Select } from '../../components/ui';
 
 export default function BkkDetailWorkflowModal({
   isOpen,
@@ -30,6 +45,7 @@ export default function BkkDetailWorkflowModal({
   onBkkUpdated,
   initialTab,
 }) {
+  const { isSuperAdmin } = useAuth();
   const {
     bkkList,
     bankAccounts,
@@ -37,6 +53,7 @@ export default function BkkDetailWorkflowModal({
     fetchBkkAuditTrail,
     requestBkkFinanceApproval,
     updateBkkSupplier,
+    updateBkkAdjustments,
     updateBkkBookkeeping,
   } = useData();
 
@@ -158,6 +175,85 @@ export default function BkkDetailWorkflowModal({
     }
   }, [isOpen, bkkItem?.id, loadAuditTrail]);
 
+  const [isEditingAdjustments, setIsEditingAdjustments] = useState(false);
+  const [adjustmentDrafts, setAdjustmentDrafts] = useState([]);
+  const [isSavingAdjustments, setIsSavingAdjustments] = useState(false);
+
+  useEffect(() => {
+    setIsEditingAdjustments(false);
+    setAdjustmentDrafts([]);
+  }, [bkkItem?.id]);
+
+  const adjustmentPeriods = useMemo(() => {
+    const set = new Set();
+    const sourceLines = Array.isArray(bkkItem?.giTransactions) && bkkItem.giTransactions.length > 0
+      ? bkkItem.giTransactions
+      : (Array.isArray(bkkItem?.lines) ? bkkItem.lines : []);
+    for (const ln of sourceLines) {
+      const derived = deriveGiDates({
+        notaDate: ln.notaDate,
+        tanggalGi: ln.sjTanggalGi || ln.tanggalJurnal,
+        tanggalDibuat: ln.sjTanggalDibuat,
+      });
+      const expDate = ln.expenseDate || derived.expenseDate || ln.notaDate || ln.tanggalJurnal;
+      if (expDate) set.add(String(expDate).slice(0, 7));
+    }
+    const list = Array.from(set).sort();
+    return {
+      periods: list,
+      isMultiMonth: list.length > 1,
+      latestPeriod: list[list.length - 1] || '',
+    };
+  }, [bkkItem]);
+
+  const adjustmentEditSummary = useMemo(() => {
+    const baseNet = exactAdd(Number(bkkItem?.totalBruto || 0), -Number(bkkItem?.totalPotonganPph || 0));
+    if (!isEditingAdjustments) {
+      return {
+        baseNet,
+        netAdjustment: Number(bkkItem?.totalAdjustment || 0),
+        finalTotal: Number(bkkItem?.totalNetto ?? bkkItem?.amount ?? baseNet),
+        rowResults: new Map(),
+        hasInvalidRows: false,
+        isTotalNonPositive: false,
+      };
+    }
+
+    const rowResults = new Map();
+    const signedValues = [];
+    let hasInvalidRows = false;
+
+    for (const row of adjustmentDrafts) {
+      const qtyStr = String(row.quantity ?? '').trim();
+      const priceStr = String(row.price ?? '').trim();
+      const qtyNum = Number(qtyStr);
+      const priceNum = Number(priceStr);
+      const validQty = qtyStr !== '' && Number.isFinite(qtyNum) && qtyNum > 0;
+      const validPrice = priceStr !== '' && Number.isFinite(priceNum) && priceNum > 0;
+
+      if (!validQty || !validPrice) {
+        hasInvalidRows = true;
+        rowResults.set(row.key, { valid: false, validQty, validPrice, amount: 0 });
+        continue;
+      }
+      const amount = exactMultiply(qtyStr, priceStr);
+      const signed = row.type === 'deduction' ? -amount : amount;
+      rowResults.set(row.key, { valid: true, validQty: true, validPrice: true, amount, signed });
+      signedValues.push(signed);
+    }
+
+    const netAdjustment = exactSum(signedValues);
+    const finalTotal = exactAdd(baseNet, netAdjustment);
+    return {
+      baseNet,
+      netAdjustment,
+      finalTotal,
+      rowResults,
+      hasInvalidRows,
+      isTotalNonPositive: finalTotal <= 0,
+    };
+  }, [bkkItem, isEditingAdjustments, adjustmentDrafts]);
+
   if (!isOpen || !bkkItem) return null;
 
   // Normalized Status
@@ -182,6 +278,118 @@ export default function BkkDetailWorkflowModal({
     isPendingApproval && !isFinanceSyncPending && !isFinanceSyncApproved && !isExecutingCommand;
   const canEditSupplier =
     (isPendingApproval || statusStr === 'approved') && !financeUploaded && !isFinanceSyncPending;
+  const hasFinanceRequestSubmitted =
+    financeSyncStatus !== 'NONE' ||
+    financeUploaded ||
+    journalUploaded ||
+    Boolean(bkkItem.financeCommandRef) ||
+    Boolean(bkkItem.journalCommandRef) ||
+    (Array.isArray(bkkItem.financeRequests) && bkkItem.financeRequests.length > 0);
+  const canEditAdjustments = Boolean(isSuperAdmin) && isPendingApproval && !hasFinanceRequestSubmitted;
+
+  const openAdjustmentsEditor = () => {
+    const existing = Array.isArray(bkkItem?.adjustments) ? bkkItem.adjustments : [];
+    if (existing.length > 0) {
+      setAdjustmentDrafts(
+        existing.map((a, idx) => ({
+          key: a.id || `existing-${idx}`,
+          type: a.type === 'addition' ? 'addition' : 'deduction',
+          deskripsi: a.deskripsi || '',
+          quantity: String(a.quantity ?? ''),
+          operator: a.operator || 'x',
+          price: String(a.price ?? ''),
+          periode: a.periode || '',
+        }))
+      );
+    } else {
+      setAdjustmentDrafts([
+        {
+          key: `new-${Date.now()}`,
+          type: 'deduction',
+          deskripsi: '',
+          quantity: '',
+          operator: 'x',
+          price: '',
+          periode: '',
+        },
+      ]);
+    }
+    setIsEditingAdjustments(true);
+  };
+
+  const handleAddAdjustmentDraft = () => {
+    setAdjustmentDrafts((prev) => [
+      ...prev,
+      {
+        key: `new-${Date.now()}-${prev.length}`,
+        type: 'deduction',
+        deskripsi: '',
+        quantity: '',
+        operator: 'x',
+        price: '',
+        periode: '',
+      },
+    ]);
+  };
+
+  const handleUpdateAdjustmentDraft = (key, field, value) => {
+    setAdjustmentDrafts((prev) =>
+      prev.map((row) => (row.key === key ? { ...row, [field]: value } : row))
+    );
+  };
+
+  const handleRemoveAdjustmentDraft = (key) => {
+    setAdjustmentDrafts((prev) => prev.filter((row) => row.key !== key));
+  };
+
+  const handleSaveAdjustments = async () => {
+    if (!canEditAdjustments || isSavingAdjustments) return;
+    if (adjustmentEditSummary.hasInvalidRows) {
+      addToast(
+        tr(
+          'Setiap baris Potongan/Tambahan wajib mengisi Qty (> 0) dan Harga (> 0).',
+          'Every Deduction/Addition row must have Qty (> 0) and Price (> 0).'
+        ),
+        'error'
+      );
+      return;
+    }
+    if (adjustmentEditSummary.isTotalNonPositive) {
+      addToast(
+        tr(
+          'Total Keseluruhan harus lebih besar dari 0 setelah penyesuaian.',
+          'Grand Total must be greater than 0 after adjustments.'
+        ),
+        'error'
+      );
+      return;
+    }
+
+    setIsSavingAdjustments(true);
+    try {
+      const payload = adjustmentDrafts.map((row) => ({
+        type: row.type,
+        deskripsi: String(row.deskripsi || '').trim(),
+        quantity: String(row.quantity ?? '').trim(),
+        operator: row.operator || 'x',
+        price: String(row.price ?? '').trim(),
+        periode: row.periode && adjustmentPeriods.periods.includes(row.periode) ? row.periode : null,
+      }));
+      const res = await updateBkkAdjustments(bkkItem.id, payload);
+      if (res?.success) {
+        addToast(
+          tr('Penyesuaian BKK berhasil disimpan.', 'BKK adjustments saved successfully.'),
+          'success'
+        );
+        setIsEditingAdjustments(false);
+        setAdjustmentDrafts([]);
+        if (onBkkUpdated && res.bkk) onBkkUpdated(res.bkk);
+        loadAuditTrail();
+      }
+    } finally {
+      setIsSavingAdjustments(false);
+    }
+  };
   const stage1Done = Boolean(bkkItem.bookkeepingStage1Done);
   const stage2Done = Boolean(bkkItem.bookkeepingStage2Done);
   const settlementApprovedBy = bkkItem.financeApprovedBy || null;
@@ -812,11 +1020,28 @@ export default function BkkDetailWorkflowModal({
                           </span>
                         )}
                       </div>
-                      {Number(bkkItem.totalPotonganPph) > 0 && (
-                        <span className={`text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-full border ${accentNotice}`}>
-                          {tr('Potongan PPh:', 'PPh Deduction:')} -{formatCurrency(bkkItem.totalPotonganPph)}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {Number(bkkItem.totalPotonganPph) > 0 && (
+                          <span className={`text-[11px] font-mono tabular-nums font-semibold px-2 py-0.5 rounded-full border ${accentNotice}`}>
+                            {tr('Potongan PPh:', 'PPh Deduction:')} -{formatCurrency(bkkItem.totalPotonganPph)}
+                          </span>
+                        )}
+                        {canEditAdjustments && !isEditingAdjustments && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            icon={Array.isArray(bkkItem.adjustments) && bkkItem.adjustments.length > 0 ? Pencil : Plus}
+                            onClick={openAdjustmentsEditor}
+                            data-testid="bkk-edit-adjustments-btn"
+                            className="h-7 px-2.5 text-[10px] font-semibold border-[#F4511E]/40 text-[#F4511E] hover:bg-[#F4511E]/10"
+                          >
+                            {Array.isArray(bkkItem.adjustments) && bkkItem.adjustments.length > 0
+                              ? tr('Edit Penyesuaian', 'Edit / Add Adjustments')
+                              : tr('Tambah Penyesuaian', 'Add Adjustments')}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs font-sans">
@@ -881,6 +1106,232 @@ export default function BkkDetailWorkflowModal({
                           })}
                         </tbody>
                         <tfoot>
+                          {isEditingAdjustments ? (
+                            <tr className={`border-t border-dashed ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}>
+                              <td colSpan={7} className="p-3.5 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                                    {tr('Edit Rincian Penyesuaian (Potongan / Tambahan)', 'Edit Adjustments Breakdown (Deduction / Addition)')}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={handleAddAdjustmentDraft}
+                                    className="text-[11px] text-[#F4511E] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>{tr('Tambah Baris', 'Add Row')}</span>
+                                  </button>
+                                </div>
+
+                                {adjustmentDrafts.length === 0 ? (
+                                  <div className={`text-[11px] py-2 text-center ${mutedText}`}>
+                                    {tr('Tidak ada penyesuaian. Klik "Simpan" untuk menghapus semua penyesuaian atau "+ Tambah Baris".', 'No adjustments. Click "Save" to clear all adjustments or "+ Add Row".')}
+                                  </div>
+                                ) : (
+                                  <div className="space-y-2.5">
+                                    {adjustmentDrafts.map((row) => {
+                                      const rowRes = adjustmentEditSummary.rowResults.get(row.key);
+                                      const isDed = row.type === 'deduction';
+                                      const sign = isDed ? '−' : '+';
+                                      return (
+                                        <div key={row.key} className={`rounded-xl border p-3 space-y-2.5 ${tileSurface}`}>
+                                          <div className="grid grid-cols-[136px_minmax(0,1fr)_36px] gap-2 items-center">
+                                            <Select
+                                              value={row.type}
+                                              onChange={(e) => handleUpdateAdjustmentDraft(row.key, 'type', e.target.value)}
+                                              searchable={false}
+                                              className="h-9 rounded-lg"
+                                            >
+                                              <option value="deduction">{tr('Potongan', 'Deduction')}</option>
+                                              <option value="addition">{tr('Tambahan', 'Addition')}</option>
+                                            </Select>
+                                            <input
+                                              type="text"
+                                              value={row.deskripsi}
+                                              onChange={(e) => handleUpdateAdjustmentDraft(row.key, 'deskripsi', e.target.value)}
+                                              placeholder={tr('Deskripsi penyesuaian...', 'Adjustment description...')}
+                                              className={`w-full h-9 text-xs rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 ${inputSurface}`}
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => handleRemoveAdjustmentDraft(row.key)}
+                                              className={`w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${isDark ? 'border-[#252A32] text-neutral-400 hover:border-[#F4511E] hover:text-[#F4511E]' : 'border-slate-300 text-slate-500 hover:border-[#F4511E] hover:text-[#F4511E]'}`}
+                                              title={tr('Hapus', 'Remove')}
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                          </div>
+                                          <div className={`grid gap-2 items-end pt-2 border-t ${dividerClass} ${
+                                            adjustmentPeriods.isMultiMonth
+                                              ? 'grid-cols-2 sm:grid-cols-[minmax(0,1fr)_80px_minmax(0,1fr)_120px_minmax(0,1.2fr)]'
+                                              : 'grid-cols-2 sm:grid-cols-[minmax(0,1fr)_84px_minmax(0,1fr)_minmax(0,1.2fr)]'
+                                          }`}>
+                                            <div className="min-w-0">
+                                              <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 leading-none ${mutedText}`}>
+                                                {tr('Qty (m³)', 'Qty (m³)')} <span className="text-[#F4511E]">*</span>
+                                              </label>
+                                              <input
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                value={row.quantity}
+                                                onChange={(e) => handleUpdateAdjustmentDraft(row.key, 'quantity', e.target.value)}
+                                                placeholder="0.00"
+                                                className={`w-full h-9 text-xs font-mono tabular-nums rounded-lg px-2.5 border focus:outline-none focus:border-[#F4511E] ${rowRes && !rowRes.validQty ? 'border-[#F4511E]' : ''} ${inputSurface}`}
+                                              />
+                                            </div>
+                                            <div className="min-w-0">
+                                              <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 leading-none text-center ${mutedText}`}>
+                                                {tr('Op', 'Operator')}
+                                              </label>
+                                              <Select
+                                                value={row.operator || 'x'}
+                                                onChange={(e) => handleUpdateAdjustmentDraft(row.key, 'operator', e.target.value)}
+                                                searchable={false}
+                                                className="h-9 rounded-lg font-mono font-bold"
+                                              >
+                                                <option value="x">x</option>
+                                                <option value="-">-</option>
+                                                <option value="+">+</option>
+                                              </Select>
+                                            </div>
+                                            <div className="min-w-0">
+                                              <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 leading-none ${mutedText}`}>
+                                                {tr('Harga (per m³)', 'Price (per m³)')} <span className="text-[#F4511E]">*</span>
+                                              </label>
+                                              <input
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                value={row.price}
+                                                onChange={(e) => handleUpdateAdjustmentDraft(row.key, 'price', e.target.value)}
+                                                placeholder="0.00"
+                                                className={`w-full h-9 text-xs font-mono tabular-nums rounded-lg px-2.5 border focus:outline-none focus:border-[#F4511E] ${rowRes && !rowRes.validPrice ? 'border-[#F4511E]' : ''} ${inputSurface}`}
+                                              />
+                                            </div>
+                                            {adjustmentPeriods.isMultiMonth && (
+                                              <div className="min-w-0">
+                                                <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 leading-none ${mutedText}`}>
+                                                  {tr('Periode', 'Period')}
+                                                </label>
+                                                <Select
+                                                  value={row.periode || ''}
+                                                  onChange={(e) => handleUpdateAdjustmentDraft(row.key, 'periode', e.target.value)}
+                                                  searchable={false}
+                                                  className="h-9 rounded-lg font-mono"
+                                                >
+                                                  <option value="">{adjustmentPeriods.latestPeriod}</option>
+                                                  {adjustmentPeriods.periods.map((p) => (
+                                                    <option key={p} value={p}>{p}</option>
+                                                  ))}
+                                                </Select>
+                                              </div>
+                                            )}
+                                            <div className="min-w-0 col-span-2 sm:col-span-1">
+                                              <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 leading-none text-right ${mutedText}`}>
+                                                {tr('Subtotal', 'Amount')}
+                                              </label>
+                                              <div className={`h-9 px-2.5 rounded-lg border flex items-center justify-end font-mono tabular-nums text-xs whitespace-nowrap overflow-hidden ${rowRes?.valid ? `${accentNotice} font-bold text-[#F4511E]` : `${tileSurface} ${mutedText}`}`}>
+                                                <span className="truncate">
+                                                  {rowRes?.valid ? `${sign} ${formatCurrencyExact(rowRes.amount)}` : 'IDR 0.00'}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
+                                {adjustmentEditSummary.isTotalNonPositive && (
+                                  <div className={`rounded-lg border px-3 py-2 text-[11px] ${accentNotice}`}>
+                                    {tr(
+                                      'Total Keseluruhan harus lebih besar dari 0 setelah penyesuaian.',
+                                      'Grand Total must be greater than 0 after adjustments.'
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="flex items-center justify-end gap-2 pt-1">
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outline"
+                                    icon={X}
+                                    disabled={isSavingAdjustments}
+                                    onClick={() => {
+                                      setIsEditingAdjustments(false);
+                                      setAdjustmentDrafts([]);
+                                    }}
+                                    className="h-8 px-3 text-[11px]"
+                                  >
+                                    {tr('Batal', 'Cancel')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="primary"
+                                    icon={Save}
+                                    disabled={
+                                      isSavingAdjustments ||
+                                      adjustmentEditSummary.hasInvalidRows ||
+                                      adjustmentEditSummary.isTotalNonPositive
+                                    }
+                                    onClick={handleSaveAdjustments}
+                                    data-testid="bkk-save-adjustments-btn"
+                                    className="h-8 px-3.5 text-[11px] bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
+                                  >
+                                    {isSavingAdjustments ? tr('Menyimpan...', 'Saving...') : tr('Simpan Penyesuaian', 'Save Adjustments')}
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ) : Array.isArray(bkkItem.adjustments) && bkkItem.adjustments.length > 0 && (
+                            <>
+                              <tr className={`border-t border-dashed ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}>
+                                <td colSpan={7} className="py-1.5 px-3.5">
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                                    {tr('Rincian Penyesuaian (Potongan / Tambahan)', 'Adjustments Breakdown (Deduction / Addition)')}
+                                  </span>
+                                </td>
+                              </tr>
+                              {bkkItem.adjustments.map((adj, idx) => {
+                                const isDed = adj.type === 'deduction';
+                                const sign = isDed ? '−' : '+';
+                                const opSym = adj.operator === 'x' ? '×' : (adj.operator || '×');
+                                return (
+                                  <tr
+                                    key={adj.id || `adj-${idx}`}
+                                    className={`border-t ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}
+                                  >
+                                    <td colSpan={4} className="py-2 px-3.5">
+                                      <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                                        <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${accentNotice}`}>
+                                          {isDed ? tr('Potongan', 'Deduction') : tr('Tambahan', 'Addition')}
+                                        </span>
+                                        <span className={`font-medium ${strongText}`}>{adj.deskripsi || '-'}</span>
+                                        {adj.periode && (
+                                          <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                            ({adj.periode})
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className={`py-2 px-3.5 font-mono tabular-nums text-[11px] whitespace-nowrap ${mutedText}`}>
+                                      {opSym} {formatCurrencyExact(adj.price)}
+                                    </td>
+                                    <td className={`py-2 px-3.5 text-right font-mono tabular-nums text-[11px] whitespace-nowrap ${mutedText}`}>
+                                      {formatExactNumber(adj.quantity)} m³
+                                    </td>
+                                    <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                                      {sign} {formatCurrencyExact(adj.amount)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </>
+                          )}
                           <tr className={`border-t-2 font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
                             <td colSpan={3} className={`py-2.5 px-3.5 text-[11px] ${mutedText}`}>
                               <span className={`font-bold ${strongText}`}>
@@ -967,6 +1418,59 @@ export default function BkkDetailWorkflowModal({
                           );
                         })}
                       </tbody>
+                      {Array.isArray(bkkItem.adjustments) && bkkItem.adjustments.length > 0 && (
+                        <tfoot>
+                          <tr className={`border-t border-dashed ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}>
+                            <td colSpan={7} className="py-1.5 px-3.5">
+                              <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                                {tr('Rincian Penyesuaian (Potongan / Tambahan)', 'Adjustments Breakdown (Deduction / Addition)')}
+                              </span>
+                            </td>
+                          </tr>
+                          {bkkItem.adjustments.map((adj, idx) => {
+                            const isDed = adj.type === 'deduction';
+                            const sign = isDed ? '−' : '+';
+                            const opSym = adj.operator === 'x' ? '×' : (adj.operator || '×');
+                            return (
+                              <tr
+                                key={adj.id || `adj-${idx}`}
+                                className={`border-t ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}
+                              >
+                                <td colSpan={4} className="py-2 px-3.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${accentNotice}`}>
+                                      {isDed ? tr('Potongan', 'Deduction') : tr('Tambahan', 'Addition')}
+                                    </span>
+                                    <span className={`font-medium ${strongText}`}>{adj.deskripsi || '-'}</span>
+                                    {adj.periode && (
+                                      <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                        ({adj.periode})
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className={`py-2 px-3.5 text-right font-mono tabular-nums text-[11px] whitespace-nowrap ${mutedText}`}>
+                                  {formatExactNumber(adj.quantity)} m³
+                                </td>
+                                <td className={`py-2 px-3.5 text-right font-mono tabular-nums text-[11px] whitespace-nowrap ${mutedText}`}>
+                                  {opSym} {formatCurrencyExact(adj.price)}
+                                </td>
+                                <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                                  {sign} {formatCurrencyExact(adj.amount)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          <tr className={`border-t-2 font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
+                            <td colSpan={6} className={`py-2.5 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
+                              {tr('Total Keseluruhan', 'Grand Total')}
+                            </td>
+                            <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                              {formatCurrencyExact(Number(bkkItem.totalNetto ?? bkkItem.amount ?? 0))}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
                     </table>
                   </div>
                 </div>

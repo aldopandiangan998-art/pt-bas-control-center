@@ -10,38 +10,38 @@ function buildInitialPrintData(bkkItem) {
   if (!bkkItem) return null;
   const giTx = Array.isArray(bkkItem.giTransactions) && bkkItem.giTransactions.length > 0
     ? bkkItem.giTransactions.map((g) => {
-        const { notaDate, expenseDate } = deriveGiDates(g);
-        return {
-          tanggal: g.tanggalJurnal || bkkItem.tanggal || '-',
+      const { notaDate, expenseDate } = deriveGiDates(g);
+      return {
+        tanggal: g.tanggalJurnal || bkkItem.tanggal || '-',
+        notaDate,
+        expenseDate,
+        nomorNota: g.nomorNota || g.nomorSuratJalan || '-',
+        nopol: g.nopol || '-',
+        material: g.materialNama + (g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''),
+        description: `${g.materialNama || '-'}${g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''}${g.nopol ? ` (${g.nopol})` : ''}`,
+        volume: Number(g.volume) || 0,
+        hargaSatuan: Number(g.hargaSatuan) || 0,
+        subtotal: Number(g.jumlahBruto) || 0,
+        amount: Number(g.jumlahBruto) || 0,
+      };
+    })
+    : (() => {
+      const { notaDate, expenseDate } = deriveGiDates({ tanggalGi: bkkItem.tanggal });
+      return [
+        {
+          tanggal: bkkItem.tanggal || '-',
           notaDate,
           expenseDate,
-          nomorNota: g.nomorNota || g.nomorSuratJalan || '-',
-          nopol: g.nopol || '-',
-          material: g.materialNama + (g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''),
-          description: `${g.materialNama || '-'}${g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''}${g.nopol ? ` (${g.nopol})` : ''}`,
-          volume: Number(g.volume) || 0,
-          hargaSatuan: Number(g.hargaSatuan) || 0,
-          subtotal: Number(g.jumlahBruto) || 0,
-          amount: Number(g.jumlahBruto) || 0,
-        };
-      })
-    : (() => {
-        const { notaDate, expenseDate } = deriveGiDates({ tanggalGi: bkkItem.tanggal });
-        return [
-          {
-            tanggal: bkkItem.tanggal || '-',
-            notaDate,
-            expenseDate,
-            material: bkkItem.material || 'LIMESTONE',
-            description: bkkItem.material || '-',
-            ritaseCount: bkkItem.ritaseCount || 1,
-            volume: Number(bkkItem.volume ?? bkkItem.kubikasi ?? 0),
-            hargaSatuan: Number(bkkItem.hargaSatuan) || 0,
-            subtotal: Number(bkkItem.amount) || 0,
-            amount: Number(bkkItem.amount) || 0,
-          },
-        ];
-      })();
+          material: bkkItem.material || 'LIMESTONE',
+          description: bkkItem.material || '-',
+          ritaseCount: bkkItem.ritaseCount || 1,
+          volume: Number(bkkItem.volume ?? bkkItem.kubikasi ?? 0),
+          hargaSatuan: Number(bkkItem.hargaSatuan) || 0,
+          subtotal: Number(bkkItem.amount) || 0,
+          amount: Number(bkkItem.amount) || 0,
+        },
+      ];
+    })();
 
   return {
     bkkId: bkkItem.id,
@@ -172,10 +172,14 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
     }, 100);
   };
 
+  const adjustments = Array.isArray(printData?.adjustments)
+    ? printData.adjustments
+    : (Array.isArray(bkkItem?.adjustments) ? bkkItem.adjustments : []);
+  const totalAdjustment = Number(printData?.totalAdjustment ?? bkkItem?.totalAdjustment ?? 0);
   const txListForTotal = printData?.transactions || [];
   const grandTotalAmount = txListForTotal.length > 0
-    ? txListForTotal.reduce((s, x) => s + (x.rootAmount !== undefined ? Number(x.rootAmount) : (Number(x.subtotal ?? x.amount ?? 0) - Number(x.jasaAngkutAmount || 0))), 0)
-    : Number(printData?.totalAmount || bkkItem.amount || 0);
+    ? txListForTotal.reduce((s, x) => s + (x.rootAmount !== undefined ? Number(x.rootAmount) : (Number(x.subtotal ?? x.amount ?? 0) - Number(x.jasaAngkutAmount || 0))), 0) + totalAdjustment
+    : Number(printData?.totalNetto ?? printData?.totalAmount ?? bkkItem.amount ?? 0);
   const amountInWords = terbilangRupiah(grandTotalAmount);
 
   // Helper format currency to match reference screenshot: IDR 67,000.00
@@ -236,7 +240,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
     <div className="bkk-print-modal-overlay fixed inset-0 z-[70] overflow-y-auto bg-black/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
       {/* ── MODAL CONTAINER (max-w-5xl ensures comfortable viewport framing for 210mm A4 sheet) ── */}
       <div className="bkk-print-modal-container bg-[#14171A] border border-[#2A2E33] rounded-2xl w-full max-w-5xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
-        
+
         {/* Modal Action Bar (Hidden in Print) */}
         <div className="bkk-modal-action-bar p-3 sm:p-4 bg-[#181B1E] border-b border-[#24282C] flex items-center justify-between gap-3 shrink-0 print:hidden">
           <div className="flex items-center gap-2.5">
@@ -269,11 +273,10 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
               type="button"
               onClick={handlePrint}
               disabled={loading || !canPrint}
-              className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 ${
-                canPrint
-                  ? 'bg-[#F4511E] hover:bg-[#E04418] shadow-[#F4511E]/20 cursor-pointer'
-                  : 'bg-neutral-800 text-neutral-400 border border-neutral-700 opacity-50 cursor-not-allowed shadow-none'
-              }`}
+              className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 ${canPrint
+                ? 'bg-[#F4511E] hover:bg-[#E04418] shadow-[#F4511E]/20 cursor-pointer'
+                : 'bg-neutral-800 text-neutral-400 border border-neutral-700 opacity-50 cursor-not-allowed shadow-none'
+                }`}
               title={canPrint ? tr('Cetak Dokumen', 'Print Document') : tr('Pencetakan tidak diizinkan untuk BKK ditolak/ditarik', 'Printing is locked for rejected/withdrawn Cash Out')}
             >
               {canPrint ? (
@@ -330,7 +333,7 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
 
               {/* 2. TOP INFORMATION SECTION (Two Columns with Slanted Badges) */}
               <div className="grid grid-cols-2 gap-8 mb-6">
-                
+
                 {/* Left Column: PEMBAYARAN */}
                 <div>
                   <div
@@ -472,6 +475,11 @@ export default function BkkPrintModal({ isOpen, onClose, bkkItem: propBkkItem })
                             <div>
                               {tr(`JUMLAH PEMBAYARAN (${txList.length} GI)`, `PAYMENT AMOUNT (${txList.length} ${txList.length === 1 ? 'GI' : 'GIs'})`)}
                             </div>
+                            {adjustments.length > 0 && (
+                              <div className="text-[9px] font-mono font-semibold text-neutral-700 normal-case">
+                                {`${tr('Penyesuaian:', 'Adj:')} ${totalAdjustment > 0 ? '+' : ''}${formatIdr(totalAdjustment)}`}
+                              </div>
+                            )}
                           </td>
                           <td className="py-2 px-1 text-right font-mono font-black text-[11px] text-black whitespace-nowrap">
                             {txVolSum.toFixed(2)}

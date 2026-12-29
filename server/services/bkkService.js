@@ -9,6 +9,9 @@ import {
   calcLineAmount,
   calcTaxAmount,
   deriveGiDates,
+  exactAdd,
+  exactMultiply,
+  exactSum,
   fromX100,
   getWibDate,
   getWibDateTime,
@@ -269,6 +272,15 @@ function formatBkkRow(db, row) {
     financeRequests = [];
   }
 
+  let adjustments = [];
+  try {
+    adjustments = db
+      .prepare('SELECT * FROM bkk_adjustment WHERE bkkId = ? ORDER BY id ASC')
+      .all(row.id);
+  } catch {
+    adjustments = [];
+  }
+
   const selfApproved =
     row.status === 'APPROVED' &&
     (Boolean(row.createdBy && row.approvedBy && row.createdBy === row.approvedBy) ||
@@ -295,6 +307,8 @@ function formatBkkRow(db, row) {
     journals,
     giTransactions,
     financeRequests,
+    adjustments,
+    totalAdjustment: Number(row.totalAdjustment || 0),
     expenseMonths,
     expenseMonthCount: expenseMonths.length,
     notaDates: notaDateRange.values,
@@ -669,6 +683,120 @@ export function getBkkDetail(db, bkkId) {
   return formatBkkRow(db, row);
 }
 
+function prepareBkkAdjustments(rawAdjustments, lines, fallbackTanggal) {
+  const periodNominals = new Map();
+  for (const line of lines) {
+    const derived = deriveGiDates({
+      notaDate: line.notaDate,
+      tanggalGi: line.tanggalJurnal,
+    });
+    const expDate = line.expenseDate || derived.expenseDate || fallbackTanggal;
+    const periodeKey = String(expDate || line.notaDate || fallbackTanggal).slice(0, 7);
+    const prev = periodNominals.get(periodeKey) || 0;
+    periodNominals.set(periodeKey, exactAdd(prev, Number(line.jumlahBruto || 0) - Number(line.potonganPph || 0)));
+  }
+  const sortedPeriods = Array.from(periodNominals.keys()).sort();
+  const latestPeriod = sortedPeriods[sortedPeriods.length - 1] || getWibPeriode(fallbackTanggal);
+  const isMultiMonth = sortedPeriods.length > 1;
+
+  const preparedAdjustments = [];
+  if (Array.isArray(rawAdjustments) && rawAdjustments.length > 0) {
+    for (let idx = 0; idx < rawAdjustments.length; idx++) {
+      const raw = rawAdjustments[idx];
+      if (!raw || typeof raw !== 'object') continue;
+      const type = String(raw.type || '').trim().toLowerCase();
+      if (!['deduction', 'addition'].includes(type)) {
+        throw new HttpError(400, `Tipe penyesuaian baris #${idx + 1} harus "deduction" atau "addition".`);
+      }
+      const rawOp = String(raw.operator || 'x').trim().toLowerCase();
+      const operator = rawOp === '×' ? 'x' : rawOp;
+      if (!['x', '-', '+'].includes(operator)) {
+        throw new HttpError(400, `Operator baris #${idx + 1} tidak valid (gunakan x, -, atau +).`);
+      }
+      const qtyRaw = raw.quantity;
+      const priceRaw = raw.price;
+      if (qtyRaw === null || qtyRaw === undefined || String(qtyRaw).trim() === '') {
+        throw new HttpError(400, `Material Quantity wajib diisi (> 0) pada baris ${type} #${idx + 1}.`);
+      }
+      if (priceRaw === null || priceRaw === undefined || String(priceRaw).trim() === '') {
+        throw new HttpError(400, `Price wajib diisi (> 0) pada baris ${type} #${idx + 1}.`);
+      }
+      const quantity = Number(qtyRaw);
+      const price = Number(priceRaw);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        throw new HttpError(400, `Material Quantity harus lebih besar dari 0 pada baris ${type} #${idx + 1}.`);
+      }
+      if (!Number.isFinite(price) || price <= 0) {
+        throw new HttpError(400, `Price harus lebih besar dari 0 pada baris ${type} #${idx + 1}.`);
+      }
+
+      const rawPeriode = raw.periode !== null && raw.periode !== undefined ? String(raw.periode).trim() : '';
+      let periode = null;
+      if (rawPeriode) {
+        if (!/^\d{4}-\d{2}$/.test(rawPeriode)) {
+          throw new HttpError(400, `Format periode "${rawPeriode}" pada baris ${type} #${idx + 1} harus YYYY-MM.`);
+        }
+        if (!periodNominals.has(rawPeriode)) {
+          throw new HttpError(
+            400,
+            `Periode "${rawPeriode}" pada baris ${type} #${idx + 1} tidak termasuk periode BKK ini (${sortedPeriods.join(', ')}).`
+          );
+        }
+        periode = rawPeriode;
+      }
+
+      const amount = exactMultiply(qtyRaw, priceRaw);
+      const signedAmount = type === 'deduction' ? -amount : amount;
+      const targetPeriod = periode || latestPeriod;
+      periodNominals.set(targetPeriod, exactAdd(periodNominals.get(targetPeriod) || 0, signedAmount));
+
+      preparedAdjustments.push({
+        type,
+        deskripsi: String(raw.deskripsi || '').trim(),
+        quantity,
+        operator,
+        price,
+        amount,
+        signedAmount,
+        periode: isMultiMonth ? (periode || null) : (periode || latestPeriod),
+      });
+    }
+  }
+
+  const totalBruto = lines.reduce((sum, l) => sum + Number(l.jumlahBruto || 0), 0);
+  const totalPotonganPph = lines.reduce((sum, l) => sum + Number(l.potonganPph || 0), 0);
+  const totalAdjustment = exactSum(preparedAdjustments.map((a) => a.signedAmount));
+  const totalNetto = exactAdd(totalBruto - totalPotonganPph, totalAdjustment);
+
+  if (totalNetto <= 0) {
+    throw new HttpError(
+      400,
+      'Total Nilai Cash-Out harus lebih besar dari 0 setelah penyesuaian penambahan/pengurangan.',
+      'INVALID_BKK_TOTAL'
+    );
+  }
+
+  if (isMultiMonth) {
+    for (const [pKey, pNominal] of periodNominals.entries()) {
+      if (pNominal <= 0) {
+        throw new HttpError(
+          400,
+          `Nominal periode ${pKey} menjadi ${pNominal} (harus > 0) setelah penyesuaian.`,
+          'INVALID_PERIOD_TOTAL'
+        );
+      }
+    }
+  }
+
+  return {
+    preparedAdjustments,
+    totalBruto,
+    totalPotonganPph,
+    totalAdjustment,
+    totalNetto,
+  };
+}
+
 export function submitBkk(db, actor, payload) {
   if (!actor) throw new HttpError(401, 'Otentikasi diperlukan.');
 
@@ -687,6 +815,7 @@ export function submitBkk(db, actor, payload) {
     poNumber = null,
     nomorPoCustomer = null,
     subDetail = null,
+    adjustments = [],
   } = payload || {};
 
   if (!roId) throw new HttpError(400, 'RO wajib dipilih untuk pengajuan BKK.');
@@ -1035,9 +1164,13 @@ export function submitBkk(db, actor, payload) {
       }
     }
 
-    const totalBruto = preparedLines.reduce((sum, l) => sum + l.jumlahBruto, 0);
-    const totalPotonganPph = preparedLines.reduce((sum, l) => sum + l.potonganPph, 0);
-    const totalNetto = totalBruto - totalPotonganPph;
+    const {
+      preparedAdjustments,
+      totalBruto,
+      totalPotonganPph,
+      totalAdjustment,
+      totalNetto,
+    } = prepareBkkAdjustments(adjustments, preparedLines, tanggal);
 
     const { number: nomorBKK } = nextSequenceNumber(db, 'CO', getWibPeriode(tanggal));
     const now = getWibDateTime();
@@ -1051,10 +1184,10 @@ export function submitBkk(db, actor, payload) {
       .prepare(`
         INSERT INTO bkk (
           nomorBKK, roId, supplierId, tanggal, bank, noRekening, rekeningAtasNama,
-          penerima, rekeningSumber, subDetail, totalBruto, totalPotonganPph, totalNetto,
+          penerima, rekeningSumber, subDetail, totalBruto, totalPotonganPph, totalAdjustment, totalNetto,
           status, createdById, createdBy, createdAt, parentBkkId
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?)
       `)
       .run(
         nomorBKK,
@@ -1069,6 +1202,7 @@ export function submitBkk(db, actor, payload) {
         cleanSubDetail,
         totalBruto,
         totalPotonganPph,
+        totalAdjustment,
         totalNetto,
         Number.isInteger(Number(actor.id)) && Number(actor.id) > 0 ? Number(actor.id) : null,
         actor.name,
@@ -1077,6 +1211,28 @@ export function submitBkk(db, actor, payload) {
       );
 
     const bkkId = Number(bkkRes.lastInsertRowid);
+    if (preparedAdjustments.length > 0) {
+      const adjStmt = db.prepare(`
+        INSERT INTO bkk_adjustment (
+          bkkId, type, deskripsi, quantity, operator, price, amount, signedAmount, periode, createdAt
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const adj of preparedAdjustments) {
+        adjStmt.run(
+          bkkId,
+          adj.type,
+          adj.deskripsi,
+          adj.quantity,
+          adj.operator,
+          adj.price,
+          adj.amount,
+          adj.signedAmount,
+          adj.periode,
+          now
+        );
+      }
+    }
     const lineStmt = db.prepare(`
       INSERT INTO bkk_line (
         bkkId, jurnalMaterialId, suratJalanId, notaDate, expenseDate, tanggalJurnal, materialNama, itemType,
@@ -2006,6 +2162,111 @@ export function updateBkkSupplier(db, actor, bkkId, supplierId) {
   });
 }
 
+export function updateBkkAdjustments(db, actor, bkkId, adjustments = []) {
+  if (!actor || String(actor.role || '').toUpperCase() !== 'SUPERADMIN') {
+    throw new HttpError(403, 'Hanya Super Admin yang dapat mengubah penyesuaian (potongan/tambahan) BKK.');
+  }
+
+  return runInTx(db, () => {
+    const bkk = db.prepare('SELECT * FROM bkk WHERE id = ?').get(Number(bkkId));
+    if (!bkk) throw new HttpError(404, 'BKK tidak ditemukan.');
+    if (bkk.status !== 'PENDING') {
+      throw new HttpError(400, `Penyesuaian hanya dapat diubah saat BKK berstatus PENDING (saat ini: ${bkk.status}).`);
+    }
+
+    const syncStatus = String(bkk.financeSyncStatus || 'NONE').toUpperCase();
+    const finReqCount = Number(
+      db.prepare('SELECT COUNT(*) AS c FROM bkk_finance_requests WHERE bkkId = ?').get(bkk.id)?.c || 0
+    );
+    if (
+      syncStatus !== 'NONE' ||
+      bkk.financeUploaded ||
+      bkk.journalUploaded ||
+      Boolean(bkk.financeCommandRef) ||
+      Boolean(bkk.journalCommandRef) ||
+      finReqCount > 0
+    ) {
+      throw new HttpError(
+        400,
+        'Penyesuaian tidak dapat diubah setelah permintaan persetujuan Keuangan & Jurnal diajukan.',
+        'BKK_ADJUSTMENTS_LOCKED_AFTER_REQUEST'
+      );
+    }
+
+    const bkkLines = db
+      .prepare('SELECT * FROM bkk_line WHERE bkkId = ? AND aktif = 1 ORDER BY id ASC')
+      .all(bkk.id);
+    if (bkkLines.length === 0) {
+      throw new HttpError(400, 'BKK tidak memiliki baris transaksi aktif.');
+    }
+
+    const {
+      preparedAdjustments,
+      totalAdjustment,
+      totalNetto,
+    } = prepareBkkAdjustments(adjustments, bkkLines, bkk.tanggal);
+
+    const prevAdj = Number(bkk.totalAdjustment || 0);
+    const prevNetto = Number(bkk.totalNetto || 0);
+    const now = getWibDateTime();
+
+    const trgRow = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_bkk_before_update'")
+      .get();
+
+    db.exec('DROP TRIGGER IF EXISTS trg_bkk_before_update;');
+    try {
+      db.prepare(`
+        UPDATE bkk
+        SET totalAdjustment = ?,
+            totalNetto = ?
+        WHERE id = ?
+      `).run(totalAdjustment, totalNetto, bkk.id);
+    } finally {
+      if (trgRow?.sql) db.exec(trgRow.sql);
+    }
+
+    db.prepare('DELETE FROM bkk_adjustment WHERE bkkId = ?').run(bkk.id);
+    if (preparedAdjustments.length > 0) {
+      const adjStmt = db.prepare(`
+        INSERT INTO bkk_adjustment (
+          bkkId, type, deskripsi, quantity, operator, price, amount, signedAmount, periode, createdAt
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const adj of preparedAdjustments) {
+        adjStmt.run(
+          bkk.id,
+          adj.type,
+          adj.deskripsi,
+          adj.quantity,
+          adj.operator,
+          adj.price,
+          adj.amount,
+          adj.signedAmount,
+          adj.periode,
+          now
+        );
+      }
+    }
+
+    writeBkkAudit(db, {
+      bkkId: bkk.id,
+      action: 'BKK_ADJUSTMENTS_UPDATED',
+      actor,
+      details: {
+        previousTotalAdjustment: prevAdj,
+        newTotalAdjustment: totalAdjustment,
+        previousTotalNetto: prevNetto,
+        newTotalNetto: totalNetto,
+        adjustmentCount: preparedAdjustments.length,
+      },
+    });
+
+    return getBkkDetail(db, bkk.id);
+  });
+}
+
 export function updateBkkBookkeeping(db, actor, bkkId, payload = {}) {
   if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
     throw new HttpError(403, 'Hanya Admin atau Super Admin yang dapat memperbarui pembukuan BKK.');
@@ -2358,6 +2619,7 @@ export function hardDeleteBkk(db, actor, bkkId) {
       db.prepare('DELETE FROM pph21_records WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM pph23_records WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_finance_requests WHERE bkkId = ?').run(bkk.id);
+      db.prepare('DELETE FROM bkk_adjustment WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_documents WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_audit_logs WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_line WHERE bkkId = ?').run(bkk.id);

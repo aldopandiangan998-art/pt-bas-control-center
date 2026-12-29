@@ -1,6 +1,82 @@
 // Helper formatting and math utilities for PT BAS Control Center
 
 /**
+ * Count decimal places in a finite number or numeric string.
+ */
+export function countDecimalPlaces(value) {
+  if (value === null || value === undefined || value === '') return 0;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  const str = String(value).trim();
+  const s = /e/i.test(str) ? num.toString() : str;
+  const match = s.match(/^-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  if (!match) return 0;
+  const fracLen = match[1] ? match[1].replace(/0+$/, '').length : 0;
+  const exp = match[2] ? Number(match[2]) : 0;
+  return Math.max(0, fracLen - exp);
+}
+
+function toDecimalParts(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return { digits: 0n, scale: 0 };
+  const str = String(value).trim();
+  const normalized = /e/i.test(str) ? num.toString() : str;
+  const match = normalized.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  if (!match) return { digits: 0n, scale: 0 };
+  const [, sign, intPart, fracPart = '', expStr] = match;
+  const exp = expStr ? Number(expStr) : 0;
+  const digitsStr = intPart + fracPart;
+  const rawScale = fracPart.length - exp;
+  if (rawScale >= 0) {
+    return { digits: BigInt((sign || '') + digitsStr), scale: rawScale };
+  }
+  return { digits: BigInt((sign || '') + digitsStr + '0'.repeat(-rawScale)), scale: 0 };
+}
+
+function decimalPartsToNumber(digits, scale) {
+  if (digits === 0n) return 0;
+  const neg = digits < 0n;
+  let str = (neg ? -digits : digits).toString();
+  if (scale <= 0) return Number((neg ? '-' : '') + str + '0'.repeat(-scale));
+  if (str.length <= scale) {
+    str = '0'.repeat(scale - str.length + 1) + str;
+  }
+  const intPart = str.slice(0, str.length - scale);
+  const fracPart = str.slice(str.length - scale).replace(/0+$/, '');
+  return Number((neg ? '-' : '') + (fracPart ? `${intPart}.${fracPart}` : intPart));
+}
+
+export function exactMultiply(a, b) {
+  if (a === '' || b === '' || a === null || b === null || a === undefined || b === undefined) return 0;
+  const na = Number(a);
+  const nb = Number(b);
+  if (!Number.isFinite(na) || !Number.isFinite(nb)) return 0;
+  const pa = toDecimalParts(a);
+  const pb = toDecimalParts(b);
+  return decimalPartsToNumber(pa.digits * pb.digits, pa.scale + pb.scale);
+}
+
+export function exactAdd(a, b) {
+  const na = Number(a || 0);
+  const nb = Number(b || 0);
+  if (!Number.isFinite(na) || !Number.isFinite(nb)) return 0;
+  const pa = toDecimalParts(na);
+  const pb = toDecimalParts(nb);
+  const scale = Math.max(pa.scale, pb.scale);
+  const da = pa.digits * (10n ** BigInt(scale - pa.scale));
+  const db = pb.digits * (10n ** BigInt(scale - pb.scale));
+  return decimalPartsToNumber(da + db, scale);
+}
+
+export function exactSum(values = []) {
+  let total = 0;
+  for (const v of values) {
+    total = exactAdd(total, v || 0);
+  }
+  return total;
+}
+
+/**
  * Format number to Indonesian Rupiah (IDR)
  * Example: 9730800 -> "IDR 9,730,800.00"
  */
@@ -13,6 +89,35 @@ export function formatCurrency(amount, includeDecimals = true) {
     minimumFractionDigits: includeDecimals ? 2 : 0,
     maximumFractionDigits: includeDecimals ? 2 : 0,
   }).format(num).replace('Rp', 'IDR');
+}
+
+/**
+ * Format number to IDR preserving all decimal places (no rounding).
+ * Shows at least 2 decimals when minDecimals=2, expanding up to actual decimal places.
+ */
+export function formatCurrencyExact(amount, minDecimals = 2, prefix = 'IDR') {
+  if (amount === null || amount === undefined || isNaN(Number(amount))) return `${prefix} 0.00`;
+  const num = Number(amount);
+  const actualDecimals = countDecimalPlaces(num);
+  const maxFrac = Math.min(20, Math.max(minDecimals, actualDecimals));
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: minDecimals,
+    maximumFractionDigits: maxFrac,
+  }).format(Math.abs(num));
+  return `${num < 0 ? '-' : ''}${prefix} ${formatted}`;
+}
+
+/**
+ * Format decimal number with no rounding (preserves up to actual decimal places).
+ */
+export function formatExactNumber(value) {
+  if (value === null || value === undefined || value === '' || isNaN(Number(value))) return '0';
+  const num = Number(value);
+  const dec = Math.min(20, countDecimalPlaces(num));
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: dec,
+  }).format(num);
 }
 
 /**
@@ -91,9 +196,20 @@ export function terbilang(n) {
  * Example: 5611200 -> "Lima Juta Enam Ratus Sebelas Ribu Dua Ratus Rupiah"
  */
 export function terbilangRupiah(amount) {
-  const num = Math.round(Number(amount) || 0);
+  const num = Number(amount) || 0;
   if (num === 0) return 'Nol Rupiah';
-  return `${terbilang(num)} Rupiah`;
+  const absNum = Math.abs(num);
+  const prefix = num < 0 ? 'Minus ' : '';
+  const intPart = Math.floor(absNum);
+  const decCount = countDecimalPlaces(absNum);
+  if (decCount === 0) {
+    return `${prefix}${terbilang(intPart)} Rupiah`;
+  }
+  const fixedStr = absNum.toFixed(decCount);
+  const fracStr = fixedStr.split('.')[1] || '';
+  const digitWords = ['Nol', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan'];
+  const fracWords = fracStr.split('').map((ch) => digitWords[Number(ch)] || ch).join(' ');
+  return `${prefix}${terbilang(intPart)} Koma ${fracWords} Rupiah`;
 }
 
 /**

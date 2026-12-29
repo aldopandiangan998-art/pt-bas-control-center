@@ -257,6 +257,8 @@ export function normalizeBkkItem(item) {
     bookkeepingStage2By: item.bookkeepingStage2By || null,
     bookkeepingStage2ById: item.bookkeepingStage2ById || null,
     bkkMode: item.bkkMode || 'PER_JOURNAL',
+    totalAdjustment: Number(item.totalAdjustment ?? 0) || 0,
+    adjustments: Array.isArray(item.adjustments) ? item.adjustments : [],
     giTransactions: Array.isArray(item.giTransactions) ? item.giTransactions : [],
     financeRequests: Array.isArray(item.financeRequests) ? item.financeRequests : [],
     expenseMonths: Array.isArray(item.expenseMonths) ? item.expenseMonths : [],
@@ -2474,6 +2476,17 @@ export function DataProvider({ children }) {
     [runBkkPatch, tr]
   );
 
+  const updateBkkAdjustments = useCallback(
+    (bkkId, adjustments) =>
+      runBkkPatch(
+        bkkId,
+        'adjustments',
+        { adjustments },
+        tr('Gagal memperbarui penyesuaian BKK.', 'Failed to update BKK adjustments.')
+      ),
+    [runBkkPatch, tr]
+  );
+
   const updateBkkBookkeeping = useCallback(
     (bkkId, payload) =>
       runBkkPatch(
@@ -3957,6 +3970,7 @@ export function DataProvider({ children }) {
         uploadBkkToFinance,
         requestBkkFinanceApproval,
         updateBkkSupplier,
+        updateBkkAdjustments,
         updateBkkBookkeeping,
         fetchAvailableOrdersForInvoice,
         createInvoice,

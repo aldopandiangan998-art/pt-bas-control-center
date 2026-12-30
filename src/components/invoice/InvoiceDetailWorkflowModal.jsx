@@ -941,7 +941,7 @@ export default function InvoiceDetailWorkflowModal({
                           {tr('Disahkan Oleh (Auto)', 'Authorized By (Auto)')}
                         </span>
                         <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
-                          {invoiceItem.disahkanOleh || invoiceItem.approvedBy || currentUser?.name || '-'}
+                          {invoiceItem.disahkanOleh || (tanggalSerahTerima ? (currentUser?.name || '-') : '-')}
                         </div>
                       </div>
 
@@ -1066,7 +1066,7 @@ export default function InvoiceDetailWorkflowModal({
                           {tr('Disahkan Oleh (Auto)', 'Authorized By (Auto)')}
                         </span>
                         <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
-                          {invoiceItem.paidMarkedBy || (tanggalLunas ? (currentUser?.name || '-') : '-')}
+                          {invoiceItem.paidMarkedBy || (selectedBankAccountId && nomorReferensi && tanggalLunas ? (currentUser?.name || '-') : '-')}
                         </div>
                       </div>
 

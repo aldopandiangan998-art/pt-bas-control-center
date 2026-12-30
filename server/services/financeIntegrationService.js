@@ -87,7 +87,13 @@ function resolveKeterangan(bkk, lines) {
  *   and exact netto nominal sum for that month.
  */
 export function groupBkkLinesByExpenseMonth(bkk) {
-  const lines = Array.isArray(bkk.lines) ? bkk.lines : [];
+  const allLines = Array.isArray(bkk.lines) ? bkk.lines : [];
+  const rootLines = allLines.filter(
+    (line) =>
+      (line.parentRoMaterialId === null || line.parentRoMaterialId === undefined) &&
+      String(line.itemType || 'MATERIAL').toUpperCase() !== 'JASA_ANGKUT'
+  );
+  const lines = rootLines.length > 0 ? rootLines : allLines;
   if (lines.length === 0) {
     const fallbackNota = String(bkk.tanggal || '').slice(0, 10);
     const fallbackBeban = getLastDayOfMonth(fallbackNota) || fallbackNota;
@@ -98,7 +104,7 @@ export function groupBkkLinesByExpenseMonth(bkk) {
         noDokumen: bkk.nomorBKK || '',
         tanggalNota: fallbackNota,
         tanggalBeban: fallbackBeban,
-        nominal: Number(bkk.totalNetto ?? bkk.totalBruto ?? 0),
+        nominal: Number(bkk.materialTotalNetto ?? bkk.totalNetto ?? bkk.totalBruto ?? 0),
         lines: [],
         isMultiMonth: false,
       },
@@ -158,7 +164,7 @@ export function groupBkkLinesByExpenseMonth(bkk) {
       tanggalNota,
       tanggalBeban,
       adjustmentAmount,
-      nominal: isMultiMonth ? periodNominal : Number(bkk.totalNetto ?? periodNominal),
+      nominal: isMultiMonth ? periodNominal : Number(bkk.materialTotalNetto ?? periodNominal),
       lines: g.lines,
       isMultiMonth,
     };
@@ -266,7 +272,18 @@ export async function sendFinanceApprovalRequest({ db, bkk, actor, group = null 
     parsed?.data?.id ||
     null;
 
-  const cleanRef = idTrxKeu ? String(idTrxKeu).trim() : null;
+  const cleanRef =
+    idTrxKeu !== null && idTrxKeu !== undefined && String(idTrxKeu).trim() !== ''
+      ? String(idTrxKeu).trim()
+      : null;
+
+  if (cleanRef && cleanRef.length > 100) {
+    throw new HttpError(
+      502,
+      'API Manajemen Keuangan mengembalikan id_trx_keu melebihi batas VARCHAR(100) (100 karakter).',
+      'FINANCE_API_INVALID_TRX_ID'
+    );
+  }
 
   return {
     command: 'REQUEST_FINANCE_APPROVAL',

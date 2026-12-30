@@ -854,13 +854,13 @@ export default function BkkPage() {
       }
       const grp = map.get(jId);
       grp.jurnalMaterialIds.push(o.jurnalMaterialId);
-      grp.totalNominalBeli += Number(o.nominalBeli || 0);
       if (o.parentRoMaterialId === null || o.parentRoMaterialId === undefined) {
+        grp.totalNominalBeli += Number(o.nominalBeli || 0);
         grp.totalVolume = Number((grp.totalVolume + (Number(o.totalVolume) || 0)).toFixed(2));
         if (Number(o.jumlahSj || 0) > grp.jumlahSj) grp.jumlahSj = Number(o.jumlahSj || 0);
-      }
-      if (o.material && !grp.materials.includes(o.material)) {
-        grp.materials.push(o.material);
+        if (o.material && !grp.materials.includes(o.material)) {
+          grp.materials.push(o.material);
+        }
       }
       if (Array.isArray(o.gis)) {
         for (const g of o.gis) {
@@ -908,9 +908,8 @@ export default function BkkPage() {
       const selectedGiSet = new Set(selectedGiIds.map(Number));
       const chosenGis = allAvailableGisForRo.filter((g) => selectedGiSet.has(Number(g.suratJalanId || g.id)));
       const totalVolume = Number(chosenGis.reduce((sum, g) => sum + Number(g.volume || 0), 0).toFixed(2));
-      const totalNominalBeli = chosenGis.reduce((sum, g) => sum + Number(g.totalNominalBeli || g.rootNominalBeli || 0), 0);
+      const totalNominalBeli = chosenGis.reduce((sum, g) => sum + Number(g.rootNominalBeli || 0), 0);
       const mats = [...new Set(chosenGis.map((g) => g.materialNama).filter(Boolean))];
-      const hasJasa = chosenGis.some((g) => Boolean(g.pairedJasaAngkut));
       const jSet = new Set(chosenGis.map((g) => g.jurnalId));
       return {
         mode: 'PER_GI',
@@ -919,7 +918,7 @@ export default function BkkPage() {
         giCount: chosenGis.length,
         totalVolume,
         totalNominalBeli,
-        materialLabel: (mats.join(' + ') || formMaterial || 'SIRTU') + (hasJasa ? ' + JASA ANGKUT' : ''),
+        materialLabel: mats.join(' + ') || formMaterial || 'SIRTU',
       };
     }
 
@@ -959,7 +958,7 @@ export default function BkkPage() {
         });
         const expDate = g.expenseDate || derived.expenseDate || g.notaDate || g.tanggalJurnal;
         const pKey = expDate ? String(expDate).slice(0, 7) : '';
-        addAmount(pKey, Number(g.totalNominalBeli || g.rootNominalBeli || 0));
+        addAmount(pKey, Number(g.rootNominalBeli || 0));
       }
     } else {
       const selectedSet = new Set(selectedJurnalIds.map(Number));
@@ -975,7 +974,7 @@ export default function BkkPage() {
             });
             const expDate = g.expenseDate || derived.expenseDate || g.notaDate || j.tanggalJurnal;
             const pKey = expDate ? String(expDate).slice(0, 7) : '';
-            addAmount(pKey, Number(g.totalNominalBeli || g.rootNominalBeli || 0));
+            addAmount(pKey, Number(g.rootNominalBeli || 0));
           }
         } else {
           const derived = deriveGiDates({ tanggalGi: j.tanggalJurnal });
@@ -2188,15 +2187,15 @@ export default function BkkPage() {
                                       </div>
                                       {g.pairedJasaAngkut && (
                                         <div className={`text-[9px] ${labelMutedClass}`}>
-                                          {tr('Termasuk', 'Includes')} {g.pairedJasaAngkut.materialNama}:{' '}
-                                          <span className="font-mono tabular-nums">{formatCurrency(g.pairedJasaAngkut.nominalBeli)}</span>
+                                          {tr('Tidak termasuk ongkos angkut', 'Excludes transport')} ({g.pairedJasaAngkut.materialNama}:{' '}
+                                          <span className="font-mono tabular-nums">{formatCurrency(g.pairedJasaAngkut.nominalBeli)}</span>)
                                         </div>
                                       )}
                                     </div>
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className={`font-mono tabular-nums font-bold ${isAvail ? 'text-[#F4511E]' : ''}`}>
-                                      {formatCurrency(g.totalNominalBeli || g.rootNominalBeli || 0)}
+                                      {formatCurrency(g.rootNominalBeli || 0)}
                                     </span>
                                   </div>
                                 </label>

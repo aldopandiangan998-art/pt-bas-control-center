@@ -34,6 +34,12 @@ const PPH_RATES_BP = {
   PPH21: 250,
 };
 
+function isRootMaterialLine(line) {
+  if (!line) return false;
+  if (line.parentRoMaterialId !== null && line.parentRoMaterialId !== undefined) return false;
+  return String(line.itemType || 'MATERIAL').toUpperCase() !== 'JASA_ANGKUT';
+}
+
 function summarizeDates(dates = []) {
   const unique = [...new Set(dates.map((d) => String(d || '').trim().slice(0, 10)).filter((d) => isValidDateStr(d)))].sort();
   if (unique.length === 0) return { min: null, max: null, count: 0, isRange: false, values: [] };
@@ -286,9 +292,13 @@ function formatBkkRow(db, row) {
     (Boolean(row.createdBy && row.approvedBy && row.createdBy === row.approvedBy) ||
       auditLogs.some((l) => l.action === 'APPROVE' && l.actorId && l.actorId === row.createdById));
 
-  const rootLines = lines.filter((l) => l.parentRoMaterialId === null || l.parentRoMaterialId === undefined);
+  const rootLines = lines.filter((l) => isRootMaterialLine(l));
   const volumeLines = rootLines.length > 0 ? rootLines : lines;
   const totalVolumeX100 = volumeLines.reduce((sum, l) => sum + Number(l.volumeX100 || 0), 0);
+  const materialTotalBruto = volumeLines.reduce((sum, l) => sum + Number(l.jumlahBruto || 0), 0);
+  const materialTotalPotonganPph = volumeLines.reduce((sum, l) => sum + Number(l.potonganPph || 0), 0);
+  const totalAdjustmentNum = Number(row.totalAdjustment || 0);
+  const materialTotalNetto = exactAdd(materialTotalBruto - materialTotalPotonganPph, totalAdjustmentNum);
 
   const notaDateSource = giTransactions.length > 0
     ? giTransactions.map((g) => g.notaDate)
@@ -308,7 +318,10 @@ function formatBkkRow(db, row) {
     giTransactions,
     financeRequests,
     adjustments,
-    totalAdjustment: Number(row.totalAdjustment || 0),
+    totalAdjustment: totalAdjustmentNum,
+    materialTotalBruto,
+    materialTotalPotonganPph,
+    materialTotalNetto,
     expenseMonths,
     expenseMonthCount: expenseMonths.length,
     notaDates: notaDateRange.values,
@@ -684,8 +697,11 @@ export function getBkkDetail(db, bkkId) {
 }
 
 function prepareBkkAdjustments(rawAdjustments, lines, fallbackTanggal) {
+  const rootLines = lines.filter((line) => isRootMaterialLine(line));
+  const calcLines = rootLines.length > 0 ? rootLines : lines;
+
   const periodNominals = new Map();
-  for (const line of lines) {
+  for (const line of calcLines) {
     const derived = deriveGiDates({
       notaDate: line.notaDate,
       tanggalGi: line.tanggalJurnal,
@@ -763,8 +779,8 @@ function prepareBkkAdjustments(rawAdjustments, lines, fallbackTanggal) {
     }
   }
 
-  const totalBruto = lines.reduce((sum, l) => sum + Number(l.jumlahBruto || 0), 0);
-  const totalPotonganPph = lines.reduce((sum, l) => sum + Number(l.potonganPph || 0), 0);
+  const totalBruto = calcLines.reduce((sum, l) => sum + Number(l.jumlahBruto || 0), 0);
+  const totalPotonganPph = calcLines.reduce((sum, l) => sum + Number(l.potonganPph || 0), 0);
   const totalAdjustment = exactSum(preparedAdjustments.map((a) => a.signedAmount));
   const totalNetto = exactAdd(totalBruto - totalPotonganPph, totalAdjustment);
 
@@ -1011,6 +1027,7 @@ export function submitBkk(db, actor, payload) {
         preparedLines.push({
           jurnalMaterialId: rootJm.id,
           suratJalanId: sj.id,
+          parentRoMaterialId: null,
           notaDate,
           expenseDate,
           tanggalJurnal: sj.tanggalJurnal,
@@ -1023,45 +1040,7 @@ export function submitBkk(db, actor, payload) {
           tarifPphBp: rootTarifBp,
           potonganPph: rootPph,
         });
-
-        // Paired JASA_ANGKUT child line (auto-included using GI volume)
-        const childJm = db
-          .prepare(`
-            SELECT jm.*, m.name AS materialNama, COALESCE(m.itemType, 'JASA_ANGKUT') AS itemType
-            FROM jurnal_material jm
-            JOIN ro_material rm ON rm.id = jm.roMaterialId
-            JOIN materials m ON m.id = rm.materialId
-            WHERE jm.jurnalId = ? AND rm.parentRoMaterialId = ?
-          `)
-          .get(sj.jurnalId, sj.roMaterialId);
-
-        if (childJm) {
-          const childTax = String(
-            lineTaxes?.[`${sj.id}:${childJm.id}`] || lineTaxes?.[childJm.id] || lineTaxes?.[String(childJm.id)] || 'NONE'
-          ).trim().toUpperCase();
-          if (!['NONE', 'PPH21', 'PPH23'].includes(childTax)) {
-            throw new HttpError(400, `Jenis pajak BKK "${childTax}" tidak valid.`);
-          }
-          const childTarifBp = PPH_RATES_BP[childTax];
-          const childBruto = calcLineAmount(sj.volumeX100, childJm.hargaBeliX100);
-          const childPph = calcTaxAmount(childBruto, childTarifBp);
-
-          preparedLines.push({
-            jurnalMaterialId: childJm.id,
-            suratJalanId: sj.id,
-            notaDate,
-            expenseDate,
-            tanggalJurnal: sj.tanggalJurnal,
-            materialNama: childJm.materialNama,
-            itemType: childJm.itemType,
-            volumeX100: sj.volumeX100,
-            hargaSatuanX100: childJm.hargaBeliX100,
-            jumlahBruto: childBruto,
-            jenisPajak: childTax,
-            tarifPphBp: childTarifBp,
-            potonganPph: childPph,
-          });
-        }
+        // Transport / Jasa Angkut lines are intentionally excluded from BKK (material-only).
       }
     } else {
       // Legacy whole-journal lines flow
@@ -1880,8 +1859,35 @@ function resolveBkkForFinanceCallback(db, bkkIdOrNull, idTrxKeu) {
   return findBkkByFinanceTrxId(db, idTrxKeu);
 }
 
+const ID_TRX_KEU_MAX_LENGTH = 100;
+
+function validateIdTrxKeuVarchar(rawValue, missingCode) {
+  if (rawValue === undefined || rawValue === null) {
+    throw new HttpError(400, 'id_trx_keu wajib berupa string (VARCHAR(100)) dan tidak boleh kosong.', missingCode);
+  }
+  if (typeof rawValue !== 'string') {
+    throw new HttpError(
+      400,
+      'id_trx_keu harus bertipe string (VARCHAR(100)).',
+      'BKK_FINANCE_INVALID_TRX_ID_TYPE'
+    );
+  }
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    throw new HttpError(400, 'id_trx_keu wajib diisi dan tidak boleh kosong.', missingCode);
+  }
+  if (trimmed.length > ID_TRX_KEU_MAX_LENGTH) {
+    throw new HttpError(
+      400,
+      `id_trx_keu maksimal ${ID_TRX_KEU_MAX_LENGTH} karakter (VARCHAR(100)).`,
+      'BKK_FINANCE_TRX_ID_TOO_LONG'
+    );
+  }
+  return trimmed;
+}
+
 export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
-  const idTrxKeu = String(payload.id_trx_keu ?? '').trim();
+  const idTrxKeu = validateIdTrxKeuVarchar(payload.id_trx_keu, 'BKK_FINANCE_APPROVE_MISSING_REFS');
   const yangMelunasi = String(payload.yang_melunasi ?? '').trim();
   const tglPelunasanRaw = String(payload.tgl_pelunasan ?? '').trim();
   const jurnalUmh = String(payload.jurnal_umh ?? '').trim();
@@ -1994,7 +2000,7 @@ export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
 }
 
 export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
-  const idTrxKeu = String(payload.id_trx_keu ?? '').trim();
+  const idTrxKeu = validateIdTrxKeuVarchar(payload.id_trx_keu, 'BKK_FINANCE_REJECT_MISSING_TRX_ID');
   const alasanReject = String(payload.alasan_reject ?? '').trim();
 
   if (!idTrxKeu) {
@@ -2194,7 +2200,14 @@ export function updateBkkAdjustments(db, actor, bkkId, adjustments = []) {
     }
 
     const bkkLines = db
-      .prepare('SELECT * FROM bkk_line WHERE bkkId = ? AND aktif = 1 ORDER BY id ASC')
+      .prepare(`
+        SELECT bl.*, rm.parentRoMaterialId
+        FROM bkk_line bl
+        LEFT JOIN jurnal_material jm ON jm.id = bl.jurnalMaterialId
+        LEFT JOIN ro_material rm ON rm.id = jm.roMaterialId
+        WHERE bl.bkkId = ? AND bl.aktif = 1
+        ORDER BY bl.id ASC
+      `)
       .all(bkk.id);
     if (bkkLines.length === 0) {
       throw new HttpError(400, 'BKK tidak memiliki baris transaksi aktif.');
@@ -2202,6 +2215,8 @@ export function updateBkkAdjustments(db, actor, bkkId, adjustments = []) {
 
     const {
       preparedAdjustments,
+      totalBruto,
+      totalPotonganPph,
       totalAdjustment,
       totalNetto,
     } = prepareBkkAdjustments(adjustments, bkkLines, bkk.tanggal);
@@ -2218,10 +2233,12 @@ export function updateBkkAdjustments(db, actor, bkkId, adjustments = []) {
     try {
       db.prepare(`
         UPDATE bkk
-        SET totalAdjustment = ?,
+        SET totalBruto = ?,
+            totalPotonganPph = ?,
+            totalAdjustment = ?,
             totalNetto = ?
         WHERE id = ?
-      `).run(totalAdjustment, totalNetto, bkk.id);
+      `).run(totalBruto, totalPotonganPph, totalAdjustment, totalNetto, bkk.id);
     } finally {
       if (trgRow?.sql) db.exec(trgRow.sql);
     }

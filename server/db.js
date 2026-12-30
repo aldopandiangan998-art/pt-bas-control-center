@@ -2199,7 +2199,7 @@ function ensureBkkFinanceRequestsTable(conn) {
       tanggalNota        TEXT    NOT NULL,
       tanggalBeban       TEXT    NOT NULL,
       nominal            INTEGER NOT NULL CHECK (nominal >= 0),
-      financeCommandRef  TEXT,
+      financeCommandRef  VARCHAR(100),
       journalCommandRef  TEXT,
       journalBkkRef      VARCHAR(100),
       syncStatus         VARCHAR(32) NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (syncStatus IN ('PENDING_APPROVAL','APPROVED','REJECTED')),
@@ -2218,6 +2218,60 @@ function ensureBkkFinanceRequestsTable(conn) {
       ON bkk_finance_requests(financeCommandRef)
       WHERE financeCommandRef IS NOT NULL AND trim(financeCommandRef) <> '';
   `);
+
+  const finReqCols = conn.prepare('PRAGMA table_info(bkk_finance_requests)').all();
+  const finRefCol = finReqCols.find((c) => c.name === 'financeCommandRef');
+  if (finRefCol && String(finRefCol.type || '').toUpperCase() !== 'VARCHAR(100)') {
+    conn.exec('PRAGMA foreign_keys = OFF;');
+    conn.exec('PRAGMA legacy_alter_table = ON;');
+    try {
+      conn.exec(`
+        CREATE TABLE bkk_finance_requests_v100 (
+          id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+          bkkId              INTEGER NOT NULL REFERENCES bkk(id) ON DELETE RESTRICT,
+          periode            TEXT    NOT NULL CHECK (length(periode) = 7),
+          noDokumen          TEXT    NOT NULL,
+          tanggalNota        TEXT    NOT NULL,
+          tanggalBeban       TEXT    NOT NULL,
+          nominal            INTEGER NOT NULL CHECK (nominal >= 0),
+          financeCommandRef  VARCHAR(100),
+          journalCommandRef  TEXT,
+          journalBkkRef      VARCHAR(100),
+          syncStatus         VARCHAR(32) NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (syncStatus IN ('PENDING_APPROVAL','APPROVED','REJECTED')),
+          approvedBy         TEXT,
+          approvedAt         TEXT,
+          paidDate           TEXT,
+          rejectionReason    TEXT,
+          rejectedBy         TEXT,
+          rejectedAt         TEXT,
+          createdAt          TEXT    NOT NULL,
+          updatedAt          TEXT    NOT NULL,
+          UNIQUE (bkkId, periode)
+        );
+        INSERT INTO bkk_finance_requests_v100 (
+          id, bkkId, periode, noDokumen, tanggalNota, tanggalBeban, nominal,
+          financeCommandRef, journalCommandRef, journalBkkRef, syncStatus,
+          approvedBy, approvedAt, paidDate, rejectionReason, rejectedBy, rejectedAt,
+          createdAt, updatedAt
+        )
+        SELECT
+          id, bkkId, periode, noDokumen, tanggalNota, tanggalBeban, nominal,
+          financeCommandRef, journalCommandRef, journalBkkRef, syncStatus,
+          approvedBy, approvedAt, paidDate, rejectionReason, rejectedBy, rejectedAt,
+          createdAt, updatedAt
+        FROM bkk_finance_requests;
+        DROP TABLE bkk_finance_requests;
+        ALTER TABLE bkk_finance_requests_v100 RENAME TO bkk_finance_requests;
+        CREATE INDEX IF NOT EXISTS idx_bkk_fin_req_bkk ON bkk_finance_requests(bkkId);
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_bkk_fin_req_ref
+          ON bkk_finance_requests(financeCommandRef)
+          WHERE financeCommandRef IS NOT NULL AND trim(financeCommandRef) <> '';
+      `);
+    } finally {
+      conn.exec('PRAGMA legacy_alter_table = OFF;');
+      conn.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
 }
 
 function ensureBkkAdjustmentsSchema(conn) {
@@ -2240,10 +2294,14 @@ function ensureBkkAdjustmentsSchema(conn) {
 
   const bkkCols = conn.prepare('PRAGMA table_info(bkk)').all();
   const hasTotalAdjustment = bkkCols.some((c) => c.name === 'totalAdjustment');
+  const bkkFinRefCol = bkkCols.find((c) => c.name === 'financeCommandRef');
+  const hasFinRefVarchar100 = Boolean(
+    bkkFinRefCol && String(bkkFinRefCol.type || '').toUpperCase() === 'VARCHAR(100)'
+  );
   const bkkTableSql = String(
     conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='bkk'").get()?.sql || ''
   );
-  const needsRebuild = !hasTotalAdjustment || !bkkTableSql.includes('totalAdjustment');
+  const needsRebuild = !hasTotalAdjustment || !bkkTableSql.includes('totalAdjustment') || !hasFinRefVarchar100;
 
   if (!needsRebuild) return;
 
@@ -2298,7 +2356,7 @@ function ensureBkkAdjustmentsSchema(conn) {
         financeUploaded         INTEGER NOT NULL DEFAULT 0 CHECK (financeUploaded IN (0,1)),
         financeUploadedAt       TEXT,
         financeUploadedBy       TEXT,
-        financeCommandRef       TEXT,
+        financeCommandRef       VARCHAR(100),
         journalBkkRef           VARCHAR(100),
         financeSyncStatus       VARCHAR(32) NOT NULL DEFAULT 'NONE',
         financeRejectionReason  TEXT,
@@ -2368,6 +2426,10 @@ function ensureBkkAdjustmentsSchema(conn) {
       }
     }
 
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
   } finally {
     conn.exec('PRAGMA legacy_alter_table = OFF;');
     conn.exec('PRAGMA foreign_keys = ON;');
@@ -2391,13 +2453,22 @@ function ensureEnglishDocNumbering(conn) {
       `);
       conn.exec(`
         INSERT INTO doc_sequence_new (jenis, periode, lastNumber)
-        SELECT CASE WHEN jenis = 'SJ' THEN 'GI' ELSE jenis END, periode, lastNumber
-        FROM doc_sequence;
+        SELECT CASE WHEN jenis = 'SJ' THEN 'GI' ELSE jenis END AS mappedJenis, periode, MAX(lastNumber)
+        FROM doc_sequence
+        GROUP BY mappedJenis, periode;
       `);
       conn.exec('DROP TABLE doc_sequence;');
       conn.exec('ALTER TABLE doc_sequence_new RENAME TO doc_sequence;');
     } else {
-      conn.prepare("UPDATE doc_sequence SET jenis = 'GI' WHERE jenis = 'SJ'").run();
+      conn.exec(`
+        INSERT INTO doc_sequence (jenis, periode, lastNumber)
+        SELECT 'GI', periode, lastNumber
+        FROM doc_sequence
+        WHERE jenis = 'SJ'
+        ON CONFLICT(jenis, periode) DO UPDATE SET
+          lastNumber = MAX(doc_sequence.lastNumber, excluded.lastNumber);
+        DELETE FROM doc_sequence WHERE jenis = 'SJ';
+      `);
     }
 
     const triggers = conn

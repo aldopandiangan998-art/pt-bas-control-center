@@ -852,17 +852,22 @@ export default function BkkDetailWorkflowModal({
                         {renderInlineCopy('journalBkk', bkkItem.journalBkkRef)}
                       </div>
                     </div>
-                    {bkkItem.subDetail && bkkItem.subDetail !== '-' && (
-                      <div className="col-span-2 min-w-0">
-                        <span className={`text-[10px] block ${mutedText}`}>{tr('Keterangan', 'Notes')}</span>
-                        <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
-                          {String(bkkItem.subDetail)
-                            .replace(/\[(addition|tambahan)\]/gi, tr('[tambahan]', '[addition]'))
-                            .replace(/\[(deduction|potongan)\]/gi, tr('[potongan]', '[deduction]'))
-                            .replace(/\[(general|umum)\]/gi, tr('[umum]', '[general]'))}
-                        </span>
-                      </div>
-                    )}
+                    {(() => {
+                      if (!bkkItem.subDetail || bkkItem.subDetail === '-') return null;
+                      const generalNotes = String(bkkItem.subDetail)
+                        .split('|')
+                        .map((part) => part.trim())
+                        .filter((part) => part && !/^\[(addition|tambahan|deduction|potongan)\]/i.test(part))
+                        .map((part) => part.replace(/\[(general|umum)\]/gi, tr('[umum]', '[general]')))
+                        .join(' | ');
+                      if (!generalNotes) return null;
+                      return (
+                        <div className="col-span-2 min-w-0">
+                          <span className={`text-[10px] block ${mutedText}`}>{tr('Keterangan', 'Notes')}</span>
+                          <span className={`text-[11px] block mt-0.5 ${mutedText}`}>{generalNotes}</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -1001,9 +1006,13 @@ export default function BkkDetailWorkflowModal({
                 const journalCount = new Set(gis.map((g) => g.jurnalId || g.tanggalJurnal).filter(Boolean)).size;
                 const totalGiVolume = gis.reduce((sum, g) => sum + (Number(g.volume) || 0), 0);
                 const totalRootAmount = gis.reduce((sum, g) => sum + (Number(g.rootAmount) || 0), 0);
-                const totalJasaAmount = gis.reduce((sum, g) => sum + (Number(g.jasaAngkutAmount) || 0), 0);
-                const totalAmount = gis.reduce((sum, g) => sum + (Number(g.jumlahBruto) || 0), 0);
-                const hasJasa = totalJasaAmount > 0 || gis.some((g) => Boolean(g.jasaAngkutNama));
+                const rootPotonganPph = Number(bkkItem.totalPotonganPph || 0);
+                const effectiveTotalAdjustment = Number(bkkItem.totalAdjustment || 0);
+                const hasAdjustments = Array.isArray(bkkItem.adjustments) && bkkItem.adjustments.length > 0;
+                const grandTotalAfterAdj = exactAdd(
+                  exactAdd(totalRootAmount, -rootPotonganPph),
+                  effectiveTotalAdjustment
+                );
                 return (
                   <div className={`border rounded-xl overflow-hidden ${cardSurface}`}>
                     <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 flex-wrap ${dividerClass}`}>
@@ -1106,6 +1115,19 @@ export default function BkkDetailWorkflowModal({
                           })}
                         </tbody>
                         <tfoot>
+                          {(hasAdjustments || isEditingAdjustments || rootPotonganPph > 0) && (
+                            <tr className={`border-t font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
+                              <td colSpan={5} className={`py-2 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
+                                {tr('Subtotal (Material)', 'Subtotal (Material)')}
+                              </td>
+                              <td className={`py-2 px-3.5 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${strongText}`}>
+                                {totalGiVolume.toFixed(2)} m³
+                              </td>
+                              <td className={`py-2 px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap ${strongText}`}>
+                                {formatCurrency(totalRootAmount)}
+                              </td>
+                            </tr>
+                          )}
                           {isEditingAdjustments ? (
                             <tr className={`border-t border-dashed ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}>
                               <td colSpan={7} className="p-3.5 space-y-2.5">
@@ -1348,7 +1370,7 @@ export default function BkkDetailWorkflowModal({
                               {totalGiVolume.toFixed(2)} m³
                             </td>
                             <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
-                              {formatCurrency(totalRootAmount)}
+                              {formatCurrency(grandTotalAfterAdj)}
                             </td>
                           </tr>
                         </tfoot>

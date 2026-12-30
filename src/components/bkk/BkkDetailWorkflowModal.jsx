@@ -1067,6 +1067,7 @@ export default function BkkDetailWorkflowModal({
                             <th className="py-2.5 px-3.5">{tr('Material / Layanan', 'Material / Service')}</th>
                             <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
                             <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Biaya', 'Expense Date')}</th>
+                            <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Harga Beli', 'Purchase Price')}</th>
                             <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
                             <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Total', 'Total')}</th>
                           </tr>
@@ -1110,6 +1111,9 @@ export default function BkkDetailWorkflowModal({
                                 <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
                                   {expenseDate ? formatDate(expenseDate) : '-'}
                                 </td>
+                                <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${strongText}`}>
+                                  {formatCurrency(g.rootHargaSatuan ?? g.hargaSatuan ?? 0)}
+                                </td>
                                 <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
                                   {Number(g.volume || 0).toFixed(2)} m³
                                 </td>
@@ -1123,7 +1127,7 @@ export default function BkkDetailWorkflowModal({
                         <tfoot>
                           {(hasAdjustments || isEditingAdjustments || rootPotonganPph > 0) && (
                             <tr className={`border-t font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
-                              <td colSpan={5} className={`py-2 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
+                              <td colSpan={6} className={`py-2 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
                                 {tr('Subtotal (Material)', 'Subtotal (Material)')}
                               </td>
                               <td className={`py-2 px-3.5 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${strongText}`}>
@@ -1136,7 +1140,7 @@ export default function BkkDetailWorkflowModal({
                           )}
                           {isEditingAdjustments ? (
                             <tr className={`border-t border-dashed ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}>
-                              <td colSpan={7} className="p-3.5 space-y-2.5">
+                              <td colSpan={8} className="p-3.5 space-y-2.5">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
                                     {tr('Edit Rincian Penyesuaian (Potongan / Tambahan)', 'Edit Adjustments Breakdown (Deduction / Addition)')}
@@ -1318,7 +1322,7 @@ export default function BkkDetailWorkflowModal({
                           ) : Array.isArray(bkkItem.adjustments) && bkkItem.adjustments.length > 0 && (
                             <>
                               <tr className={`border-t border-dashed ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}>
-                                <td colSpan={7} className="py-1.5 px-3.5">
+                                <td colSpan={8} className="py-1.5 px-3.5">
                                   <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
                                     {tr('Rincian Penyesuaian (Potongan / Tambahan)', 'Adjustments Breakdown (Deduction / Addition)')}
                                   </span>
@@ -1333,7 +1337,7 @@ export default function BkkDetailWorkflowModal({
                                     key={adj.id || `adj-${idx}`}
                                     className={`border-t ${dividerClass} ${isDark ? 'bg-[#15181C]' : 'bg-slate-50'}`}
                                   >
-                                    <td colSpan={4} className="py-2 px-3.5">
+                                    <td colSpan={5} className="py-2 px-3.5">
                                       <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                                         <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border ${accentNotice}`}>
                                           {isDed ? tr('Potongan', 'Deduction') : tr('Tambahan', 'Addition')}
@@ -1361,7 +1365,7 @@ export default function BkkDetailWorkflowModal({
                             </>
                           )}
                           <tr className={`border-t-2 font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
-                            <td colSpan={3} className={`py-2.5 px-3.5 text-[11px] ${mutedText}`}>
+                            <td colSpan={4} className={`py-2.5 px-3.5 text-[11px] ${mutedText}`}>
                               <span className={`font-bold ${strongText}`}>
                                 {tr(`Total: ${gis.length} GI`, `Total: ${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'}`)}
                               </span>

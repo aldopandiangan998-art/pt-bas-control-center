@@ -289,6 +289,9 @@ export class HttpError extends Error {
 
 /** Runs fn(db) inside a SQLite BEGIN IMMEDIATE transaction. */
 export function runInTx(db, fn) {
+  if (db.isTransaction) {
+    return fn(db);
+  }
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = fn(db);

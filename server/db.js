@@ -71,7 +71,7 @@ function getFreshMasterDDL() {
     CREATE TABLE IF NOT EXISTS suppliers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      idProgram TEXT,
+      idProgram VARCHAR(100),
       penerima TEXT,
       telepon TEXT,
       pkp INTEGER DEFAULT 1,
@@ -357,6 +357,7 @@ export function openDatabase(customPath = null) {
     ensureUsersIntegerId(conn);
     ensureAllIntegerIds(conn);
     ensureEnglishDocNumbering(conn);
+    ensureSupplierIdProgramVarchar(conn);
   }
 
   ensurePerGiBkkInvoiceColumns(conn);
@@ -544,7 +545,7 @@ function ensureSchemaUpgrades(conn) {
         CREATE TABLE suppliers_new (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
-          idProgram TEXT,
+          idProgram VARCHAR(100),
           penerima TEXT,
           telepon TEXT,
           pkp INTEGER DEFAULT 1,
@@ -678,6 +679,8 @@ function ensureSchemaUpgrades(conn) {
         return getWibDate().slice(0, 7);
       };
       const migrateSeries = (rows, dateCol, jenisCode, docPrefix, tableName, targetCol) => {
+        if (rows.length === 0) return;
+        conn.prepare(`UPDATE "${tableName}" SET "${targetCol}" = '__MIG__' || id`).run();
         const counters = new Map();
         const upd = conn.prepare(`UPDATE "${tableName}" SET "${targetCol}" = ? WHERE id = ?`);
         for (const r of rows) {
@@ -2495,6 +2498,43 @@ function ensureEnglishDocNumbering(conn) {
   } catch (err) {
     try { conn.exec('ROLLBACK;'); } catch { }
     throw err;
+  }
+}
+
+function ensureSupplierIdProgramVarchar(conn) {
+  const cols = conn.prepare('PRAGMA table_info(suppliers)').all();
+  const col = cols.find((c) => c.name === 'idProgram');
+  if (!col || String(col.type).toUpperCase().startsWith('VARCHAR')) return;
+
+  conn.exec('PRAGMA foreign_keys = OFF;');
+  conn.exec('BEGIN IMMEDIATE;');
+  try {
+    conn.exec(`
+      CREATE TABLE suppliers_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        idProgram VARCHAR(100),
+        penerima TEXT,
+        telepon TEXT,
+        pkp INTEGER DEFAULT 1,
+        bank TEXT,
+        noRekening TEXT,
+        rekeningAtasNama TEXT,
+        aktif INTEGER DEFAULT 1
+      );
+    `);
+    conn.exec(`
+      INSERT INTO suppliers_new (id, name, idProgram, penerima, telepon, pkp, bank, noRekening, rekeningAtasNama, aktif)
+      SELECT id, name, idProgram, penerima, telepon, pkp, bank, noRekening, rekeningAtasNama, aktif FROM suppliers;
+    `);
+    conn.exec('DROP TABLE suppliers;');
+    conn.exec('ALTER TABLE suppliers_new RENAME TO suppliers;');
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
+  } finally {
+    conn.exec('PRAGMA foreign_keys = ON;');
   }
 }
 

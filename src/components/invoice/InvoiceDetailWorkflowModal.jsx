@@ -14,12 +14,16 @@ import {
   Landmark,
   Copy,
   Check,
+  Save,
+  ChevronDown,
+  RotateCw,
+  Truck,
 } from 'lucide-react';
-import { useData } from '../../context/DataContext';
+import { useData, getAuthHeaders } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { Modal, Button } from '../../components/ui';
 
 export default function InvoiceDetailWorkflowModal({
@@ -57,8 +61,28 @@ export default function InvoiceDetailWorkflowModal({
   }, [onInvoiceUpdated, onUpdated]);
 
   const { addToast } = useToast();
-  const { language } = useApp();
+  const { isDark, language } = useApp();
   const tr = (id, en) => (language === 'en' ? en : id);
+
+  // Shared visual tokens (Single-tone #F4511E + neutral grays/slate, matching BkkDetailWorkflowModal)
+  const cardSurface = isDark
+    ? 'bg-[#171A1E] border-[#252A32]'
+    : 'bg-slate-50 border-slate-200';
+  const tileSurface = isDark
+    ? 'bg-[#121518] border-[#252A32]'
+    : 'bg-white border-slate-200';
+  const dividerClass = isDark ? 'border-[#252A32]' : 'border-slate-200';
+  const mutedText = isDark ? 'text-neutral-400' : 'text-slate-500';
+  const strongText = isDark ? 'text-white' : 'text-slate-900';
+  const accentNotice = isDark
+    ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+    : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]';
+  const neutralPill = isDark
+    ? 'bg-neutral-500/15 border-neutral-500/35 text-neutral-300'
+    : 'bg-slate-100 border-slate-300 text-slate-700';
+  const inputSurface = isDark
+    ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+    : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400';
 
   // Navigation tab state: 'summary' | 'audit'
   const [activeTab, setActiveTab] = useState('summary');
@@ -70,63 +94,173 @@ export default function InvoiceDetailWorkflowModal({
   const [isExecutingCommand, setIsExecutingCommand] = useState(false);
   const [copiedRefKey, setCopiedRefKey] = useState(null);
 
-  // Rincian Tagihan / Rekalkulasi, Serah Terima, & Pelunasan state
-  const [useRecalc, setUseRecalc] = useState(false);
-  const [diskonInput, setDiskonInput] = useState(0);
+  // Editable handover & settlement state
   const [tanggalSerahTerima, setTanggalSerahTerima] = useState('');
   const [selectedBankAccountId, setSelectedBankAccountId] = useState('');
   const [nomorReferensi, setNomorReferensi] = useState('');
   const [tanggalLunas, setTanggalLunas] = useState('');
-  const [isSavingDetails, setIsSavingDetails] = useState(false);
-  const [showGoodIssueList, setShowGoodIssueList] = useState(false);
+  const [isRecalculating, setIsRecalculating] = useState(false);
+  const [isSavingHandover, setIsSavingHandover] = useState(false);
+  const [isSavingSettlement, setIsSavingSettlement] = useState(false);
+  const [showGoodIssueList, setShowGoodIssueList] = useState(true);
+
+  const lastSyncedIdRef = useRef(null);
 
   useEffect(() => {
-    if (!invoiceItem) return;
-    setUseRecalc(Boolean(invoiceItem.isRecalculated));
-    setDiskonInput(Number(invoiceItem.diskon || 0));
-    setTanggalSerahTerima(invoiceItem.tanggalSerahTerima || '');
-    setSelectedBankAccountId(invoiceItem.bankAccountId ? String(invoiceItem.bankAccountId) : '');
-    setNomorReferensi(invoiceItem.nomorReferensi || '');
-    setTanggalLunas(invoiceItem.tanggalBayar || '');
-  }, [invoiceItem]);
+    if (!effectiveIsOpen || !invoiceItem?.id) {
+      if (!effectiveIsOpen) lastSyncedIdRef.current = null;
+      return;
+    }
+
+    const isNewInvoice = lastSyncedIdRef.current !== invoiceItem.id;
+    const savedHandover = Boolean(invoiceItem.tanggalSerahTerima);
+    const savedSettlement =
+      String(invoiceItem.statusBayar || '').toLowerCase() === 'lunas' ||
+      Boolean(invoiceItem.tanggalBayar && invoiceItem.nomorReferensi);
+
+    if (isNewInvoice) {
+      lastSyncedIdRef.current = invoiceItem.id;
+      setTanggalSerahTerima(invoiceItem.tanggalSerahTerima || '');
+      setSelectedBankAccountId(invoiceItem.bankAccountId ? String(invoiceItem.bankAccountId) : '');
+      setNomorReferensi(invoiceItem.nomorReferensi || '');
+      setTanggalLunas(invoiceItem.tanggalBayar || '');
+      return;
+    }
+
+    // Never overwrite unsaved draft inputs during background 10s polling;
+    // only sync fields once persisted/locked on the server.
+    if (savedHandover) {
+      setTanggalSerahTerima(invoiceItem.tanggalSerahTerima || '');
+    }
+    if (savedSettlement) {
+      setSelectedBankAccountId(invoiceItem.bankAccountId ? String(invoiceItem.bankAccountId) : '');
+      setNomorReferensi(invoiceItem.nomorReferensi || '');
+      setTanggalLunas(invoiceItem.tanggalBayar || '');
+    }
+  }, [
+    effectiveIsOpen,
+    invoiceItem?.id,
+    invoiceItem?.tanggalSerahTerima,
+    invoiceItem?.bankAccountId,
+    invoiceItem?.nomorReferensi,
+    invoiceItem?.tanggalBayar,
+    invoiceItem?.statusBayar,
+  ]);
 
   const selectedBankAcc = useMemo(
     () => bankAccounts.find((b) => String(b.id) === String(selectedBankAccountId)),
     [bankAccounts, selectedBankAccountId]
   );
 
-  const handleSaveDetails = async (overrides = {}) => {
-    if (!invoiceItem?.id) return;
-    setIsSavingDetails(true);
-    try {
-      const token = localStorage.getItem('ptbas_auth_token');
+  const patchInvoiceDetails = useCallback(
+    async (payload, successMsg) => {
+      if (!invoiceItem?.id) return false;
       const res = await fetch(`/api/invoices/${invoiceItem.id}/details`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...getAuthHeaders(),
         },
-        body: JSON.stringify({
-          tanggalSerahTerima: overrides.tanggalSerahTerima ?? tanggalSerahTerima,
-          disahkanOleh: invoiceItem.disahkanOleh || currentUser?.name || 'Admin',
-          bankAccountId: overrides.bankAccountId ?? selectedBankAccountId,
-          nomorReferensi: overrides.nomorReferensi ?? nomorReferensi,
-          tanggalBayar: overrides.tanggalLunas ?? tanggalLunas,
-          diskon: overrides.diskon ?? Number(diskonInput || 0),
-          isRecalculated: overrides.isRecalculated ?? useRecalc,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {
         throw new Error(data?.message || tr('Gagal menyimpan rincian invoice.', 'Failed to save invoice details.'));
       }
-      addToast(tr('Rincian invoice berhasil disimpan.', 'Invoice details saved.'), 'success');
+      if (successMsg) addToast(successMsg, 'success');
       if (fetchInvoices) await fetchInvoices();
       notifyUpdated();
+      return true;
+    },
+    [invoiceItem?.id, addToast, fetchInvoices, notifyUpdated]
+  );
+
+  const handleToggleRecalc = async (nextIsRecalc) => {
+    const savedHandover = Boolean(invoiceItem?.tanggalSerahTerima);
+    const savedSettlement =
+      String(invoiceItem?.statusBayar || '').toLowerCase() === 'lunas' ||
+      Boolean(invoiceItem?.tanggalBayar && invoiceItem?.nomorReferensi);
+    if (!invoiceItem?.id || isRecalculating || savedHandover || savedSettlement) return;
+    setIsRecalculating(true);
+    try {
+      await patchInvoiceDetails(
+        { isRecalculated: nextIsRecalc, recalculate: true },
+        nextIsRecalc
+          ? tr('Kalkulasi diperbarui ke mode Rekalkulasi.', 'Switched to Recalculated calculation mode.')
+          : tr('Kalkulasi diperbarui ke mode Default.', 'Switched to Default calculation mode.')
+      );
     } catch (err) {
-      addToast(err.message || tr('Gagal menyimpan rincian.', 'Failed to save details.'), 'error');
+      addToast(err.message || tr('Gagal memperbarui kalkulasi.', 'Failed to update calculation.'), 'error');
     } finally {
-      setIsSavingDetails(false);
+      setIsRecalculating(false);
+    }
+  };
+
+  const handleSaveHandover = async () => {
+    if (!invoiceItem?.id || isSavingHandover || Boolean(invoiceItem.tanggalSerahTerima)) return;
+    if (!String(tanggalSerahTerima || '').trim()) {
+      addToast(tr('Tanggal Serah Terima wajib diisi.', 'Handover Date is required.'), 'error');
+      return;
+    }
+    setIsSavingHandover(true);
+    try {
+      await patchInvoiceDetails(
+        {
+          tanggalSerahTerima: String(tanggalSerahTerima).trim(),
+          disahkanOleh: invoiceItem.disahkanOleh || currentUser?.name || 'Admin',
+        },
+        tr('Rincian Serah Terima berhasil disimpan. Tahap 2 (Rincian Pelunasan) kini aktif.', 'Handover Details saved. Stage 2 (Payment Settlement) is now unlocked.')
+      );
+    } catch (err) {
+      addToast(err.message || tr('Gagal menyimpan rincian serah terima.', 'Failed to save handover details.'), 'error');
+    } finally {
+      setIsSavingHandover(false);
+    }
+  };
+
+  const handleSaveSettlement = async () => {
+    const alreadySettled =
+      String(invoiceItem?.statusBayar || '').toLowerCase() === 'lunas' ||
+      Boolean(invoiceItem?.tanggalBayar && invoiceItem?.nomorReferensi);
+    if (!invoiceItem?.id || isSavingSettlement || alreadySettled) return;
+    if (!invoiceItem.tanggalSerahTerima) {
+      addToast(
+        tr(
+          'Selesaikan 1. Rincian Serah Terima (Tanggal Serah Terima) terlebih dahulu.',
+          'Complete 1. Handover Details (Handover Date) first.'
+        ),
+        'error'
+      );
+      return;
+    }
+    if (
+      !String(selectedBankAccountId || '').trim() ||
+      !String(nomorReferensi || '').trim() ||
+      !String(tanggalLunas || '').trim()
+    ) {
+      addToast(
+        tr(
+          'Rekening Tujuan, Nomor Referensi, dan Tanggal Lunas wajib diisi lengkap.',
+          'Transfer Account, Reference Number, and Paid Date are all required.'
+        ),
+        'error'
+      );
+      return;
+    }
+    setIsSavingSettlement(true);
+    try {
+      await patchInvoiceDetails(
+        {
+          bankAccountId: String(selectedBankAccountId).trim(),
+          nomorReferensi: String(nomorReferensi).trim(),
+          tanggalBayar: String(tanggalLunas).trim(),
+        },
+        tr('Rincian Pelunasan berhasil disimpan. Status invoice kini Lunas.', 'Payment Settlement details saved. Invoice status is now Paid.')
+      );
+    } catch (err) {
+      addToast(err.message || tr('Gagal menyimpan rincian pelunasan.', 'Failed to save settlement details.'), 'error');
+    } finally {
+      setIsSavingSettlement(false);
     }
   };
 
@@ -139,6 +273,7 @@ export default function InvoiceDetailWorkflowModal({
         lastOpenedIdRef.current = invoiceItem.id;
         const defaultTab = initialTab === 'audit' ? 'audit' : 'summary';
         setActiveTab(defaultTab);
+        setShowGoodIssueList(true);
         setConfirmUploadStep(null);
         setIsExecutingCommand(false);
       }
@@ -176,30 +311,42 @@ export default function InvoiceDetailWorkflowModal({
     statusStr === 'paid' ||
     statusStr === 'approved' ||
     String(invoiceItem.statusBayar || '').toLowerCase() === 'lunas';
-  const isPendingApproval =
-    statusStr === 'pending' ||
-    statusStr === 'pending_approval' ||
-    statusStr === 'menunggu_approval' ||
-    statusStr === 'pending_verification' ||
-    statusStr === 'revision_required';
   const isRejected = statusStr === 'rejected' || statusStr === 'ditolak';
   const isWithdrawn = statusStr === 'ditarik';
   const canPrintInvoice = !isRejected && !isWithdrawn;
 
-  const journalUploaded = Boolean(invoiceItem.journalUploaded);
-  const financeUploaded = Boolean(invoiceItem.financeUploaded);
-  const canUploadJournal = isPendingApproval && !journalUploaded && !isExecutingCommand;
-  const canUploadFinance = isPendingApproval && journalUploaded && !financeUploaded && !isExecutingCommand;
-
-  const grandTotal = Number(invoiceItem.totalTagihan || invoiceItem.nominal || invoiceItem.amount || 0);
+  const isRecalcActive = Boolean(invoiceItem.isRecalculated);
+  const calcSummary = invoiceItem.calculationSummary || null;
+  const activeCalc = calcSummary
+    ? (isRecalcActive ? calcSummary.recalculated : calcSummary.default)
+    : null;
+  const diskonVal = Number(invoiceItem.diskon ?? calcSummary?.diskon ?? 0);
   const subtotalDpp = Number(
-    invoiceItem.dpp ||
-      invoiceItem.totalDpp ||
-      Number(invoiceItem.volume ?? invoiceItem.totalVolume ?? 0) * Number(invoiceItem.hargaSatuan || 0) ||
-      0
+    activeCalc?.dpp ??
+      invoiceItem.dpp ??
+      invoiceItem.totalDpp ??
+      Number(invoiceItem.volume ?? invoiceItem.totalVolume ?? 0) * Number(invoiceItem.hargaSatuan || 0)
   );
-  const ppnVal = Number(invoiceItem.ppnNominal || invoiceItem.ppn || invoiceItem.totalPpn || 0);
-  const pphVal = Number(invoiceItem.pphNominal || invoiceItem.pph || invoiceItem.totalPph || 0);
+  const ppnVal = Number(activeCalc?.ppn ?? invoiceItem.ppnNominal ?? invoiceItem.ppn ?? invoiceItem.totalPpn ?? 0);
+  const pphVal = Number(activeCalc?.pph ?? invoiceItem.pphNominal ?? invoiceItem.pph ?? invoiceItem.totalPph ?? 0);
+  const finalTagihan = Number(activeCalc?.total ?? invoiceItem.totalTagihan ?? invoiceItem.nominal ?? invoiceItem.amount ?? 0);
+  const selisihTagihan = Number(calcSummary?.selisihTagihan ?? invoiceItem.selisihTagihan ?? 0);
+  const ppnRate = invoiceItem.ppnPercent || invoiceItem.tarifPpn || 11;
+  const pphRates = Array.isArray(calcSummary?.pphRates) && calcSummary.pphRates.length > 0
+    ? calcSummary.pphRates
+    : [
+        ...new Set(
+          (Array.isArray(invoiceItem.lines) ? invoiceItem.lines : [])
+            .map((l) => Number(l.tarifPphBp || 0) / 100)
+            .filter((r) => r > 0)
+        ),
+      ].sort((a, b) => a - b);
+  const pphLabel =
+    pphRates.length > 1
+      ? `PPh (${pphRates.map((r) => `${r}%`).join(', ')})`
+      : pphRates.length === 1
+        ? (pphRates[0] === 2 ? 'PPh 23 (2%)' : `PPh (${pphRates[0]}%)`)
+        : 'PPh';
 
   const handleCopyRef = async (key, value) => {
     if (!value) return;
@@ -213,6 +360,28 @@ export default function InvoiceDetailWorkflowModal({
     } catch {
       addToast(tr('Gagal menyalin ID Transaksi.', 'Failed to copy Transaction ID.'), 'error');
     }
+  };
+
+  const renderInlineCopy = (key, value) => {
+    if (!value || value === '-') return null;
+    return (
+      <button
+        type="button"
+        onClick={() => handleCopyRef(key, value)}
+        title={tr('Salin ID', 'Copy ID')}
+        className={`p-1 rounded border transition-colors cursor-pointer shrink-0 ${
+          isDark
+            ? 'bg-[#121518] hover:bg-[#22262B] border-[#2A2E35] text-neutral-400 hover:text-[#F4511E]'
+            : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-400 hover:text-[#F4511E]'
+        }`}
+      >
+        {copiedRefKey === key ? (
+          <Check className="w-3 h-3 text-[#F4511E]" />
+        ) : (
+          <Copy className="w-3 h-3" />
+        )}
+      </button>
+    );
   };
 
   const handleConfirmUploadCommand = async () => {
@@ -253,6 +422,60 @@ export default function InvoiceDetailWorkflowModal({
     }
   };
 
+  const gis = Array.isArray(invoiceItem.giTransactions) ? invoiceItem.giTransactions : [];
+  const lines = Array.isArray(invoiceItem.lines) ? invoiceItem.lines : [];
+  const matPrice =
+    lines.find((l) => !l.parentRoMaterialId)?.hargaSatuan ||
+    gis[0]?.rootHargaSatuan ||
+    invoiceItem.hargaSatuan ||
+    0;
+  const jasaPrice =
+    lines.find((l) => l.parentRoMaterialId)?.hargaSatuan ||
+    gis[0]?.jasaAngkutHargaSatuan ||
+    0;
+  const ritCount = gis.length > 0 ? gis.length : lines.length;
+  const periodeList = [...new Set(lines.map((l) => l.tanggalJurnal).filter(Boolean))];
+  const periodeLabel =
+    periodeList.length > 0
+      ? periodeList.join(', ')
+      : (invoiceItem.periodePengiriman || '-');
+  const totalKubikasi = Number(invoiceItem.totalVolume ?? invoiceItem.volume ?? 0);
+  const dueText = invoiceItem.tanggalJatuhTempo
+    ? `${formatDate(invoiceItem.tanggalJatuhTempo)}${invoiceItem.tempoHari ? ` (${invoiceItem.tempoHari} ${tr('hari', 'days')})` : ''}`
+    : (invoiceItem.tempoHari ? `${invoiceItem.tempoHari} ${tr('hari', 'days')}` : '-');
+
+  const totalGiVolume = gis.reduce((sum, g) => sum + (Number(g.volume) || 0), 0);
+  const totalGiDpp = gis.reduce((sum, g) => sum + (Number(g.totalDpp) || 0), 0);
+  const totalGiJasaDpp = gis.reduce((sum, g) => sum + (Number(g.jasaAngkutDpp) || 0), 0);
+  const totalGiMaterialDpp = Math.max(0, totalGiDpp - totalGiJasaDpp);
+  const hasGiShipping = totalGiJasaDpp > 0 || gis.some((g) => Boolean(g.jasaAngkutNama));
+
+  const renderStatusPill = (done, doneLabel, pendingLabel) => (
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
+        done ? 'bg-[#F4511E] border-[#F4511E] text-white' : neutralPill
+      }`}
+    >
+      {done ? <CheckCircle2 className="w-3 h-3 shrink-0" /> : <Clock className="w-3 h-3 shrink-0" />}
+      <span>{done ? doneLabel : pendingLabel}</span>
+    </span>
+  );
+
+  const isHandoverSaved = Boolean(invoiceItem.tanggalSerahTerima);
+  const isSettlementDone = Boolean(
+    isPaid || (invoiceItem.tanggalBayar && invoiceItem.nomorReferensi)
+  );
+  const canToggleRecalc = !isHandoverSaved && !isSettlementDone && !isRecalculating;
+  const canEditHandover = !isHandoverSaved && !isSavingHandover;
+  const canSaveHandover = canEditHandover && Boolean(String(tanggalSerahTerima || '').trim());
+  const canEditSettlement = isHandoverSaved && !isSettlementDone && !isSavingSettlement;
+  const isSettlementFormValid = Boolean(
+    String(selectedBankAccountId || '').trim() &&
+    String(nomorReferensi || '').trim() &&
+    String(tanggalLunas || '').trim()
+  );
+  const canSaveSettlement = canEditSettlement && isSettlementFormValid;
+
   return (
     <>
       <Modal
@@ -262,276 +485,563 @@ export default function InvoiceDetailWorkflowModal({
         subtitle={`${invoiceItem.nomorInvoice || invoiceItem.kodeTransaksi || invoiceItem.id} • ${invoiceItem.nomorRO || '-'}`}
         maxWidth="max-w-4xl"
       >
-        <div className="space-y-5 pt-2">
-          {/* TABS NAVIGATION */}
-          <div className="flex items-center gap-2.5 border-b border-[#24282E] pt-1 pb-3.5 mb-2 overflow-x-auto">
+        <div className="p-5 space-y-5 font-sans text-xs">
+          {/* TABS NAVIGATION (matching BkkDetailWorkflowModal) */}
+          <div className={`flex items-center gap-2 border-b pb-3 overflow-x-auto ${dividerClass}`}>
             <button
               type="button"
               onClick={() => setActiveTab('summary')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${
                 activeTab === 'summary'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+                  ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                  : isDark
+                    ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
               }`}
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Rincian Finansial', 'Financial Details')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('audit')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border ${
                 activeTab === 'audit'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+                  ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                  : isDark
+                    ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
               }`}
             >
-              <History className="w-3.5 h-3.5" />
-              <span>{tr('Jejak Audit', 'Audit Trail')} ({auditLogs.length})</span>
+              <History className="w-3.5 h-3.5 shrink-0" />
+              <span>{tr('Jejak Audit', 'Audit Trail')}</span>
+              <span className="font-mono tabular-nums opacity-85">({auditLogs.length})</span>
             </button>
           </div>
 
-          {/* TAB 1: RINCIAN INVOICE */}
-          {activeTab === 'summary' && (() => {
-            const gis = Array.isArray(invoiceItem.giTransactions) ? invoiceItem.giTransactions : [];
-            const lines = Array.isArray(invoiceItem.lines) ? invoiceItem.lines : [];
-            const matPrice =
-              lines.find((l) => !l.parentRoMaterialId)?.hargaSatuan ||
-              gis[0]?.rootHargaSatuan ||
-              invoiceItem.hargaSatuan ||
-              0;
-            const jasaPrice =
-              lines.find((l) => l.parentRoMaterialId)?.hargaSatuan ||
-              gis[0]?.jasaAngkutHargaSatuan ||
-              0;
-            const ritCount = gis.length > 0 ? gis.length : lines.length;
-            const periodeList = [...new Set(lines.map((l) => l.tanggalJurnal).filter(Boolean))];
-            const periodeLabel = periodeList.length > 0
-              ? `[${periodeList.join(', ')}]`
-              : (invoiceItem.periodePengiriman ? `[${invoiceItem.periodePengiriman}]` : '-');
-            const totalKubikasi = Number(invoiceItem.totalVolume ?? invoiceItem.volume ?? 0);
-            const finalTagihan = Math.max(0, grandTotal - Number(diskonInput || 0));
-            const selisihTagihan = Number(invoiceItem.selisihTagihan || 0);
-            const dueText = invoiceItem.tanggalJatuhTempo
-              ? `${invoiceItem.tanggalJatuhTempo}${invoiceItem.tempoHari ? ` (${invoiceItem.tempoHari} hari)` : ''}`
-              : (invoiceItem.tempoHari ? `${invoiceItem.tempoHari} hari` : '-');
+          {/* TAB 1: SYMMETRICAL 5-BLOCK LAYOUT */}
+          {activeTab === 'summary' && (
+            <div className="space-y-4">
+              {/* BLOCK 1: Hero 3-Column KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className={`border rounded-xl p-3.5 ${cardSurface}`}>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                    {tr('Total Volume Kirim', 'Total Delivery Volume')}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className={`text-lg font-mono tabular-nums font-bold ${strongText}`}>
+                      {totalKubikasi.toFixed(2)}
+                    </span>
+                    <span className={`text-xs font-medium ${mutedText}`}>m³</span>
+                  </div>
+                </div>
 
-            return (
-              <div className="space-y-4 font-mono text-xs text-neutral-300">
-                {/* 1. RINCIAN DATA */}
-                <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-2.5">
-                  <span className="text-[11px] text-neutral-400 block uppercase font-bold tracking-wider pb-1.5 border-b border-[#262A2F]">
+                <div className={`border rounded-xl p-3.5 ${cardSurface}`}>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                    {tr('Subtotal DPP (Material + Kirim)', 'Subtotal Tax Base (Material + Shipping)')}
+                  </span>
+                  <div className={`mt-1 text-lg font-mono tabular-nums font-bold ${strongText}`}>
+                    {formatCurrency(subtotalDpp)}
+                  </div>
+                </div>
+
+                <div className={`border rounded-xl p-3.5 ${accentNotice}`}>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider block">
+                    {tr('Total Tagihan Net', 'Total Net Bill')}
+                  </span>
+                  <div className="mt-1 text-lg font-mono tabular-nums font-bold text-[#F4511E]">
+                    {formatCurrency(finalTagihan)}
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCK 2: Single Unified Order & Document Info Card (Balanced 2-col) */}
+              <div className={`border rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 ${cardSurface}`}>
+                {/* Left: Data Details */}
+                <div className="space-y-3">
+                  <span className={`text-[10px] font-bold uppercase tracking-wider block pb-1.5 border-b ${dividerClass} ${mutedText}`}>
                     {tr('Rincian Data', 'Data Details')}
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Nomor ID Invoice', 'Invoice ID')}</span>
-                      <span className="flex items-center gap-1.5 text-white font-bold">
-                        <span>{invoiceItem.nomorInvoice || '-'}</span>
-                        {invoiceItem.nomorInvoice && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyRef('inv', invoiceItem.nomorInvoice)}
-                            className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
-                            title={tr('Salin Nomor Invoice', 'Copy Invoice Number')}
-                          >
-                            {copiedRefKey === 'inv' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Periode Pengiriman', 'Delivery Period')}</span>
-                      <span className="text-neutral-200 font-semibold">{periodeLabel}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Nama Material', 'Material Name')}</span>
-                      <span className="text-white font-bold uppercase">{invoiceItem.material || 'SIRTU'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Harga Jual Material', 'Material Selling Price')}</span>
-                      <span className="text-neutral-200 font-bold">{formatCurrency(matPrice)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Harga Jasa Kirim', 'Freight Price')}</span>
-                      <span className="text-neutral-200 font-bold">{formatCurrency(jasaPrice)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Dibuat Oleh', 'Created By')}</span>
-                      <span className="text-neutral-200 font-medium">{invoiceItem.createdBy || '-'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Tgl-Wkt Dibuat', 'Created At')}</span>
-                      <span className="text-neutral-200">{invoiceItem.createdAt || invoiceItem.timestamp || invoiceItem.tanggal || '-'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Customer', 'Customer')}</span>
-                      <span className="text-white font-bold">{invoiceItem.customerName || invoiceItem.customer || '-'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Tanggal PO', 'PO Date')}</span>
-                      <span className="text-neutral-200">{invoiceItem.tanggalRO || '-'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Jenis PO', 'PO Type')}</span>
-                      <span className="text-neutral-200 font-semibold uppercase">{invoiceItem.jenisRO || 'MATERIAL + JASA ANGKUT'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Jatuh Tempo', 'Due Date')}</span>
-                      <span className="text-neutral-200">{dueText}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Jumlah Rit', 'Trip Count')}</span>
-                      <span className="text-white font-bold">{ritCount}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Nomor ID PO', 'PO ID')}</span>
-                      <span className="flex items-center gap-1.5 text-neutral-200">
-                        <span>{invoiceItem.poNumber || '-'}</span>
-                        {invoiceItem.poNumber && invoiceItem.poNumber !== '-' && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyRef('po', invoiceItem.poNumber)}
-                            className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
-                            title={tr('Salin Nomor PO', 'Copy PO Number')}
-                          >
-                            {copiedRefKey === 'po' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Nomor ID RO', 'RO ID')}</span>
-                      <span className="flex items-center gap-1.5 text-neutral-200 font-bold">
-                        <span>{invoiceItem.nomorRO || '-'}</span>
-                        {invoiceItem.nomorRO && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyRef('ro', invoiceItem.nomorRO)}
-                            className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
-                            title={tr('Salin Nomor RO', 'Copy RO Number')}
-                          >
-                            {copiedRefKey === 'ro' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. RINCIAN TAGIHAN DEFAULT VS REKALKULASI */}
-                <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#262A2F]">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <label className="inline-flex items-center gap-2 text-xs text-neutral-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={!useRecalc}
-                          onChange={() => {
-                            setUseRecalc(false);
-                            handleSaveDetails({ isRecalculated: false });
-                          }}
-                          className="accent-[#F4511E] w-3.5 h-3.5 cursor-pointer"
-                        />
-                        <span>{tr('Gunakan Rincian Tagihan Default', 'Use Default Billing')}</span>
-                      </label>
-                      <label className="inline-flex items-center gap-2 text-xs text-neutral-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={useRecalc}
-                          onChange={(e) => {
-                            const next = e.target.checked;
-                            setUseRecalc(next);
-                            handleSaveDetails({ isRecalculated: next });
-                          }}
-                          className="accent-[#F4511E] w-3.5 h-3.5 cursor-pointer"
-                        />
-                        <span>{tr('Gunakan Rincian Rekalkulasi', 'Use Recalculated Billing')}</span>
-                      </label>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleSaveDetails()}
-                      disabled={isSavingDetails}
-                    >
-                      {tr('Refresh Data Rekalkulasi', 'Refresh Recalculation Data')}
-                    </Button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Total Kubikasi', 'Total Volume')}</span>
-                      <span className="text-white font-bold">{totalKubikasi.toFixed(2)} m³</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Sub Total', 'Sub Total')}</span>
-                      <span className="text-white font-bold">{formatCurrency(subtotalDpp)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Diskon', 'Discount')}</span>
-                      <input
-                        type="number"
-                        min="0"
-                        value={diskonInput}
-                        onChange={(e) => setDiskonInput(e.target.value)}
-                        className="w-32 text-right px-2 py-0.5 rounded bg-[#121518] border border-[#2D3339] text-neutral-200 text-xs font-mono"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('PPN', 'VAT')} {invoiceItem.ppnPercent || invoiceItem.tarifPpn || 11}%</span>
-                      <span className="text-neutral-200 font-bold">{formatCurrency(ppnVal)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">PPh23</span>
-                      <span className="text-neutral-200 font-bold">({formatCurrency(pphVal)})</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Total Tagihan', 'Grand Total')}</span>
-                      <span className="text-[#F4511E] font-black">{formatCurrency(finalTagihan)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">{tr('Selisih Total Tagihan', 'Total Variance')}</span>
-                      <span className="text-neutral-200 font-bold">{formatCurrency(selisihTagihan)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. RINCIAN SERAH TERIMA & 4. RINCIAN PELUNASAN */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-2.5">
-                    <span className="text-[11px] text-neutral-400 block uppercase font-bold tracking-wider">
-                      {tr('Rincian Serah Terima', 'Handover Details')}
-                    </span>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Disahkan Oleh (auto)', 'Authorized By (auto)')}</span>
-                      <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#262A2F] text-xs text-neutral-200 font-medium">
-                        {invoiceItem.disahkanOleh || invoiceItem.approvedBy || currentUser?.name || '-'}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Invoice', 'Invoice ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`font-mono tabular-nums font-semibold truncate ${strongText}`}>
+                          {invoiceItem.nomorInvoice || '-'}
+                        </span>
+                        {renderInlineCopy('inv', invoiceItem.nomorInvoice)}
                       </div>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Serah Terima', 'Handover Date')}</span>
-                      <input
-                        type="date"
-                        value={tanggalSerahTerima}
-                        onChange={(e) => setTanggalSerahTerima(e.target.value)}
-                        className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200 font-mono"
-                      />
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Dibuat Oleh', 'Created By')}</span>
+                      <span className={`font-medium truncate block mt-0.5 ${strongText}`}>
+                        {invoiceItem.createdBy || 'Admin'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Tgl-Wkt Dibuat', 'Created At')}</span>
+                      <span className={`font-mono tabular-nums block mt-0.5 ${strongText}`}>
+                        {invoiceItem.createdAt || invoiceItem.timestamp || invoiceItem.tanggal || '-'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Pelanggan', 'Customer')}</span>
+                      <span
+                        className={`font-bold truncate block mt-0.5 ${strongText}`}
+                        title={invoiceItem.customerName || invoiceItem.customer || '-'}
+                      >
+                        {invoiceItem.customerName || invoiceItem.customer || '-'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Purchase Order', 'Purchase Order ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`font-mono tabular-nums truncate ${strongText}`}>
+                          {invoiceItem.poNumber || '-'}
+                        </span>
+                        {invoiceItem.poNumber && invoiceItem.poNumber !== '-' && renderInlineCopy('po', invoiceItem.poNumber)}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('ID Received Order', 'Received Order ID')}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`font-mono tabular-nums font-semibold truncate ${strongText}`}>
+                          {invoiceItem.nomorRO || '-'}
+                        </span>
+                        {renderInlineCopy('ro', invoiceItem.nomorRO)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Billing & Reference (includes Shipping Service / Freight Price) */}
+                <div className={`space-y-3 md:border-l md:pl-6 ${dividerClass}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider block pb-1.5 border-b ${dividerClass} ${mutedText}`}>
+                    {tr('Rincian Tagihan & Referensi', 'Billing & Reference')}
+                  </span>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Nama Material', 'Material Name')}</span>
+                      <span className={`font-bold uppercase truncate block mt-0.5 ${strongText}`}>
+                        {invoiceItem.material || 'SIRTU'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Jenis PO', 'PO Type')}</span>
+                      <span className={`font-medium uppercase truncate block mt-0.5 ${strongText}`}>
+                        {String(invoiceItem.jenisRO || 'MATERIAL + JASA ANGKUT').replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Harga Jual Material', 'Material Selling Price')}</span>
+                      <span className={`font-mono tabular-nums font-semibold block mt-0.5 ${strongText}`}>
+                        {formatCurrency(matPrice)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>
+                        {tr('Harga Jasa Kirim', 'Shipping / Freight Price')}
+                      </span>
+                      <span className={`font-mono tabular-nums font-semibold block mt-0.5 ${jasaPrice > 0 ? 'text-[#F4511E]' : strongText}`}>
+                        {formatCurrency(jasaPrice)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Tanggal PO', 'PO Date')}</span>
+                      <span className={`font-mono tabular-nums block mt-0.5 ${strongText}`}>
+                        {invoiceItem.tanggalRO ? formatDate(invoiceItem.tanggalRO) : '-'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Jatuh Tempo', 'Due Date')}</span>
+                      <span className={`font-mono tabular-nums block mt-0.5 ${strongText}`}>
+                        {dueText}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Jumlah Rit', 'Trip Count')}</span>
+                      <span className={`font-mono tabular-nums font-semibold block mt-0.5 ${strongText}`}>
+                        {ritCount} {tr('Rit', ritCount === 1 ? 'Trip' : 'Trips')}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className={`text-[10px] block ${mutedText}`}>{tr('Periode Pengiriman', 'Delivery Period')}</span>
+                      <span className={`font-mono tabular-nums break-words block mt-0.5 ${strongText}`}>
+                        {periodeLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCK 3: Billing Breakdown & Recalculation Card (Read-Only Informational) */}
+              <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
+                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b ${dividerClass}`}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                      {tr('Rincian Kalkulasi Tagihan', 'Billing Calculation Breakdown')}
+                    </span>
+                    <div className={`inline-flex items-center gap-1 p-0.5 rounded-lg border ${tileSurface}`}>
+                      <button
+                        type="button"
+                        disabled={!canToggleRecalc}
+                        onClick={() => handleToggleRecalc(false)}
+                        className={`h-7 px-2.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed ${
+                          canToggleRecalc ? 'cursor-pointer' : ''
+                        } ${
+                          !isRecalcActive
+                            ? 'bg-[#F4511E] text-white'
+                            : isDark
+                              ? 'text-neutral-400 hover:text-white'
+                              : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        {tr('Default', 'Default')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canToggleRecalc}
+                        onClick={() => handleToggleRecalc(true)}
+                        className={`h-7 px-2.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed ${
+                          canToggleRecalc ? 'cursor-pointer' : ''
+                        } ${
+                          isRecalcActive
+                            ? 'bg-[#F4511E] text-white'
+                            : isDark
+                              ? 'text-neutral-400 hover:text-white'
+                              : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        {tr('Rekalkulasi', 'Recalculated')}
+                      </button>
                     </div>
                   </div>
 
-                  <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-2.5">
-                    <span className="text-[11px] text-neutral-400 block uppercase font-bold tracking-wider">
-                      {tr('Rincian Pelunasan', 'Payment Settlement Details')}
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    icon={!canToggleRecalc && !isRecalculating ? Lock : RotateCw}
+                    isLoading={isRecalculating}
+                    disabled={!canToggleRecalc}
+                    onClick={() => handleToggleRecalc(isRecalcActive)}
+                    className={`h-8 px-3 text-[11px] ${
+                      canToggleRecalc
+                        ? 'hover:border-[#F4511E] hover:text-[#F4511E]'
+                        : 'opacity-50 cursor-not-allowed'
+                    }`}
+                  >
+                    {!canToggleRecalc && !isRecalculating
+                      ? tr('Terkunci', 'Locked')
+                      : tr('Refresh Rekalkulasi', 'Refresh Recalculation')}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className={`border rounded-lg px-3 py-2.5 ${tileSurface}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                      {tr('Sub Total (DPP)', 'Sub Total (Tax Base)')}
                     </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <span className={`font-mono tabular-nums font-bold text-xs block mt-1 ${strongText}`}>
+                      {formatCurrency(subtotalDpp)}
+                    </span>
+                  </div>
+
+                  <div className={`border rounded-lg px-3 py-2.5 ${tileSurface}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                      {tr('PPN', 'VAT')} {ppnRate}%
+                    </span>
+                    <span className={`font-mono tabular-nums font-bold text-xs block mt-1 ${strongText}`}>
+                      +{formatCurrency(ppnVal)}
+                    </span>
+                  </div>
+
+                  <div className={`border rounded-lg px-3 py-2.5 ${tileSurface}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                      {pphLabel}
+                    </span>
+                    <span className={`font-mono tabular-nums font-bold text-xs block mt-1 ${strongText}`}>
+                      −{formatCurrency(pphVal)}
+                    </span>
+                  </div>
+
+                  <div className={`border rounded-lg px-3 py-2.5 ${tileSurface}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                      {tr('Diskon', 'Discount')}
+                    </span>
+                    <span className={`font-mono tabular-nums font-bold text-xs block mt-1 ${strongText}`}>
+                      {diskonVal > 0 ? `−${formatCurrency(diskonVal)}` : formatCurrency(0)}
+                    </span>
+                  </div>
+
+                  <div className={`border rounded-lg px-3 py-2.5 flex flex-col justify-center ${tileSurface}`}>
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                      {tr('Selisih Total Tagihan', 'Total Variance')}
+                    </span>
+                    <span className={`font-mono tabular-nums font-bold text-xs block mt-1 ${selisihTagihan !== 0 ? 'text-[#F4511E]' : strongText}`}>
+                      {selisihTagihan > 0 ? `+${formatCurrency(selisihTagihan)}` : formatCurrency(selisihTagihan)}
+                    </span>
+                  </div>
+
+                  <div className={`border rounded-lg px-3 py-2.5 flex flex-col justify-center ${accentNotice}`}>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider block">
+                      {tr('Total Tagihan Akhir', 'Grand Total')}
+                    </span>
+                    <span className="font-mono tabular-nums font-bold text-sm text-[#F4511E] block mt-1">
+                      {formatCurrency(finalTagihan)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCK 4: Good Issue / Surat Jalan Table (Expanded by default, collapsible; includes Shipping Service) */}
+              {gis.length > 0 && (
+                <div className={`border rounded-xl overflow-hidden ${cardSurface}`}>
+                  <button
+                    type="button"
+                    onClick={() => setShowGoodIssueList((p) => !p)}
+                    className={`w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
+                      showGoodIssueList ? `border-b ${dividerClass}` : ''
+                    } ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-100/70'}`}
+                  >
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                        {tr(
+                          `Rincian GI / Surat Jalan (${gis.length} GI)`,
+                          `GI / Surat Jalan Details (${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'})`
+                        )}
+                      </span>
+                      {hasGiShipping && (
+                        <span className={`inline-flex items-center gap-1 text-[9px] px-2 py-0.5 rounded-full border font-semibold ${accentNotice}`}>
+                          <Truck className="w-2.5 h-2.5 shrink-0" />
+                          <span>{tr('Termasuk Jasa Angkut', 'Includes Shipping Service')}</span>
+                        </span>
+                      )}
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 transition-transform ${mutedText} ${showGoodIssueList ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {showGoodIssueList && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs font-sans">
+                        <thead>
+                          <tr className={`text-[10px] font-semibold uppercase tracking-wider border-b ${dividerClass} ${isDark ? 'bg-[#121518] text-neutral-400' : 'bg-white text-slate-500'}`}>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('No. Nota / GI', 'Ticket / GI No.')}</th>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Nopol', 'Plate No.')}</th>
+                            <th className="py-2.5 px-3.5">{tr('Material / Jasa Kirim', 'Material / Shipping Service')}</th>
+                            <th className="py-2.5 px-3.5 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
+                            <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
+                            <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{tr('Total DPP', 'Total Tax Base')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className={`divide-y ${isDark ? 'divide-[#22262A]' : 'divide-slate-200'}`}>
+                          {gis.map((g, giIdx) => {
+                            const rowJasaDpp = Number(g.jasaAngkutDpp || 0);
+                            const rowMatDpp = Math.max(0, Number(g.totalDpp || 0) - rowJasaDpp);
+                            return (
+                              <tr
+                                key={g.suratJalanId || g.id || giIdx}
+                                className={isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-white/80'}
+                              >
+                                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                                  <div className={`font-mono tabular-nums font-semibold ${strongText}`}>
+                                    {g.nomorNota || g.nomorSuratJalan || `GI-${g.suratJalanId || g.id}`}
+                                  </div>
+                                  {g.tanggalJurnal && (
+                                    <div className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                      {tr('Jurnal:', 'Journal:')} {g.tanggalJurnal}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
+                                  {g.nopol || '-'}
+                                </td>
+                                <td className={`py-2.5 px-3.5 ${strongText}`}>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-semibold">{g.materialNama || invoiceItem.material || '-'}</span>
+                                    <span className={`text-[10px] font-mono tabular-nums ${mutedText}`}>
+                                      ({formatCurrency(rowMatDpp)})
+                                    </span>
+                                  </div>
+                                  {g.jasaAngkutNama && (
+                                    <div className={`flex items-center gap-1.5 flex-wrap text-[10px] mt-0.5 ${mutedText}`}>
+                                      <span>+ {g.jasaAngkutNama}</span>
+                                      <span className="font-mono tabular-nums">
+                                        ({formatCurrency(rowJasaDpp)})
+                                      </span>
+                                    </div>
+                                  )}
+                                </td>
+                                <td className={`py-2.5 px-3.5 font-mono tabular-nums whitespace-nowrap ${strongText}`}>
+                                  {g.notaDate ? formatDate(g.notaDate) : '-'}
+                                </td>
+                                <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap ${mutedText}`}>
+                                  {Number(g.volume || 0).toFixed(2)} m³
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                                  {formatCurrency(g.totalDpp)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className={`border-t-2 font-semibold ${dividerClass} ${isDark ? 'bg-[#121518]' : 'bg-white'}`}>
+                            <td colSpan={3} className={`py-2.5 px-3.5 text-[11px] ${mutedText}`}>
+                              <span className={`font-bold ${strongText}`}>
+                                {tr(`Total: ${gis.length} GI`, `Total: ${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'}`)}
+                              </span>
+                              {hasGiShipping && (
+                                <span className="block sm:inline sm:ml-2 font-mono tabular-nums text-[10px]">
+                                  (Material: {formatCurrency(totalGiMaterialDpp)} + {tr('Jasa Kirim', 'Shipping')}: {formatCurrency(totalGiJasaDpp)})
+                                </span>
+                              )}
+                            </td>
+                            <td className={`py-2.5 px-3.5 text-right text-[10px] uppercase tracking-wider ${mutedText}`}>
+                              {tr('Total DPP', 'Total Tax Base')}
+                            </td>
+                            <td className={`py-2.5 px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap ${strongText}`}>
+                              {totalGiVolume.toFixed(2)} m³
+                            </td>
+                            <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-[#F4511E] whitespace-nowrap">
+                              {formatCurrency(totalGiDpp)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* BLOCK 5: Handover & Payment Settlement (Two distinct stacked sequential rows) */}
+              <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
+                <div className={`pb-2.5 border-b ${dividerClass}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wider block ${strongText}`}>
+                    {tr('Serah Terima & Pelunasan Pembayaran', 'Handover & Payment Settlement')}
+                  </span>
+                </div>
+
+                <div className="space-y-3.5">
+                  {/* Row 1: 1. Handover Details */}
+                  <div className={`p-3.5 rounded-xl border space-y-3 ${isHandoverSaved ? `${tileSurface} border-[#F4511E]/40` : tileSurface}`}>
+                    <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
+                        <FileText className="w-4 h-4 text-[#F4511E] shrink-0" />
+                        <span>{tr('1. Rincian Serah Terima', '1. Handover Details')}</span>
+                      </span>
+                      {renderStatusPill(isHandoverSaved, tr('Selesai', 'Completed'), tr('Belum Selesai', 'Pending'))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <span className="text-[10px] text-neutral-400 block">{tr('Kirim ke Rekening', 'Transfer to Account')}</span>
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Disahkan Oleh (Auto)', 'Authorized By (Auto)')}
+                        </span>
+                        <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
+                          {invoiceItem.disahkanOleh || invoiceItem.approvedBy || currentUser?.name || '-'}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Tanggal Serah Terima', 'Handover Date')} <span className="text-[#F4511E]">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          disabled={!canEditHandover}
+                          value={tanggalSerahTerima}
+                          onChange={(e) => setTanggalSerahTerima(e.target.value)}
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed ${inputSurface}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t ${dividerClass}`}>
+                      <span className={`text-[11px] ${mutedText}`}>
+                        {isHandoverSaved
+                          ? tr(
+                              `Selesai pada ${formatDate(invoiceItem.tanggalSerahTerima)}. Tahap 2 (Rincian Pelunasan) telah terbuka.`,
+                              `Completed on ${formatDate(invoiceItem.tanggalSerahTerima)}. Stage 2 (Payment Settlement) is unlocked.`
+                            )
+                          : tanggalSerahTerima
+                            ? tr('Siap disimpan — klik Simpan untuk mengunci Tahap 1 dan membuka Tahap 2.', 'Ready to save — click Save to lock Stage 1 and unlock Stage 2.')
+                            : tr('Wajib isi Tanggal Serah Terima untuk membuka Tahap 2.', 'Handover Date is required to unlock Stage 2.')}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={isHandoverSaved ? 'outline' : 'primary'}
+                        icon={isHandoverSaved ? CheckCircle2 : Save}
+                        isLoading={isSavingHandover}
+                        disabled={!canSaveHandover}
+                        onClick={handleSaveHandover}
+                        data-testid="invoice-save-handover-btn"
+                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${
+                          isHandoverSaved
+                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
+                            : canSaveHandover
+                              ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                              : 'opacity-50 cursor-not-allowed'
+                        }`}
+                      >
+                        {isHandoverSaved ? tr('Tersimpan', 'Saved') : tr('Simpan Serah Terima', 'Save Handover')}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Row 2: 2. Payment Settlement Details (Locked until Stage 1 Handover is saved) */}
+                  <div
+                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${
+                      isSettlementDone
+                        ? `${tileSurface} border-[#F4511E]/40`
+                        : !isHandoverSaved
+                          ? `${tileSurface} opacity-75`
+                          : tileSurface
+                    }`}
+                  >
+                    <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
+                        <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
+                        <span>{tr('2. Rincian Pelunasan', '2. Payment Settlement Details')}</span>
+                      </span>
+                      <span
+                        data-testid="invoice-settlement-status-badge"
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
+                          isSettlementDone ? 'bg-[#F4511E] border-[#F4511E] text-white' : neutralPill
+                        }`}
+                      >
+                        {isSettlementDone ? (
+                          <>
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>{tr('Lunas', 'Paid')}</span>
+                          </>
+                        ) : !isHandoverSaved ? (
+                          <>
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>{tr('Terkunci', 'Locked')}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>{tr('Belum Lunas', 'Unpaid')}</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div>
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Kirim ke Rekening', 'Transfer to Account')}
+                        </label>
                         <select
+                          disabled={!canEditSettlement}
                           value={selectedBankAccountId}
                           onChange={(e) => setSelectedBankAccountId(e.target.value)}
-                          className="w-full mt-1 px-2 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200"
+                          className={`w-full h-9 px-2.5 rounded-lg border text-xs focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed ${inputSurface}`}
                         >
                           <option value="">{tr('-- Pilih Rekening --', '-- Select Account --')}</option>
                           {bankAccounts.filter((b) => b.aktif !== 0).map((b) => (
@@ -541,188 +1051,193 @@ export default function InvoiceDetailWorkflowModal({
                           ))}
                         </select>
                       </div>
+
                       <div>
-                        <span className="text-[10px] text-neutral-400 block">{tr('Rekening Atas Nama (auto)', 'Account Name (auto)')}</span>
-                        <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#262A2F] text-xs text-neutral-200 truncate">
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Atas Nama (Auto)', 'Account Name (Auto)')}
+                        </span>
+                        <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
                           {selectedBankAcc?.rekeningAtasNama || invoiceItem.rekeningAtasNama || 'PT BINTANG ANDALAN SEMESTA'}
                         </div>
                       </div>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Disahkan Oleh (auto)', 'Authorized By (auto)')}</span>
-                      <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#262A2F] text-xs text-neutral-200 font-medium">
-                        {invoiceItem.paidMarkedBy || (tanggalLunas ? (currentUser?.name || '-') : '-')}
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+
                       <div>
-                        <span className="text-[10px] text-neutral-400 block">{tr('Nomor Referensi', 'Reference Number')}</span>
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Disahkan Oleh (Auto)', 'Authorized By (Auto)')}
+                        </span>
+                        <div className={`h-9 px-3 flex items-center rounded-lg border text-xs font-medium truncate ${cardSurface} ${strongText}`}>
+                          {invoiceItem.paidMarkedBy || (tanggalLunas ? (currentUser?.name || '-') : '-')}
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-2 lg:col-span-2">
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Nomor Referensi', 'Reference Number')}
+                        </label>
                         <input
                           type="text"
+                          disabled={!canEditSettlement}
                           value={nomorReferensi}
                           onChange={(e) => setNomorReferensi(e.target.value)}
                           placeholder={tr('No. Ref Transfer', 'Transfer Ref No.')}
-                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200 font-mono"
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed ${inputSurface}`}
                         />
                       </div>
+
                       <div>
-                        <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Lunas', 'Paid Date')}</span>
+                        <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1 ${mutedText}`}>
+                          {tr('Tanggal Lunas', 'Paid Date')}
+                        </label>
                         <input
                           type="date"
+                          disabled={!canEditSettlement}
                           value={tanggalLunas}
                           onChange={(e) => setTanggalLunas(e.target.value)}
-                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200 font-mono"
+                          className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] disabled:opacity-60 disabled:cursor-not-allowed ${inputSurface}`}
                         />
                       </div>
                     </div>
-                    <div className="pt-1 flex justify-end">
+
+                    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t ${dividerClass}`}>
+                      <span className={`text-[11px] ${mutedText}`}>
+                        {!isHandoverSaved
+                          ? tr(
+                              'Terkunci: selesaikan 1. Rincian Serah Terima (Tanggal Serah Terima) terlebih dahulu.',
+                              'Locked: complete 1. Handover Details (Handover Date) first.'
+                            )
+                          : isSettlementDone
+                            ? tr(
+                                `Selesai pada ${formatDate(invoiceItem.tanggalBayar || tanggalLunas)}. Rincian pelunasan terkunci secara permanen.`,
+                                `Completed on ${formatDate(invoiceItem.tanggalBayar || tanggalLunas)}. Payment settlement is permanently locked.`
+                              )
+                            : !isSettlementFormValid
+                              ? tr(
+                                  'Wajib isi Rekening Tujuan, Nomor Referensi, dan Tanggal Lunas untuk mengaktifkan Simpan.',
+                                  'Transfer Account, Reference Number, and Paid Date are required to enable Save.'
+                                )
+                              : tr('Siap disimpan — klik Simpan untuk menyelesaikan dan mengunci pelunasan.', 'Ready to save — click Save to complete and lock settlement.')}
+                      </span>
                       <Button
-                        variant="primary"
+                        variant={isSettlementDone ? 'outline' : 'primary'}
                         size="sm"
-                        onClick={() => handleSaveDetails()}
-                        disabled={isSavingDetails}
+                        icon={isSettlementDone ? CheckCircle2 : !isHandoverSaved ? Lock : Save}
+                        isLoading={isSavingSettlement}
+                        disabled={!canSaveSettlement}
+                        onClick={handleSaveSettlement}
+                        data-testid="invoice-save-settlement-btn"
+                        className={`h-9 px-3.5 text-xs whitespace-nowrap ${
+                          isSettlementDone
+                            ? 'border-[#F4511E]/40 text-[#F4511E] opacity-80 cursor-not-allowed'
+                            : canSaveSettlement
+                              ? 'bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold'
+                              : 'opacity-50 cursor-not-allowed'
+                        }`}
                       >
-                        {isSavingDetails
-                          ? tr('Menyimpan...', 'Saving...')
-                          : tr('Simpan Rincian Pelunasan', 'Save Settlement Details')}
+                        {isSettlementDone
+                          ? tr('Tersimpan', 'Saved')
+                          : isSavingSettlement
+                            ? tr('Menyimpan...', 'Saving...')
+                            : tr('Simpan Rincian Pelunasan', 'Save Settlement Details')}
                       </Button>
                     </div>
                   </div>
                 </div>
-
-                {/* 5. LIHAT DAFTAR GOOD ISSUE */}
-                {gis.length > 0 && (
-                  <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setShowGoodIssueList((p) => !p)}
-                      className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
-                    >
-                      <span>{tr(`Lihat Daftar Good Issue (${gis.length} GI)`, `View Good Issue List (${gis.length} GI)`)}</span>
-                      <span className="text-[#F4511E]">{showGoodIssueList ? '▲' : '▼'}</span>
-                    </button>
-                    {showGoodIssueList && (
-                      <div className="overflow-x-auto border-t border-[#262A2F]">
-                        <table className="w-full text-left border-collapse text-[11px]">
-                          <thead>
-                            <tr className="bg-[#14171A] text-neutral-400 border-b border-[#262A2F]">
-                              <th className="py-2 px-3">{tr('No. GI / Nota', 'GI / Ticket No.')}</th>
-                              <th className="py-2 px-3">{tr('Nopol', 'Plate No.')}</th>
-                              <th className="py-2 px-3">{tr('Material / Layanan', 'Material / Service')}</th>
-                              <th className="py-2 px-3">{tr('Tgl Nota', 'Nota Date')}</th>
-                              <th className="py-2 px-3 text-right">{tr('Volume', 'Volume')}</th>
-                              <th className="py-2 px-3 text-right">{tr('Total DPP', 'Total Tax Base')}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#22262A]">
-                            {gis.map((g, giIdx) => (
-                              <tr key={g.suratJalanId || g.id || giIdx} className="hover:bg-[#1E2226]/60">
-                                <td className="py-2 px-3 text-white font-semibold">{g.nomorNota || g.nomorSuratJalan || '-'}</td>
-                                <td className="py-2 px-3 text-neutral-300">{g.nopol || '-'}</td>
-                                <td className="py-2 px-3 text-neutral-300">
-                                  {g.materialNama || invoiceItem.material || '-'}
-                                  {g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''}
-                                </td>
-                                <td className="py-2 px-3 text-neutral-300">{g.notaDate ? formatDate(g.notaDate) : '-'}</td>
-                                <td className="py-2 px-3 text-right text-neutral-300">{Number(g.volume || 0).toFixed(2)} m³</td>
-                                <td className="py-2 px-3 text-right font-bold text-[#F4511E]">{formatCurrency(g.totalDpp)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
-            );
-          })()}
+            </div>
+          )}
 
-          {/* TAB 2: JEJAK AUDIT LENGKAP */}
+          {/* TAB 2: AUDIT TRAIL (Single-tone clean timeline matching BkkDetailWorkflowModal) */}
           {activeTab === 'audit' && (
-            <div className="space-y-3 font-mono text-xs">
+            <div className="space-y-3 font-sans text-xs">
               {loadingAudit ? (
-                <div className="p-8 text-center text-neutral-500">
+                <div className={`p-10 text-center rounded-xl border ${cardSurface} ${mutedText}`}>
                   {tr('Memuat jejak audit...', 'Loading audit trail...')}
                 </div>
               ) : !Array.isArray(auditLogs) || auditLogs.length === 0 ? (
-                <div className="p-8 text-center bg-[#14171A] border border-[#24282E] rounded-xl text-neutral-400 space-y-2">
-                  <History className="w-8 h-8 mx-auto text-neutral-500" />
+                <div className={`p-10 text-center rounded-xl border border-dashed space-y-2 ${cardSurface} ${mutedText}`}>
+                  <History className="w-7 h-7 mx-auto opacity-40" />
                   <p>{tr('Belum ada rekaman jejak audit untuk Faktur Invoice ini.', 'No audit trail records for this Invoice yet.')}</p>
                 </div>
               ) : (
-                <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#282D35]">
+                <div className={`relative pl-6 space-y-3 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-px ${isDark ? 'before:bg-[#282D35]' : 'before:bg-slate-200'}`}>
                   {auditLogs.map((log) => {
-                    let badgeColor = 'bg-neutral-800 text-neutral-300 border-neutral-700';
-                    let icon = <Info className="w-3.5 h-3.5" />;
+                    const isAccentAction =
+                      log.action === 'INVOICE_CREATED' ||
+                      log.action === 'SUBMIT' ||
+                      log.action === 'UPLOAD_JOURNAL_PROGRAM' ||
+                      log.action === 'UPLOAD_FINANCIAL_MANAGEMENT' ||
+                      log.action === 'INVOICE_APPROVED' ||
+                      log.action === 'APPROVE' ||
+                      log.action === 'LUNAS';
 
+                    let icon = <Info className={`w-3.5 h-3.5 ${mutedText}`} />;
                     if (log.action === 'INVOICE_CREATED' || log.action === 'SUBMIT') {
-                      badgeColor = 'bg-[#F4511E]/20 text-[#F4511E] border-[#F4511E]/40';
                       icon = <FileText className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'UPLOAD_JOURNAL_PROGRAM') {
-                      badgeColor = 'bg-blue-500/20 text-blue-300 border-blue-500/40';
-                      icon = <Database className="w-3.5 h-3.5 text-blue-400" />;
+                      icon = <Database className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'UPLOAD_FINANCIAL_MANAGEMENT') {
-                      badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-                      icon = <Landmark className="w-3.5 h-3.5 text-emerald-400" />;
+                      icon = <Landmark className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (
                       log.action === 'INVOICE_APPROVED' ||
                       log.action === 'APPROVE' ||
                       log.action === 'LUNAS'
                     ) {
-                      badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-                      icon = <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />;
+                      icon = <ShieldCheck className="w-3.5 h-3.5 text-[#F4511E]" />;
                     } else if (log.action === 'DOCUMENT_PRINTED' || log.action === 'PRINT') {
-                      badgeColor = 'bg-neutral-800 text-neutral-200 border-neutral-600';
-                      icon = <Printer className="w-3.5 h-3.5 text-neutral-300" />;
+                      icon = <Printer className={`w-3.5 h-3.5 ${mutedText}`} />;
                     } else if (
                       log.action === 'INVOICE_REJECTED' ||
                       log.action === 'REJECT' ||
                       log.action === 'TOLAK'
                     ) {
-                      badgeColor = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
-                      icon = <XCircle className="w-3.5 h-3.5 text-rose-400" />;
+                      icon = <XCircle className={`w-3.5 h-3.5 ${mutedText}`} />;
                     }
 
                     return (
                       <div key={log.id} className="relative">
-                        <div className="absolute -left-6 top-1 w-5 h-5 rounded-full bg-[#181B1E] border border-[#3A404A] flex items-center justify-center text-neutral-300">
+                        <div className={`absolute -left-6 top-2 w-5 h-5 rounded-full border flex items-center justify-center ${tileSurface}`}>
                           {icon}
                         </div>
 
-                        <div className="p-3 rounded-xl bg-[#181B1E] border border-[#262A30] space-y-1">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}`}>
+                        <div className={`p-3.5 rounded-xl border space-y-2 ${cardSurface}`}>
+                          <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${isAccentAction ? accentNotice : neutralPill}`}>
                               {log.action}
                             </span>
-                            <span className="text-[10px] text-neutral-400">
-                              {log.timestamp ? formatDate(log.timestamp) : '-'}
+                            <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
+                              {log.timestamp ? `${formatDateTime(log.timestamp)} WIB` : '-'}
                             </span>
                           </div>
 
-                          <div className="text-xs text-white">
-                            {tr('Oleh:', 'By:')}{' '}
-                            <strong className="text-neutral-200">{log.actorName || tr('Sistem', 'System')}</strong>{' '}
-                            <span className="text-[10px] text-neutral-400">({log.actorRole || 'System'})</span>
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className={mutedText}>
+                              {tr('Oleh:', 'By:')}{' '}
+                              <strong className={strongText}>{log.actorName || tr('Sistem', 'System')}</strong>
+                            </span>
+                            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${neutralPill}`}>
+                              {log.actorRole || 'System'}
+                            </span>
                           </div>
 
                           {log.details != null && (
-                            <div className="text-[11px] text-neutral-300 font-sans mt-1 bg-[#14171A] p-2 rounded-lg border border-[#24282E]">
+                            <div className={`p-2.5 rounded-lg border text-[11px] ${tileSurface}`}>
                               {typeof log.details === 'string' ? (
-                                <span>{log.details}</span>
+                                <span className={mutedText}>{log.details}</span>
                               ) : typeof log.details === 'object' ? (
-                                <div className="space-y-0.5 font-mono text-[10px]">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
                                   {Object.entries(log.details).map(([k, v]) => (
-                                    <div key={k} className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-neutral-500 uppercase">{k}:</span>
-                                      <span className="text-neutral-200">
+                                    <div key={k} className="flex items-start justify-between gap-2 min-w-0">
+                                      <span className={`shrink-0 capitalize ${mutedText}`}>
+                                        {k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ')}
+                                      </span>
+                                      <span className={`font-mono tabular-nums text-right truncate ${strongText}`}>
                                         {typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}
                                       </span>
                                     </div>
                                   ))}
                                 </div>
                               ) : (
-                                <span>{String(log.details)}</span>
+                                <span className={mutedText}>{String(log.details)}</span>
                               )}
                             </div>
                           )}
@@ -735,34 +1250,36 @@ export default function InvoiceDetailWorkflowModal({
             </div>
           )}
 
-          {/* BOTTOM CONTROLS (Matching BKK Modal) */}
-          <div className="flex items-center justify-between pt-3 border-t border-[#24282E] gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={!canPrintInvoice}
-                onClick={() => canPrintInvoice && onOpenPrintModal && onOpenPrintModal(invoiceItem)}
-                className={`p-2 sm:px-3 sm:py-2 rounded-xl bg-[#181B1E] border border-[#2B3037] transition-colors flex items-center gap-2 group text-xs font-mono ${
-                  canPrintInvoice
-                    ? 'hover:bg-neutral-800 text-neutral-300 hover:text-white cursor-pointer'
-                    : 'opacity-40 text-neutral-500 cursor-not-allowed'
-                }`}
-                title={
-                  canPrintInvoice
-                    ? tr('Cetak Dokumen Fisik A4', 'Print Physical A4 Document')
-                    : tr('Invoice ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')
-                }
-              >
-                <Printer className="w-4 h-4 text-[#F4511E]" />
-                <span className="hidden sm:inline">{tr('Cetak Dokumen Fisik', 'Print Physical Document')}</span>
-              </button>
-            </div>
+          {/* BOTTOM CONTROLS: Close left, Print right (matching BkkDetailWorkflowModal) */}
+          <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-3.5 border-t gap-2 ${dividerClass}`}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+            >
+              {tr('Tutup', 'Close')}
+            </Button>
 
-            <div className="flex items-center gap-2">
-              <Button variant="primary" size="sm" onClick={onClose}>
-                {tr('Tutup', 'Close')}
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={Printer}
+              disabled={!canPrintInvoice}
+              onClick={() => canPrintInvoice && onOpenPrintModal && onOpenPrintModal(invoiceItem)}
+              className={`h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto ${
+                canPrintInvoice
+                  ? 'hover:border-[#F4511E] hover:text-[#F4511E]'
+                  : 'opacity-40 cursor-not-allowed'
+              }`}
+              title={
+                canPrintInvoice
+                  ? tr('Cetak Dokumen Fisik A4', 'Print Physical A4 Document')
+                  : tr('Invoice ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')
+              }
+            >
+              {tr('Cetak Dokumen Fisik', 'Print Physical Document')}
+            </Button>
           </div>
         </div>
       </Modal>
@@ -779,14 +1296,14 @@ export default function InvoiceDetailWorkflowModal({
         subtitle={`${invoiceItem.nomorInvoice || invoiceItem.kodeTransaksi || invoiceItem.id} • ${invoiceItem.customerName || invoiceItem.customer || invoiceItem.perusahaan || '-'}`}
         maxWidth="max-w-md"
       >
-        <div className="p-4 space-y-4 font-sans text-xs">
-          <div className="p-3 rounded-lg bg-[#14171A] border border-[#F4511E]/30 text-neutral-200 flex items-start gap-2.5">
+        <div className="p-5 space-y-4 font-sans text-xs">
+          <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 leading-relaxed ${accentNotice}`}>
             {confirmUploadStep === 'journal' ? (
               <Database className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             ) : (
               <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             )}
-            <p className="leading-relaxed">
+            <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
               {confirmUploadStep === 'journal'
                 ? tr(
                     'Jalankan perintah upload data Invoice ini ke Program Jurnal? Setelah berhasil, tombol Upload ke Program Manajemen Keuangan akan diaktifkan.',
@@ -798,12 +1315,13 @@ export default function InvoiceDetailWorkflowModal({
                   )}
             </p>
           </div>
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#24282E]">
+          <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t ${dividerClass}`}>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               disabled={isExecutingCommand}
               onClick={() => setConfirmUploadStep(null)}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
             >
               {tr('Batal', 'Cancel')}
             </Button>
@@ -814,7 +1332,7 @@ export default function InvoiceDetailWorkflowModal({
               isLoading={isExecutingCommand}
               onClick={handleConfirmUploadCommand}
               data-testid="invoice-confirm-upload-command-btn"
-              className="bg-[#F4511E] hover:bg-[#E04418] text-white font-bold"
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold"
             >
               {confirmUploadStep === 'journal'
                 ? tr('Ya, Upload ke Program Jurnal', 'Yes, Upload to Journal Program')

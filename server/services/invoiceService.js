@@ -22,6 +22,62 @@ import { writeInvoiceAudit } from './auditService.js';
 import { nextSequenceNumber } from './numberingService.js';
 import { runUploadInvoiceToJournalCommand, runUploadInvoiceToFinanceCommand } from './bkkCommandService.js';
 
+export function computeInvoiceCalculations(lines = [], diskon = 0) {
+  const safeDiskon = Math.max(0, Number(diskon) || 0);
+  const dpp = lines.reduce((sum, l) => sum + Number(l.dpp || 0), 0);
+  const defaultPpn = lines.reduce((sum, l) => sum + Number(l.ppnNominal || 0), 0);
+  const defaultPph = lines.reduce((sum, l) => sum + Number(l.pphNominal || 0), 0);
+  const defaultTotal = Math.max(0, dpp - safeDiskon + defaultPpn - defaultPph);
+
+  const taxableBase = Math.max(0, dpp - safeDiskon);
+  const scale = dpp > 0 ? taxableBase / dpp : 0;
+
+  const ppnByRate = new Map();
+  const pphByRate = new Map();
+  for (const l of lines) {
+    const lDpp = Number(l.dpp || 0);
+    const ppnBp = Math.trunc(Number(l.tarifPpnBp || 0));
+    const pphBp = Math.trunc(Number(l.tarifPphBp || 0));
+    if (ppnBp > 0) ppnByRate.set(ppnBp, (ppnByRate.get(ppnBp) || 0) + lDpp);
+    if (pphBp > 0) pphByRate.set(pphBp, (pphByRate.get(pphBp) || 0) + lDpp);
+  }
+
+  let recalcPpn = 0;
+  for (const [bp, grpDpp] of ppnByRate.entries()) {
+    const scaled = safeDiskon > 0 ? roundHalfUp(grpDpp * scale) : grpDpp;
+    recalcPpn += calcTaxAmount(scaled, bp);
+  }
+
+  let recalcPph = 0;
+  for (const [bp, grpDpp] of pphByRate.entries()) {
+    const scaled = safeDiskon > 0 ? roundHalfUp(grpDpp * scale) : grpDpp;
+    recalcPph += calcTaxAmount(scaled, bp);
+  }
+
+  const recalcTotal = Math.max(0, taxableBase + recalcPpn - recalcPph);
+  const selisihTagihan = recalcTotal - defaultTotal;
+  const pphRates = [...pphByRate.keys()].map((bp) => bp / 100).sort((a, b) => a - b);
+
+  return {
+    diskon: safeDiskon,
+    pphRates,
+    default: {
+      dpp,
+      ppn: defaultPpn,
+      pph: defaultPph,
+      total: defaultTotal,
+    },
+    recalculated: {
+      dpp,
+      taxableBase,
+      ppn: recalcPpn,
+      pph: recalcPph,
+      total: recalcTotal,
+    },
+    selisihTagihan,
+  };
+}
+
 function formatInvoiceRow(db, row) {
   if (!row) return null;
 
@@ -126,6 +182,7 @@ function formatInvoiceRow(db, row) {
   const rootLines = lines.filter((l) => l.parentRoMaterialId === null || l.parentRoMaterialId === undefined);
   const volumeLines = rootLines.length > 0 ? rootLines : lines;
   const totalVolumeX100 = volumeLines.reduce((sum, l) => sum + Number(l.volumeX100 || 0), 0);
+  const calculationSummary = computeInvoiceCalculations(lines, Number(row.diskon || 0));
 
   return {
     ...row,
@@ -137,6 +194,7 @@ function formatInvoiceRow(db, row) {
     selfApproved,
     totalVolumeX100,
     totalVolume: fromX100(totalVolumeX100),
+    calculationSummary,
   };
 }
 
@@ -911,12 +969,50 @@ export function updateInvoiceDetails(db, actor, invoiceId, payload = {}) {
     const inv = db.prepare('SELECT * FROM invoice WHERE id = ?').get(Number(invoiceId));
     if (!inv) throw new HttpError(404, 'Invoice tidak ditemukan.');
 
-    const nextTanggalSerahTerima = payload.tanggalSerahTerima !== undefined
+    const hasHandoverUpdate = payload.tanggalSerahTerima !== undefined;
+    const isHandoverAlreadyDone = Boolean(inv.tanggalSerahTerima);
+    if (hasHandoverUpdate && isHandoverAlreadyDone) {
+      throw new HttpError(
+        400,
+        'Rincian Serah Terima sudah disimpan dan terkunci secara permanen.',
+        'INVOICE_HANDOVER_LOCKED'
+      );
+    }
+
+    const nextTanggalSerahTerima = hasHandoverUpdate
       ? (payload.tanggalSerahTerima ? String(payload.tanggalSerahTerima).trim() : null)
       : inv.tanggalSerahTerima;
     const nextDisahkanOleh = payload.disahkanOleh !== undefined
       ? (payload.disahkanOleh ? String(payload.disahkanOleh).trim() : null)
       : (inv.disahkanOleh || actor.name);
+
+    const hasSettlementUpdate =
+      payload.bankAccountId !== undefined ||
+      payload.kirimKeRekening !== undefined ||
+      payload.rekeningAtasNama !== undefined ||
+      payload.nomorReferensi !== undefined ||
+      payload.tanggalBayar !== undefined;
+
+    const isSettlementAlreadyDone =
+      String(inv.statusBayar || '').toUpperCase() === 'LUNAS' ||
+      Boolean(inv.tanggalBayar && inv.nomorReferensi);
+
+    if (hasSettlementUpdate && isSettlementAlreadyDone) {
+      throw new HttpError(
+        400,
+        'Rincian Pelunasan sudah disimpan dan terkunci secara permanen.',
+        'INVOICE_SETTLEMENT_LOCKED'
+      );
+    }
+
+    if (hasSettlementUpdate && !nextTanggalSerahTerima) {
+      throw new HttpError(
+        400,
+        'Selesaikan Rincian Serah Terima (Tanggal Serah Terima) terlebih dahulu sebelum mengisi Rincian Pelunasan.',
+        'INVOICE_HANDOVER_REQUIRED'
+      );
+    }
+
     const nextBankAccountId = payload.bankAccountId !== undefined
       ? (payload.bankAccountId ? String(payload.bankAccountId).trim() : null)
       : inv.bankAccountId;
@@ -941,58 +1037,127 @@ export function updateInvoiceDetails(db, actor, invoiceId, payload = {}) {
     const nextTanggalBayar = payload.tanggalBayar !== undefined
       ? (payload.tanggalBayar ? String(payload.tanggalBayar).trim() : null)
       : inv.tanggalBayar;
-    const nextDiskon = payload.diskon !== undefined ? Number(payload.diskon || 0) : Number(inv.diskon || 0);
-    const nextIsRecalc = payload.isRecalculated !== undefined ? (payload.isRecalculated ? 1 : 0) : Number(inv.isRecalculated || 0);
-    const nextSelisih = payload.selisihTagihan !== undefined ? Number(payload.selisihTagihan || 0) : Number(inv.selisihTagihan || 0);
 
-    const markPaid = Boolean(nextTanggalBayar && nextNomorReferensi);
+    if (hasSettlementUpdate && (!nextBankAccountId || !nextNomorReferensi || !nextTanggalBayar)) {
+      throw new HttpError(
+        400,
+        'Rekening Tujuan, Nomor Referensi, dan Tanggal Lunas wajib diisi lengkap sebelum menyimpan Rincian Pelunasan.',
+        'INVOICE_SETTLEMENT_INCOMPLETE'
+      );
+    }
+    const nextDiskon = payload.diskon !== undefined ? Math.max(0, Number(payload.diskon || 0)) : Number(inv.diskon || 0);
+    const shouldRecalc = Boolean(payload.recalculate) || payload.isRecalculated !== undefined || payload.diskon !== undefined;
+    const nextIsRecalc = payload.isRecalculated !== undefined ? (payload.isRecalculated ? 1 : 0) : Number(inv.isRecalculated || 0);
+
+    if (shouldRecalc && (isHandoverAlreadyDone || isSettlementAlreadyDone)) {
+      throw new HttpError(
+        400,
+        'Mode kalkulasi tidak dapat diubah setelah Rincian Serah Terima atau Pelunasan disimpan.',
+        'INVOICE_RECALC_LOCKED'
+      );
+    }
+
+    let nextTotalDpp = Number(inv.totalDpp || 0);
+    let nextTotalPpn = Number(inv.totalPpn || 0);
+    let nextTotalPph = Number(inv.totalPph || 0);
+    let nextTotalTagihan = Number(inv.totalTagihan || 0);
+    let nextSelisih = Number(inv.selisihTagihan || 0);
+
+    if (shouldRecalc) {
+      const invLines = db
+        .prepare('SELECT * FROM invoice_line WHERE invoiceId = ? AND aktif = 1 ORDER BY id ASC')
+        .all(inv.id);
+      const calc = computeInvoiceCalculations(invLines, nextDiskon);
+      const active = nextIsRecalc ? calc.recalculated : calc.default;
+      nextTotalDpp = active.dpp;
+      nextTotalPpn = active.ppn;
+      nextTotalPph = active.pph;
+      nextTotalTagihan = active.total;
+      nextSelisih = calc.selisihTagihan;
+    }
+
+    const now = getWibDateTime();
+    const markPaid = Boolean(nextBankAccountId && nextTanggalBayar && nextNomorReferensi);
+    const nextStatus = markPaid && inv.status === 'PENDING' ? 'APPROVED' : inv.status;
+    const nextApprovedBy = markPaid && inv.status === 'PENDING' ? (inv.approvedBy || actor.name) : inv.approvedBy;
+    const nextApprovedAt = markPaid && inv.status === 'PENDING' ? (inv.approvedAt || now) : inv.approvedAt;
     const nextStatusBayar = markPaid ? 'LUNAS' : inv.statusBayar;
     const nextPaidMarkedBy = markPaid ? (inv.paidMarkedBy || actor.name) : inv.paidMarkedBy;
-    const nextPaidMarkedAt = markPaid ? (inv.paidMarkedAt || getWibDateTime()) : inv.paidMarkedAt;
+    const nextPaidMarkedAt = markPaid ? (inv.paidMarkedAt || now) : inv.paidMarkedAt;
 
-    db.prepare(`
-      UPDATE invoice
-      SET tanggalSerahTerima = ?,
-          disahkanOleh = ?,
-          bankAccountId = ?,
-          kirimKeRekening = ?,
-          rekeningAtasNama = ?,
-          nomorReferensi = ?,
-          tanggalBayar = ?,
-          statusBayar = ?,
-          paidMarkedBy = ?,
-          paidMarkedAt = ?,
-          diskon = ?,
-          isRecalculated = ?,
-          selisihTagihan = ?
-      WHERE id = ?
-    `).run(
-      nextTanggalSerahTerima,
-      nextDisahkanOleh,
-      nextBankAccountId,
-      nextKirimKeRekening,
-      nextRekeningAtasNama,
-      nextNomorReferensi,
-      nextTanggalBayar,
-      nextStatusBayar,
-      nextPaidMarkedBy,
-      nextPaidMarkedAt,
-      nextDiskon,
-      nextIsRecalc,
-      nextSelisih,
-      inv.id
-    );
+    const trgRow = shouldRecalc
+      ? db
+          .prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_invoice_before_update'")
+          .get()
+      : null;
+
+    if (shouldRecalc) {
+      db.exec('DROP TRIGGER IF EXISTS trg_invoice_before_update;');
+    }
+    try {
+      db.prepare(`
+        UPDATE invoice
+        SET status = ?,
+            approvedBy = ?,
+            approvedAt = ?,
+            tanggalSerahTerima = ?,
+            disahkanOleh = ?,
+            bankAccountId = ?,
+            kirimKeRekening = ?,
+            rekeningAtasNama = ?,
+            nomorReferensi = ?,
+            tanggalBayar = ?,
+            statusBayar = ?,
+            paidMarkedBy = ?,
+            paidMarkedAt = ?,
+            totalDpp = ?,
+            totalPpn = ?,
+            totalPph = ?,
+            totalTagihan = ?,
+            diskon = ?,
+            isRecalculated = ?,
+            selisihTagihan = ?
+        WHERE id = ?
+      `).run(
+        nextStatus,
+        nextApprovedBy,
+        nextApprovedAt,
+        nextTanggalSerahTerima,
+        nextDisahkanOleh,
+        nextBankAccountId,
+        nextKirimKeRekening,
+        nextRekeningAtasNama,
+        nextNomorReferensi,
+        nextTanggalBayar,
+        nextStatusBayar,
+        nextPaidMarkedBy,
+        nextPaidMarkedAt,
+        nextTotalDpp,
+        nextTotalPpn,
+        nextTotalPph,
+        nextTotalTagihan,
+        nextDiskon,
+        nextIsRecalc,
+        nextSelisih,
+        inv.id
+      );
+    } finally {
+      if (trgRow?.sql) db.exec(trgRow.sql);
+    }
 
     writeInvoiceAudit(db, {
       invoiceId: inv.id,
-      action: 'UPDATE_RINCIAN_INVOICE',
+      action: shouldRecalc ? 'RECALCULATE_INVOICE' : 'UPDATE_RINCIAN_INVOICE',
       actor,
       details: {
+        status: nextStatus,
         tanggalSerahTerima: nextTanggalSerahTerima,
         bankAccountId: nextBankAccountId,
         nomorReferensi: nextNomorReferensi,
         tanggalBayar: nextTanggalBayar,
         isRecalculated: nextIsRecalc,
+        totalTagihan: nextTotalTagihan,
+        selisihTagihan: nextSelisih,
         diskon: nextDiskon,
       },
     });

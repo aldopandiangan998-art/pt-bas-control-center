@@ -29,6 +29,7 @@ import {
   formatCurrencyExact,
   formatExactNumber,
   formatDate,
+  formatDateTime,
   deriveGiDates,
   summarizeDateRange,
   exactAdd,
@@ -394,6 +395,11 @@ export default function BkkDetailWorkflowModal({
   const stage2Done = Boolean(bkkItem.bookkeepingStage2Done);
   const settlementApprovedBy = bkkItem.financeApprovedBy || null;
   const settlementPaidDate = bkkItem.financePaidDate || bkkItem.tanggalLunas || null;
+  const settlementPaidTimeFallback =
+    bkkItem.financeUploadedAt ||
+    bkkItem.journalUploadedAt ||
+    bkkItem.approvedAt ||
+    null;
   const isFinanceSettled = isPaid || financeUploaded || Boolean(bkkItem.financeApprovedBy && bkkItem.financePaidDate);
   const uploadsCompleted = financeUploaded && journalUploaded;
   const canEditStage1 = isPendingApproval && uploadsCompleted && !stage1Done && !isSavingBookkeeping;
@@ -1763,7 +1769,9 @@ export default function BkkDetailWorkflowModal({
                         data-testid="bkk-finance-paid-date"
                         className={`text-xs font-mono tabular-nums font-semibold mt-0.5 ${strongText}`}
                       >
-                        {settlementPaidDate ? formatDate(settlementPaidDate) : '-'}
+                        {settlementPaidDate
+                          ? formatDateTime(settlementPaidDate, settlementPaidTimeFallback)
+                          : '-'}
                       </div>
                     </div>
 

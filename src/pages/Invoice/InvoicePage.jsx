@@ -316,10 +316,20 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
               </span>
             )}
             {statusBadge}
+            {Boolean(inv.isRecalculated) && (
+              <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold leading-none bg-[#F4511E]/12 border-[#F4511E]/35 text-[#FF8A65]">
+                {tr('Direkalkulasi', 'Recalculated')}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-400">
               <Calendar className="w-3 h-3 text-neutral-500" />
               <span>{dateDisplay}</span>
             </span>
+            {inv.periodePengiriman && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-400">
+                <span>{tr('Periode:', 'Period:')} [{inv.periodePengiriman}]</span>
+              </span>
+            )}
             {inv.hasSignedDocument && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181B1F] text-neutral-300 border border-[#282D34]">
                 <ShieldCheck className="w-3 h-3 text-[#F4511E]" />

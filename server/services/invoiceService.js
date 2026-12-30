@@ -250,6 +250,7 @@ export function listInvoices(db, filters = {}) {
       SELECT
         i.*,
         r.nomorRO,
+        r.tanggalRO,
         r.nomorPoCustomer,
         r.jenisRO,
         r.bentukMuatan,
@@ -275,6 +276,7 @@ export function getInvoiceDetail(db, invoiceId) {
       SELECT
         i.*,
         r.nomorRO,
+        r.tanggalRO,
         r.nomorPoCustomer,
         r.jenisRO,
         r.bentukMuatan,
@@ -896,6 +898,103 @@ export function revertInvoicePaid(db, actor, invoiceId, reason) {
       actor,
       reason: cleanReason,
       details: { previousTanggalBayar: inv.tanggalBayar },
+    });
+
+    return getInvoiceDetail(db, inv.id);
+  });
+}
+
+export function updateInvoiceDetails(db, actor, invoiceId, payload = {}) {
+  if (!actor) throw new HttpError(401, 'Otentikasi diperlukan.');
+
+  return runInTx(db, () => {
+    const inv = db.prepare('SELECT * FROM invoice WHERE id = ?').get(Number(invoiceId));
+    if (!inv) throw new HttpError(404, 'Invoice tidak ditemukan.');
+
+    const nextTanggalSerahTerima = payload.tanggalSerahTerima !== undefined
+      ? (payload.tanggalSerahTerima ? String(payload.tanggalSerahTerima).trim() : null)
+      : inv.tanggalSerahTerima;
+    const nextDisahkanOleh = payload.disahkanOleh !== undefined
+      ? (payload.disahkanOleh ? String(payload.disahkanOleh).trim() : null)
+      : (inv.disahkanOleh || actor.name);
+    const nextBankAccountId = payload.bankAccountId !== undefined
+      ? (payload.bankAccountId ? String(payload.bankAccountId).trim() : null)
+      : inv.bankAccountId;
+    let nextKirimKeRekening = payload.kirimKeRekening !== undefined
+      ? (payload.kirimKeRekening ? String(payload.kirimKeRekening).trim() : null)
+      : inv.kirimKeRekening;
+    let nextRekeningAtasNama = payload.rekeningAtasNama !== undefined
+      ? (payload.rekeningAtasNama ? String(payload.rekeningAtasNama).trim() : null)
+      : inv.rekeningAtasNama;
+
+    if (nextBankAccountId) {
+      const ba = db.prepare('SELECT * FROM bank_accounts WHERE id = ?').get(nextBankAccountId);
+      if (ba) {
+        nextKirimKeRekening = `${ba.bank} - ${ba.nomorRekening}`;
+        nextRekeningAtasNama = ba.rekeningAtasNama;
+      }
+    }
+
+    const nextNomorReferensi = payload.nomorReferensi !== undefined
+      ? (payload.nomorReferensi ? String(payload.nomorReferensi).trim() : null)
+      : inv.nomorReferensi;
+    const nextTanggalBayar = payload.tanggalBayar !== undefined
+      ? (payload.tanggalBayar ? String(payload.tanggalBayar).trim() : null)
+      : inv.tanggalBayar;
+    const nextDiskon = payload.diskon !== undefined ? Number(payload.diskon || 0) : Number(inv.diskon || 0);
+    const nextIsRecalc = payload.isRecalculated !== undefined ? (payload.isRecalculated ? 1 : 0) : Number(inv.isRecalculated || 0);
+    const nextSelisih = payload.selisihTagihan !== undefined ? Number(payload.selisihTagihan || 0) : Number(inv.selisihTagihan || 0);
+
+    const markPaid = Boolean(nextTanggalBayar && nextNomorReferensi);
+    const nextStatusBayar = markPaid ? 'LUNAS' : inv.statusBayar;
+    const nextPaidMarkedBy = markPaid ? (inv.paidMarkedBy || actor.name) : inv.paidMarkedBy;
+    const nextPaidMarkedAt = markPaid ? (inv.paidMarkedAt || getWibDateTime()) : inv.paidMarkedAt;
+
+    db.prepare(`
+      UPDATE invoice
+      SET tanggalSerahTerima = ?,
+          disahkanOleh = ?,
+          bankAccountId = ?,
+          kirimKeRekening = ?,
+          rekeningAtasNama = ?,
+          nomorReferensi = ?,
+          tanggalBayar = ?,
+          statusBayar = ?,
+          paidMarkedBy = ?,
+          paidMarkedAt = ?,
+          diskon = ?,
+          isRecalculated = ?,
+          selisihTagihan = ?
+      WHERE id = ?
+    `).run(
+      nextTanggalSerahTerima,
+      nextDisahkanOleh,
+      nextBankAccountId,
+      nextKirimKeRekening,
+      nextRekeningAtasNama,
+      nextNomorReferensi,
+      nextTanggalBayar,
+      nextStatusBayar,
+      nextPaidMarkedBy,
+      nextPaidMarkedAt,
+      nextDiskon,
+      nextIsRecalc,
+      nextSelisih,
+      inv.id
+    );
+
+    writeInvoiceAudit(db, {
+      invoiceId: inv.id,
+      action: 'UPDATE_RINCIAN_INVOICE',
+      actor,
+      details: {
+        tanggalSerahTerima: nextTanggalSerahTerima,
+        bankAccountId: nextBankAccountId,
+        nomorReferensi: nextNomorReferensi,
+        tanggalBayar: nextTanggalBayar,
+        isRecalculated: nextIsRecalc,
+        diskon: nextDiskon,
+      },
     });
 
     return getInvoiceDetail(db, inv.id);

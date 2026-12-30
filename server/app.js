@@ -2381,6 +2381,18 @@ export function createApp({
   app.post('/api/invoice/:id/upload-finance', handleUploadInvoiceToFinance);
   app.post('/api/invoices/:id/upload-finance', handleUploadInvoiceToFinance);
 
+  const handleUpdateInvoiceDetails = (req, res) => {
+    const updated = invoiceService.updateInvoiceDetails(db, req.user, req.params.id, req.body || {});
+    res.json({
+      success: true,
+      message: 'Rincian invoice berhasil disimpan.',
+      data: updated,
+      invoice: formatInvoiceForFrontend(updated),
+    });
+  };
+  app.patch('/api/invoice/:id/details', handleUpdateInvoiceDetails);
+  app.patch('/api/invoices/:id/details', handleUpdateInvoiceDetails);
+
   app.patch('/api/invoice/:id/faktur-pajak', (req, res) => {
     const updated = invoiceService.setFakturPajak(db, req.user, req.params.id, req.body?.nomorFakturPajak);
     res.json({ success: true, data: updated, invoice: formatInvoiceForFrontend(updated) });

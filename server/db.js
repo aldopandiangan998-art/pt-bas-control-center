@@ -363,6 +363,7 @@ export function openDatabase(customPath = null) {
   ensurePerGiBkkInvoiceColumns(conn);
   ensureBkkFinanceRequestsTable(conn);
   ensureBkkAdjustmentsSchema(conn);
+  ensureInvoiceExtraColumns(conn);
 
   try {
     const hasOldCompanyName = conn
@@ -2535,6 +2536,24 @@ function ensureSupplierIdProgramVarchar(conn) {
     throw err;
   } finally {
     conn.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+function ensureInvoiceExtraColumns(conn) {
+  const cols = new Set(conn.prepare('PRAGMA table_info(invoice)').all().map((c) => c.name));
+  const additions = [
+    ['diskon', 'REAL NOT NULL DEFAULT 0'],
+    ['isRecalculated', 'INTEGER NOT NULL DEFAULT 0'],
+    ['selisihTagihan', 'REAL NOT NULL DEFAULT 0'],
+    ['tanggalSerahTerima', 'TEXT'],
+    ['disahkanOleh', 'TEXT'],
+    ['bankAccountId', 'TEXT'],
+    ['nomorReferensi', 'TEXT'],
+  ];
+  for (const [colName, colDef] of additions) {
+    if (!cols.has(colName)) {
+      conn.exec(`ALTER TABLE invoice ADD COLUMN "${colName}" ${colDef};`);
+    }
   }
 }
 

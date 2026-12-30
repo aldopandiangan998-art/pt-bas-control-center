@@ -18,6 +18,7 @@ import {
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { Modal, Button } from '../../components/ui';
 
@@ -36,10 +37,13 @@ export default function InvoiceDetailWorkflowModal({
 
   const {
     invoiceList,
+    bankAccounts = [],
+    fetchInvoices,
     fetchInvoiceAuditTrail,
     uploadInvoiceToJournal,
     uploadInvoiceToFinance,
   } = useData();
+  const { currentUser } = useAuth();
 
   const invoiceItem = useMemo(() => {
     const raw = propInvoiceItem || propInvoice;
@@ -65,6 +69,66 @@ export default function InvoiceDetailWorkflowModal({
   const [confirmUploadStep, setConfirmUploadStep] = useState(null);
   const [isExecutingCommand, setIsExecutingCommand] = useState(false);
   const [copiedRefKey, setCopiedRefKey] = useState(null);
+
+  // Rincian Tagihan / Rekalkulasi, Serah Terima, & Pelunasan state
+  const [useRecalc, setUseRecalc] = useState(false);
+  const [diskonInput, setDiskonInput] = useState(0);
+  const [tanggalSerahTerima, setTanggalSerahTerima] = useState('');
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState('');
+  const [nomorReferensi, setNomorReferensi] = useState('');
+  const [tanggalLunas, setTanggalLunas] = useState('');
+  const [isSavingDetails, setIsSavingDetails] = useState(false);
+  const [showGoodIssueList, setShowGoodIssueList] = useState(false);
+
+  useEffect(() => {
+    if (!invoiceItem) return;
+    setUseRecalc(Boolean(invoiceItem.isRecalculated));
+    setDiskonInput(Number(invoiceItem.diskon || 0));
+    setTanggalSerahTerima(invoiceItem.tanggalSerahTerima || '');
+    setSelectedBankAccountId(invoiceItem.bankAccountId ? String(invoiceItem.bankAccountId) : '');
+    setNomorReferensi(invoiceItem.nomorReferensi || '');
+    setTanggalLunas(invoiceItem.tanggalBayar || '');
+  }, [invoiceItem]);
+
+  const selectedBankAcc = useMemo(
+    () => bankAccounts.find((b) => String(b.id) === String(selectedBankAccountId)),
+    [bankAccounts, selectedBankAccountId]
+  );
+
+  const handleSaveDetails = async (overrides = {}) => {
+    if (!invoiceItem?.id) return;
+    setIsSavingDetails(true);
+    try {
+      const token = localStorage.getItem('ptbas_auth_token');
+      const res = await fetch(`/api/invoices/${invoiceItem.id}/details`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          tanggalSerahTerima: overrides.tanggalSerahTerima ?? tanggalSerahTerima,
+          disahkanOleh: invoiceItem.disahkanOleh || currentUser?.name || 'Admin',
+          bankAccountId: overrides.bankAccountId ?? selectedBankAccountId,
+          nomorReferensi: overrides.nomorReferensi ?? nomorReferensi,
+          tanggalBayar: overrides.tanggalLunas ?? tanggalLunas,
+          diskon: overrides.diskon ?? Number(diskonInput || 0),
+          isRecalculated: overrides.isRecalculated ?? useRecalc,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || tr('Gagal menyimpan rincian invoice.', 'Failed to save invoice details.'));
+      }
+      addToast(tr('Rincian invoice berhasil disimpan.', 'Invoice details saved.'), 'success');
+      if (fetchInvoices) await fetchInvoices();
+      notifyUpdated();
+    } catch (err) {
+      addToast(err.message || tr('Gagal menyimpan rincian.', 'Failed to save details.'), 'error');
+    } finally {
+      setIsSavingDetails(false);
+    }
+  };
 
   // Track the Invoice ID to initialize modal state strictly ONCE per item opening
   const lastOpenedIdRef = useRef(null);
@@ -228,556 +292,351 @@ export default function InvoiceDetailWorkflowModal({
             </button>
           </div>
 
-          {/* TAB 1: RINCIAN FINANSIAL & VALIDASI */}
-          {activeTab === 'summary' && (
-            <div className="space-y-4 font-mono text-xs text-neutral-300">
-              {/* Amount & Key Metrics (Symmetrical 3-column layout matching BKK) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] items-center">
-                <div className="sm:text-left">
-                  <span className="text-neutral-500 block text-[10px] uppercase font-bold mb-1">
-                    {tr('Volume Tagihan', 'Invoiced Volume')}
-                  </span>
-                  <span className="text-white font-black text-base">
-                    {(Number(invoiceItem.volume ?? invoiceItem.totalVolume) || 0).toFixed(2)}{' '}
-                    {invoiceItem.satuan || 'm³'}
-                  </span>
-                </div>
-                <div className="sm:text-center sm:border-x sm:border-[#262A2F] sm:px-4">
-                  <span className="text-neutral-500 block text-[10px] uppercase font-bold mb-1">
-                    {tr('Harga Satuan DPP', 'Unit Price (Tax Base)')}
-                  </span>
-                  <span className="text-neutral-200 font-bold text-base">
-                    Rp {(Number(invoiceItem.hargaSatuan) || 0).toLocaleString('id-ID')}
-                  </span>
-                </div>
-                <div className="sm:text-right">
-                  <span className="text-neutral-500 block text-[10px] uppercase font-bold mb-1">
-                    {tr('Total Nilai Tagihan (Net)', 'Total Invoice Amount (Net)')}
-                  </span>
-                  <span className="text-[#F4511E] font-black text-lg sm:text-xl">
-                    {formatCurrency(grandTotal)}
-                  </span>
-                </div>
-              </div>
+          {/* TAB 1: RINCIAN INVOICE */}
+          {activeTab === 'summary' && (() => {
+            const gis = Array.isArray(invoiceItem.giTransactions) ? invoiceItem.giTransactions : [];
+            const lines = Array.isArray(invoiceItem.lines) ? invoiceItem.lines : [];
+            const matPrice =
+              lines.find((l) => !l.parentRoMaterialId)?.hargaSatuan ||
+              gis[0]?.rootHargaSatuan ||
+              invoiceItem.hargaSatuan ||
+              0;
+            const jasaPrice =
+              lines.find((l) => l.parentRoMaterialId)?.hargaSatuan ||
+              gis[0]?.jasaAngkutHargaSatuan ||
+              0;
+            const ritCount = gis.length > 0 ? gis.length : lines.length;
+            const periodeList = [...new Set(lines.map((l) => l.tanggalJurnal).filter(Boolean))];
+            const periodeLabel = periodeList.length > 0
+              ? `[${periodeList.join(', ')}]`
+              : (invoiceItem.periodePengiriman ? `[${invoiceItem.periodePengiriman}]` : '-');
+            const totalKubikasi = Number(invoiceItem.totalVolume ?? invoiceItem.volume ?? 0);
+            const finalTagihan = Math.max(0, grandTotal - Number(diskonInput || 0));
+            const selisihTagihan = Number(invoiceItem.selisihTagihan || 0);
+            const dueText = invoiceItem.tanggalJatuhTempo
+              ? `${invoiceItem.tanggalJatuhTempo}${invoiceItem.tempoHari ? ` (${invoiceItem.tempoHari} hari)` : ''}`
+              : (invoiceItem.tempoHari ? `${invoiceItem.tempoHari} hari` : '-');
 
-              {/* Tax Breakdown Details */}
-              <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
-                <div className="flex items-center justify-between border-b border-[#262A2F] pb-2">
-                  <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                    {tr('Komposisi Pajak & Perhitungan', 'Tax Breakdown & Calculation')}
+            return (
+              <div className="space-y-4 font-mono text-xs text-neutral-300">
+                {/* 1. RINCIAN DATA */}
+                <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-2.5">
+                  <span className="text-[11px] text-neutral-400 block uppercase font-bold tracking-wider pb-1.5 border-b border-[#262A2F]">
+                    {tr('Rincian Data', 'Data Details')}
                   </span>
-                  <span className="text-neutral-400 text-[10px] font-mono">
-                    {tr('UU Harmonisasi Peraturan Perpajakan (HPP)', 'Tax Regulation Harmonization Law (HPP)')}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Subtotal DPP:', 'Subtotal (Tax Base):')}</span>
-                    <span className="text-white font-bold">{formatCurrency(subtotalDpp)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">
-                      {tr('PPN', 'VAT')} ({invoiceItem.ppnPercent || invoiceItem.tarifPpn || 11}%):
-                    </span>
-                    <span className="text-neutral-200 font-bold">+{formatCurrency(ppnVal)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">
-                      {tr('PPh 23', 'WHT Art. 23')} ({invoiceItem.pphPercent || invoiceItem.tarifPph || 2}%):
-                    </span>
-                    <span className="text-neutral-200 font-bold">-{formatCurrency(pphVal)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Total Tagihan Bersih:', 'Net Invoice Total:')}</span>
-                    <span className="text-[#F4511E] font-black">{formatCurrency(grandTotal)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Rincian GI / Surat Jalan (1 row per GI) atau fallback per Jurnal */}
-              {Array.isArray(invoiceItem.giTransactions) && invoiceItem.giTransactions.length > 0 ? (() => {
-                const gis = invoiceItem.giTransactions;
-                const totalGiVol = gis.reduce((s, g) => s + (Number(g.volume) || 0), 0);
-                const totalRootDpp = gis.reduce((s, g) => s + (Number(g.rootDpp) || 0), 0);
-                const totalJasaDpp = gis.reduce((s, g) => s + (Number(g.jasaAngkutDpp) || 0), 0);
-                const totalDppSum = gis.reduce((s, g) => s + (Number(g.totalDpp) || 0), 0);
-                const hasJasa = totalJasaDpp > 0 || gis.some((g) => Boolean(g.jasaAngkutNama));
-                return (
-                  <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
-                    <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">
-                          {tr(
-                            `Rincian GI / Surat Jalan (${gis.length} GI)`,
-                            `GI / Surat Jalan Details (${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'})`
-                          )}
-                        </span>
-                        <span className="text-[9px] px-2 py-0.5 rounded-full border border-[#F4511E]/30 bg-[#F4511E]/10 text-[#FF8A65] font-semibold">
-                          Per GI
-                        </span>
-                      </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Nomor ID Invoice', 'Invoice ID')}</span>
+                      <span className="flex items-center gap-1.5 text-white font-bold">
+                        <span>{invoiceItem.nomorInvoice || '-'}</span>
+                        {invoiceItem.nomorInvoice && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRef('inv', invoiceItem.nomorInvoice)}
+                            className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
+                            title={tr('Salin Nomor Invoice', 'Copy Invoice Number')}
+                          >
+                            {copiedRefKey === 'inv' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        )}
+                      </span>
                     </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-[11px] font-mono">
-                        <thead>
-                          <tr className="bg-[#14171A] text-[10px] text-neutral-500 uppercase border-b border-[#262A2F]">
-                            <th className="py-2 px-3 whitespace-nowrap">{tr('No. Nota / GI', 'Ticket / GI No.')}</th>
-                            <th className="py-2 px-3 whitespace-nowrap">{tr('Nopol', 'Plate No.')}</th>
-                            <th className="py-2 px-3">{tr('Material / Layanan', 'Material / Service')}</th>
-                            <th className="py-2 px-3 whitespace-nowrap">{tr('Tgl Nota', 'Nota Date')}</th>
-                            <th className="py-2 px-3 whitespace-nowrap">{tr('Tgl Biaya', 'Expense Date')}</th>
-                            <th className="py-2 px-3 text-right whitespace-nowrap">{tr('Volume', 'Volume')}</th>
-                            <th className="py-2 px-3 text-right whitespace-nowrap">{tr('DPP', 'DPP')}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#22262A]">
-                          {gis.map((g, idx) => (
-                            <tr key={g.suratJalanId || g.id || idx} className="hover:bg-[#1E2226]/60">
-                              <td className="py-2 px-3 text-white font-semibold whitespace-nowrap">
-                                <div>{g.nomorNota || g.nomorSuratJalan || `GI-${g.suratJalanId || g.id}`}</div>
-                                {g.tanggalJurnal && (
-                                  <div className="text-[10px] font-normal text-neutral-500">{tr('Jurnal:', 'Journal:')} {g.tanggalJurnal}</div>
-                                )}
-                              </td>
-                              <td className="py-2 px-3 text-neutral-300 whitespace-nowrap">{g.nopol || '-'}</td>
-                              <td className="py-2 px-3 text-white font-sans">
-                                <div>
-                                  <span className="font-semibold">{g.materialNama || '-'}</span>{' '}
-                                  <span className="text-[10px] font-mono text-neutral-400">({formatCurrency(g.rootDpp)})</span>
-                                </div>
-                                {g.jasaAngkutNama && (
-                                  <div className="text-[10px] text-neutral-400">
-                                    + {g.jasaAngkutNama} <span className="font-mono">({formatCurrency(g.jasaAngkutDpp)})</span>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-2 px-3 text-neutral-300 whitespace-nowrap">{g.notaDate || '-'}</td>
-                              <td className="py-2 px-3 text-neutral-300 whitespace-nowrap">{g.expenseDate || '-'}</td>
-                              <td className="py-2 px-3 text-right text-neutral-300 whitespace-nowrap">
-                                {Number(g.volume || 0).toFixed(2)} m³
-                              </td>
-                              <td className="py-2 px-3 text-right font-bold text-amber-400 whitespace-nowrap">
-                                {formatCurrency(g.totalDpp)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                        <tfoot>
-                          <tr className="bg-[#14171A] border-t-2 border-[#262A2F] font-semibold">
-                            <td colSpan={3} className="py-2 px-3 text-[10px] text-neutral-400 font-sans">
-                              <span className="font-bold text-white">{tr(`Total: ${gis.length} GI`, `Total: ${gis.length} ${gis.length === 1 ? 'GI' : 'GIs'}`)}</span>
-                              {hasJasa && (
-                                <span className="ml-2 font-mono">
-                                  (Material: {formatCurrency(totalRootDpp)} + {tr('Jasa Angkut', 'Freight')}: {formatCurrency(totalJasaDpp)})
-                                </span>
-                              )}
-                            </td>
-                            <td colSpan={2} className="py-2 px-3 text-right text-[10px] text-neutral-500 uppercase font-sans">
-                              {tr('Total DPP', 'Total DPP')}
-                            </td>
-                            <td className="py-2 px-3 text-right text-white font-bold whitespace-nowrap">
-                              {totalGiVol.toFixed(2)} m³
-                            </td>
-                            <td className="py-2 px-3 text-right font-bold text-amber-400 whitespace-nowrap">
-                              {formatCurrency(totalDppSum)}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Periode Pengiriman', 'Delivery Period')}</span>
+                      <span className="text-neutral-200 font-semibold">{periodeLabel}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Nama Material', 'Material Name')}</span>
+                      <span className="text-white font-bold uppercase">{invoiceItem.material || 'SIRTU'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Harga Jual Material', 'Material Selling Price')}</span>
+                      <span className="text-neutral-200 font-bold">{formatCurrency(matPrice)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Harga Jasa Kirim', 'Freight Price')}</span>
+                      <span className="text-neutral-200 font-bold">{formatCurrency(jasaPrice)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Dibuat Oleh', 'Created By')}</span>
+                      <span className="text-neutral-200 font-medium">{invoiceItem.createdBy || '-'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Tgl-Wkt Dibuat', 'Created At')}</span>
+                      <span className="text-neutral-200">{invoiceItem.createdAt || invoiceItem.timestamp || invoiceItem.tanggal || '-'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Customer', 'Customer')}</span>
+                      <span className="text-white font-bold">{invoiceItem.customerName || invoiceItem.customer || '-'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Tanggal PO', 'PO Date')}</span>
+                      <span className="text-neutral-200">{invoiceItem.tanggalRO || '-'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Jenis PO', 'PO Type')}</span>
+                      <span className="text-neutral-200 font-semibold uppercase">{invoiceItem.jenisRO || 'MATERIAL + JASA ANGKUT'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Jatuh Tempo', 'Due Date')}</span>
+                      <span className="text-neutral-200">{dueText}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Jumlah Rit', 'Trip Count')}</span>
+                      <span className="text-white font-bold">{ritCount}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Nomor ID PO', 'PO ID')}</span>
+                      <span className="flex items-center gap-1.5 text-neutral-200">
+                        <span>{invoiceItem.poNumber || '-'}</span>
+                        {invoiceItem.poNumber && invoiceItem.poNumber !== '-' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRef('po', invoiceItem.poNumber)}
+                            className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
+                            title={tr('Salin Nomor PO', 'Copy PO Number')}
+                          >
+                            {copiedRefKey === 'po' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Nomor ID RO', 'RO ID')}</span>
+                      <span className="flex items-center gap-1.5 text-neutral-200 font-bold">
+                        <span>{invoiceItem.nomorRO || '-'}</span>
+                        {invoiceItem.nomorRO && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRef('ro', invoiceItem.nomorRO)}
+                            className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
+                            title={tr('Salin Nomor RO', 'Copy RO Number')}
+                          >
+                            {copiedRefKey === 'ro' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        )}
+                      </span>
                     </div>
                   </div>
-                );
-              })() : Array.isArray(invoiceItem.lines) && invoiceItem.lines.length > 0 && (
-                <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
-                  <div className="px-3.5 py-2 border-b border-[#262A2F] flex items-center justify-between">
-                    <span className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">
-                      {tr(
-                        `Rincian Kalkulasi Jurnal (${invoiceItem.lines.length} Baris)`,
-                        `Journal Calculation Details (${invoiceItem.lines.length} Rows)`
-                      )}
-                    </span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-[11px] font-mono">
-                      <thead>
-                        <tr className="bg-[#14171A] text-[10px] text-neutral-500 uppercase border-b border-[#262A2F]">
-                          <th className="py-2 px-3">{tr('Tgl Jurnal', 'Journal Date')}</th>
-                          <th className="py-2 px-3">{tr('Item / Layanan', 'Item / Service')}</th>
-                          <th className="py-2 px-3 text-right">{tr('Volume', 'Volume')}</th>
-                          <th className="py-2 px-3 text-right">{tr('Harga Jual', 'Selling Price')}</th>
-                          <th className="py-2 px-3 text-right">{tr('Subtotal', 'Subtotal')}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#22262A]">
-                        {invoiceItem.lines.map((ln, idx) => (
-                          <tr key={ln.id || idx} className="hover:bg-[#1E2226]/60">
-                            <td className="py-2 px-3 text-neutral-300">{ln.tanggalJurnal || '-'}</td>
-                            <td className="py-2 px-3 text-white font-semibold">
-                              {ln.materialNama || invoiceItem.material || '-'}
-                            </td>
-                            <td className="py-2 px-3 text-right text-neutral-300">
-                              {Number(ln.volume || 0).toFixed(2)} m³
-                            </td>
-                            <td className="py-2 px-3 text-right text-neutral-300">
-                              {formatCurrency(ln.hargaSatuan)}
-                            </td>
-                            <td className="py-2 px-3 text-right font-bold text-amber-400">
-                              {formatCurrency(ln.dpp ?? ln.jumlahDpp ?? ln.jumlahBruto ?? ln.subtotal)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* Two-Step Sequential Validation Panel (Matching BKK) */}
-              <div className="bg-[#14171A] border border-[#262A30] rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#24282E] pb-2.5">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-white block">
-                      {tr('Validasi Sinkronisasi Sistem Eksternal', 'External System Sync Validation')}
-                    </span>
-                    <span className="text-[11px] font-sans text-neutral-400">
-                      {tr(
-                        'Selesaikan kedua langkah secara berurutan sebelum Invoice diajukan untuk Approval Super Admin.',
-                        'Complete both steps in order before this Invoice enters Super Admin Approval.'
-                      )}
-                    </span>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      journalUploaded && financeUploaded
-                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                        : journalUploaded
-                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                          : 'bg-[#F4511E]/15 text-[#F4511E] border-[#F4511E]/40'
-                    }`}
-                  >
-                    {journalUploaded && financeUploaded
-                      ? tr('2/2 TERVALIDASI', '2/2 VALIDATED')
-                      : journalUploaded
-                        ? tr('1/2 JURNAL SELESAI', '1/2 JOURNAL DONE')
-                        : tr('0/2 MENUNGGU UPLOAD', '0/2 PENDING UPLOAD')}
-                  </span>
                 </div>
 
+                {/* 2. RINCIAN TAGIHAN DEFAULT VS REKALKULASI */}
+                <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#262A2F]">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <label className="inline-flex items-center gap-2 text-xs text-neutral-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={!useRecalc}
+                          onChange={() => {
+                            setUseRecalc(false);
+                            handleSaveDetails({ isRecalculated: false });
+                          }}
+                          className="accent-[#F4511E] w-3.5 h-3.5 cursor-pointer"
+                        />
+                        <span>{tr('Gunakan Rincian Tagihan Default', 'Use Default Billing')}</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs text-neutral-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={useRecalc}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setUseRecalc(next);
+                            handleSaveDetails({ isRecalculated: next });
+                          }}
+                          className="accent-[#F4511E] w-3.5 h-3.5 cursor-pointer"
+                        />
+                        <span>{tr('Gunakan Rincian Rekalkulasi', 'Use Recalculated Billing')}</span>
+                      </label>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleSaveDetails()}
+                      disabled={isSavingDetails}
+                    >
+                      {tr('Refresh Data Rekalkulasi', 'Refresh Recalculation Data')}
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Total Kubikasi', 'Total Volume')}</span>
+                      <span className="text-white font-bold">{totalKubikasi.toFixed(2)} m³</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Sub Total', 'Sub Total')}</span>
+                      <span className="text-white font-bold">{formatCurrency(subtotalDpp)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Diskon', 'Discount')}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={diskonInput}
+                        onChange={(e) => setDiskonInput(e.target.value)}
+                        className="w-32 text-right px-2 py-0.5 rounded bg-[#121518] border border-[#2D3339] text-neutral-200 text-xs font-mono"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('PPN', 'VAT')} {invoiceItem.ppnPercent || invoiceItem.tarifPpn || 11}%</span>
+                      <span className="text-neutral-200 font-bold">{formatCurrency(ppnVal)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">PPh23</span>
+                      <span className="text-neutral-200 font-bold">({formatCurrency(pphVal)})</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Total Tagihan', 'Grand Total')}</span>
+                      <span className="text-[#F4511E] font-black">{formatCurrency(finalTagihan)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">{tr('Selisih Total Tagihan', 'Total Variance')}</span>
+                      <span className="text-neutral-200 font-bold">{formatCurrency(selisihTagihan)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. RINCIAN SERAH TERIMA & 4. RINCIAN PELUNASAN */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {/* Step 1: Upload to Journal Program */}
-                  <div
-                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
-                      journalUploaded
-                        ? 'bg-emerald-950/20 border-emerald-500/40'
-                        : 'bg-[#181B1E] border-[#F4511E]/40'
-                    }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
-                          <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('1. Upload ke Program Jurnal', '1. Upload to Journal Program')}</span>
-                        </span>
-                        {journalUploaded ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        ) : (
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                        )}
+                  <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-2.5">
+                    <span className="text-[11px] text-neutral-400 block uppercase font-bold tracking-wider">
+                      {tr('Rincian Serah Terima', 'Handover Details')}
+                    </span>
+                    <div>
+                      <span className="text-[10px] text-neutral-400 block">{tr('Disahkan Oleh (auto)', 'Authorized By (auto)')}</span>
+                      <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#262A2F] text-xs text-neutral-200 font-medium">
+                        {invoiceItem.disahkanOleh || invoiceItem.approvedBy || currentUser?.name || '-'}
                       </div>
-                      <p className="text-[11px] font-sans text-neutral-400">
-                        {journalUploaded
-                          ? tr(
-                              `Selesai oleh ${invoiceItem.journalUploadedBy || 'Admin'} pada ${formatDate(invoiceItem.journalUploadedAt)}`,
-                              `Completed by ${invoiceItem.journalUploadedBy || 'Admin'} on ${formatDate(invoiceItem.journalUploadedAt)}`
-                            )
-                          : tr(
-                              'Langkah pertama yang wajib dijalankan setelah Invoice dibuat.',
-                              'Mandatory first step after Invoice creation.'
-                            )}
-                      </p>
                     </div>
-
-                    <Button
-                      size="sm"
-                      variant={journalUploaded ? 'outline' : 'primary'}
-                      icon={journalUploaded ? CheckCircle2 : Send}
-                      disabled={!canUploadJournal}
-                      onClick={() => setConfirmUploadStep('journal')}
-                      data-testid="invoice-upload-journal-btn"
-                      className={
-                        journalUploaded
-                          ? 'w-full border-emerald-500/40 text-emerald-300 opacity-80 cursor-default'
-                          : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                      }
-                    >
-                      {journalUploaded
-                        ? tr('Sudah Upload ke Program Jurnal', 'Uploaded to Journal Program')
-                        : tr('Upload ke Program Jurnal', 'Upload to Journal Program')}
-                    </Button>
+                    <div>
+                      <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Serah Terima', 'Handover Date')}</span>
+                      <input
+                        type="date"
+                        value={tanggalSerahTerima}
+                        onChange={(e) => setTanggalSerahTerima(e.target.value)}
+                        className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200 font-mono"
+                      />
+                    </div>
                   </div>
 
-                  {/* Step 2: Upload to Financial Management Program */}
-                  <div
-                    className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
-                      financeUploaded
-                        ? 'bg-emerald-950/20 border-emerald-500/40'
-                        : journalUploaded
-                          ? 'bg-[#181B1E] border-[#F4511E]/40'
-                          : 'bg-[#16191D] border-[#262A30] opacity-75'
-                    }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-white text-xs">
-                          <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
-                          <span>{tr('2. Upload ke Manajemen Keuangan', '2. Upload to Financial Management')}</span>
-                        </span>
-                        {financeUploaded ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        ) : !journalUploaded ? (
-                          <Lock className="w-4 h-4 text-neutral-500 shrink-0" />
-                        ) : (
-                          <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-[11px] font-sans text-neutral-400">
-                        {financeUploaded
-                          ? tr(
-                              `Selesai oleh ${invoiceItem.financeUploadedBy || 'Admin'} pada ${formatDate(invoiceItem.financeUploadedAt)}`,
-                              `Completed by ${invoiceItem.financeUploadedBy || 'Admin'} on ${formatDate(invoiceItem.financeUploadedAt)}`
-                            )
-                          : !journalUploaded
-                            ? tr(
-                                'Terkunci: selesaikan Upload ke Program Jurnal terlebih dahulu.',
-                                'Locked: complete Upload to Journal Program first.'
-                              )
-                            : tr(
-                                'Siap dijalankan untuk menyelesaikan validasi Invoice.',
-                                'Ready to execute to complete Invoice validation.'
-                              )}
-                      </p>
-                    </div>
-
-                    <Button
-                      size="sm"
-                      variant={financeUploaded ? 'outline' : 'primary'}
-                      icon={financeUploaded ? CheckCircle2 : !journalUploaded ? Lock : Send}
-                      disabled={!canUploadFinance}
-                      onClick={() => setConfirmUploadStep('finance')}
-                      data-testid="invoice-upload-finance-btn"
-                      className={
-                        financeUploaded
-                          ? 'w-full border-emerald-500/40 text-emerald-300 opacity-80 cursor-default'
-                          : !journalUploaded
-                            ? 'w-full opacity-50 cursor-not-allowed'
-                            : 'w-full bg-[#F4511E] hover:bg-[#E04418] text-white font-bold'
-                      }
-                    >
-                      {financeUploaded
-                        ? tr('Sudah Upload ke Manajemen Keuangan', 'Uploaded to Financial Management')
-                        : tr('Upload ke Program Manajemen Keuangan', 'Upload to Financial Management Program')}
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Read-Only Transaction ID / Reference Code Fields below Step 1 and Step 2 */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                  {[
-                    {
-                      key: 'journal',
-                      label: tr('ID Transaksi / Referensi Program Jurnal', 'Journal Program Transaction ID / Ref'),
-                      value: invoiceItem.journalCommandRef,
-                      testId: 'invoice-journal-ref-value',
-                    },
-                    {
-                      key: 'finance',
-                      label: tr('ID Transaksi / Referensi Manajemen Keuangan', 'Financial Management Transaction ID / Ref'),
-                      value: invoiceItem.financeCommandRef,
-                      testId: 'invoice-finance-ref-value',
-                    },
-                  ].map((refItem) => (
-                    <div
-                      key={refItem.key}
-                      className="bg-[#181B1E] border border-[#262A30] rounded-lg px-3 py-2.5 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <span className="text-[10px] text-neutral-500 uppercase font-bold block mb-0.5">
-                          {refItem.label}
-                        </span>
-                        <span
-                          data-testid={refItem.testId}
-                          className={`font-mono text-xs font-bold block truncate ${
-                            refItem.value ? 'text-emerald-400' : 'text-neutral-500'
-                          }`}
+                  <div className="bg-[#181B1E] p-4 rounded-xl border border-[#262A2F] space-y-2.5">
+                    <span className="text-[11px] text-neutral-400 block uppercase font-bold tracking-wider">
+                      {tr('Rincian Pelunasan', 'Payment Settlement Details')}
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] text-neutral-400 block">{tr('Kirim ke Rekening', 'Transfer to Account')}</span>
+                        <select
+                          value={selectedBankAccountId}
+                          onChange={(e) => setSelectedBankAccountId(e.target.value)}
+                          className="w-full mt-1 px-2 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200"
                         >
-                          {refItem.value || '-'}
-                        </span>
+                          <option value="">{tr('-- Pilih Rekening --', '-- Select Account --')}</option>
+                          {bankAccounts.filter((b) => b.aktif !== 0).map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.bank} - {b.nomorRekening}
+                            </option>
+                          ))}
+                        </select>
                       </div>
-                      <button
-                        type="button"
-                        disabled={!refItem.value}
-                        onClick={() => handleCopyRef(refItem.key, refItem.value)}
-                        data-testid={`invoice-copy-${refItem.key}-ref-btn`}
-                        title={tr('Salin ID Transaksi', 'Copy Transaction ID')}
-                        className={`p-1.5 rounded-lg border transition-colors shrink-0 ${
-                          refItem.value
-                            ? 'bg-[#14171A] hover:bg-neutral-800 border-[#2B3037] text-neutral-300 hover:text-white cursor-pointer'
-                            : 'bg-[#14171A] border-[#24282E] text-neutral-600 cursor-not-allowed opacity-50'
-                        }`}
+                      <div>
+                        <span className="text-[10px] text-neutral-400 block">{tr('Rekening Atas Nama (auto)', 'Account Name (auto)')}</span>
+                        <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#262A2F] text-xs text-neutral-200 truncate">
+                          {selectedBankAcc?.rekeningAtasNama || invoiceItem.rekeningAtasNama || 'PT BINTANG ANDALAN SEMESTA'}
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-neutral-400 block">{tr('Disahkan Oleh (auto)', 'Authorized By (auto)')}</span>
+                      <div className="mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#262A2F] text-xs text-neutral-200 font-medium">
+                        {invoiceItem.paidMarkedBy || (tanggalLunas ? (currentUser?.name || '-') : '-')}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] text-neutral-400 block">{tr('Nomor Referensi', 'Reference Number')}</span>
+                        <input
+                          type="text"
+                          value={nomorReferensi}
+                          onChange={(e) => setNomorReferensi(e.target.value)}
+                          placeholder={tr('No. Ref Transfer', 'Transfer Ref No.')}
+                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Lunas', 'Paid Date')}</span>
+                        <input
+                          type="date"
+                          value={tanggalLunas}
+                          onChange={(e) => setTanggalLunas(e.target.value)}
+                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#121518] border border-[#2D3339] text-xs text-neutral-200 font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div className="pt-1 flex justify-end">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleSaveDetails()}
+                        disabled={isSavingDetails}
                       >
-                        {copiedRefKey === refItem.key ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                        {isSavingDetails
+                          ? tr('Menyimpan...', 'Saving...')
+                          : tr('Simpan Rincian Pelunasan', 'Save Settlement Details')}
+                      </Button>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Entity Information (Customer & Order Reference) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
-                  <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                    {tr('Data Pelanggan (Customer) & Penagihan', 'Customer & Billing Details')}
-                  </span>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Nama Pelanggan:', 'Customer Name:')}</span>
-                    <span className="text-white font-bold text-sm">
-                      {invoiceItem.customerName || invoiceItem.customer || invoiceItem.perusahaan || '-'}
-                    </span>
                   </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Alamat Penagihan:', 'Billing Address:')}</span>
-                    <span className="text-neutral-300 text-[11px] block">
-                      {invoiceItem.customerAddress || invoiceItem.alamat || '-'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('NPWP Pelanggan:', 'Customer Tax ID (NPWP):')}</span>
-                    <span className="text-neutral-200 font-mono font-medium">
-                      {invoiceItem.customerNpwp || invoiceItem.npwp || '-'}
-                    </span>
-                  </div>
-                  {invoiceItem.tempoHari && (
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Jatuh Tempo:', 'Due Term:')}</span>
-                      <span className="text-neutral-200 font-mono text-[11px]">
-                        {invoiceItem.tempoHari} {tr('Hari', 'Days')}
-                      </span>
-                    </div>
-                  )}
                 </div>
 
-                <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
-                  <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                    {tr('Data Pesanan & Rekening PT BAS', 'Order & PT BAS Bank Account Details')}
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Nomor RO:', 'RO Number:')}</span>
-                      <span className="text-neutral-200 font-bold font-mono">
-                        {invoiceItem.nomorRO || '-'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Nomor PO:', 'PO Number:')}</span>
-                      <span className="text-neutral-200 font-mono">{invoiceItem.poNumber || '-'}</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">Material:</span>
-                      <span className="text-neutral-300 font-bold uppercase">
-                        {invoiceItem.material || 'SIRTU'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Tanggal Faktur:', 'Invoice Date:')}</span>
-                      <span className="text-neutral-200 font-mono">
-                        {invoiceItem.tanggal || (invoiceItem.createdAt ? String(invoiceItem.createdAt).slice(0, 10) : '-')}
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">{tr('Rekening Pembayaran PT BAS:', 'PT BAS Payment Account:')}</span>
-                    <span className="text-neutral-200 font-mono text-[11px] block mt-0.5">
-                      {invoiceItem.bankAccount
-                        ? `${invoiceItem.bankName || 'BCA'} - ${invoiceItem.bankAccount} a/n ${invoiceItem.accountName || 'PT BINTANG ANUGERAH SEJAHTERA'}`
-                        : invoiceItem.kirimKeRekening || 'BCA - 822-091-8888 a/n PT BINTANG ANUGERAH SEJAHTERA'}
-                    </span>
-                  </div>
-                  {invoiceItem.notes && (
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">{tr('Catatan Tagihan:', 'Billing Notes:')}</span>
-                      <span className="text-neutral-300 text-[11px] block italic">
-                        "{invoiceItem.notes}"
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Lifecycle & Status Audit */}
-              <div className="bg-[#181B1E] p-3.5 rounded-xl border border-[#262A2F] space-y-2">
-                <div className="flex items-center justify-between border-b border-[#262A2F] pb-2">
-                  <span className="text-[10px] text-neutral-500 block uppercase font-bold tracking-wider">
-                    {tr('Status & Otorisasi', 'Status & Authorization')}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      isPaid
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : isRejected
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                          : isWithdrawn
-                            ? 'bg-neutral-500/20 text-neutral-300 border border-neutral-500/40'
-                            : journalUploaded && financeUploaded
-                              ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    }`}
-                  >
-                    {isPaid
-                      ? tr('LUNAS (DISETUJUI)', 'PAID (APPROVED)')
-                      : isRejected
-                        ? tr('DITOLAK', 'REJECTED')
-                        : isWithdrawn
-                          ? tr('DITARIK', 'WITHDRAWN')
-                          : journalUploaded && financeUploaded
-                            ? tr('SIAP APPROVAL SUPER ADMIN', 'READY FOR SUPER ADMIN APPROVAL')
-                            : journalUploaded
-                              ? tr('MENUNGGU UPLOAD KEUANGAN', 'AWAITING FINANCE UPLOAD')
-                              : tr('MENUNGGU UPLOAD JURNAL', 'AWAITING JOURNAL UPLOAD')}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-[10px] text-neutral-500 block">{tr('Dibuat Oleh:', 'Created By:')}</span>
-                    <span className="text-neutral-300 font-medium">
-                      {invoiceItem.createdBy || 'Admin'}
-                    </span>
-                    <span className="text-[10px] text-neutral-500 block">
-                      {invoiceItem.timestamp || invoiceItem.tanggal || '-'}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-[10px] text-neutral-500 block">{tr('Disetujui Oleh:', 'Approved By:')}</span>
-                    <span className="text-neutral-300 font-medium">
-                      {invoiceItem.approvedBy || '-'}
-                    </span>
-                    {invoiceItem.approvedAt && (
-                      <span className="text-[10px] text-neutral-500 block">
-                        {formatDate(invoiceItem.approvedAt)}
-                      </span>
+                {/* 5. LIHAT DAFTAR GOOD ISSUE */}
+                {gis.length > 0 && (
+                  <div className="bg-[#181B1E] rounded-xl border border-[#262A2F] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowGoodIssueList((p) => !p)}
+                      className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
+                    >
+                      <span>{tr(`Lihat Daftar Good Issue (${gis.length} GI)`, `View Good Issue List (${gis.length} GI)`)}</span>
+                      <span className="text-[#F4511E]">{showGoodIssueList ? '▲' : '▼'}</span>
+                    </button>
+                    {showGoodIssueList && (
+                      <div className="overflow-x-auto border-t border-[#262A2F]">
+                        <table className="w-full text-left border-collapse text-[11px]">
+                          <thead>
+                            <tr className="bg-[#14171A] text-neutral-400 border-b border-[#262A2F]">
+                              <th className="py-2 px-3">{tr('No. GI / Nota', 'GI / Ticket No.')}</th>
+                              <th className="py-2 px-3">{tr('Nopol', 'Plate No.')}</th>
+                              <th className="py-2 px-3">{tr('Material / Layanan', 'Material / Service')}</th>
+                              <th className="py-2 px-3">{tr('Tgl Nota', 'Nota Date')}</th>
+                              <th className="py-2 px-3 text-right">{tr('Volume', 'Volume')}</th>
+                              <th className="py-2 px-3 text-right">{tr('Total DPP', 'Total Tax Base')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#22262A]">
+                            {gis.map((g, giIdx) => (
+                              <tr key={g.suratJalanId || g.id || giIdx} className="hover:bg-[#1E2226]/60">
+                                <td className="py-2 px-3 text-white font-semibold">{g.nomorNota || g.nomorSuratJalan || '-'}</td>
+                                <td className="py-2 px-3 text-neutral-300">{g.nopol || '-'}</td>
+                                <td className="py-2 px-3 text-neutral-300">
+                                  {g.materialNama || invoiceItem.material || '-'}
+                                  {g.jasaAngkutNama ? ` + ${g.jasaAngkutNama}` : ''}
+                                </td>
+                                <td className="py-2 px-3 text-neutral-300">{g.notaDate ? formatDate(g.notaDate) : '-'}</td>
+                                <td className="py-2 px-3 text-right text-neutral-300">{Number(g.volume || 0).toFixed(2)} m³</td>
+                                <td className="py-2 px-3 text-right font-bold text-[#F4511E]">{formatCurrency(g.totalDpp)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </div>
-                </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* TAB 2: JEJAK AUDIT LENGKAP */}
           {activeTab === 'audit' && (

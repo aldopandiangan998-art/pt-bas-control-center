@@ -1841,12 +1841,27 @@ export function createApp({
 
   const formatBkkForFrontend = (b) => {
     const lines = b.lines || [];
-    const rootLines = lines.filter((l) => l.parentRoMaterialId === null || l.parentRoMaterialId === undefined);
+    const rootLines = lines.filter(
+      (l) =>
+        (l.parentRoMaterialId === null || l.parentRoMaterialId === undefined) &&
+        String(l.itemType || 'MATERIAL').toUpperCase() !== 'JASA_ANGKUT'
+    );
     const displayLines = rootLines.length > 0 ? rootLines : lines;
     const materials = [...new Set(displayLines.map((l) => l.materialNama).filter(Boolean))];
     const totalVolume = b.totalVolume !== undefined ? Number(b.totalVolume) : Number(b.volume || 0);
-    const totalNetto = b.totalNetto !== undefined ? Number(b.totalNetto) : (b.netDisbursement !== undefined ? Number(b.netDisbursement) : Number(b.amount || 0));
-    const totalBruto = b.totalBruto !== undefined ? Number(b.totalBruto) : totalNetto;
+    const totalAdjustment = Number(b.totalAdjustment || 0);
+    const totalBruto =
+      b.materialTotalBruto !== undefined
+        ? Number(b.materialTotalBruto)
+        : (b.totalBruto !== undefined ? Number(b.totalBruto) : Number(b.amount || 0));
+    const totalPotonganPph =
+      b.materialTotalPotonganPph !== undefined
+        ? Number(b.materialTotalPotonganPph)
+        : Number(b.totalPotonganPph || 0);
+    const totalNetto =
+      b.materialTotalNetto !== undefined
+        ? Number(b.materialTotalNetto)
+        : (b.totalNetto !== undefined ? Number(b.totalNetto) : (b.netDisbursement !== undefined ? Number(b.netDisbursement) : Number(b.amount || 0)));
     const effectiveHargaSatuan =
       totalVolume > 0 && totalBruto > 0
         ? Math.round(totalBruto / totalVolume)
@@ -1864,8 +1879,8 @@ export function createApp({
       hargaSatuan: effectiveHargaSatuan,
       amount: totalNetto,
       totalBruto,
-      totalPotonganPph: Number(b.totalPotonganPph || 0),
-      totalAdjustment: Number(b.totalAdjustment || 0),
+      totalPotonganPph,
+      totalAdjustment,
       totalNetto,
       adjustments: Array.isArray(b.adjustments) ? b.adjustments : [],
       volume: totalVolume,

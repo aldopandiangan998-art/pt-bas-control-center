@@ -409,13 +409,13 @@ function ensureSchemaUpgrades(conn) {
   const needsDocSeqJenis = Boolean(
     docSeqMeta?.sql &&
     (!docSeqMeta.sql.includes("'RO'") ||
-      !docSeqMeta.sql.includes("'SJ'") ||
+      (!docSeqMeta.sql.includes("'GI'") && !docSeqMeta.sql.includes("'SJ'")) ||
       !docSeqMeta.sql.includes("'FIN'") ||
       !docSeqMeta.sql.includes("'JRN'"))
   );
   const needsDocNumberMigration = Boolean(
     conn.prepare("SELECT 1 FROM ro WHERE nomorRO NOT GLOB 'RO/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
-    (!needsSjNomorCol && conn.prepare("SELECT 1 FROM surat_jalan WHERE nomorSuratJalan IS NULL OR nomorSuratJalan NOT GLOB 'SJ/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get()) ||
+    (!needsSjNomorCol && conn.prepare("SELECT 1 FROM surat_jalan WHERE nomorSuratJalan IS NULL OR (nomorSuratJalan NOT GLOB 'GI/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' AND nomorSuratJalan NOT GLOB 'SJ/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*') LIMIT 1").get()) ||
     (needsSjNomorCol && conn.prepare('SELECT 1 FROM surat_jalan LIMIT 1').get()) ||
     conn.prepare("SELECT 1 FROM bkk WHERE nomorBKK NOT GLOB 'CO/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
     conn.prepare("SELECT 1 FROM invoice WHERE nomorInvoice NOT GLOB 'INV/BAS/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9]*' LIMIT 1").get() ||
@@ -653,7 +653,7 @@ function ensureSchemaUpgrades(conn) {
       const seqRows = conn.prepare('SELECT jenis, periode, lastNumber FROM doc_sequence').all();
       conn.exec(`
         CREATE TABLE doc_sequence_new (
-          jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','SJ','CO','INV','BP21','BP23','FIN','JRN')),
+          jenis       TEXT    NOT NULL CHECK (jenis IN ('RO','GI','SJ','CO','INV','BP21','BP23','FIN','JRN')),
           periode     TEXT    NOT NULL CHECK (length(periode) = 7),
           lastNumber  INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY (jenis, periode)
@@ -699,7 +699,7 @@ function ensureSchemaUpgrades(conn) {
       );
       migrateSeries(
         conn.prepare('SELECT id, tanggalGi FROM surat_jalan ORDER BY tanggalGi ASC, id ASC').all(),
-        'tanggalGi', 'SJ', 'SJ', 'surat_jalan', 'nomorSuratJalan'
+        'tanggalGi', 'GI', 'GI', 'surat_jalan', 'nomorSuratJalan'
       );
       migrateSeries(
         conn.prepare('SELECT id, tanggal FROM bkk ORDER BY tanggal ASC, id ASC').all(),
@@ -2368,6 +2368,10 @@ function ensureBkkAdjustmentsSchema(conn) {
       }
     }
 
+    conn.exec('COMMIT;');
+  } catch (err) {
+    try { conn.exec('ROLLBACK;'); } catch { }
+    throw err;
   } finally {
     conn.exec('PRAGMA legacy_alter_table = OFF;');
     conn.exec('PRAGMA foreign_keys = ON;');
@@ -2375,12 +2379,18 @@ function ensureBkkAdjustmentsSchema(conn) {
 }
 
 function ensureEnglishDocNumbering(conn) {
+  const docSeqMeta = conn
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'doc_sequence'")
+    .get();
+  const needsSeqTableUpgrade = Boolean(docSeqMeta?.sql && !docSeqMeta.sql.includes("'GI'"));
+  const hasSjSeq = Boolean(conn.prepare("SELECT 1 FROM doc_sequence WHERE jenis = 'SJ' LIMIT 1").get());
+  const hasSjDocs = Boolean(conn.prepare("SELECT 1 FROM surat_jalan WHERE nomorSuratJalan LIKE 'SJ/%' LIMIT 1").get());
+
+  if (!needsSeqTableUpgrade && !hasSjSeq && !hasSjDocs) return;
+
   try {
     conn.exec('BEGIN IMMEDIATE;');
-    const docSeqMeta = conn
-      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'doc_sequence'")
-      .get();
-    if (docSeqMeta?.sql && !docSeqMeta.sql.includes("'GI'")) {
+    if (needsSeqTableUpgrade) {
       conn.exec(`
         CREATE TABLE doc_sequence_new (
           jenis TEXT NOT NULL CHECK (jenis IN ('RO','GI','SJ','CO','INV','BP21','BP23','FIN','JRN')),
@@ -2391,26 +2401,37 @@ function ensureEnglishDocNumbering(conn) {
       `);
       conn.exec(`
         INSERT INTO doc_sequence_new (jenis, periode, lastNumber)
-        SELECT CASE WHEN jenis = 'SJ' THEN 'GI' ELSE jenis END, periode, lastNumber
-        FROM doc_sequence;
+        SELECT CASE WHEN jenis = 'SJ' THEN 'GI' ELSE jenis END AS normJenis, periode, MAX(lastNumber)
+        FROM doc_sequence
+        GROUP BY normJenis, periode;
       `);
       conn.exec('DROP TABLE doc_sequence;');
       conn.exec('ALTER TABLE doc_sequence_new RENAME TO doc_sequence;');
-    } else {
-      conn.prepare("UPDATE doc_sequence SET jenis = 'GI' WHERE jenis = 'SJ'").run();
+    } else if (hasSjSeq) {
+      conn.exec(`
+        INSERT INTO doc_sequence (jenis, periode, lastNumber)
+        SELECT 'GI', periode, lastNumber
+        FROM doc_sequence
+        WHERE jenis = 'SJ'
+        ON CONFLICT (jenis, periode) DO UPDATE
+          SET lastNumber = MAX(doc_sequence.lastNumber, excluded.lastNumber);
+        DELETE FROM doc_sequence WHERE jenis = 'SJ';
+      `);
     }
 
-    const triggers = conn
-      .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'surat_jalan'")
-      .all();
-    for (const trg of triggers) {
-      conn.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
-    }
+    if (hasSjDocs) {
+      const triggers = conn
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'surat_jalan'")
+        .all();
+      for (const trg of triggers) {
+        conn.exec(`DROP TRIGGER IF EXISTS "${trg.name}";`);
+      }
 
-    conn.prepare("UPDATE surat_jalan SET nomorSuratJalan = 'GI/' || SUBSTR(nomorSuratJalan, 4) WHERE nomorSuratJalan LIKE 'SJ/%'").run();
+      conn.prepare("UPDATE surat_jalan SET nomorSuratJalan = 'GI/' || SUBSTR(nomorSuratJalan, 4) WHERE nomorSuratJalan LIKE 'SJ/%'").run();
 
-    for (const trg of triggers) {
-      if (trg.sql) conn.exec(trg.sql);
+      for (const trg of triggers) {
+        if (trg.sql) conn.exec(trg.sql);
+      }
     }
     conn.exec('COMMIT;');
   } catch (err) {

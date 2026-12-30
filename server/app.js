@@ -2176,9 +2176,11 @@ export function createApp({
     }
   }));
 
-  app.delete('/api/bkk/:id', requireSuperAdmin, (req, res) => {
-    const deleted = bkkService.hardDeleteBkk(db, req.user, req.params.id);
-    res.json({ success: true, message: 'BKK berhasil dihapus permanen.', data: deleted });
+  app.delete('/api/bkk/:id', (_req, res) => {
+    res.status(403).json({
+      success: false,
+      message: 'Fitur hapus BKK dinonaktifkan. Data BKK tidak dapat dihapus.',
+    });
   });
 
   // ==========================================

@@ -137,7 +137,7 @@ function getBkkStatusBadge(item, tr, isDark = true) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CashOutCard (Balanced, Symmetrical, Single-Tone, Dark/Light Aware)
 // ─────────────────────────────────────────────────────────────────────────────
-function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMode = 'list', tr, isDark = true }) {
+function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = true }) {
   const statusStr = String(item.status || '').toLowerCase();
   const canPrint =
     ['pending', 'pending_approval', 'menunggu_approval', 'approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) ||
@@ -400,20 +400,6 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
               <Info className="w-3.5 h-3.5" />
               <span>{tr('Detail', 'Details')}</span>
             </button>
-
-            {canDelete && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-                className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
-                title={tr('Hapus Cash Out', 'Delete Cash Out')}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -623,20 +609,6 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
               <Info className="w-3.5 h-3.5" />
               <span>{tr('Detail', 'Details')}</span>
             </button>
-
-            {canDelete && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-                className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
-                title={tr('Hapus Cash Out', 'Delete Cash Out')}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -664,7 +636,6 @@ export default function BkkPage() {
     bkkList,
     fetchBkk,
     createBkk,
-    deleteBkk,
     suppliers,
     customers,
     preOrders,
@@ -1322,7 +1293,6 @@ export default function BkkPage() {
   // ── Modals
   const [workflowModalItem, setWorkflowModalItem] = useState(null);
   const [printModalItem, setPrintModalItem] = useState(null);
-  const [deleteConfirmItem, setDeleteConfirmItem] = useState(null);
   const [deleteNoteTarget, setDeleteNoteTarget] = useState(null);
 
   // ── Reset handlers
@@ -1543,19 +1513,6 @@ export default function BkkPage() {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const canDeleteBkkItem = (item) => {
-    if (!isSuperAdmin || !item) return false;
-    const s = String(item.status || '').toLowerCase();
-    const isApprovedOrLunas =
-      s === 'approved' ||
-      s === 'paid' ||
-      s === 'lunas' ||
-      s === 'pending_verification' ||
-      s === 'revision_required' ||
-      item.statusBayar === 'Lunas';
-    return !isApprovedOrLunas;
   };
 
   // ── Filtered BKK items
@@ -1819,10 +1776,8 @@ export default function BkkPage() {
                   key={item.id}
                   item={item}
                   viewMode="grid"
-                  onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
                   onPrint={() => setPrintModalItem(item)}
-                  canDelete={canDeleteBkkItem(item)}
                   tr={tr}
                   isDark={isDark}
                 />
@@ -1835,10 +1790,8 @@ export default function BkkPage() {
                   key={item.id}
                   item={item}
                   viewMode="list"
-                  onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
                   onPrint={() => setPrintModalItem(item)}
-                  canDelete={canDeleteBkkItem(item)}
                   tr={tr}
                   isDark={isDark}
                 />
@@ -2586,51 +2539,6 @@ export default function BkkPage() {
           loadAvailableOrders();
         }}
       />
-
-      {/* ── MODAL KONFIRMASI HAPUS BKK ── */}
-      <Modal
-        isOpen={Boolean(deleteConfirmItem)}
-        onClose={() => setDeleteConfirmItem(null)}
-        title={tr('Hapus Bukti Kas Keluar', 'Delete Cash-Out Voucher')}
-        subtitle={deleteConfirmItem?.kodeTransaksi}
-        maxWidth="max-w-md"
-      >
-        <div className="p-5 space-y-4 font-sans text-xs">
-          <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 leading-relaxed ${accentNoticeClass}`}>
-            <Trash2 className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
-            <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
-              {tr('Apakah Anda yakin ingin menghapus data BKK Kas Keluar', 'Are you sure you want to delete Cash-Out Voucher')}{' '}
-              <strong className={`font-mono tabular-nums ${textStrongClass}`}>{deleteConfirmItem?.kodeTransaksi}</strong> (
-              {deleteConfirmItem?.customer || deleteConfirmItem?.perusahaan}) {tr('senilai', 'worth')}{' '}
-              <strong className="font-mono tabular-nums text-[#F4511E]">{formatCurrency(deleteConfirmItem?.amount)}</strong>?
-            </p>
-          </div>
-          <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t ${dividerLineClass}`}>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDeleteConfirmItem(null)}
-              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
-            >
-              {tr('Batal', 'Cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={Trash2}
-              onClick={() => {
-                deleteBkk(deleteConfirmItem.id);
-                setDeleteConfirmItem(null);
-              }}
-              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
-            >
-              {tr('Hapus BKK', 'Delete BKK')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-
 
       {/* ── MODAL CETAK & EKSPOR PDF CASH-OUT (BKK) ── */}
       <BkkPrintModal

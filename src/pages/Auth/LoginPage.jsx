@@ -414,12 +414,21 @@ export default function LoginPage({ defaultMode = null }) {
 
   return (
     <div
-      className={`min-h-screen w-full flex flex-col relative transition-colors ${
+      className={`h-screen w-full overflow-y-auto overflow-x-hidden custom-scrollbar transition-colors selection:bg-[#F4511E] selection:text-white font-sans ${
         isDark ? 'bg-[#0E1012] text-white' : 'bg-slate-100 text-slate-900'
       }`}
     >
-      {topThemeToggle && <div className="absolute top-4 right-4 z-20">{topThemeToggle}</div>}
-      <div className="w-full flex-1 flex flex-col justify-center py-8 px-4 sm:px-6 relative selection:bg-[#F4511E] selection:text-white font-sans">
+      <div className="min-h-full w-full flex flex-col relative">
+        {topThemeToggle && (
+          <div className="w-full flex justify-end px-4 pt-3 sm:p-0 sm:w-auto sm:absolute sm:top-4 sm:right-4 z-20 shrink-0">
+            {topThemeToggle}
+          </div>
+        )}
+        <div
+          className={`w-full flex-1 flex flex-col justify-center px-4 sm:px-6 relative ${
+            mode === 'register' ? 'py-4 sm:py-5' : 'py-6 sm:py-8'
+          }`}
+        >
         {/* ======================================================== */}
         {/* VERIFICATION PROGRESS / REJECTION: Full standalone page   */}
         {/* ======================================================== */}
@@ -857,15 +866,17 @@ export default function LoginPage({ defaultMode = null }) {
         })() : (
           <main className="w-full max-w-[430px] mx-auto flex flex-col items-center">
             {/* Brand Logo & System Header */}
-            <div className="flex flex-col items-center mb-5 text-center">
-              <div className={`w-16 h-16 rounded-2xl p-2.5 backdrop-blur-md border shadow-xl flex items-center justify-center mb-3 transition-colors ${isDark ? 'bg-black/30 border-white/10 shadow-black/50' : 'bg-white/80 border-slate-200 shadow-slate-200/50'
+            <div className={`flex flex-col items-center text-center ${mode === 'register' ? 'mb-3' : 'mb-5'}`}>
+              <div className={`rounded-2xl backdrop-blur-md border shadow-xl flex items-center justify-center transition-colors ${
+                mode === 'register' ? 'w-12 h-12 p-2 mb-2' : 'w-16 h-16 p-2.5 mb-3'
+              } ${isDark ? 'bg-black/30 border-white/10 shadow-black/50' : 'bg-white/80 border-slate-200 shadow-slate-200/50'
                 }`}>
                 <img src={logo} alt="PT BAS Logo" className="w-full h-full object-contain drop-shadow" />
               </div>
-              <h2 className={`font-black text-lg tracking-wider font-mono uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h2 className={`font-black tracking-wider font-mono uppercase ${mode === 'register' ? 'text-base' : 'text-lg'} ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 PT Bintang Andalan Semesta
               </h2>
-              <p className={`text-xs font-mono tracking-widest uppercase ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+              <p className={`text-[11px] sm:text-xs font-mono tracking-widest uppercase ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                 Control Center Dispatch
               </p>
             </div>
@@ -874,7 +885,9 @@ export default function LoginPage({ defaultMode = null }) {
             {/* MAIN AUTH CARD: AUTENTIKASI PENGGUNA / REGISTRASI        */}
             {/* ======================================================== */}
             <div
-              className={`w-full rounded-2xl sm:rounded-3xl border p-5 sm:p-6 shadow-2xl backdrop-blur-xl relative mb-3 transition-colors ${isDark
+              className={`w-full rounded-2xl sm:rounded-3xl border shadow-2xl backdrop-blur-xl relative mb-3 transition-colors ${
+                mode === 'register' ? 'p-4 sm:p-5' : 'p-5 sm:p-6'
+              } ${isDark
                 ? 'border-[#1E2D44]/90 bg-gradient-to-b from-[#0D1522]/92 via-[#090E17]/92 to-[#060911]/95 text-neutral-200'
                 : 'border-slate-200/90 bg-white/95 text-slate-800 shadow-slate-200/60'
                 }`}
@@ -884,7 +897,7 @@ export default function LoginPage({ defaultMode = null }) {
 
               {/* Mode Switcher Tabs: Login / Register */}
               <div
-                className={`grid grid-cols-2 p-1 rounded-xl mb-4.5 border ${isDark ? 'bg-[#060A12] border-[#182336]' : 'bg-slate-100 border-slate-200'
+                className={`grid grid-cols-2 p-1 rounded-xl border ${mode === 'register' ? 'mb-3.5' : 'mb-4.5'} ${isDark ? 'bg-[#060A12] border-[#182336]' : 'bg-slate-100 border-slate-200'
                   }`}
               >
                 <button
@@ -926,21 +939,21 @@ export default function LoginPage({ defaultMode = null }) {
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center gap-3.5 mb-5">
+                <div className="flex items-center gap-3 mb-3.5">
                   <button
                     type="button"
                     onClick={() => switchToMode('login')}
-                    className="w-10 h-10 rounded-full bg-[#F4511E] hover:bg-[#D84315] flex items-center justify-center text-white shadow-md shadow-[#F4511E]/30 transition-transform active:scale-95 cursor-pointer shrink-0"
+                    className="w-9 h-9 rounded-full bg-[#F4511E] hover:bg-[#D84315] flex items-center justify-center text-white shadow-md shadow-[#F4511E]/30 transition-transform active:scale-95 cursor-pointer shrink-0"
                     title={tr('Kembali ke Login', 'Back to Login')}
                     aria-label={tr('Kembali ke Login', 'Back to Login')}
                   >
                     <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
                   </button>
                   <div>
-                    <h1 className={`text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       Register
                     </h1>
-                    <p className={`text-xs mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
+                    <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                       {tr('Mohon masukkan profil akun Anda', 'Please enter your account profile')}
                     </p>
                   </div>
@@ -1072,10 +1085,10 @@ export default function LoginPage({ defaultMode = null }) {
                 /* ---------------------------------------------------- */
                 /* MODE 2: REGISTRATION FORM                            */
                 /* ---------------------------------------------------- */
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
                   {/* 1. Nama Lengkap */}
-                  <div className="portal-input-box rounded-xl px-4 py-3 flex items-center gap-3">
-                    <User className="w-5 h-5 text-neutral-400 shrink-0" />
+                  <div className="portal-input-box rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                    <User className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="text"
                       required
@@ -1088,8 +1101,8 @@ export default function LoginPage({ defaultMode = null }) {
                   </div>
 
                   {/* 2. Alamat Email */}
-                  <div className="portal-input-box rounded-xl px-4 py-3 flex items-center gap-3">
-                    <Mail className="w-5 h-5 text-neutral-400 shrink-0" />
+                  <div className="portal-input-box rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                    <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="email"
                       required
@@ -1102,8 +1115,8 @@ export default function LoginPage({ defaultMode = null }) {
                   </div>
 
                   {/* 3. Tanggal Lahir */}
-                  <div className="portal-input-box rounded-xl px-4 py-3 flex items-center gap-3">
-                    <Calendar className="w-5 h-5 text-neutral-400 shrink-0" />
+                  <div className="portal-input-box rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                    <Calendar className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type={birthDateFocused || regData.birthDate ? 'date' : 'text'}
                       onFocus={() => setBirthDateFocused(true)}
@@ -1117,79 +1130,81 @@ export default function LoginPage({ defaultMode = null }) {
                   </div>
 
                   {/* 4. Jenis Kelamin */}
-                  <div
-                    className={`relative rounded-xl border px-4 py-3 transition-colors ${isDark
-                      ? 'border-[#222E42] bg-[#060A12]'
-                      : 'border-slate-300 bg-white'
-                      }`}
-                  >
-                    <span
-                      className={`absolute -top-2.5 left-3.5 px-1.5 text-xs font-semibold text-[#F4511E] ${isDark ? 'bg-[#0B1019]' : 'bg-white'
+                  <div className="pt-1.5">
+                    <div
+                      className={`relative rounded-xl border px-3.5 py-2.5 transition-colors ${isDark
+                        ? 'border-[#222E42] bg-[#060A12]'
+                        : 'border-slate-300 bg-white'
                         }`}
                     >
-                      {tr('Jenis Kelamin', 'Gender')}
-                    </span>
+                      <span
+                        className={`absolute -top-2.5 left-3 px-1.5 text-[11px] font-semibold text-[#F4511E] rounded ${isDark ? 'bg-[#0B1019]' : 'bg-white'
+                          }`}
+                      >
+                        {tr('Jenis Kelamin', 'Gender')}
+                      </span>
 
-                    <div className="flex items-center gap-8 pt-0.5">
-                      {/* Option: Laki-Laki */}
-                      <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                        <input
-                          type="radio"
-                          name="gender"
-                          value="Laki-Laki"
-                          checked={regData.gender === 'Laki-Laki'}
-                          onChange={() => setRegData({ ...regData, gender: 'Laki-Laki' })}
-                          className="sr-only"
-                        />
-                        <div
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${regData.gender === 'Laki-Laki'
-                            ? 'border-[#F4511E]'
-                            : isDark
-                              ? 'border-neutral-600'
-                              : 'border-slate-400'
-                            }`}
-                        >
-                          {regData.gender === 'Laki-Laki' && (
-                            <div className="w-2.5 h-2.5 rounded-full bg-[#F4511E]" />
-                          )}
-                        </div>
-                        <span className={`text-sm font-medium ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                          {tr('Laki-Laki', 'Male')}
-                        </span>
-                      </label>
+                      <div className="flex items-center gap-8">
+                        {/* Option: Laki-Laki */}
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                          <input
+                            type="radio"
+                            name="gender"
+                            value="Laki-Laki"
+                            checked={regData.gender === 'Laki-Laki'}
+                            onChange={() => setRegData({ ...regData, gender: 'Laki-Laki' })}
+                            className="sr-only"
+                          />
+                          <div
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${regData.gender === 'Laki-Laki'
+                              ? 'border-[#F4511E]'
+                              : isDark
+                                ? 'border-neutral-600'
+                                : 'border-slate-400'
+                              }`}
+                          >
+                            {regData.gender === 'Laki-Laki' && (
+                              <div className="w-2 h-2 rounded-full bg-[#F4511E]" />
+                            )}
+                          </div>
+                          <span className={`text-sm font-medium ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                            {tr('Laki-Laki', 'Male')}
+                          </span>
+                        </label>
 
-                      {/* Option: Perempuan */}
-                      <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                        <input
-                          type="radio"
-                          name="gender"
-                          value="Perempuan"
-                          checked={regData.gender === 'Perempuan'}
-                          onChange={() => setRegData({ ...regData, gender: 'Perempuan' })}
-                          className="sr-only"
-                        />
-                        <div
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${regData.gender === 'Perempuan'
-                            ? 'border-[#F4511E]'
-                            : isDark
-                              ? 'border-neutral-600'
-                              : 'border-slate-400'
-                            }`}
-                        >
-                          {regData.gender === 'Perempuan' && (
-                            <div className="w-2.5 h-2.5 rounded-full bg-[#F4511E]" />
-                          )}
-                        </div>
-                        <span className={`text-sm font-medium ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                          {tr('Perempuan', 'Female')}
-                        </span>
-                      </label>
+                        {/* Option: Perempuan */}
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                          <input
+                            type="radio"
+                            name="gender"
+                            value="Perempuan"
+                            checked={regData.gender === 'Perempuan'}
+                            onChange={() => setRegData({ ...regData, gender: 'Perempuan' })}
+                            className="sr-only"
+                          />
+                          <div
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${regData.gender === 'Perempuan'
+                              ? 'border-[#F4511E]'
+                              : isDark
+                                ? 'border-neutral-600'
+                                : 'border-slate-400'
+                              }`}
+                          >
+                            {regData.gender === 'Perempuan' && (
+                              <div className="w-2 h-2 rounded-full bg-[#F4511E]" />
+                            )}
+                          </div>
+                          <span className={`text-sm font-medium ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                            {tr('Perempuan', 'Female')}
+                          </span>
+                        </label>
+                      </div>
                     </div>
                   </div>
 
                   {/* 5. Nomor Telepon (tanpa +62 atau 0) */}
-                  <div className="portal-input-box rounded-xl px-4 py-3 flex items-center gap-3">
-                    <Phone className="w-5 h-5 text-neutral-400 shrink-0" />
+                  <div className="portal-input-box rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                    <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="tel"
                       value={regData.phone}
@@ -1201,8 +1216,8 @@ export default function LoginPage({ defaultMode = null }) {
                   </div>
 
                   {/* 6. Kata Sandi */}
-                  <div className="portal-input-box rounded-xl px-4 py-3 flex items-center gap-3">
-                    <Lock className="w-5 h-5 text-neutral-400 shrink-0" />
+                  <div className="portal-input-box rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                    <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type={showRegPassword ? 'text' : 'password'}
                       required
@@ -1218,13 +1233,13 @@ export default function LoginPage({ defaultMode = null }) {
                       className="cursor-pointer text-[#F4511E] hover:text-[#FF7043] transition-colors shrink-0"
                       title={showRegPassword ? tr('Sembunyikan kata sandi', 'Hide password') : tr('Tampilkan kata sandi', 'Show password')}
                     >
-                      {showRegPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+                      {showRegPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
                   </div>
 
                   {/* 7. Masukkan Ulang Kata Sandi */}
-                  <div className="portal-input-box rounded-xl px-4 py-3 flex items-center gap-3">
-                    <Lock className="w-5 h-5 text-neutral-400 shrink-0" />
+                  <div className="portal-input-box rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                    <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type={showRegConfirmPassword ? 'text' : 'password'}
                       required
@@ -1240,12 +1255,12 @@ export default function LoginPage({ defaultMode = null }) {
                       className="cursor-pointer text-[#F4511E] hover:text-[#FF7043] transition-colors shrink-0"
                       title={showRegConfirmPassword ? tr('Sembunyikan kata sandi', 'Hide password') : tr('Tampilkan kata sandi', 'Show password')}
                     >
-                      {showRegConfirmPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+                      {showRegConfirmPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
                   </div>
 
                   {/* Checkbox Ketentuan Layanan */}
-                  <label className="flex items-start gap-3 cursor-pointer select-none pt-1">
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none pt-0.5">
                     <input
                       type="checkbox"
                       required
@@ -1262,7 +1277,7 @@ export default function LoginPage({ defaultMode = null }) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full mt-3 py-3.5 px-4 rounded-xl bg-[#F4511E] hover:bg-[#D84315] active:scale-[0.99] text-white font-bold tracking-wider text-sm uppercase shadow-lg shadow-[#F4511E]/30 cursor-pointer disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+                    className="w-full mt-1 py-3 px-4 rounded-xl bg-[#F4511E] hover:bg-[#D84315] active:scale-[0.99] text-white font-bold tracking-wider text-sm uppercase shadow-lg shadow-[#F4511E]/30 cursor-pointer disabled:opacity-50 transition-all flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <>
@@ -1280,7 +1295,7 @@ export default function LoginPage({ defaultMode = null }) {
             {/* ======================================================== */}
             {/* REGISTER / LOGIN SWITCH LINK                             */}
             {/* ======================================================== */}
-            <div className={`text-center text-xs mb-4 font-sans ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
+            <div className={`text-center text-xs font-sans ${mode === 'register' ? 'mb-2' : 'mb-4'} ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
               {mode === 'login' ? (
                 <>
                   <span>{tr('Belum memiliki akun? ', "Don't have an account? ")}</span>
@@ -1529,6 +1544,7 @@ export default function LoginPage({ defaultMode = null }) {
             </div>
           )}
         </AnimatePresence>
+        </div>
       </div>
     </div>
   );

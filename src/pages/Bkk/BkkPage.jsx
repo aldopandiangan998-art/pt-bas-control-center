@@ -728,6 +728,25 @@ export default function BkkPage() {
     }
   }, [fetchAvailableOrdersForBkk]);
 
+  // Refresh BKK list whenever visiting the page or switching to list tab
+  useEffect(() => {
+    if (activeTab === 'list') {
+      fetchBkk();
+    }
+  }, [activeTab, fetchBkk]);
+
+  // Keep available orders fresh if another session creates a BKK while on the create tab
+  const bkkIdsKey = useMemo(() => (Array.isArray(bkkList) ? bkkList.map((b) => b.id).join(',') : ''), [bkkList]);
+  const prevBkkIdsKeyRef = useRef(bkkIdsKey);
+  useEffect(() => {
+    if (prevBkkIdsKeyRef.current !== bkkIdsKey) {
+      prevBkkIdsKeyRef.current = bkkIdsKey;
+      if (activeTab === 'create') {
+        loadAvailableOrders();
+      }
+    }
+  }, [bkkIdsKey, activeTab, loadAvailableOrders]);
+
   // Load available orders ONLY when the user is on the create tab
   useEffect(() => {
     if (activeTab === 'create') {
@@ -1305,10 +1324,11 @@ export default function BkkPage() {
     addToast(tr('Pilihan supplier di-reset', 'Supplier selection reset'), 'info');
   };
 
-  const handleResetList = () => {
+  const handleResetList = async () => {
     setSearchFilter('');
     setStatusFilter('ALL');
-    addToast(tr('Filter daftar berhasil di-reset', 'List filters reset'), 'info');
+    await fetchBkk();
+    addToast(tr('Daftar BKK berhasil diperbarui', 'BKK list refreshed'), 'info');
   };
 
   // ── Keterangan list handlers

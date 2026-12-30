@@ -92,8 +92,9 @@ export function createApp({
 
   // Realtime notification SSE clients + mutation broadcaster
   const notifSseClients = new Set();
-  const broadcastNotifications = () => {
+  const broadcastNotifications = (syncScopes = []) => {
     if (notifSseClients.size === 0) return;
+    const validScopes = Array.isArray(syncScopes) ? [...new Set(syncScopes.filter(Boolean))] : [];
     for (const client of notifSseClients) {
       if (!client.res || client.res.writableEnded || client.res.destroyed) {
         notifSseClients.delete(client);
@@ -102,7 +103,11 @@ export function createApp({
       try {
         const data = activityCalendarService.getUserNotifications(db, client.user);
         const calendarBadge = activityCalendarService.getCalendarBadgeSummary(db, client.user);
-        client.res.write(`event: notifications\ndata: ${JSON.stringify({ success: true, data, calendarBadge })}\n\n`);
+        const payload = { success: true, data, calendarBadge };
+        if (validScopes.length > 0) {
+          payload.syncScopes = validScopes;
+        }
+        client.res.write(`event: notifications\ndata: ${JSON.stringify(payload)}\n\n`);
         if (typeof client.res.flush === 'function') client.res.flush();
       } catch {
         notifSseClients.delete(client);
@@ -112,9 +117,18 @@ export function createApp({
 
   app.use('/api', (req, res, next) => {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      const reqPath = String(req.path || '').toLowerCase();
+      const reqMethod = req.method;
       res.on('finish', () => {
         if (res.statusCode >= 200 && res.statusCode < 400) {
-          queueMicrotask(broadcastNotifications);
+          const syncScopes = [];
+          if (reqPath === '/bkk' || reqPath.startsWith('/bkk/')) {
+            syncScopes.push('bkk');
+            if (reqMethod === 'POST' && reqPath === '/bkk') {
+              syncScopes.push('invoices', 'rekapan');
+            }
+          }
+          queueMicrotask(() => broadcastNotifications(syncScopes));
         }
       });
     }

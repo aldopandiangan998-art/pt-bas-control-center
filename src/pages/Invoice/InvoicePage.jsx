@@ -53,53 +53,60 @@ function getInvoiceStatusBadge(item, tr) {
   const isV2 = item.version === 2 || item.isRevision === 1;
   const s = String(item.status || 'draft').toLowerCase();
   const isPaid = s === 'paid' || item.statusBayar === 'Lunas';
+
+  const base = 'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap shrink-0';
+  const filledAccent = `${base} bg-[#F4511E] border-[#F4511E] text-white`;
+  const tintedAccent = `${base} bg-[#F4511E]/12 border-[#F4511E]/35 text-[#FF8A65]`;
+  const neutralSolid = `${base} bg-neutral-500/15 border-neutral-500/35 text-neutral-300`;
+  const neutralMuted = `${base} bg-transparent border-[#2D3339] text-neutral-400`;
+
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {isV2 && (
-        <span className="status-pill status-pill-purple" title={tr(`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`, `Final delivery variance addendum revision (Parent: ${item.parentDocId || '-'})`)}>
+        <span className={tintedAccent} title={tr(`Adendum revisi selisih pengiriman final (Parent: ${item.parentDocId || '-'})`, `Final delivery variance addendum revision (Parent: ${item.parentDocId || '-'})`)}>
           <span>{tr('V2 Adendum', 'V2 Addendum')}</span>
         </span>
       )}
       {isPaid ? (
-        <span className="status-pill status-pill-success">
+        <span className={neutralSolid}>
           <CheckCircle2 className="w-3 h-3" />
           <span>{tr('Lunas', 'Paid')}</span>
         </span>
       ) : s === 'pending_verification' ? (
-        <span className="status-pill status-pill-primary">
+        <span className={filledAccent}>
           <ShieldCheck className="w-3 h-3" />
           <span>{tr('Verifikasi', 'Verification')}</span>
         </span>
       ) : s === 'revision_required' ? (
-        <span className="status-pill status-pill-danger">
+        <span className={neutralMuted}>
           <RotateCw className="w-3 h-3" />
           <span>{tr('Revisi TTD', 'Sign Revision')}</span>
         </span>
       ) : s === 'approved' ? (
-        <span className="status-pill status-pill-info">
+        <span className={filledAccent}>
           <Printer className="w-3 h-3" />
           <span>{tr('Siap Cetak', 'Ready to Print')}</span>
         </span>
       ) : s === 'rejected' || s === 'ditolak' ? (
-        <span className="status-pill status-pill-danger">
+        <span className={neutralMuted}>
           <X className="w-3 h-3" />
           <span>{tr('Ditolak', 'Rejected')}</span>
         </span>
       ) : s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval' ? (
         item.hasSignedDocument || item.latestDocument || (item.documents && item.documents.length > 0) ? (
-          <span className="status-pill status-pill-warning">
+          <span className={tintedAccent}>
             <Clock className="w-3 h-3" />
             <span>{tr('Menunggu Approval', 'Awaiting Approval')}</span>
           </span>
         ) : (
-          <span className="status-pill status-pill-info">
+          <span className={tintedAccent}>
             <Printer className="w-3 h-3" />
             <span>{tr('Siap Cetak & Unggah', 'Ready to Print & Upload')}</span>
           </span>
         )
       ) : (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 border border-neutral-700 text-[10px] font-mono font-bold shrink-0">
-          <Clock className="w-3 h-3 text-neutral-400" />
+        <span className={neutralSolid}>
+          <Clock className="w-3 h-3" />
           <span>{tr('DRAFT', 'DRAFT')}</span>
         </span>
       )}

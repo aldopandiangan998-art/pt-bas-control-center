@@ -262,6 +262,8 @@ export async function sendFinanceApprovalRequest({ db, bkk, actor, group = null 
   }
 
   const idTrxKeu =
+    parsed?.nomor_pengajuan ||
+    parsed?.data?.nomor_pengajuan ||
     parsed?.id_trx_keu ||
     parsed?.data?.id_trx_keu ||
     parsed?.requestRef ||

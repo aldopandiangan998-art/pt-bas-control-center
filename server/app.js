@@ -314,7 +314,7 @@ export function createApp({
       if (providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf)) {
         req.user = {
           id: null,
-          name: String(req.body?.yang_melunasi || req.body?.actorName || 'Financial Management System').trim(),
+          name: String(req.body?.dilunasi_oleh || req.body?.yang_melunasi || req.body?.actorName || 'Financial Management System').trim(),
           role: 'SYSTEM',
           status: 'APPROVED',
           aktif: 1,
@@ -2563,9 +2563,17 @@ export function createApp({
   app.get('/api-docs.json', requireDeveloperOrSuperAdmin, (req, res) => {
     const paths = {};
     const stack = app.router?.stack || app._router?.stack || [];
+    const ALLOWED_SWAGGER_PATHS = new Set([
+      '/api/auth/login',
+      '/api/bkk/finance-approve',
+      '/api/bkk/finance-reject',
+      '/api/bkk/{id}/finance-approve',
+      '/api/bkk/{id}/finance-reject',
+    ]);
     for (const layer of stack) {
       if (layer.route && layer.route.path) {
         const routePath = String(layer.route.path).replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+        if (!ALLOWED_SWAGGER_PATHS.has(routePath)) continue;
         if (!paths[routePath]) paths[routePath] = {};
         const methods = Object.keys(layer.route.methods || {}).filter((m) => layer.route.methods[m]);
         for (const method of methods) {
@@ -2576,34 +2584,83 @@ export function createApp({
             required: true,
             schema: { type: 'string' },
           }));
+          const lowerMethod = method.toLowerCase();
+          const getReqExample = () => {
+            if (routePath === '/api/auth/login') return { email: 'developer@ptbas.co.id', password: 'dev123' };
+            if (routePath === '/api/auth/register') return { name: 'Admin Baru', email: 'admin@ptbas.co.id', password: 'password123', branch: 'Hub Gresik' };
+            if (routePath.includes('finance-approve')) return { id_trx_keu: 'FIN-2026-00012', dilunasi_oleh: 'Nama Approver Finance', tgl_pelunasan: '2026-12-24', jurnal_umh: 'J-UMH-2026-00045', jurnal_bkk: 'J-BKK-2026-00046', status: 'Completed' };
+            if (routePath.includes('finance-reject')) return { id_trx_keu: 'FIN-2026-00012', alasan_reject: 'Nominal tidak sesuai dengan lampiran.' };
+            if (routePath.startsWith('/api/pre-orders')) return { customerId: 1, tanggalRO: '2026-12-30', jenisOrder: 'CURAH', items: [{ materialId: 1, targetVolume: 100, hargaJual: 50000, hargaBeli: 40000 }] };
+            if (routePath.startsWith('/api/surat-jalan')) return { roId: 1, roMaterialId: 1, armadaId: 'arm-1', tanggal: '2026-12-30', volume: 25.5, nomorNota: 'NOTA-001' };
+            if (routePath.startsWith('/api/jurnal-gi')) return { roId: 1, tanggal: '2026-12-30', giIds: [1] };
+            if (routePath.startsWith('/api/bkk')) return { roId: 1, supplierId: 1, jurnalIds: [1], tanggal: '2026-12-30' };
+            if (routePath.startsWith('/api/invoices')) return { roId: 1, jurnalIds: [1], tanggal: '2026-12-30' };
+            if (routePath.startsWith('/api/master/materials')) return { name: 'BASE COURSE', category: 'Padat', pphRate: 2.65, beli: 40000, jual: 50000 };
+            if (routePath.startsWith('/api/master/suppliers')) return { name: 'PAK TEGUH', idProgram: 'SUP-001', bank: 'BCA', noRekening: '1234567890', rekeningAtasNama: 'PAK TEGUH' };
+            if (routePath.startsWith('/api/master/customers')) return { name: 'PT WINGS SURYA', alamat: 'Gresik', npwp: '01.234.567.8-901.000' };
+            return { catatan: 'Contoh payload request' };
+          };
+          const getResExample = () => {
+            if (routePath.includes('finance-approve')) {
+              return {
+                success: true,
+                message: 'BKK berhasil disetujui dan ID referensi dari Manajemen Keuangan & Jurnal telah disimpan.',
+                data: { id: 1, status: 'APPROVED', financeTxId: 'FIN-2026-00012', jurnalUmhId: 'J-UMH-2026-00045', jurnalBkkId: 'J-BKK-2026-00046' },
+                bkk: { id: 1, nomorBkk: 'CO/BAS/2026/12/001', status: 'APPROVED' },
+              };
+            }
+            if (routePath.includes('finance-reject')) {
+              return {
+                success: true,
+                message: 'Penolakan BKK dari Manajemen Keuangan berhasil dicatat.',
+                data: { id: 1, status: 'REJECTED', rejectionReason: 'Nominal tidak sesuai dengan lampiran.' },
+                bkk: { id: 1, nomorBkk: 'CO/BAS/2026/12/001', status: 'REJECTED' },
+              };
+            }
+            return {
+              success: true,
+              message: `Operasi ${method.toUpperCase()} ${routePath} berhasil.`,
+              data: lowerMethod === 'get' ? [] : { id: 1 },
+            };
+          };
           const op = {
             tags: [tag],
             summary: `${method.toUpperCase()} ${routePath}`,
             ...(pathParams.length > 0 ? { parameters: pathParams } : {}),
-            responses: { 200: { description: 'OK' } },
-          };
-          const lowerMethod = method.toLowerCase();
-          if (routePath === '/api/auth/login' && lowerMethod === 'post') {
-            op.requestBody = {
-              required: true,
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      email: { type: 'string', example: 'developer@ptbas.co.id' },
-                      password: { type: 'string', example: 'dev123' },
-                    },
+            responses: {
+              200: {
+                description: 'Berhasil',
+                content: {
+                  'application/json': {
+                    example: getResExample(),
                   },
                 },
               },
-            };
-          } else if (['post', 'put', 'patch'].includes(lowerMethod)) {
+              400: {
+                description: 'Permintaan tidak valid',
+                content: {
+                  'application/json': {
+                    example: { success: false, message: 'Data tidak valid.' },
+                  },
+                },
+              },
+              401: {
+                description: 'Tidak terotorisasi',
+                content: {
+                  'application/json': {
+                    example: { success: false, message: 'Sesi otentikasi tidak ditemukan.' },
+                  },
+                },
+              },
+            },
+          };
+          if (['post', 'put', 'patch'].includes(lowerMethod)) {
             op.requestBody = {
-              required: false,
+              required: routePath === '/api/auth/login',
               content: {
                 'application/json': {
-                  schema: { type: 'object', example: {} },
+                  schema: { type: 'object' },
+                  example: getReqExample(),
                 },
               },
             };
@@ -2617,44 +2674,7 @@ export function createApp({
       info: {
         title: 'PT BAS Control Center API',
         version: '1.0.0',
-        description: [
-          'Dokumentasi API PT Bintang Andalan Semesta (khusus Developer)',
-          '',
-          '### Header Autentikasi Eksternal',
-          '```text',
-          'X-API-Key: vn4ie9u3r875gf3yt943y5g7854g48h387gfb4379f5h48hifoo8ic4',
-          '```',
-          '',
-          '### Contoh Payload Callback / Update Status Keuangan',
-          '',
-          '**Completed**',
-          '```json',
-          JSON.stringify(
-            {
-              id_trx_keu: 'FIN-2026-00012',
-              yang_melunasi: 'Nama Approver Finance',
-              tgl_pelunasan: '2026-12-24',
-              jurnal_umh: 'J-UMH-2026-00045',
-              jurnal_bkk: 'J-BKK-2026-00046',
-              status: 'Completed',
-            },
-            null,
-            2
-          ),
-          '```',
-          '',
-          '**#Reject**',
-          '```json',
-          JSON.stringify(
-            {
-              id_trx_keu: 'FIN-2026-00012',
-              alasan_reject: 'Nominal tidak sesuai dengan lampiran.',
-            },
-            null,
-            2
-          ),
-          '```',
-        ].join('\n'),
+        description: 'Dokumentasi API PT Bintang Andalan Semesta (khusus Developer). Gunakan tombol **Authorize** untuk memasukkan Bearer JWT atau header `X-API-Key` yang sesuai.',
       },
       components: {
         securitySchemes: {

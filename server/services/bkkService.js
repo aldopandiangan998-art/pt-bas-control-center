@@ -1637,7 +1637,7 @@ function syncParentBkkFromFinanceRequests(db, bkkId) {
     db.prepare(`
       UPDATE bkk
       SET financeSyncStatus = 'REJECTED',
-          financeCommandRef = COALESCE(NULLIF(?, ''), financeCommandRef),
+          financeCommandRef = ?,
           journalCommandRef = COALESCE(NULLIF(?, ''), journalCommandRef),
           journalBkkRef = COALESCE(NULLIF(?, ''), journalBkkRef),
           financeRejectionReason = ?,
@@ -1888,7 +1888,7 @@ function validateIdTrxKeuVarchar(rawValue, missingCode) {
 
 export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
   const idTrxKeu = validateIdTrxKeuVarchar(payload.id_trx_keu, 'BKK_FINANCE_APPROVE_MISSING_REFS');
-  const yangMelunasi = String(payload.yang_melunasi ?? '').trim();
+  const yangMelunasi = String(payload.dilunasi_oleh ?? payload.yang_melunasi ?? '').trim();
   const tglPelunasanRaw = String(payload.tgl_pelunasan ?? '').trim();
   const jurnalUmh = String(payload.jurnal_umh ?? '').trim();
   const jurnalBkk = String(payload.jurnal_bkk ?? '').trim();
@@ -1907,7 +1907,7 @@ export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
   if (!yangMelunasi) {
     throw new HttpError(
       400,
-      'yang_melunasi (nama penyetuju dari Tim Keuangan) wajib diisi saat menyetujui BKK dari Manajemen Keuangan.',
+      'dilunasi_oleh (nama penyetuju dari Tim Keuangan) wajib diisi saat menyetujui BKK dari Manajemen Keuangan.',
       'BKK_FINANCE_APPROVE_MISSING_APPROVER'
     );
   }
@@ -1986,7 +1986,7 @@ export function approveBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
       details: {
         periode: reqRow?.periode || null,
         id_trx_keu: idTrxKeu,
-        yang_melunasi: yangMelunasi,
+        dilunasi_oleh: yangMelunasi,
         tgl_pelunasan: paidDate,
         jurnal_umh: jurnalUmh,
         jurnal_bkk: jurnalBkk,
@@ -2036,6 +2036,7 @@ export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
       db.prepare(`
         UPDATE bkk_finance_requests
         SET syncStatus = 'REJECTED',
+            financeCommandRef = NULL,
             rejectionReason = ?,
             rejectedBy = ?,
             rejectedAt = ?,
@@ -2048,6 +2049,7 @@ export function rejectBkkFromFinance(db, actor, bkkIdOrNull, payload = {}) {
       db.prepare(`
         UPDATE bkk
         SET financeSyncStatus = 'REJECTED',
+            financeCommandRef = NULL,
             financeRejectionReason = ?,
             financeRejectedBy = ?,
             financeRejectedAt = ?,

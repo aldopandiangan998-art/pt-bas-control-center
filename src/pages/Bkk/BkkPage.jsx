@@ -35,16 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
-import {
-  formatCurrency,
-  formatCurrencyExact,
-  formatExactNumber,
-  formatDate,
-  deriveGiDates,
-  exactAdd,
-  exactMultiply,
-  exactSum,
-} from '../../utils/formatters';
+import { formatCurrency, formatDate, deriveGiDates } from '../../utils/formatters';
 import { Modal, Button, Card, Badge, SearchBar, Checkbox, IndeterminateCheckbox, Select } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
 import BkkDetailWorkflowModal from '../../components/bkk/BkkDetailWorkflowModal';
@@ -69,8 +60,7 @@ function getBkkStatusBadge(item, tr, isDark = true) {
   const s = String(item.status || '').toLowerCase();
   const isPaid = s === 'paid' || s === 'approved' || item.statusBayar === 'Lunas';
   const isPending = s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval';
-  const journalUploaded = Boolean(item.journalUploaded);
-  const financeUploaded = Boolean(item.financeUploaded);
+  const finSync = String(item.financeSyncStatus || 'NONE').toUpperCase();
 
   const base = 'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap shrink-0';
   const filledAccent = `${base} bg-[#F4511E] border-[#F4511E] text-white`;
@@ -109,20 +99,25 @@ function getBkkStatusBadge(item, tr, isDark = true) {
           <RotateCw className="w-3 h-3" />
           <span>{tr('Ditarik', 'Withdrawn')}</span>
         </span>
-      ) : isPending && journalUploaded && financeUploaded ? (
-        <span className={filledAccent}>
-          <ShieldCheck className="w-3 h-3" />
-          <span>{tr('Siap Approval', 'Ready for Approval')}</span>
+      ) : isPending && finSync === 'REJECTED' ? (
+        <span className={neutralMuted}>
+          <X className="w-3 h-3" />
+          <span>{tr('Ditolak Keuangan', 'Finance Rejected')}</span>
         </span>
-      ) : isPending && financeUploaded ? (
+      ) : isPending && finSync === 'APPROVED' ? (
+        <span className={filledAccent}>
+          <CheckCircle2 className="w-3 h-3" />
+          <span>{tr('Disetujui Keuangan', 'Finance Approved')}</span>
+        </span>
+      ) : isPending && finSync === 'PENDING_APPROVAL' ? (
         <span className={tintedAccent}>
           <Clock className="w-3 h-3" />
-          <span>{tr('Upload Jurnal', 'Journal Upload')}</span>
+          <span>{tr('Menunggu Keuangan', 'Awaiting Finance')}</span>
         </span>
       ) : isPending ? (
-        <span className={tintedAccent}>
+        <span className={neutralSolid}>
           <Upload className="w-3 h-3" />
-          <span>{tr('Upload Keuangan', 'Finance Upload')}</span>
+          <span>{tr('Belum Diajukan', 'Not Submitted')}</span>
         </span>
       ) : (
         <span className={neutralSolid}>
@@ -137,7 +132,7 @@ function getBkkStatusBadge(item, tr, isDark = true) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CashOutCard (Balanced, Symmetrical, Single-Tone, Dark/Light Aware)
 // ─────────────────────────────────────────────────────────────────────────────
-function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = true }) {
+function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMode = 'list', tr, isDark = true }) {
   const statusStr = String(item.status || '').toLowerCase();
   const canPrint =
     ['pending', 'pending_approval', 'menunggu_approval', 'approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) ||
@@ -151,7 +146,10 @@ function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = tr
     .replace(/\s*\(Padat\)/i, '');
 
   const dateDisplay = item.tanggal || (item.timestamp ? String(item.timestamp).slice(0, 10) : '-');
-  const amountFormatted = formatCurrencyExact(Number(item.amount) || 0);
+  const amountFormatted = `IDR ${(Number(item.amount) || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
   const docCode = item.kodeTransaksi || item.nomorRO || '-';
   const companyName = item.customer || item.perusahaan || '-';
@@ -377,11 +375,10 @@ function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = tr
                 if (canPrint && onPrint) onPrint();
               }}
               disabled={!canPrint}
-              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                canPrint
-                  ? `${actionBtnClass} cursor-pointer`
-                  : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
-              }`}
+              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
+                ? `${actionBtnClass} cursor-pointer`
+                : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
+                }`}
               title={canPrint ? tr('Cetak Dokumen Cash Out', 'Print Cash Out Document') : tr('Cash Out ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn Cash Out cannot be printed')}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -400,6 +397,20 @@ function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = tr
               <Info className="w-3.5 h-3.5" />
               <span>{tr('Detail', 'Details')}</span>
             </button>
+
+            {canDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete();
+                }}
+                className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
+                title={tr('Hapus Cash Out', 'Delete Cash Out')}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -500,11 +511,10 @@ function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = tr
                   e.stopPropagation();
                   setShowJournalsDropdown((p) => !p);
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                  showJournalsDropdown
-                    ? accentChip
-                    : `${subBox} ${isDark ? 'hover:border-[#F4511E]/50 text-neutral-300' : 'hover:border-[#F4511E]/50 text-slate-700'}`
-                }`}
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border transition-colors cursor-pointer ${showJournalsDropdown
+                  ? accentChip
+                  : `${subBox} ${isDark ? 'hover:border-[#F4511E]/50 text-neutral-300' : 'hover:border-[#F4511E]/50 text-slate-700'}`
+                  }`}
                 title={tr('Klik untuk melihat daftar Jurnal & GI', 'Click to view Journals & GI list')}
               >
                 <span className={mutedText}>{tr('Jurnal:', 'Journals:')}</span>
@@ -586,11 +596,10 @@ function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = tr
                 if (canPrint && onPrint) onPrint();
               }}
               disabled={!canPrint}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                canPrint
-                  ? `${actionBtnClass} cursor-pointer`
-                  : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
-              }`}
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
+                ? `${actionBtnClass} cursor-pointer`
+                : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
+                }`}
               title={canPrint ? tr('Cetak Dokumen Cash Out', 'Print Cash Out Document') : tr('Cash Out ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn Cash Out cannot be printed')}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -609,6 +618,20 @@ function CashOutCard({ item, onInfo, onPrint, viewMode = 'list', tr, isDark = tr
               <Info className="w-3.5 h-3.5" />
               <span>{tr('Detail', 'Details')}</span>
             </button>
+
+            {canDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete();
+                }}
+                className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
+                title={tr('Hapus Cash Out', 'Delete Cash Out')}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -636,6 +659,7 @@ export default function BkkPage() {
     bkkList,
     fetchBkk,
     createBkk,
+    deleteBkk,
     suppliers,
     customers,
     preOrders,
@@ -702,7 +726,7 @@ export default function BkkPage() {
   const [expandedCreateJurnalIds, setExpandedCreateJurnalIds] = useState(() => new Set());
 
   const [keteranganList, setKeteranganList] = useState([
-    { id: 1, type: 'general', deskripsi: '', quantity: '', operator: 'x', price: '', periode: '' },
+    { id: 1, type: 'general', deskripsi: '' },
   ]);
 
   // ── Available LOCKED Journal lines that DO NOT have an active BKK yet (live from database)
@@ -825,13 +849,13 @@ export default function BkkPage() {
       }
       const grp = map.get(jId);
       grp.jurnalMaterialIds.push(o.jurnalMaterialId);
+      grp.totalNominalBeli += Number(o.nominalBeli || 0);
       if (o.parentRoMaterialId === null || o.parentRoMaterialId === undefined) {
-        grp.totalNominalBeli += Number(o.nominalBeli || 0);
         grp.totalVolume = Number((grp.totalVolume + (Number(o.totalVolume) || 0)).toFixed(2));
         if (Number(o.jumlahSj || 0) > grp.jumlahSj) grp.jumlahSj = Number(o.jumlahSj || 0);
-        if (o.material && !grp.materials.includes(o.material)) {
-          grp.materials.push(o.material);
-        }
+      }
+      if (o.material && !grp.materials.includes(o.material)) {
+        grp.materials.push(o.material);
       }
       if (Array.isArray(o.gis)) {
         for (const g of o.gis) {
@@ -879,8 +903,9 @@ export default function BkkPage() {
       const selectedGiSet = new Set(selectedGiIds.map(Number));
       const chosenGis = allAvailableGisForRo.filter((g) => selectedGiSet.has(Number(g.suratJalanId || g.id)));
       const totalVolume = Number(chosenGis.reduce((sum, g) => sum + Number(g.volume || 0), 0).toFixed(2));
-      const totalNominalBeli = chosenGis.reduce((sum, g) => sum + Number(g.rootNominalBeli || 0), 0);
+      const totalNominalBeli = chosenGis.reduce((sum, g) => sum + Number(g.totalNominalBeli || g.rootNominalBeli || 0), 0);
       const mats = [...new Set(chosenGis.map((g) => g.materialNama).filter(Boolean))];
+      const hasJasa = chosenGis.some((g) => Boolean(g.pairedJasaAngkut));
       const jSet = new Set(chosenGis.map((g) => g.jurnalId));
       return {
         mode: 'PER_GI',
@@ -889,7 +914,7 @@ export default function BkkPage() {
         giCount: chosenGis.length,
         totalVolume,
         totalNominalBeli,
-        materialLabel: mats.join(' + ') || formMaterial || 'SIRTU',
+        materialLabel: (mats.join(' + ') || formMaterial || 'SIRTU') + (hasJasa ? ' + JASA ANGKUT' : ''),
       };
     }
 
@@ -909,143 +934,6 @@ export default function BkkPage() {
       materialLabel: mats.join(' + ') || formMaterial || 'SIRTU',
     };
   }, [selectionMode, availableJurnalsForRo, allAvailableGisForRo, selectedJurnalIds, selectedGiIds, formMaterial]);
-
-  // Distinct expense months & base nominal per period for selected locked journals/GIs
-  const selectedPeriodBreakdown = useMemo(() => {
-    const byPeriod = new Map();
-    const addAmount = (periodKey, amount) => {
-      if (!periodKey) return;
-      byPeriod.set(periodKey, exactAdd(byPeriod.get(periodKey) || 0, Number(amount || 0)));
-    };
-
-    if (selectionMode === 'PER_GI') {
-      const selectedGiSet = new Set(selectedGiIds.map(Number));
-      const chosenGis = allAvailableGisForRo.filter((g) => selectedGiSet.has(Number(g.suratJalanId || g.id)));
-      for (const g of chosenGis) {
-        const derived = deriveGiDates({
-          notaDate: g.notaDate,
-          tanggalGi: g.tanggalGi || g.tanggalJurnal,
-          tanggalDibuat: g.tanggalDibuat,
-        });
-        const expDate = g.expenseDate || derived.expenseDate || g.notaDate || g.tanggalJurnal;
-        const pKey = expDate ? String(expDate).slice(0, 7) : '';
-        addAmount(pKey, Number(g.rootNominalBeli || 0));
-      }
-    } else {
-      const selectedSet = new Set(selectedJurnalIds.map(Number));
-      const chosen = availableJurnalsForRo.filter((j) => selectedSet.has(j.jurnalId));
-      for (const j of chosen) {
-        const jGis = Array.isArray(j.gis) ? j.gis.filter((g) => g.isAvailable !== false) : [];
-        if (jGis.length > 0) {
-          for (const g of jGis) {
-            const derived = deriveGiDates({
-              notaDate: g.notaDate,
-              tanggalGi: g.tanggalGi || g.tanggalJurnal || j.tanggalJurnal,
-              tanggalDibuat: g.tanggalDibuat,
-            });
-            const expDate = g.expenseDate || derived.expenseDate || g.notaDate || j.tanggalJurnal;
-            const pKey = expDate ? String(expDate).slice(0, 7) : '';
-            addAmount(pKey, Number(g.rootNominalBeli || 0));
-          }
-        } else {
-          const derived = deriveGiDates({ tanggalGi: j.tanggalJurnal });
-          const pKey = (derived.expenseDate || j.tanggalJurnal || '').slice(0, 7);
-          addAmount(pKey, Number(j.totalNominalBeli || 0));
-        }
-      }
-    }
-
-    const periods = Array.from(byPeriod.keys()).sort();
-    return {
-      periods,
-      isMultiMonth: periods.length > 1,
-      latestPeriod: periods[periods.length - 1] || '',
-      byPeriod,
-    };
-  }, [selectionMode, availableJurnalsForRo, allAvailableGisForRo, selectedJurnalIds, selectedGiIds]);
-
-  // Live adjustment calculations & validation (exact decimal arithmetic, no rounding)
-  const adjustmentSummary = useMemo(() => {
-    const baseTotal = Number(selectedJurnalsSummary.totalNominalBeli || 0);
-    const adjRows = keteranganList.filter((k) => k.type === 'deduction' || k.type === 'addition');
-    const rowResults = new Map();
-    const invalidRowIds = [];
-    const additions = [];
-    const deductions = [];
-    const periodTotals = new Map(selectedPeriodBreakdown.byPeriod);
-
-    for (const row of adjRows) {
-      const qtyStr = String(row.quantity ?? '').trim();
-      const priceStr = String(row.price ?? '').trim();
-      const qtyNum = Number(qtyStr);
-      const priceNum = Number(priceStr);
-      const validQty = qtyStr !== '' && Number.isFinite(qtyNum) && qtyNum > 0;
-      const validPrice = priceStr !== '' && Number.isFinite(priceNum) && priceNum > 0;
-
-      if (!validQty || !validPrice) {
-        invalidRowIds.push(row.id);
-        rowResults.set(row.id, { valid: false, validQty, validPrice, amount: 0, signedAmount: 0 });
-        continue;
-      }
-
-      const amount = exactMultiply(qtyStr, priceStr);
-      const signedAmount = row.type === 'deduction' ? -amount : amount;
-      rowResults.set(row.id, { valid: true, validQty: true, validPrice: true, amount, signedAmount });
-
-      if (row.type === 'deduction') {
-        deductions.push(amount);
-      } else {
-        additions.push(amount);
-      }
-
-      if (selectedPeriodBreakdown.periods.length > 0) {
-        const chosenPeriod =
-          row.periode && selectedPeriodBreakdown.byPeriod.has(row.periode)
-            ? row.periode
-            : selectedPeriodBreakdown.latestPeriod;
-        if (chosenPeriod) {
-          periodTotals.set(chosenPeriod, exactAdd(periodTotals.get(chosenPeriod) || 0, signedAmount));
-        }
-      }
-    }
-
-    const totalAddition = exactSum(additions);
-    const totalDeduction = exactSum(deductions);
-    const netAdjustment = exactAdd(totalAddition, -totalDeduction);
-    const finalTotalCashOut = exactAdd(baseTotal, netAdjustment);
-
-    const invalidPeriods = [];
-    if (selectedPeriodBreakdown.isMultiMonth) {
-      for (const [pKey, pVal] of periodTotals.entries()) {
-        if (pVal <= 0) invalidPeriods.push({ periode: pKey, nominal: pVal });
-      }
-    }
-
-    const hasSelection =
-      selectionMode === 'PER_GI' ? selectedGiIds.length > 0 : selectedJurnalIds.length > 0;
-
-    return {
-      baseTotal,
-      adjustmentCount: adjRows.length,
-      totalAddition,
-      totalDeduction,
-      netAdjustment,
-      finalTotalCashOut,
-      rowResults,
-      invalidRowIds,
-      hasInvalidRows: invalidRowIds.length > 0,
-      isTotalNonPositive: hasSelection && finalTotalCashOut <= 0,
-      invalidPeriods,
-      periodTotals,
-    };
-  }, [
-    keteranganList,
-    selectedJurnalsSummary.totalNominalBeli,
-    selectedPeriodBreakdown,
-    selectionMode,
-    selectedGiIds.length,
-    selectedJurnalIds.length,
-  ]);
 
   // Current matched journal based on active form numbers
   const currentMatchedJournal = useMemo(() => {
@@ -1292,6 +1180,7 @@ export default function BkkPage() {
   // ── Modals
   const [workflowModalItem, setWorkflowModalItem] = useState(null);
   const [printModalItem, setPrintModalItem] = useState(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState(null);
   const [deleteNoteTarget, setDeleteNoteTarget] = useState(null);
 
   // ── Reset handlers
@@ -1315,17 +1204,13 @@ export default function BkkPage() {
   const handleAddKeterangan = () => {
     setKeteranganList((prev) => [
       ...prev,
-      { id: Date.now(), type: 'general', deskripsi: '', quantity: '', operator: 'x', price: '', periode: '' },
+      { id: Date.now(), type: 'general', deskripsi: '' },
     ]);
   };
 
   const handleRemoveKeterangan = (id) => {
     const target = keteranganList.find((k) => k.id === id);
-    const hasContent =
-      (target?.deskripsi && target.deskripsi.trim()) ||
-      (target?.quantity !== '' && target?.quantity !== undefined) ||
-      (target?.price !== '' && target?.price !== undefined);
-    if (target && hasContent) {
+    if (target && target.deskripsi && target.deskripsi.trim()) {
       setDeleteNoteTarget(target);
       return;
     }
@@ -1334,7 +1219,7 @@ export default function BkkPage() {
 
   const executeRemoveKeterangan = (id) => {
     if (keteranganList.length <= 1) {
-      setKeteranganList([{ id: Date.now(), type: 'general', deskripsi: '', quantity: '', operator: 'x', price: '', periode: '' }]);
+      setKeteranganList([{ id: Date.now(), type: 'general', deskripsi: '' }]);
       setDeleteNoteTarget(null);
       return;
     }
@@ -1344,17 +1229,7 @@ export default function BkkPage() {
 
   const handleUpdateKeterangan = (id, field, value) => {
     setKeteranganList((prev) =>
-      prev.map((k) => {
-        if (k.id !== id) return k;
-        if (field === 'type') {
-          return {
-            ...k,
-            type: value,
-            operator: k.operator || 'x',
-          };
-        }
-        return { ...k, [field]: value };
-      })
+      prev.map((k) => (k.id === id ? { ...k, [field]: value } : k))
     );
   };
 
@@ -1383,80 +1258,18 @@ export default function BkkPage() {
       return;
     }
 
-    if (adjustmentSummary.hasInvalidRows) {
-      addToast(
-        tr(
-          'Setiap baris Potongan/Tambahan wajib mengisi Material Quantity (> 0) dan Price (> 0).',
-          'Every Deduction/Addition row must have Material Quantity (> 0) and Price (> 0).'
-        ),
-        'error'
-      );
-      return;
-    }
-
-    if (adjustmentSummary.isTotalNonPositive) {
-      addToast(
-        tr(
-          'Total Nilai Cash-Out harus lebih besar dari 0 setelah penyesuaian.',
-          'Total Cash-Out Value must be greater than 0 after adjustments.'
-        ),
-        'error'
-      );
-      return;
-    }
-
-    if (adjustmentSummary.invalidPeriods.length > 0) {
-      const firstInv = adjustmentSummary.invalidPeriods[0];
-      addToast(
-        tr(
-          `Nominal periode ${firstInv.periode} harus lebih besar dari 0 setelah penyesuaian.`,
-          `Period ${firstInv.periode} total must be greater than 0 after adjustments.`
-        ),
-        'error'
-      );
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const sup = selectedSupplier;
       const cust = selectedCustomer;
-      const structuredAdjustments = keteranganList
-        .filter((k) => k.type === 'deduction' || k.type === 'addition')
-        .map((k) => {
-          const validPeriode =
-            k.periode && selectedPeriodBreakdown.byPeriod.has(k.periode) ? k.periode : null;
-          return {
-            type: k.type,
-            deskripsi: String(k.deskripsi || '').trim(),
-            quantity: String(k.quantity ?? '').trim(),
-            operator: 'x',
-            price: String(k.price ?? '').trim(),
-            periode: validPeriode,
-          };
-        });
-
       const keteranganText = keteranganList
-        .filter((k) => k.deskripsi || k.type === 'deduction' || k.type === 'addition')
-        .map((k) => {
-          if (k.type === 'deduction' || k.type === 'addition') {
-            const res = adjustmentSummary.rowResults.get(k.id);
-            const sign = k.type === 'deduction' ? '-' : '+';
-            const opLabel = k.operator === 'x' ? '×' : (k.operator || '×');
-            const desc = String(k.deskripsi || '').trim();
-            const periodTag = k.periode ? ` [${k.periode}]` : '';
-            const calcStr = res?.valid
-              ? `(${formatExactNumber(k.quantity)} m³ ${opLabel} ${formatCurrencyExact(k.price)} = ${sign}${formatCurrencyExact(res.amount)})`
-              : '';
-            return `[${k.type}]${periodTag} ${desc ? `${desc} ` : ''}${calcStr}`.trim();
-          }
-          return `[${k.type}] ${k.deskripsi}`;
-        })
+        .filter((k) => k.deskripsi)
+        .map((k) => `[${k.type}] ${k.deskripsi}`)
         .join(' | ');
 
       const today = new Date().toISOString().split('T')[0];
       const resolvedVol = selectedJurnalsSummary.totalVolume;
-      const resolvedAmount = adjustmentSummary.finalTotalCashOut;
+      const resolvedAmount = selectedJurnalsSummary.totalNominalBeli;
 
       const newBkkData = {
         roId: Number(formPreOrderId),
@@ -1484,7 +1297,6 @@ export default function BkkPage() {
         kubikasi: resolvedVol,
         satuan: currentMatchedJournal?.satuan || 'm³',
         amount: resolvedAmount,
-        adjustments: structuredAdjustments,
         subDetail: keteranganText || `${cust?.name || currentMatchedJournal?.customer || 'Customer'} (${formRoNumber})`,
         statusBayar: 'Belum Dibayar',
         status: 'MENUNGGU_APPROVAL',
@@ -1503,15 +1315,25 @@ export default function BkkPage() {
         setSelectedJurnalIds([]);
         setSelectedGiIds([]);
         setExpandedCreateJurnalIds(new Set());
-        setKeteranganList([
-          { id: Date.now(), type: 'general', deskripsi: '', quantity: '', operator: 'x', price: '', periode: '' },
-        ]);
         await loadAvailableOrders(true);
         switchBkkTab('list');
       }
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const canDeleteBkkItem = (item) => {
+    if (!isSuperAdmin || !item) return false;
+    const s = String(item.status || '').toLowerCase();
+    const isApprovedOrLunas =
+      s === 'approved' ||
+      s === 'paid' ||
+      s === 'lunas' ||
+      s === 'pending_verification' ||
+      s === 'revision_required' ||
+      item.statusBayar === 'Lunas';
+    return !isApprovedOrLunas;
   };
 
   // ── Filtered BKK items
@@ -1582,11 +1404,10 @@ export default function BkkPage() {
                 navigate('/');
               }
             }}
-            className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${
-              isDark
-                ? 'text-neutral-300 hover:text-white hover:bg-white/5'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-            }`}
+            className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${isDark
+              ? 'text-neutral-300 hover:text-white hover:bg-white/5'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+              }`}
             title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-4 h-4" />
@@ -1646,13 +1467,12 @@ export default function BkkPage() {
                               : 'ALL'
                   )
                 }
-                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                  statusFilter !== 'ALL'
-                    ? accentNoticeClass
-                    : isDark
-                      ? 'border-[#262A30] bg-[#14171A] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
-                }`}
+                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${statusFilter !== 'ALL'
+                  ? accentNoticeClass
+                  : isDark
+                    ? 'border-[#262A30] bg-[#14171A] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                  }`}
                 title={tr(`Filter Status: ${statusFilter}`, `Status Filter: ${statusFilter}`)}
               >
                 <Filter className="w-3.5 h-3.5" />
@@ -1661,11 +1481,10 @@ export default function BkkPage() {
               <button
                 type="button"
                 onClick={() => addToast(tr('Pilih rentang tanggal transaksi kas keluar', 'Select cash-out transaction date range'), 'info')}
-                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                  isDark
-                    ? 'border-[#262A30] bg-[#14171A] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
-                }`}
+                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${isDark
+                  ? 'border-[#262A30] bg-[#14171A] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                  }`}
                 title={tr('Rentang Tanggal', 'Date Range')}
               >
                 <Calendar className="w-3.5 h-3.5" />
@@ -1674,11 +1493,10 @@ export default function BkkPage() {
               <button
                 type="button"
                 onClick={handleResetList}
-                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                  isDark
-                    ? 'border-[#262A30] bg-[#14171A] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
-                }`}
+                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${isDark
+                  ? 'border-[#262A30] bg-[#14171A] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                  }`}
                 title={tr('Refresh Data', 'Refresh Data')}
               >
                 <RotateCw className="w-3.5 h-3.5" />
@@ -1689,13 +1507,12 @@ export default function BkkPage() {
                 <button
                   type="button"
                   onClick={() => handleSetViewMode('list')}
-                  className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    viewMode === 'list'
-                      ? 'bg-[#F4511E] text-white shadow-xs'
-                      : isDark
-                        ? 'text-neutral-400 hover:text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${viewMode === 'list'
+                    ? 'bg-[#F4511E] text-white shadow-xs'
+                    : isDark
+                      ? 'text-neutral-400 hover:text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
                   title={tr('Tampilan List', 'List View')}
                 >
                   <LayoutList className="w-3.5 h-3.5" />
@@ -1704,13 +1521,12 @@ export default function BkkPage() {
                 <button
                   type="button"
                   onClick={() => handleSetViewMode('grid')}
-                  className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    viewMode === 'grid'
-                      ? 'bg-[#F4511E] text-white shadow-xs'
-                      : isDark
-                        ? 'text-neutral-400 hover:text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${viewMode === 'grid'
+                    ? 'bg-[#F4511E] text-white shadow-xs'
+                    : isDark
+                      ? 'text-neutral-400 hover:text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
                   title={tr('Tampilan Grid', 'Grid View')}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -1736,13 +1552,12 @@ export default function BkkPage() {
                   key={id}
                   type="button"
                   onClick={() => setStatusFilter(id)}
-                  className={`h-8 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    active
-                      ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
-                      : isDark
-                        ? 'bg-[#14171A] border-[#262A30] text-neutral-400 hover:text-white hover:border-[#F4511E]/50'
-                        : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-[#F4511E]/50'
-                  }`}
+                  className={`h-8 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${active
+                    ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                    : isDark
+                      ? 'bg-[#14171A] border-[#262A30] text-neutral-400 hover:text-white hover:border-[#F4511E]/50'
+                      : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-[#F4511E]/50'
+                    }`}
                 >
                   {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
                   <span>{label}</span>
@@ -1775,8 +1590,10 @@ export default function BkkPage() {
                   key={item.id}
                   item={item}
                   viewMode="grid"
+                  onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
                   onPrint={() => setPrintModalItem(item)}
+                  canDelete={canDeleteBkkItem(item)}
                   tr={tr}
                   isDark={isDark}
                 />
@@ -1789,8 +1606,10 @@ export default function BkkPage() {
                   key={item.id}
                   item={item}
                   viewMode="list"
+                  onDelete={() => setDeleteConfirmItem(item)}
                   onInfo={() => setWorkflowModalItem(item)}
                   onPrint={() => setPrintModalItem(item)}
+                  canDelete={canDeleteBkkItem(item)}
                   tr={tr}
                   isDark={isDark}
                 />
@@ -1913,11 +1732,10 @@ export default function BkkPage() {
                     onChange={(e) => setFormPoNumber(e.target.value)}
                     placeholder={tr('Belum ada PO (opsional)', 'No PO yet (optional)')}
                     disabled={!formRoNumber}
-                    className={`w-full h-9 text-xs font-mono tabular-nums rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 disabled:opacity-50 transition-colors ${
-                      isDark
-                        ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
-                        : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
-                    }`}
+                    className={`w-full h-9 text-xs font-mono tabular-nums rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 disabled:opacity-50 transition-colors ${isDark
+                      ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+                      : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                      }`}
                   />
                 </div>
               </div>
@@ -1940,22 +1758,20 @@ export default function BkkPage() {
                     <button
                       type="button"
                       onClick={() => handleChangeSelectionMode('PER_JOURNAL')}
-                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                        selectionMode === 'PER_JOURNAL'
-                          ? 'bg-[#F4511E] text-white shadow-sm'
-                          : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${selectionMode === 'PER_JOURNAL'
+                        ? 'bg-[#F4511E] text-white shadow-sm'
+                        : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                        }`}
                     >
                       {tr('Per Jurnal', 'Per Journal')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleChangeSelectionMode('PER_GI')}
-                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                        selectionMode === 'PER_GI'
-                          ? 'bg-[#F4511E] text-white shadow-sm'
-                          : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${selectionMode === 'PER_GI'
+                        ? 'bg-[#F4511E] text-white shadow-sm'
+                        : isDark ? 'text-neutral-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                        }`}
                     >
                       {tr('Per GI (Surat Jalan)', 'Per GI (Surat Jalan)')}
                     </button>
@@ -2004,13 +1820,12 @@ export default function BkkPage() {
                     return (
                       <div
                         key={j.jurnalId}
-                        className={`rounded-xl border transition-colors text-xs overflow-hidden ${
-                          isJournalChecked || isJournalPartialSelected
-                            ? accentNoticeClass
-                            : isDark
-                              ? 'bg-[#171A1E] border-[#252A32] text-neutral-300'
-                              : 'bg-slate-50 border-slate-200 text-slate-700'
-                        }`}
+                        className={`rounded-xl border transition-colors text-xs overflow-hidden ${isJournalChecked || isJournalPartialSelected
+                          ? accentNoticeClass
+                          : isDark
+                            ? 'bg-[#171A1E] border-[#252A32] text-neutral-300'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                          }`}
                       >
                         {/* Journal Header Row */}
                         <div className="flex items-center justify-between gap-3 p-3">
@@ -2090,19 +1905,18 @@ export default function BkkPage() {
                               return (
                                 <label
                                   key={gid}
-                                  className={`flex items-start justify-between gap-2.5 p-2 rounded-lg border text-[11px] transition-colors ${
-                                    !isAvail
+                                  className={`flex items-start justify-between gap-2.5 p-2 rounded-lg border text-[11px] transition-colors ${!isAvail
+                                    ? isDark
+                                      ? 'bg-[#171A1E]/40 border-[#252A32]/60 text-neutral-500 opacity-65 cursor-not-allowed'
+                                      : 'bg-slate-100 border-slate-200 text-slate-400 opacity-75 cursor-not-allowed'
+                                    : isGiChecked
                                       ? isDark
-                                        ? 'bg-[#171A1E]/40 border-[#252A32]/60 text-neutral-500 opacity-65 cursor-not-allowed'
-                                        : 'bg-slate-100 border-slate-200 text-slate-400 opacity-75 cursor-not-allowed'
-                                      : isGiChecked
-                                        ? isDark
-                                          ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white cursor-pointer'
-                                          : 'bg-orange-50 border-orange-300 text-slate-900 cursor-pointer'
-                                        : isDark
-                                          ? 'bg-[#171A1E] border-[#252A32] text-neutral-300 hover:border-[#F4511E]/40 cursor-pointer'
-                                          : 'bg-white border-slate-200 text-slate-700 hover:border-[#F4511E]/40 cursor-pointer'
-                                  }`}
+                                        ? 'bg-[#F4511E]/10 border-[#F4511E]/50 text-white cursor-pointer'
+                                        : 'bg-orange-50 border-orange-300 text-slate-900 cursor-pointer'
+                                      : isDark
+                                        ? 'bg-[#171A1E] border-[#252A32] text-neutral-300 hover:border-[#F4511E]/40 cursor-pointer'
+                                        : 'bg-white border-slate-200 text-slate-700 hover:border-[#F4511E]/40 cursor-pointer'
+                                    }`}
                                 >
                                   <div className="flex items-start gap-2 min-w-0">
                                     <input
@@ -2140,15 +1954,15 @@ export default function BkkPage() {
                                       </div>
                                       {g.pairedJasaAngkut && (
                                         <div className={`text-[9px] ${labelMutedClass}`}>
-                                          {tr('Tidak termasuk ongkos angkut', 'Excludes transport')} ({g.pairedJasaAngkut.materialNama}:{' '}
-                                          <span className="font-mono tabular-nums">{formatCurrency(g.pairedJasaAngkut.nominalBeli)}</span>)
+                                          {tr('Termasuk', 'Includes')} {g.pairedJasaAngkut.materialNama}:{' '}
+                                          <span className="font-mono tabular-nums">{formatCurrency(g.pairedJasaAngkut.nominalBeli)}</span>
                                         </div>
                                       )}
                                     </div>
                                   </div>
                                   <div className="text-right shrink-0">
                                     <span className={`font-mono tabular-nums font-bold ${isAvail ? 'text-[#F4511E]' : ''}`}>
-                                      {formatCurrency(g.rootNominalBeli || 0)}
+                                      {formatCurrency(g.totalNominalBeli || g.rootNominalBeli || 0)}
                                     </span>
                                   </div>
                                 </label>
@@ -2237,257 +2051,76 @@ export default function BkkPage() {
                 </button>
               </div>
 
-              <div className="space-y-3">
-                {keteranganList.map((ket) => {
-                  const isAdjustment = ket.type === 'deduction' || ket.type === 'addition';
-                  const isDeduction = ket.type === 'deduction';
-                  const calcRes = isAdjustment ? adjustmentSummary.rowResults.get(ket.id) : null;
-                  const effectiveSign = isDeduction ? '−' : '+';
-                  const canRemove = keteranganList.length > 1;
-                  return (
-                    <div
-                      key={ket.id}
-                      className={`rounded-xl border transition-colors ${
-                        isAdjustment
-                          ? isDark
-                            ? 'bg-[#121518] border-[#252A32] p-3.5 space-y-3'
-                            : 'bg-slate-50/80 border-slate-200 p-3.5 space-y-3'
-                          : 'border-transparent'
-                      }`}
+              <div className="space-y-2">
+                {keteranganList.map((ket) => (
+                  <div key={ket.id} className="flex items-center gap-2">
+                    <Select
+                      value={ket.type}
+                      onChange={(e) => handleUpdateKeterangan(ket.id, 'type', e.target.value)}
+                      size="sm"
+                      containerClassName="w-36 shrink-0"
+                      searchPlaceholder={tr('Cari tipe...', 'Search type...')}
+                      className="rounded-lg"
                     >
-                      {/* Row 1: Type | Description | Remove (all exact h-9) */}
-                      <div className={`grid gap-2.5 items-center ${canRemove ? 'grid-cols-[144px_minmax(0,1fr)_36px]' : 'grid-cols-[144px_minmax(0,1fr)]'}`}>
-                        <Select
-                          value={ket.type}
-                          onChange={(e) => handleUpdateKeterangan(ket.id, 'type', e.target.value)}
-                          searchable={false}
-                          className="h-9 rounded-lg"
-                        >
-                          {KETERANGAN_TYPES.map((t) => (
-                            <option key={t} value={t}>{getKeteranganTypeLabel(t)}</option>
-                          ))}
-                        </Select>
-                        <input
-                          type="text"
-                          value={ket.deskripsi}
-                          onChange={(e) => handleUpdateKeterangan(ket.id, 'deskripsi', e.target.value)}
-                          placeholder={
-                            isAdjustment
-                              ? isDeduction
-                                ? tr('Keterangan potongan (mis. susut muatan)...', 'Deduction description...')
-                                : tr('Keterangan tambahan (mis. biaya ekstra)...', 'Addition description...')
-                              : tr('Deskripsi keterangan...', 'Note description...')
-                          }
-                          className={`w-full h-9 text-xs rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${
-                            isDark
-                              ? 'bg-[#14171A] border-[#252A32] text-white placeholder-neutral-500'
-                              : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                      {KETERANGAN_TYPES.map((t) => (
+                        <option key={t} value={t}>{getKeteranganTypeLabel(t)}</option>
+                      ))}
+                    </Select>
+                    <input
+                      type="text"
+                      value={ket.deskripsi}
+                      onChange={(e) => handleUpdateKeterangan(ket.id, 'deskripsi', e.target.value)}
+                      placeholder={tr('Deskripsi keterangan...', 'Note description...')}
+                      className={`flex-1 h-9 text-xs rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${isDark
+                        ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+                        : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                        }`}
+                    />
+                    {keteranganList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveKeterangan(ket.id)}
+                        className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${isDark
+                          ? 'bg-[#171A1E] border-[#252A32] text-neutral-400 hover:border-[#F4511E] hover:text-[#F4511E]'
+                          : 'bg-white border-slate-200 text-slate-500 hover:border-[#F4511E] hover:text-[#F4511E]'
                           }`}
-                        />
-                        {canRemove && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveKeterangan(ket.id)}
-                            className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
-                              isDark
-                                ? 'bg-[#14171A] border-[#252A32] text-neutral-400 hover:border-[#F4511E] hover:text-[#F4511E]'
-                                : 'bg-white border-slate-300 text-slate-500 hover:border-[#F4511E] hover:text-[#F4511E]'
-                            }`}
-                            title={tr('Hapus', 'Remove')}
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Row 2: Symmetrical Calculation Grid (Qty | Operator | Price | Period? | Amount) */}
-                      {isAdjustment && (
-                        <div
-                          className={`grid gap-2.5 items-end pt-3 border-t ${dividerLineClass} ${
-                            selectedPeriodBreakdown.isMultiMonth
-                              ? 'grid-cols-2 sm:grid-cols-[minmax(0,1fr)_84px_minmax(0,1fr)_128px_minmax(0,1.2fr)]'
-                              : 'grid-cols-2 sm:grid-cols-[minmax(0,1fr)_88px_minmax(0,1fr)_minmax(0,1.2fr)]'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1.5 leading-none ${labelMutedClass}`}>
-                              {tr('Qty (m³)', 'Qty (m³)')} <span className="text-[#F4511E]">*</span>
-                            </label>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={ket.quantity ?? ''}
-                              onChange={(e) => handleUpdateKeterangan(ket.id, 'quantity', e.target.value)}
-                              placeholder="0.00"
-                              required
-                              className={`w-full h-9 text-xs font-mono tabular-nums rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 ${
-                                calcRes && !calcRes.validQty
-                                  ? 'border-[#F4511E]'
-                                  : isDark
-                                    ? 'border-[#252A32]'
-                                    : 'border-slate-300'
-                              } ${isDark ? 'bg-[#14171A] text-white placeholder-neutral-500' : 'bg-white text-slate-900 placeholder-slate-400'}`}
-                            />
-                          </div>
-
-                          <div className="min-w-0">
-                            <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1.5 leading-none text-center ${labelMutedClass}`}>
-                              {tr('Op', 'Operator')}
-                            </label>
-                            <Select
-                              value="x"
-                              disabled
-                              searchable={false}
-                              hideArrow
-                              className="h-9 rounded-lg font-mono font-bold text-center justify-center"
-                            >
-                              <option value="x">X</option>
-                            </Select>
-                          </div>
-
-                          <div className="min-w-0">
-                            <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1.5 leading-none ${labelMutedClass}`}>
-                              {tr('Harga (per m³)', 'Price (per m³)')} <span className="text-[#F4511E]">*</span>
-                            </label>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={ket.price ?? ''}
-                              onChange={(e) => handleUpdateKeterangan(ket.id, 'price', e.target.value)}
-                              placeholder="0.00"
-                              required
-                              className={`w-full h-9 text-xs font-mono tabular-nums rounded-lg px-3 border focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 ${
-                                calcRes && !calcRes.validPrice
-                                  ? 'border-[#F4511E]'
-                                  : isDark
-                                    ? 'border-[#252A32]'
-                                    : 'border-slate-300'
-                              } ${isDark ? 'bg-[#14171A] text-white placeholder-neutral-500' : 'bg-white text-slate-900 placeholder-slate-400'}`}
-                            />
-                          </div>
-
-                          {selectedPeriodBreakdown.isMultiMonth && (
-                            <div className="min-w-0">
-                              <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1.5 leading-none ${labelMutedClass}`}>
-                                {tr('Periode', 'Period')}
-                              </label>
-                              <Select
-                                value={ket.periode || ''}
-                                onChange={(e) => handleUpdateKeterangan(ket.id, 'periode', e.target.value)}
-                                searchable={false}
-                                className="h-9 rounded-lg font-mono"
-                              >
-                                <option value="">{selectedPeriodBreakdown.latestPeriod}</option>
-                                {selectedPeriodBreakdown.periods.map((p) => (
-                                  <option key={p} value={p}>{p}</option>
-                                ))}
-                              </Select>
-                            </div>
-                          )}
-
-                          <div className={`min-w-0 ${selectedPeriodBreakdown.isMultiMonth ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-1'}`}>
-                            <label className={`text-[10px] font-semibold uppercase tracking-wider block mb-1.5 leading-none text-right ${labelMutedClass}`}>
-                              {tr('Subtotal', 'Amount')}
-                            </label>
-                            <div
-                              title={calcRes?.valid ? `${effectiveSign} ${formatCurrencyExact(calcRes.amount)}` : ''}
-                              className={`h-9 px-3 rounded-lg border flex items-center justify-end font-mono tabular-nums text-xs whitespace-nowrap overflow-hidden ${
-                                calcRes?.valid
-                                  ? `${accentNoticeClass} font-bold text-[#F4511E]`
-                                  : isDark
-                                    ? 'bg-[#14171A] border-[#252A32] text-neutral-500'
-                                    : 'bg-white border-slate-300 text-slate-400'
-                              }`}
-                            >
-                              <span className="truncate">
-                                {calcRes?.valid
-                                  ? `${effectiveSign} ${formatCurrencyExact(calcRes.amount)}`
-                                  : 'IDR 0.00'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        title={tr('Hapus', 'Remove')}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
 
-              {(adjustmentSummary.isTotalNonPositive || adjustmentSummary.invalidPeriods.length > 0) && (
-                <div className={`rounded-xl border p-3 text-xs flex items-start gap-2 ${accentNoticeClass}`}>
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#F4511E]" />
-                  <div className="space-y-0.5">
-                    {adjustmentSummary.isTotalNonPositive && (
-                      <p>
-                        {tr(
-                          'Total Nilai Cash-Out harus lebih besar dari 0 setelah penyesuaian.',
-                          'Total Cash-Out Value must be greater than 0 after adjustments.'
-                        )}
-                      </p>
-                    )}
-                    {adjustmentSummary.invalidPeriods.map((ip) => (
-                      <p key={ip.periode}>
-                        {tr(
-                          `Nominal periode ${ip.periode} menjadi ${formatCurrencyExact(ip.nominal)} (harus > 0).`,
-                          `Period ${ip.periode} total is ${formatCurrencyExact(ip.nominal)} (must be > 0).`
-                        )}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Compact Base + Adjustment Strip (keeps all 3 KPI cards strictly equal height) */}
-              {adjustmentSummary.adjustmentCount > 0 && (
-                <div className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border text-[11px] font-mono tabular-nums ${subSurfaceClass}`}>
-                  <div className="flex items-center gap-1.5">
-                    <span className={labelMutedClass}>{tr('Nilai Dasar:', 'Base Value:')}</span>
-                    <span className={`font-semibold ${textStrongClass}`}>
-                      {formatCurrencyExact(adjustmentSummary.baseTotal)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className={labelMutedClass}>
-                      {tr(`Penyesuaian (${adjustmentSummary.adjustmentCount}):`, `Adjustments (${adjustmentSummary.adjustmentCount}):`)}
-                    </span>
-                    <span className="font-bold text-[#F4511E]">
-                      {adjustmentSummary.netAdjustment > 0 ? '+' : adjustmentSummary.netAdjustment < 0 ? '−' : ''}
-                      {formatCurrencyExact(Math.abs(adjustmentSummary.netAdjustment))}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Equal 3-Column Financial Summary (strictly symmetrical 2-line cards) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className={`border rounded-xl p-3.5 min-h-[74px] flex flex-col items-center justify-center text-center ${subSurfaceClass}`}>
-                  <span className={`text-[10px] font-semibold uppercase tracking-wider leading-none ${labelMutedClass}`}>
+              {/* Equal 3-Column Financial Summary */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className={`border rounded-xl p-3 text-center ${subSurfaceClass}`}>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider block ${labelMutedClass}`}>
                     {selectionMode === 'PER_GI'
                       ? tr('GI Dipilih', 'Selected GIs')
                       : tr('Jurnal Dipilih', 'Selected Journals')}
                   </span>
-                  <span className={`text-sm font-mono tabular-nums font-bold mt-2 leading-none ${textStrongClass}`}>
+                  <span className={`text-sm font-mono tabular-nums font-bold block mt-1 ${textStrongClass}`}>
                     {selectionMode === 'PER_GI'
                       ? `${selectedJurnalsSummary.giCount} (${selectedJurnalsSummary.journalCount} J)`
                       : selectedJurnalsSummary.journalCount}
                   </span>
                 </div>
-                <div className={`border rounded-xl p-3.5 min-h-[74px] flex flex-col items-center justify-center text-center ${subSurfaceClass}`}>
-                  <span className={`text-[10px] font-semibold uppercase tracking-wider leading-none ${labelMutedClass}`}>
+                <div className={`border rounded-xl p-3 text-center ${subSurfaceClass}`}>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider block ${labelMutedClass}`}>
                     {tr('Volume Kirim', 'Delivery Volume')}
                   </span>
-                  <span className={`text-sm font-mono tabular-nums font-bold mt-2 leading-none ${textStrongClass}`}>
+                  <span className={`text-sm font-mono tabular-nums font-bold block mt-1 ${textStrongClass}`}>
                     {selectedJurnalsSummary.totalVolume} m³
                   </span>
                 </div>
-                <div className={`border rounded-xl p-3.5 min-h-[74px] flex flex-col items-center justify-center text-center ${accentNoticeClass}`}>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider leading-none">
-                    {tr('Total Nilai Cash-Out', 'Total Cash-Out Value')}
+                <div className={`border rounded-xl p-3 text-center ${accentNoticeClass}`}>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider block">
+                    {tr('Total Nilai BKK', 'Total BKK Value')}
                   </span>
-                  <span className="text-sm font-mono tabular-nums font-bold text-[#F4511E] mt-2 leading-none truncate max-w-full">
-                    {formatCurrencyExact(adjustmentSummary.finalTotalCashOut)}
+                  <span className="text-sm font-mono tabular-nums font-bold text-[#F4511E] block mt-1 truncate">
+                    {formatCurrency(selectedJurnalsSummary.totalNominalBeli)}
                   </span>
                 </div>
               </div>
@@ -2501,9 +2134,6 @@ export default function BkkPage() {
                   !formCustomerId ||
                   !formRoNumber ||
                   (selectionMode === 'PER_GI' ? selectedGiIds.length === 0 : selectedJurnalIds.length === 0) ||
-                  adjustmentSummary.hasInvalidRows ||
-                  adjustmentSummary.isTotalNonPositive ||
-                  adjustmentSummary.invalidPeriods.length > 0 ||
                   isSubmitting
                 }
                 className="w-full h-10 text-xs font-semibold justify-center bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white cursor-pointer"
@@ -2538,6 +2168,51 @@ export default function BkkPage() {
           loadAvailableOrders();
         }}
       />
+
+      {/* ── MODAL KONFIRMASI HAPUS BKK ── */}
+      <Modal
+        isOpen={Boolean(deleteConfirmItem)}
+        onClose={() => setDeleteConfirmItem(null)}
+        title={tr('Hapus Bukti Kas Keluar', 'Delete Cash-Out Voucher')}
+        subtitle={deleteConfirmItem?.kodeTransaksi}
+        maxWidth="max-w-md"
+      >
+        <div className="p-5 space-y-4 font-sans text-xs">
+          <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 leading-relaxed ${accentNoticeClass}`}>
+            <Trash2 className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
+            <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
+              {tr('Apakah Anda yakin ingin menghapus data BKK Kas Keluar', 'Are you sure you want to delete Cash-Out Voucher')}{' '}
+              <strong className={`font-mono tabular-nums ${textStrongClass}`}>{deleteConfirmItem?.kodeTransaksi}</strong> (
+              {deleteConfirmItem?.customer || deleteConfirmItem?.perusahaan}) {tr('senilai', 'worth')}{' '}
+              <strong className="font-mono tabular-nums text-[#F4511E]">{formatCurrency(deleteConfirmItem?.amount)}</strong>?
+            </p>
+          </div>
+          <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t ${dividerLineClass}`}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteConfirmItem(null)}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto"
+            >
+              {tr('Batal', 'Cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Trash2}
+              onClick={() => {
+                deleteBkk(deleteConfirmItem.id);
+                setDeleteConfirmItem(null);
+              }}
+              className="h-9 px-3.5 text-xs whitespace-nowrap justify-center w-full sm:w-auto bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white"
+            >
+              {tr('Hapus BKK', 'Delete BKK')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+
 
       {/* ── MODAL CETAK & EKSPOR PDF CASH-OUT (BKK) ── */}
       <BkkPrintModal

@@ -148,6 +148,25 @@ export function formatDate(dateStr) {
 }
 
 /**
+ * Format date string with hours, minutes, and seconds (24-hour clock).
+ * Example: "2026-12-30 13:38:47" -> "30 Des 2026, 13:38:47"
+ * If dateStr is date-only (YYYY-MM-DD), optionally extracts HH:MM:SS from timeFallback.
+ */
+export function formatDateTime(dateStr, timeFallback = null) {
+  if (!dateStr) return '-';
+  const raw = String(dateStr).trim();
+  const extractTime = (val) => {
+    if (!val) return null;
+    const match = String(val).trim().match(/(?:T|\s)(\d{2}:\d{2}:\d{2})/);
+    return match ? match[1] : null;
+  };
+  const datePart = raw.slice(0, 10);
+  const formattedDate = formatDate(datePart === raw ? raw : datePart);
+  const timePart = extractTime(raw) || extractTime(timeFallback);
+  return timePart ? `${formattedDate}, ${timePart}` : formattedDate;
+}
+
+/**
  * Calculate Truck Volume (Kubikasi) from Dimensions and Correction
  * P, L, T in cm. Koreksi Tinggi (K) in cm.
  * Tinggi Koreksi (TK) = T + K (or T - K based on decrement)

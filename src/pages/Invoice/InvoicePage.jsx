@@ -47,18 +47,24 @@ const formatCurrency = (val) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Status Badge Helper (Matching BKK Pill Style)
+// Status Badge Helper (Matching Journal Recap & BKK Pill Style)
 // ─────────────────────────────────────────────────────────────────────────────
-function getInvoiceStatusBadge(item, tr) {
+function getInvoiceStatusBadge(item, tr, isDark = true) {
   const isV2 = item.version === 2 || item.isRevision === 1;
   const s = String(item.status || 'draft').toLowerCase();
   const isPaid = s === 'paid' || item.statusBayar === 'Lunas';
 
   const base = 'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight whitespace-nowrap shrink-0';
   const filledAccent = `${base} bg-[#F4511E] border-[#F4511E] text-white`;
-  const tintedAccent = `${base} bg-[#F4511E]/12 border-[#F4511E]/35 text-[#FF8A65]`;
-  const neutralSolid = `${base} bg-neutral-500/15 border-neutral-500/35 text-neutral-300`;
-  const neutralMuted = `${base} bg-transparent border-[#2D3339] text-neutral-400`;
+  const tintedAccent = isDark
+    ? `${base} bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]`
+    : `${base} bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]`;
+  const neutralSolid = isDark
+    ? `${base} bg-neutral-500/15 border-neutral-500/35 text-neutral-300`
+    : `${base} bg-slate-100 border-slate-300 text-slate-700`;
+  const neutralMuted = isDark
+    ? `${base} bg-transparent border-[#2D3339] text-neutral-400`
+    : `${base} bg-white border-slate-300 text-slate-500`;
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
@@ -115,9 +121,9 @@ function getInvoiceStatusBadge(item, tr) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// InvoiceCard (Balanced, Symmetrical Medium-Sized Layout matching CashOutCard)
+// InvoiceCard (2-Zone Journal Recap Pattern, Dark/Light Aware)
 // ─────────────────────────────────────────────────────────────────────────────
-function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) {
+function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr, isDark = true }) {
   const normalizedStatus = (inv.status || 'draft').toLowerCase();
   const isApprovedOrBeyond = ['approved', 'pending_verification', 'revision_required', 'paid'].includes(normalizedStatus);
   const canPrintInvoice =
@@ -125,7 +131,7 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
     isApprovedOrBeyond ||
     inv.statusBayar === 'Lunas';
   const isPaid = normalizedStatus === 'paid' || inv.statusBayar === 'Lunas';
-  const statusBadge = getInvoiceStatusBadge(inv, tr);
+  const statusBadge = getInvoiceStatusBadge(inv, tr, isDark);
 
   const docCode = inv.nomorInvoice || '-';
   const customerName = inv.customerName || inv.customer || '-';
@@ -150,259 +156,310 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
   const ppnVal = Number(inv.ppn) || 0;
   const pphVal = Number(inv.pph) || 0;
 
-  // ── GRID VIEW CARD (Symmetrical, Equal-height, Clean proportions)
+  const cardSurface = isDark
+    ? 'border-[#22262A] hover:border-[#323842] bg-[#14171A]'
+    : 'border-slate-200 hover:border-slate-300 bg-white shadow-xs';
+  const zone2Surface = isDark ? 'bg-[#111315]/50' : 'bg-slate-50/60';
+  const subBox = isDark
+    ? 'bg-[#121518] border-[#252A32]'
+    : 'bg-white border-slate-200';
+  const innerBox = isDark
+    ? 'bg-[#171A1E] border-[#252A32]'
+    : 'bg-slate-50 border-slate-200';
+  const divider = isDark ? 'border-[#22262A]' : 'border-slate-200';
+  const verticalDivider = isDark ? 'bg-[#24282C]' : 'bg-slate-200';
+  const mutedText = isDark ? 'text-neutral-400' : 'text-slate-500';
+  const strongText = isDark ? 'text-white' : 'text-slate-900';
+  const accentChip = isDark
+    ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+    : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]';
+  const neutralChip = isDark
+    ? 'bg-neutral-500/15 border-neutral-500/35 text-neutral-300'
+    : 'bg-slate-100 border-slate-300 text-slate-700';
+  const actionBtnClass = isDark
+    ? 'bg-[#121518] hover:bg-[#1E2228] border-[#2A2E35] hover:border-[#F4511E] text-neutral-300 hover:text-[#F4511E]'
+    : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-[#F4511E] text-slate-600 hover:text-[#F4511E]';
+
+  // ── GRID VIEW CARD (2-Zone Journal Recap Surface, Equal-height)
   if (viewMode === 'grid') {
     return (
       <div
         onClick={onInfo}
-        className="rounded-xl border border-[#22262B] hover:border-[#383E48] bg-[#121417] hover:bg-[#15171B] p-4 transition-all duration-200 select-none cursor-pointer flex flex-col justify-between group shadow-sm hover:shadow-md"
+        className={`rounded-xl border overflow-hidden transition-colors select-none cursor-pointer flex flex-col justify-between group font-sans ${cardSurface}`}
       >
-        {/* Top Header: Code & Status */}
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#20242A]">
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span
-              className="font-mono text-xs font-bold text-neutral-200 bg-[#181B1F] border border-[#282D34] px-2.5 py-1 rounded-md tracking-tight truncate"
-              title={docCode}
-            >
-              {docCode}
-            </span>
+        {/* Zone 1: Card Header — Identity & Status */}
+        <div className={`p-3.5 sm:p-4 border-b flex items-start justify-between gap-2 ${divider}`}>
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1.5 text-sm font-mono tabular-nums font-bold truncate ${strongText}`}
+                title={docCode}
+              >
+                <FileText className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+                <span className="truncate">{docCode}</span>
+              </span>
+              {inv.hasSignedDocument && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold border whitespace-nowrap ${accentChip}`}
+                  title={tr('Berkas TTD Fisik Terunggah', 'Signed Physical Document Uploaded')}
+                >
+                  <ShieldCheck className="w-2.5 h-2.5" />
+                  <span>{tr('TTD FISIK', 'SIGNED DOC')}</span>
+                </span>
+              )}
+            </div>
             {inv.parentDocId && (
-              <span className="text-[10px] text-purple-400 font-mono truncate" title={tr(`Adendum selisih dari: ${inv.parentDocId}`, `Variance addendum from: ${inv.parentDocId}`)}>
+              <span
+                className={`text-[10px] font-mono tabular-nums block truncate ${mutedText}`}
+                title={tr(`Adendum selisih dari: ${inv.parentDocId}`, `Variance addendum from: ${inv.parentDocId}`)}
+              >
                 &rarr; {tr('Induk:', 'Parent:')} {inv.parentDocId}
               </span>
             )}
-            {inv.hasSignedDocument && (
-              <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-[#181B1F] text-neutral-300 border border-[#282D34] shrink-0 w-fit"
-                title={tr('Berkas TTD Fisik Terunggah', 'Signed Physical Document Uploaded')}
-              >
-                <ShieldCheck className="w-2.5 h-2.5 text-[#F4511E]" />
-                <span>{tr('TTD FISIK', 'SIGNED DOC')}</span>
+            <div className={`flex items-center gap-1.5 flex-wrap text-xs ${mutedText}`}>
+              {inv.nomorRO && (
+                <span className="font-mono tabular-nums font-semibold text-[#F4511E]">
+                  {inv.nomorRO}
+                </span>
+              )}
+              {inv.nomorRO && <span>&bull;</span>}
+              <span className={`font-semibold truncate group-hover:text-[#F4511E] transition-colors ${strongText}`} title={customerName}>
+                {customerName}
               </span>
-            )}
+            </div>
           </div>
           <div className="shrink-0">{statusBadge}</div>
         </div>
 
-        {/* Middle Body: Entity & Order Details */}
-        <div className="py-3.5 space-y-3 flex-1 flex flex-col justify-between">
-          <div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 block">
-              {tr('Pelanggan (Customer)', 'Customer')}
-            </span>
-            <div
-              className="font-bold text-sm text-white truncate group-hover:text-[#F4511E] transition-colors leading-snug mt-0.5"
-              title={customerName}
-            >
-              {customerName}
-            </div>
+        {/* Zone 2: Tinted Body — Specs, Tax Chips & Footer */}
+        <div className={`px-3.5 sm:px-4 py-3 space-y-3 flex-1 flex flex-col justify-between ${zone2Surface}`}>
+          <div className="space-y-2.5">
             {inv.customerAddress && (
-              <div className="text-[11px] text-neutral-400 truncate mt-0.5" title={inv.customerAddress}>
-                {inv.customerAddress}
+              <div className={`flex items-center gap-1.5 text-xs min-w-0 ${mutedText}`}>
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate" title={inv.customerAddress}>
+                  {inv.customerAddress}
+                </span>
               </div>
             )}
-          </div>
 
-          {/* Symmetrical 2x2 Specs Grid */}
-          <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-1">
-            <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Nomor RO', 'RO Number')}</span>
-              <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={inv.nomorRO || '-'}>
-                {inv.nomorRO || '-'}
-              </span>
+            {/* Symmetrical 2x2 Specs Grid */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Material', 'Material')}</span>
+                <span className={`font-semibold truncate block mt-0.5 uppercase ${strongText}`} title={material || 'SIRTU'}>
+                  {material || 'SIRTU'}
+                </span>
+              </div>
+
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Volume', 'Volume')}</span>
+                <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={`${formattedVolume} ${satuan}`}>
+                  {formattedVolume} {satuan}
+                </span>
+              </div>
+
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Tanggal', 'Date')}</span>
+                <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={dateDisplay}>
+                  {dateDisplay}
+                </span>
+              </div>
+
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Status', 'Status')}</span>
+                <span className={`font-semibold truncate block mt-0.5 ${strongText}`}>
+                  {isPaid ? tr('Lunas', 'Paid') : tr('Belum Lunas', 'Unpaid')}
+                </span>
+              </div>
             </div>
 
-            <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Volume', 'Volume')}</span>
-              <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={`${formattedVolume} ${satuan}`}>
-                {formattedVolume} {satuan}
+            {/* Tax Summary Chips */}
+            <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${subBox}`}>
+                <span className={mutedText}>DPP:</span>
+                <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>{formatCurrency(dppVal)}</strong>
               </span>
-            </div>
-
-            <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Material', 'Material')}</span>
-              <span className="text-neutral-200 font-semibold truncate block mt-0.5 uppercase" title={material || 'SIRTU'}>
-                {material || 'SIRTU'}
+              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${neutralChip}`}>
+                <span className={mutedText}>PPN:</span>
+                <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>+{formatCurrency(ppnVal)}</strong>
               </span>
-            </div>
-
-            <div className="bg-[#16191D] p-2 rounded-lg border border-[#22262B]">
-              <span className="text-[10px] text-neutral-500 block uppercase font-medium">{tr('Tanggal', 'Date')}</span>
-              <span className="text-neutral-200 font-semibold truncate block mt-0.5" title={dateDisplay}>
-                {dateDisplay}
+              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${neutralChip}`}>
+                <span className={mutedText}>PPh:</span>
+                <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>-{formatCurrency(pphVal)}</strong>
               </span>
-            </div>
-          </div>
-
-          {/* Tax summary chips (clean cohesive neutrals) */}
-          <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono text-neutral-400 pt-1">
-            <span className="bg-[#16191D] px-2 py-0.5 rounded border border-[#22262B] text-neutral-300">
-              <span className="text-neutral-500">DPP:</span> {formatCurrency(dppVal)}
-            </span>
-            <span className="bg-[#16191D] px-2 py-0.5 rounded border border-[#22262B] text-neutral-300">
-              <span className="text-neutral-500">PPN:</span> +{formatCurrency(ppnVal)}
-            </span>
-            <span className="bg-[#16191D] px-2 py-0.5 rounded border border-[#22262B] text-neutral-300">
-              <span className="text-neutral-500">PPh:</span> -{formatCurrency(pphVal)}
-            </span>
-          </div>
-        </div>
-
-        {/* Bottom Footer: Amount & Actions */}
-        <div className="pt-3 border-t border-[#20242A] flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="text-[10px] text-neutral-500 font-mono uppercase tracking-wider block">
-              {tr('Total Tagihan Net', 'Total Net Bill')}
-            </span>
-            <div className="text-base sm:text-lg font-black font-mono text-white tracking-tight leading-none mt-1 truncate">
-              {amountFormatted}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (canPrintInvoice) onPrint();
-              }}
-              disabled={!canPrintInvoice}
-              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                canPrintInvoice
-                  ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
-                  : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
-              }`}
-              title={canPrintInvoice ? tr('Cetak Faktur', 'Print Invoice') : tr('Faktur ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')}
-            >
-              <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
-            </button>
+          {/* Bottom Row: Amount & Horizontal Action Strip */}
+          <div className={`pt-2.5 border-t flex items-center justify-between gap-2 ${divider}`}>
+            <div className="min-w-0">
+              <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                {tr('Total Tagihan Net', 'Total Net Bill')}
+              </span>
+              <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-[#F4511E] tracking-tight leading-none mt-1 truncate">
+                {amountFormatted}
+              </div>
+            </div>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onInfo();
-              }}
-              className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title={tr('Rincian Faktur Invoice', 'Invoice Details')}
-            >
-              <Info className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>{tr('Detail', 'Details')}</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (canPrintInvoice) onPrint();
+                }}
+                disabled={!canPrintInvoice}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                  canPrintInvoice
+                    ? `${actionBtnClass} cursor-pointer`
+                    : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
+                }`}
+                title={canPrintInvoice ? tr('Cetak Faktur', 'Print Invoice') : tr('Faktur ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInfo();
+                }}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${actionBtnClass}`}
+                title={tr('Rincian Faktur Invoice', 'Invoice Details')}
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span>{tr('Detail', 'Details')}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  // ── LIST VIEW CARD (Balanced Architectural 2-Column Layout)
+  // ── LIST VIEW CARD (2-Zone Journal Recap Layout Pattern)
   return (
     <div
       onClick={onInfo}
-      className="rounded-xl border border-[#22262B] hover:border-[#383E48] bg-[#121417] hover:bg-[#15171B] p-4 transition-all duration-200 select-none cursor-pointer group shadow-sm hover:shadow-md"
+      className={`rounded-xl border overflow-hidden transition-colors select-none cursor-pointer group font-sans ${cardSurface}`}
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Left Section: Information & Specifications */}
-        <div className="min-w-0 flex-1 space-y-2.5">
-          {/* Row 1: Code + Status Badge + Date + Physical TTD */}
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="font-mono text-xs font-bold text-neutral-200 bg-[#181B1F] border border-[#282D34] px-2.5 py-1 rounded-md tracking-tight">
-              {docCode}
+      {/* Zone 1: Card Header — Identity & Financial Summary */}
+      <div className={`p-3.5 sm:p-4 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${divider}`}>
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
+            <span className={`inline-flex items-center gap-1.5 text-sm font-mono tabular-nums font-bold ${strongText}`}>
+              <FileText className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+              <span>{docCode}</span>
             </span>
-            {inv.parentDocId && (
-              <span className="text-[10px] text-purple-400 font-mono" title={tr(`Adendum selisih dari: ${inv.parentDocId}`, `Variance addendum from: ${inv.parentDocId}`)}>
-                ({tr('Induk:', 'Parent:')} {inv.parentDocId})
-              </span>
-            )}
             {statusBadge}
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-400">
-              <Calendar className="w-3 h-3 text-neutral-500" />
-              <span>{dateDisplay}</span>
-            </span>
             {inv.hasSignedDocument && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181B1F] text-neutral-300 border border-[#282D34]">
-                <ShieldCheck className="w-3 h-3 text-[#F4511E]" />
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${accentChip}`}>
+                <ShieldCheck className="w-3 h-3" />
                 <span>{tr('TTD FISIK', 'SIGNED DOC')}</span>
               </span>
             )}
-          </div>
-
-          {/* Row 2: Customer Name */}
-          <div className="space-y-1">
-            <h3
-              className="font-bold text-sm sm:text-base text-white truncate max-w-xl group-hover:text-[#F4511E] transition-colors leading-snug"
-              title={customerName}
-            >
-              {customerName}
-            </h3>
-            {inv.customerAddress && (
-              <div className="flex items-center gap-1.5 text-xs text-neutral-400 truncate">
-                <Building2 className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                <span className="truncate" title={inv.customerAddress}>{inv.customerAddress}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Row 3: Standardized Badges for Order Specs (Matching BKK exactly) */}
-          <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
-            <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300">
-              <span className="text-neutral-500">RO:</span>
-              <strong className="text-white font-semibold">{inv.nomorRO || '-'}</strong>
-            </span>
-
-            {inv.poNumber && inv.poNumber !== '-' && (
-              <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300">
-                <span className="text-neutral-500">PO:</span>
-                <strong className="text-white font-semibold">{inv.poNumber}</strong>
+            {inv.parentDocId && (
+              <span
+                className={`text-[10px] font-mono tabular-nums ${mutedText}`}
+                title={tr(`Adendum selisih dari: ${inv.parentDocId}`, `Variance addendum from: ${inv.parentDocId}`)}
+              >
+                ({tr('Induk:', 'Parent:')} {inv.parentDocId})
               </span>
             )}
+          </div>
 
-            <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300">
-              <span className="text-neutral-500">Vol:</span>
-              <strong className="text-white font-semibold">{formattedVolume} {satuan}</strong>
+          <div className={`flex items-center gap-1.5 flex-wrap text-xs ${mutedText}`}>
+            {inv.nomorRO && (
+              <span className="font-mono tabular-nums font-semibold text-[#F4511E]">
+                {inv.nomorRO}
+              </span>
+            )}
+            {inv.nomorRO && <span>&bull;</span>}
+            <span className={`font-semibold truncate group-hover:text-[#F4511E] transition-colors ${strongText}`} title={customerName}>
+              {customerName}
             </span>
+            {material && (
+              <>
+                <span>&bull;</span>
+                <span className={`font-medium uppercase ${mutedText}`}>{material}</span>
+              </>
+            )}
+          </div>
+        </div>
 
-            <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300 uppercase">
-              <span className="text-neutral-500">Mat:</span>
-              <strong className="text-white font-semibold">{material || 'SIRTU'}</strong>
+        {/* Symmetrical 2-Metric Financial Summary */}
+        <div className="grid grid-cols-2 lg:flex lg:items-center gap-2.5 lg:gap-5 shrink-0">
+          <div className={`lg:bg-transparent border lg:border-0 rounded-lg px-2.5 py-1.5 lg:p-0 lg:text-right ${subBox}`}>
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+              DPP
             </span>
-
-            <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300">
-              <span className="text-neutral-500">DPP:</span>
-              <strong className="text-white font-semibold">{formatCurrency(dppVal)}</strong>
+            <strong className={`text-xs sm:text-sm font-mono tabular-nums font-bold ${strongText}`}>
+              {formatCurrency(dppVal)}
+            </strong>
+          </div>
+          <div className={`hidden lg:block w-px h-7 ${verticalDivider}`} />
+          <div className={`lg:bg-transparent border lg:border-0 rounded-lg px-2.5 py-1.5 lg:p-0 lg:text-right ${subBox}`}>
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+              {tr('Total Tagihan Net', 'Total Net Bill')}
             </span>
+            <strong className="text-xs sm:text-sm font-mono tabular-nums font-bold text-[#F4511E]">
+              {amountFormatted}
+            </strong>
+          </div>
+        </div>
+      </div>
 
-            <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300">
-              <span className="text-neutral-500">PPN:</span>
-              <strong className="text-white font-semibold">+{formatCurrency(ppnVal)}</strong>
+      {/* Zone 2: Card Body — Metadata, Tax Chips & Horizontal Actions */}
+      <div className={`px-3.5 sm:px-4 py-3 space-y-2.5 ${zone2Surface}`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className={`flex items-center gap-2 flex-wrap min-w-0 ${mutedText}`}>
+            {inv.poNumber && inv.poNumber !== '-' && (
+              <span className={`border px-2 py-0.5 rounded-md font-mono tabular-nums text-[11px] ${subBox} ${strongText}`}>
+                PO: {inv.poNumber}
+              </span>
+            )}
+            {inv.poNumber && inv.poNumber !== '-' && inv.customerAddress && <span>&bull;</span>}
+            {inv.customerAddress && (
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate" title={inv.customerAddress}>
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{inv.customerAddress}</span>
+              </span>
+            )}
+          </div>
+
+          <div className={`flex items-center gap-2 flex-wrap text-xs shrink-0 ${mutedText}`}>
+            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>{dateDisplay}</span>
             </span>
-
-            <span className="inline-flex items-center gap-1.5 bg-[#16191D] border border-[#24282E] px-2.5 py-0.5 rounded-md text-neutral-300">
-              <span className="text-neutral-500">PPh:</span>
-              <strong className="text-white font-semibold">-{formatCurrency(pphVal)}</strong>
+            <span>&bull;</span>
+            <span className={`font-mono tabular-nums font-semibold ${strongText}`}>
+              {formattedVolume} {satuan}
+            </span>
+            <span>&bull;</span>
+            <span className={`font-semibold ${isPaid ? strongText : mutedText}`}>
+              {isPaid ? tr('Lunas', 'Paid') : tr('Belum Lunas', 'Unpaid')}
             </span>
           </div>
         </div>
 
-        {/* Right Section: Amount & Action Buttons (Architectural Separation) */}
-        <div className="flex sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between lg:justify-center gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#20242A] lg:border-l lg:border-[#20242A] lg:pl-6 shrink-0">
-          <div className="text-left lg:text-right">
-            <span className="text-[10px] text-neutral-500 uppercase font-mono tracking-wider block">
-              {tr('Total Tagihan Net', 'Total Net Bill')}
+        {/* Tax Chips & Horizontal Action Buttons */}
+        <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t ${divider}`}>
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0 text-[11px]">
+            <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${subBox}`}>
+              <span className={mutedText}>PPN:</span>
+              <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>+{formatCurrency(ppnVal)}</strong>
             </span>
-            <div className="text-base sm:text-xl font-black font-mono text-white tracking-tight leading-none mt-1">
-              {amountFormatted}
-            </div>
-            <div className="text-[10px] text-neutral-400 font-mono mt-1">
-              {tr('Status:', 'Status:')}{' '}
-              <span className="text-neutral-200 font-medium">
-                {isPaid ? tr('Lunas', 'Paid') : tr('Belum Lunas', 'Unpaid')}
-              </span>
-            </div>
+            <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${subBox}`}>
+              <span className={mutedText}>PPh:</span>
+              <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>-{formatCurrency(pphVal)}</strong>
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap lg:flex-nowrap justify-end gap-1.5 shrink-0">
             <button
               type="button"
               onClick={(e) => {
@@ -410,14 +467,14 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
                 if (canPrintInvoice) onPrint();
               }}
               disabled={!canPrintInvoice}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                 canPrintInvoice
-                  ? 'bg-[#181B1E] hover:bg-[#252A30] border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white'
-                  : 'bg-[#15171A] border-[#202327] text-neutral-600 cursor-not-allowed opacity-50'
+                  ? `${actionBtnClass} cursor-pointer`
+                  : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
               }`}
               title={canPrintInvoice ? tr('Cetak Faktur Resmi', 'Print Official Invoice') : tr('Faktur ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')}
             >
-              <Printer className="w-3.5 h-3.5 text-[#F4511E]" />
+              <Printer className="w-3.5 h-3.5" />
               <span>{tr('Cetak', 'Print')}</span>
             </button>
 
@@ -427,10 +484,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr }) 
                 e.stopPropagation();
                 onInfo();
               }}
-              className="h-8 px-3 rounded-lg bg-[#181B1E] hover:bg-[#252A30] border border-[#2A2E35] hover:border-neutral-500 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${actionBtnClass}`}
               title={tr('Rincian Faktur Invoice', 'Invoice Details')}
             >
-              <Info className="w-3.5 h-3.5 text-[#F4511E]" />
+              <Info className="w-3.5 h-3.5" />
               <span>{tr('Detail', 'Details')}</span>
             </button>
           </div>
@@ -988,6 +1045,7 @@ export default function InvoicePage() {
                   viewMode={viewMode}
                   language={language}
                   tr={tr}
+                  isDark={isDark}
                 />
               ))}
             </div>

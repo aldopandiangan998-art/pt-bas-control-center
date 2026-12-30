@@ -171,15 +171,17 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
   const statusBadge = getBkkStatusBadge(item, tr, isDark);
 
   const cardSurface = isDark
-    ? 'border-[#22262B] hover:border-[#323842] bg-[#14171A] hover:bg-[#171A1E] shadow-sm'
-    : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/70 shadow-xs';
+    ? 'border-[#22262A] hover:border-[#323842] bg-[#14171A]'
+    : 'border-slate-200 hover:border-slate-300 bg-white shadow-xs';
+  const zone2Surface = isDark ? 'bg-[#111315]/50' : 'bg-slate-50/60';
   const subBox = isDark
-    ? 'bg-[#181B1F] border-[#252A32]'
-    : 'bg-slate-50 border-slate-200';
-  const innerBox = isDark
-    ? 'bg-[#121518] border-[#22262B]'
+    ? 'bg-[#121518] border-[#252A32]'
     : 'bg-white border-slate-200';
+  const innerBox = isDark
+    ? 'bg-[#171A1E] border-[#252A32]'
+    : 'bg-slate-50 border-slate-200';
   const divider = isDark ? 'border-[#22262A]' : 'border-slate-200';
+  const verticalDivider = isDark ? 'bg-[#24282C]' : 'bg-slate-200';
   const mutedText = isDark ? 'text-neutral-400' : 'text-slate-500';
   const strongText = isDark ? 'text-white' : 'text-slate-900';
   const accentChip = isDark
@@ -189,136 +191,134 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
     ? 'bg-neutral-500/15 border-neutral-500/35 text-neutral-300'
     : 'bg-slate-100 border-slate-300 text-slate-700';
   const actionBtnClass = isDark
-    ? 'bg-[#181B1F] hover:bg-[#22262B] border-[#2A2E35] hover:border-[#F4511E] text-neutral-300 hover:text-[#F4511E]'
+    ? 'bg-[#121518] hover:bg-[#1E2228] border-[#2A2E35] hover:border-[#F4511E] text-neutral-300 hover:text-[#F4511E]'
     : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-[#F4511E] text-slate-600 hover:text-[#F4511E]';
 
-  // ── GRID VIEW CARD (Symmetrical, Equal-height)
+  // ── GRID VIEW CARD (2-Zone Journal Recap Surface, Equal-height)
   if (viewMode === 'grid') {
     return (
       <div
         onClick={onInfo}
-        className={`rounded-xl border p-4 transition-all duration-150 select-none cursor-pointer flex flex-col justify-between group font-sans ${cardSurface}`}
+        className={`rounded-xl border overflow-hidden transition-colors select-none cursor-pointer flex flex-col justify-between group font-sans ${cardSurface}`}
       >
-        {/* Top Header: Code & Status */}
-        <div className={`flex items-start justify-between gap-2 pb-3 border-b ${divider}`}>
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span
-              className={`font-mono tabular-nums text-xs font-bold border px-2.5 py-1 rounded-md tracking-tight truncate ${subBox} ${strongText}`}
-              title={docCode}
-            >
-              {docCode}
-            </span>
+        {/* Zone 1: Card Header — Identity & Status */}
+        <div className={`p-3.5 sm:p-4 border-b flex items-start justify-between gap-2 ${divider}`}>
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1.5 text-sm font-mono tabular-nums font-bold truncate ${strongText}`}
+                title={docCode}
+              >
+                <FileText className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+                <span className="truncate">{docCode}</span>
+              </span>
+              {item.bkkMode === 'PER_GI' && (
+                <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border whitespace-nowrap ${accentChip}`}>
+                  {tr('Per GI', 'Per GI')}
+                </span>
+              )}
+            </div>
             {item.parentDocId && (
-              <span className={`text-[10px] font-mono tabular-nums truncate ${mutedText}`} title={tr(`Adendum selisih dari: ${item.parentDocId}`, `Variance addendum from: ${item.parentDocId}`)}>
+              <span
+                className={`text-[10px] font-mono tabular-nums block truncate ${mutedText}`}
+                title={tr(`Adendum selisih dari: ${item.parentDocId}`, `Variance addendum from: ${item.parentDocId}`)}
+              >
                 &rarr; {tr('Induk:', 'Parent:')} {item.parentDocId}
               </span>
             )}
-            {item.bkkMode === 'PER_GI' && (
-              <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${accentChip}`}>
-                {tr('Per GI', 'Per GI')}
+            <div className={`flex items-center gap-1.5 flex-wrap text-xs ${mutedText}`}>
+              {item.nomorRO && (
+                <span className="font-mono tabular-nums font-semibold text-[#F4511E]">
+                  {item.nomorRO}
+                </span>
+              )}
+              {item.nomorRO && <span>&bull;</span>}
+              <span className={`font-semibold truncate group-hover:text-[#F4511E] transition-colors ${strongText}`} title={companyName}>
+                {companyName}
               </span>
-            )}
+            </div>
           </div>
           <div className="shrink-0">{statusBadge}</div>
         </div>
 
-        {/* Middle Body: Entity & Order Details */}
-        <div className="py-3.5 space-y-3 flex-1 flex flex-col justify-between">
-          <div className="space-y-2">
-            <div>
-              <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
-                {tr('Pelanggan (Customer)', 'Customer')}
-              </span>
-              <div
-                className={`font-bold text-sm truncate group-hover:text-[#F4511E] transition-colors leading-snug mt-0.5 ${strongText}`}
-                title={companyName}
-              >
-                {companyName}
-              </div>
-            </div>
-
-            <div>
-              <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
-                {tr('Supplier Vendor', 'Vendor Supplier')}
-              </span>
-              <div
-                className={`text-xs truncate leading-snug mt-0.5 font-medium ${isDark ? 'text-neutral-300' : 'text-slate-700'}`}
-                title={supplierName || '-'}
-              >
+        {/* Zone 2: Tinted Body — Specs, Refs & Footer */}
+        <div className={`px-3.5 sm:px-4 py-3 space-y-3 flex-1 flex flex-col justify-between ${zone2Surface}`}>
+          <div className="space-y-2.5">
+            <div className={`flex items-center gap-1.5 text-xs min-w-0 ${mutedText}`}>
+              <Building2 className="w-3.5 h-3.5 shrink-0" />
+              <span className={`font-medium truncate ${isDark ? 'text-neutral-300' : 'text-slate-700'}`} title={supplierName || '-'}>
                 {supplierName || '-'}
+              </span>
+            </div>
+
+            {/* Symmetrical 2x2 Specs Grid */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Material', 'Material')}</span>
+                <span className={`font-semibold truncate block mt-0.5 uppercase ${strongText}`} title={material || 'SIRTU'}>
+                  {material || 'SIRTU'}
+                </span>
+              </div>
+
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Volume', 'Volume')}</span>
+                <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={`${formattedVolume} ${satuan}`}>
+                  {formattedVolume} {satuan}
+                </span>
+              </div>
+
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Tanggal', 'Date')}</span>
+                <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={dateDisplay}>
+                  {dateDisplay}
+                </span>
+              </div>
+
+              <div className={`p-2 rounded-lg border ${subBox}`}>
+                <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('PO', 'PO')}</span>
+                <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={item.poNumber || '-'}>
+                  {item.poNumber || '-'}
+                </span>
               </div>
             </div>
-          </div>
 
-          {/* Symmetrical 2x2 Specs Grid */}
-          <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-            <div className={`p-2.5 rounded-lg border ${subBox}`}>
-              <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Nomor RO', 'RO Number')}</span>
-              <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={item.nomorRO || '-'}>
-                {item.nomorRO || '-'}
-              </span>
-            </div>
+            {(item.financeCommandRef || item.journalCommandRef) && (
+              <div className="flex flex-wrap gap-1.5 text-[10px]">
+                {item.financeCommandRef && (
+                  <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md truncate max-w-full ${accentChip}`} title={item.financeCommandRef}>
+                    <span className={mutedText}>{tr('Keuangan:', 'Finance:')}</span>
+                    <strong className="font-mono tabular-nums font-semibold truncate">{item.financeCommandRef}</strong>
+                  </span>
+                )}
+                {item.journalCommandRef && (
+                  <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md truncate max-w-full ${neutralChip}`} title={item.journalCommandRef}>
+                    <span className={mutedText}>{tr('Jurnal:', 'Journal:')}</span>
+                    <strong className="font-mono tabular-nums font-semibold truncate">{item.journalCommandRef}</strong>
+                  </span>
+                )}
+              </div>
+            )}
 
-            <div className={`p-2.5 rounded-lg border ${subBox}`}>
-              <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Volume', 'Volume')}</span>
-              <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={`${formattedVolume} ${satuan}`}>
-                {formattedVolume} {satuan}
-              </span>
-            </div>
+            {journals.length > 0 && (
+              <div className="text-[11px]">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowJournalsDropdown((p) => !p);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors ${subBox} ${isDark ? 'hover:border-[#F4511E]/50 text-neutral-300' : 'hover:border-[#F4511E]/50 text-slate-700'}`}
+                >
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+                    {tr('Jurnal Termasuk', 'Included Journals')} (<span className="font-mono tabular-nums">{journals.length}</span>)
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showJournalsDropdown ? 'rotate-180' : ''}`} />
+                </button>
 
-            <div className={`p-2.5 rounded-lg border ${subBox}`}>
-              <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Material', 'Material')}</span>
-              <span className={`font-semibold truncate block mt-0.5 uppercase ${strongText}`} title={material || 'SIRTU'}>
-                {material || 'SIRTU'}
-              </span>
-            </div>
-
-            <div className={`p-2.5 rounded-lg border ${subBox}`}>
-              <span className={`text-[10px] block uppercase font-semibold tracking-wider ${mutedText}`}>{tr('Tanggal', 'Date')}</span>
-              <span className={`font-mono tabular-nums font-semibold truncate block mt-0.5 ${strongText}`} title={dateDisplay}>
-                {dateDisplay}
-              </span>
-            </div>
-          </div>
-
-          {(item.financeCommandRef || item.journalCommandRef) && (
-            <div className="flex flex-wrap gap-1.5 text-[10px]">
-              {item.financeCommandRef && (
-                <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md truncate max-w-full ${accentChip}`} title={item.financeCommandRef}>
-                  <span className={mutedText}>{tr('Keuangan:', 'Finance:')}</span>
-                  <strong className="font-mono tabular-nums font-semibold truncate">{item.financeCommandRef}</strong>
-                </span>
-              )}
-              {item.journalCommandRef && (
-                <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md truncate max-w-full ${neutralChip}`} title={item.journalCommandRef}>
-                  <span className={mutedText}>{tr('Jurnal:', 'Journal:')}</span>
-                  <strong className="font-mono tabular-nums font-semibold truncate">{item.journalCommandRef}</strong>
-                </span>
-              )}
-            </div>
-          )}
-
-          {journals.length > 0 && (
-            <div className="pt-1 text-[11px]">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowJournalsDropdown((p) => !p);
-                }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors ${subBox} ${isDark ? 'hover:border-[#F4511E]/50 text-neutral-300' : 'hover:border-[#F4511E]/50 text-slate-700'}`}
-              >
-                <span className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
-                  {tr('Jurnal Termasuk', 'Included Journals')} (<span className="font-mono tabular-nums">{journals.length}</span>)
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showJournalsDropdown ? 'rotate-180' : ''}`} />
-              </button>
-
-              {showJournalsDropdown && (
-                <div className="mt-1.5 space-y-1">
-                  {journals.map((j) => {
-                    return (
-                      <div key={j.jurnalId} className={`border rounded-lg px-2.5 py-1.5 space-y-1 ${innerBox}`}>
+                {showJournalsDropdown && (
+                  <div className="mt-1.5 space-y-1">
+                    {journals.map((j) => (
+                      <div key={j.jurnalId} className={`border rounded-lg px-2.5 py-1.5 space-y-1 ${subBox}`}>
                         <div className="w-full flex items-center justify-between gap-2 text-left">
                           <span className={`font-mono tabular-nums font-semibold ${strongText}`}>{j.tanggal}</span>
                           <span className="flex items-center gap-1 font-mono tabular-nums text-[#F4511E] font-medium">
@@ -348,159 +348,182 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                           </div>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom Footer: Amount & Actions */}
-        <div className={`pt-3 border-t flex items-center justify-between gap-3 ${divider}`}>
-          <div className="min-w-0">
-            <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
-              {tr('Total Kas Keluar', 'Total Cash Out')}
-            </span>
-            <div className="text-base font-bold font-mono tabular-nums text-[#F4511E] tracking-tight leading-none mt-1 truncate">
-              {amountFormatted}
-            </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (canPrint && onPrint) onPrint();
-              }}
-              disabled={!canPrint}
-              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
-                ? `${actionBtnClass} cursor-pointer`
-                : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
-                }`}
-              title={canPrint ? tr('Cetak Dokumen Cash Out', 'Print Cash Out Document') : tr('Cash Out ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn Cash Out cannot be printed')}
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
-            </button>
+          {/* Bottom Row: Amount & Horizontal Action Strip */}
+          <div className={`pt-2.5 border-t flex items-center justify-between gap-2 ${divider}`}>
+            <div className="min-w-0">
+              <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
+                {tr('Total Kas Keluar', 'Total Cash Out')}
+              </span>
+              <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-[#F4511E] tracking-tight leading-none mt-1 truncate">
+                {amountFormatted}
+              </div>
+            </div>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onInfo();
-              }}
-              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${actionBtnClass}`}
-              title={tr('Rincian Finansial', 'Financial Details')}
-            >
-              <Info className="w-3.5 h-3.5" />
-              <span>{tr('Detail', 'Details')}</span>
-            </button>
-
-            {canDelete && (
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDelete();
+                  if (canPrint && onPrint) onPrint();
                 }}
-                className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
-                title={tr('Hapus Cash Out', 'Delete Cash Out')}
+                disabled={!canPrint}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
+                  ? `${actionBtnClass} cursor-pointer`
+                  : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
+                  }`}
+                title={canPrint ? tr('Cetak Dokumen Cash Out', 'Print Cash Out Document') : tr('Cash Out ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn Cash Out cannot be printed')}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Printer className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{tr('Cetak', 'Print')}</span>
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInfo();
+                }}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${actionBtnClass}`}
+                title={tr('Rincian Finansial', 'Financial Details')}
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span>{tr('Detail', 'Details')}</span>
+              </button>
+
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete();
+                  }}
+                  className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
+                  title={tr('Hapus Cash Out', 'Delete Cash Out')}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  // ── LIST VIEW CARD (Balanced Architectural 2-Column Layout)
+  // ── LIST VIEW CARD (2-Zone Journal Recap Layout Pattern)
   return (
     <div
       onClick={onInfo}
-      className={`rounded-xl border p-4 transition-all duration-150 select-none cursor-pointer group font-sans ${cardSurface}`}
+      className={`rounded-xl border overflow-hidden transition-colors select-none cursor-pointer group font-sans ${cardSurface}`}
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Left Section: Information & Specifications */}
-        <div className="min-w-0 flex-1 space-y-2.5">
-          {/* Row 1: Code + Status Badge + Date */}
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className={`font-mono tabular-nums text-xs font-bold border px-2.5 py-1 rounded-md tracking-tight ${subBox} ${strongText}`}>
-              {docCode}
+      {/* Zone 1: Card Header — Identity & Financial Summary */}
+      <div className={`p-3.5 sm:p-4 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${divider}`}>
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
+            <span className={`inline-flex items-center gap-1.5 text-sm font-mono tabular-nums font-bold ${strongText}`}>
+              <FileText className="w-3.5 h-3.5 text-[#F4511E] shrink-0" />
+              <span>{docCode}</span>
             </span>
+            {statusBadge}
+            {item.bkkMode === 'PER_GI' && (
+              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${accentChip}`}>
+                Per GI
+              </span>
+            )}
             {item.parentDocId && (
-              <span className={`text-[10px] font-mono tabular-nums ${mutedText}`} title={tr(`Adendum selisih dari: ${item.parentDocId}`, `Variance addendum from: ${item.parentDocId}`)}>
+              <span
+                className={`text-[10px] font-mono tabular-nums ${mutedText}`}
+                title={tr(`Adendum selisih dari: ${item.parentDocId}`, `Variance addendum from: ${item.parentDocId}`)}
+              >
                 ({tr('Induk:', 'Parent:')} {item.parentDocId})
               </span>
             )}
-            {statusBadge}
-            <span className={`inline-flex items-center gap-1 text-[11px] font-mono tabular-nums ${mutedText}`}>
-              <Calendar className="w-3 h-3 shrink-0" />
-              <span>{dateDisplay}</span>
-            </span>
           </div>
 
-          {/* Row 2: Customer Company Name & Supplier Vendor */}
-          <div className="space-y-0.5">
-            <h3
-              className={`font-bold text-sm sm:text-base truncate max-w-xl group-hover:text-[#F4511E] transition-colors leading-snug ${strongText}`}
-              title={companyName}
-            >
-              {companyName}
-            </h3>
-            <div className={`flex items-center gap-1.5 text-xs truncate ${mutedText}`}>
-              <Building2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{tr('Vendor:', 'Vendor:')}</span>
-              <span className={`font-medium truncate ${isDark ? 'text-neutral-200' : 'text-slate-700'}`} title={supplierName || '-'}>
-                {supplierName || '-'}
-              </span>
-            </div>
-          </div>
-
-          {/* Row 3: Standardized Spec Chips */}
-          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-            <span className={`inline-flex items-center gap-1 border px-2.5 py-0.5 rounded-md ${subBox}`}>
-              <span className={mutedText}>RO:</span>
-              <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>{item.nomorRO || '-'}</strong>
-            </span>
-
-            {item.poNumber && item.poNumber !== '-' && (
-              <span className={`inline-flex items-center gap-1 border px-2.5 py-0.5 rounded-md ${subBox}`}>
-                <span className={mutedText}>PO:</span>
-                <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>{item.poNumber}</strong>
+          <div className={`flex items-center gap-1.5 flex-wrap text-xs ${mutedText}`}>
+            {item.nomorRO && (
+              <span className="font-mono tabular-nums font-semibold text-[#F4511E]">
+                {item.nomorRO}
               </span>
             )}
-
-            <span className={`inline-flex items-center gap-1 border px-2.5 py-0.5 rounded-md ${subBox}`}>
-              <span className={mutedText}>Vol:</span>
-              <strong className={`font-mono tabular-nums font-semibold ${strongText}`}>{formattedVolume} {satuan}</strong>
+            {item.nomorRO && <span>&bull;</span>}
+            <span className={`font-semibold truncate group-hover:text-[#F4511E] transition-colors ${strongText}`} title={companyName}>
+              {companyName}
             </span>
+            {material && (
+              <>
+                <span>&bull;</span>
+                <span className={`font-medium uppercase ${mutedText}`}>{material}</span>
+              </>
+            )}
+          </div>
+        </div>
 
-            <span className={`inline-flex items-center gap-1 border px-2.5 py-0.5 rounded-md uppercase ${subBox}`}>
-              <span className={`normal-case ${mutedText}`}>Mat:</span>
-              <strong className={`font-semibold ${strongText}`}>{material || 'SIRTU'}</strong>
+        {/* Symmetrical 2-Metric Financial Summary */}
+        <div className="grid grid-cols-2 lg:flex lg:items-center gap-2.5 lg:gap-5 shrink-0">
+          <div className={`lg:bg-transparent border lg:border-0 rounded-lg px-2.5 py-1.5 lg:p-0 lg:text-right ${subBox}`}>
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+              {tr('Volume', 'Volume')}
             </span>
+            <strong className={`text-xs sm:text-sm font-mono tabular-nums font-bold ${strongText}`}>
+              {formattedVolume} {satuan}
+            </strong>
+          </div>
+          <div className={`hidden lg:block w-px h-7 ${verticalDivider}`} />
+          <div className={`lg:bg-transparent border lg:border-0 rounded-lg px-2.5 py-1.5 lg:p-0 lg:text-right ${subBox}`}>
+            <span className={`block text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
+              {tr('Total Kas Keluar', 'Total Cash Out')}
+            </span>
+            <strong className="text-xs sm:text-sm font-mono tabular-nums font-bold text-[#F4511E]">
+              {amountFormatted}
+            </strong>
+          </div>
+        </div>
+      </div>
 
+      {/* Zone 2: Card Body — Metadata, Ref Chips & Horizontal Actions */}
+      <div className={`px-3.5 sm:px-4 py-3 space-y-2.5 ${zone2Surface}`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className={`flex items-center gap-2 flex-wrap ${mutedText}`}>
+            {item.poNumber && item.poNumber !== '-' && (
+              <span className={`border px-2 py-0.5 rounded-md font-mono tabular-nums text-[11px] ${subBox} ${strongText}`}>
+                PO: {item.poNumber}
+              </span>
+            )}
+            {item.poNumber && item.poNumber !== '-' && <span>&bull;</span>}
+            <span className={`inline-flex items-center gap-1.5 font-medium truncate ${strongText}`} title={supplierName || '-'}>
+              <Building2 className={`w-3.5 h-3.5 shrink-0 ${mutedText}`} />
+              <span className="truncate">{supplierName || '-'}</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs shrink-0">
+            <Calendar className={`w-3.5 h-3.5 shrink-0 ${mutedText}`} />
+            <span className={`font-mono tabular-nums font-medium ${mutedText}`}>{dateDisplay}</span>
+          </div>
+        </div>
+
+        {/* Chips & Horizontal Action Buttons */}
+        <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t ${divider}`}>
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0 text-[11px]">
             {item.financeCommandRef && (
-              <span className={`inline-flex items-center gap-1 border px-2.5 py-0.5 rounded-md ${accentChip}`}>
+              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${accentChip}`}>
                 <span className={mutedText}>{tr('Keuangan:', 'Finance:')}</span>
                 <strong className="font-mono tabular-nums font-semibold">{item.financeCommandRef}</strong>
               </span>
             )}
 
             {item.journalCommandRef && (
-              <span className={`inline-flex items-center gap-1 border px-2.5 py-0.5 rounded-md ${neutralChip}`}>
+              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md ${neutralChip}`}>
                 <span className={mutedText}>{tr('Jurnal:', 'Journal:')}</span>
                 <strong className="font-mono tabular-nums font-semibold">{item.journalCommandRef}</strong>
-              </span>
-            )}
-
-            {item.bkkMode === 'PER_GI' && (
-              <span className={`inline-flex items-center gap-1 border px-2 py-0.5 rounded-md font-semibold ${accentChip}`}>
-                Per GI
               </span>
             )}
 
@@ -511,7 +534,7 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                   e.stopPropagation();
                   setShowJournalsDropdown((p) => !p);
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border transition-colors cursor-pointer ${showJournalsDropdown
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${showJournalsDropdown
                   ? accentChip
                   : `${subBox} ${isDark ? 'hover:border-[#F4511E]/50 text-neutral-300' : 'hover:border-[#F4511E]/50 text-slate-700'}`
                   }`}
@@ -524,71 +547,7 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
             )}
           </div>
 
-          {/* Collapsible Journals & GIs Dropdown */}
-          {journals.length > 0 && showJournalsDropdown && (
-            <div className={`border rounded-lg p-2 space-y-1.5 text-[11px] ${subBox}`}>
-              {journals.map((j) => {
-                const isGiOpen = openJurnalGiIds.has(j.jurnalId);
-                return (
-                  <div key={j.jurnalId} className={`border rounded-md px-2.5 py-1.5 space-y-1 ${innerBox}`}>
-                    <div className="w-full flex flex-wrap items-center justify-between gap-2 text-left">
-                      <div className="flex items-center gap-2">
-                        <span className={`font-mono tabular-nums font-semibold ${strongText}`}>{j.tanggal}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${neutralChip}`}>
-                          {j.statusLock || 'LOCKED'}
-                        </span>
-                      </div>
-                      <span className="flex items-center gap-1.5 font-mono tabular-nums text-[#F4511E] font-semibold">
-                        <span>{j.giCount ?? (j.gis?.length || 0)} GI &bull; {Number(j.totalVolume || 0).toFixed(2)} m³</span>
-                      </span>
-                    </div>
-                    {Array.isArray(j.gis) && j.gis.length > 0 && (
-                      <div className={`pt-1.5 border-t space-y-1 text-[10px] ${divider} ${mutedText}`}>
-                        {j.gis.map((g, giIdx) => {
-                          const { notaDate, expenseDate } = deriveGiDates(g);
-                          return (
-                            <div
-                              key={g.id || giIdx}
-                              className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded border ${subBox}`}
-                            >
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
-                                <span className="truncate">
-                                  <strong className={`font-mono ${strongText}`}>{g.nopol}</strong> &bull; {g.materialNama}
-                                  {g.nomorNota ? ` • ${tr('Nota:', 'Ticket:')} ${g.nomorNota}` : ''}
-                                </span>
-                                <span className="text-[9px] opacity-85">
-                                  {tr('Tgl Nota:', 'Nota:')} <span className="font-mono">{notaDate ? formatDate(notaDate) : '-'}</span>
-                                  {' • '}
-                                  {tr('Tgl Biaya:', 'Expense:')} <span className="font-mono">{expenseDate ? formatDate(expenseDate) : '-'}</span>
-                                </span>
-                              </div>
-                              <span className={`font-mono tabular-nums font-semibold shrink-0 ${strongText}`}>
-                                {Number(g.volume || 0).toFixed(2)} m³
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Right Section: Amount & Action Buttons */}
-        <div className={`flex sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between lg:justify-center gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 lg:border-l lg:pl-6 shrink-0 ${divider}`}>
-          <div className="text-left lg:text-right">
-            <span className={`text-[10px] font-semibold uppercase tracking-wider block ${mutedText}`}>
-              {tr('Total Kas Keluar', 'Total Cash Out')}
-            </span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#F4511E] tracking-tight leading-none mt-1">
-              {amountFormatted}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
+          <div className="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap lg:flex-nowrap justify-end gap-1.5 shrink-0">
             <button
               type="button"
               onClick={(e) => {
@@ -596,7 +555,7 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                 if (canPrint && onPrint) onPrint();
               }}
               disabled={!canPrint}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrint
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${canPrint
                 ? `${actionBtnClass} cursor-pointer`
                 : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
                 }`}
@@ -612,7 +571,7 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                 e.stopPropagation();
                 onInfo();
               }}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${actionBtnClass}`}
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${actionBtnClass}`}
               title={tr('Rincian Finansial', 'Financial Details')}
             >
               <Info className="w-3.5 h-3.5" />
@@ -626,14 +585,67 @@ function CashOutCard({ item, onDelete, onInfo, onPrint, canDelete = true, viewMo
                   e.stopPropagation();
                   onDelete();
                 }}
-                className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${actionBtnClass}`}
+                className={`h-8 px-2.5 sm:w-8 sm:px-0 rounded-lg border flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${actionBtnClass}`}
                 title={tr('Hapus Cash Out', 'Delete Cash Out')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
+                <span className="sm:hidden text-xs font-semibold">{tr('Hapus', 'Delete')}</span>
               </button>
             )}
           </div>
         </div>
+
+        {/* Collapsible Journals & GIs Dropdown */}
+        {journals.length > 0 && showJournalsDropdown && (
+          <div className={`border rounded-lg p-2 space-y-1.5 text-[11px] ${innerBox}`}>
+            {journals.map((j) => {
+              const isGiOpen = openJurnalGiIds.has(j.jurnalId);
+              return (
+                <div key={j.jurnalId} className={`border rounded-md px-2.5 py-1.5 space-y-1 ${subBox}`}>
+                  <div className="w-full flex flex-wrap items-center justify-between gap-2 text-left">
+                    <div className="flex items-center gap-2">
+                      <span className={`font-mono tabular-nums font-semibold ${strongText}`}>{j.tanggal}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${neutralChip}`}>
+                        {j.statusLock || 'LOCKED'}
+                      </span>
+                    </div>
+                    <span className="flex items-center gap-1.5 font-mono tabular-nums text-[#F4511E] font-semibold">
+                      <span>{j.giCount ?? (j.gis?.length || 0)} GI &bull; {Number(j.totalVolume || 0).toFixed(2)} m³</span>
+                    </span>
+                  </div>
+                  {Array.isArray(j.gis) && j.gis.length > 0 && (
+                    <div className={`pt-1.5 border-t space-y-1 text-[10px] ${divider} ${mutedText}`}>
+                      {j.gis.map((g, giIdx) => {
+                        const { notaDate, expenseDate } = deriveGiDates(g);
+                        return (
+                          <div
+                            key={g.id || giIdx}
+                            className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded border ${innerBox}`}
+                          >
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
+                              <span className="truncate">
+                                <strong className={`font-mono ${strongText}`}>{g.nopol}</strong> &bull; {g.materialNama}
+                                {g.nomorNota ? ` • ${tr('Nota:', 'Ticket:')} ${g.nomorNota}` : ''}
+                              </span>
+                              <span className="text-[9px] opacity-85">
+                                {tr('Tgl Nota:', 'Nota:')} <span className="font-mono">{notaDate ? formatDate(notaDate) : '-'}</span>
+                                {' • '}
+                                {tr('Tgl Biaya:', 'Expense:')} <span className="font-mono">{expenseDate ? formatDate(expenseDate) : '-'}</span>
+                              </span>
+                            </div>
+                            <span className={`font-mono tabular-nums font-semibold shrink-0 ${strongText}`}>
+                              {Number(g.volume || 0).toFixed(2)} m³
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

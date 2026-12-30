@@ -1006,7 +1006,7 @@ export function DataProvider({ children }) {
 
   const fetchBkk = useCallback(async () => {
     try {
-      const res = await fetch('/api/bkk', { headers: getAuthHeaders() });
+      const res = await fetch('/api/bkk', { headers: getAuthHeaders(), cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -1309,6 +1309,11 @@ export function DataProvider({ children }) {
       return undefined;
     }
 
+    // Refresh operational data immediately when logging in or switching accounts
+    fetchBkk();
+    fetchInvoices();
+    fetchRekapan();
+
     const storageKey = `ptbas_notif_read_v1_${uid}`;
     try {
       const saved = localStorage.getItem(storageKey);
@@ -1368,6 +1373,11 @@ export function DataProvider({ children }) {
                     criticalCount: Number(payload.calendarBadge.criticalCount || 0),
                   });
                 }
+                if (Array.isArray(payload?.syncScopes) && !isDisposed) {
+                  if (payload.syncScopes.includes('bkk')) fetchBkk();
+                  if (payload.syncScopes.includes('invoices')) fetchInvoices();
+                  if (payload.syncScopes.includes('rekapan')) fetchRekapan();
+                }
               } catch (err) { }
             }
           }
@@ -1409,7 +1419,7 @@ export function DataProvider({ children }) {
       window.removeEventListener('storage', handleNotifStorage);
       clearInterval(notifInterval);
     };
-  }, [currentUser?.id, currentUser?.token, fetchNotifications]);
+  }, [currentUser?.id, currentUser?.token, fetchNotifications, fetchBkk, fetchInvoices, fetchRekapan]);
 
   // ==========================================
   // 3. ACTION DISPATCHERS
@@ -1906,7 +1916,7 @@ export function DataProvider({ children }) {
       );
 
       setBkkList((prev) => {
-        const updated = [normalized, ...prev.filter((b) => b.id !== id)];
+        const updated = [normalized, ...prev.filter((b) => b.id !== id && b.id !== normalized.id)];
         try {
           localStorage.setItem(STORAGE_KEYS.bkk, JSON.stringify(updated));
         } catch (e) { }
@@ -1916,6 +1926,9 @@ export function DataProvider({ children }) {
       try {
         const ch = new BroadcastChannel('ptbas_sync_channel');
         ch.postMessage({ type: 'SYNC_BKK' });
+        if (data.invoice) {
+          ch.postMessage({ type: 'SYNC_INVOICES' });
+        }
         ch.close();
       } catch (e) { }
 

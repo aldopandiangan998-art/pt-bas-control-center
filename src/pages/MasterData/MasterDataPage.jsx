@@ -1923,7 +1923,9 @@ export default function MasterDataPage() {
 
         {/* Primary Action Buttons */}
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-          <SubmenuSwitcher modulePath="/master-data" forceDark />
+          {currentTab !== 'supplier' && (
+            <SubmenuSwitcher modulePath="/master-data" forceDark />
+          )}
           <Button
             size="sm"
             variant="secondary"

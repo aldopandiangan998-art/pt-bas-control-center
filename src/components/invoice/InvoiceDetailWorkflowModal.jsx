@@ -24,7 +24,7 @@ import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
-import { Modal, Button } from '../../components/ui';
+import { Modal, Button, WorkflowStageNav } from '../../components/ui';
 
 export default function InvoiceDetailWorkflowModal({
   isOpen = true,
@@ -226,8 +226,8 @@ export default function InvoiceDetailWorkflowModal({
     if (!invoiceItem.tanggalSerahTerima) {
       addToast(
         tr(
-          'Selesaikan 1. Rincian Serah Terima (Tanggal Serah Terima) terlebih dahulu.',
-          'Complete 1. Handover Details (Handover Date) first.'
+          'Selesaikan Tahap 1 (Rincian Serah Terima) terlebih dahulu.',
+          'Complete Stage 1 (Handover Details) first.'
         ),
         'error'
       );
@@ -266,6 +266,51 @@ export default function InvoiceDetailWorkflowModal({
 
   // Track the Invoice ID to initialize modal state strictly ONCE per item opening
   const lastOpenedIdRef = useRef(null);
+
+  // Workflow stage navigation refs & highlight state
+  const stageRefs = useRef({});
+  const highlightTimerRef = useRef(null);
+  const [pendingScrollStage, setPendingScrollStage] = useState(null);
+  const [highlightedStage, setHighlightedStage] = useState(null);
+
+  const handleNavigateToStage = useCallback((stageId) => {
+    setActiveTab('summary');
+    setPendingScrollStage(stageId);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingScrollStage || activeTab !== 'summary') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const targetEl = stageRefs.current[pendingScrollStage];
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setHighlightedStage(pendingScrollStage);
+        if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = setTimeout(() => {
+          setHighlightedStage((prev) => (prev === pendingScrollStage ? null : prev));
+        }, 1800);
+      }
+      setPendingScrollStage(null);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pendingScrollStage, activeTab]);
+
+  useEffect(() => {
+    if (!effectiveIsOpen) {
+      setPendingScrollStage(null);
+      setHighlightedStage(null);
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    }
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    };
+  }, [effectiveIsOpen]);
 
   useEffect(() => {
     if (effectiveIsOpen && invoiceItem?.id) {
@@ -476,6 +521,28 @@ export default function InvoiceDetailWorkflowModal({
   );
   const canSaveSettlement = canEditSettlement && isSettlementFormValid;
 
+  const stageNavBadgeClass = (isDone) =>
+    `inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+      isDone ? 'bg-[#F4511E] border-[#F4511E] text-white' : accentNotice
+    }`;
+
+  const workflowStages = [
+    {
+      id: 'stage-1',
+      stageLabel: tr('Tahap 1', 'Stage 1'),
+      title: tr('Rincian Serah Terima', 'Handover Details'),
+      status: isHandoverSaved ? 'completed' : 'active',
+      testId: 'invoice-nav-stage-1',
+    },
+    {
+      id: 'stage-2',
+      stageLabel: tr('Tahap 2', 'Stage 2'),
+      title: tr('Rincian Pelunasan', 'Payment Settlement'),
+      status: isSettlementDone ? 'completed' : !isHandoverSaved ? 'locked' : 'active',
+      testId: 'invoice-nav-stage-2',
+    },
+  ];
+
   return (
     <>
       <Modal
@@ -483,6 +550,14 @@ export default function InvoiceDetailWorkflowModal({
         onClose={onClose}
         title={tr('Detail & Validasi Faktur Invoice', 'Invoice Details & Validation')}
         subtitle={`${invoiceItem.nomorInvoice || invoiceItem.kodeTransaksi || invoiceItem.id} • ${invoiceItem.nomorRO || '-'}`}
+        headerExtra={
+          <WorkflowStageNav
+            stages={workflowStages}
+            activeStageId={highlightedStage}
+            onSelectStage={handleNavigateToStage}
+            ariaLabel={tr('Navigasi tahapan alur kerja Invoice', 'Invoice workflow stage navigation')}
+          />
+        }
         maxWidth="max-w-4xl"
       >
         <div className="p-5 space-y-5 font-sans text-xs">
@@ -925,12 +1000,25 @@ export default function InvoiceDetailWorkflowModal({
                 </div>
 
                 <div className="space-y-3.5">
-                  {/* Row 1: 1. Handover Details */}
-                  <div className={`p-3.5 rounded-xl border space-y-3 ${isHandoverSaved ? `${tileSurface} border-[#F4511E]/40` : tileSurface}`}>
+                  {/* Stage 1: Handover Details */}
+                  <div
+                    ref={(el) => { stageRefs.current['stage-1'] = el; }}
+                    className={`p-3.5 rounded-xl border space-y-3 scroll-mt-4 transition-all duration-300 ${
+                      highlightedStage === 'stage-1' ? 'ring-2 ring-[#F4511E]/70' : ''
+                    } ${isHandoverSaved ? `${tileSurface} border-[#F4511E]/40` : tileSurface}`}
+                  >
                     <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
-                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
-                        <FileText className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        <span>{tr('1. Rincian Serah Terima', '1. Handover Details')}</span>
+                      <span className={`inline-flex items-center gap-2 font-bold text-xs flex-wrap ${strongText}`}>
+                        <span
+                          data-testid="invoice-stage-nav-badge-1"
+                          className={stageNavBadgeClass(isHandoverSaved)}
+                        >
+                          {tr('Tahap 1', 'Stage 1')}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <FileText className="w-4 h-4 text-[#F4511E] shrink-0" />
+                          <span>{tr('Rincian Serah Terima', 'Handover Details')}</span>
+                        </span>
                       </span>
                       {renderStatusPill(isHandoverSaved, tr('Selesai', 'Completed'), tr('Belum Selesai', 'Pending'))}
                     </div>
@@ -992,9 +1080,12 @@ export default function InvoiceDetailWorkflowModal({
                     </div>
                   </div>
 
-                  {/* Row 2: 2. Payment Settlement Details (Locked until Stage 1 Handover is saved) */}
+                  {/* Stage 2: Payment Settlement Details (Locked until Stage 1 Handover is saved) */}
                   <div
-                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${
+                    ref={(el) => { stageRefs.current['stage-2'] = el; }}
+                    className={`p-3.5 rounded-xl border space-y-3 scroll-mt-4 transition-all duration-300 ${
+                      highlightedStage === 'stage-2' ? 'ring-2 ring-[#F4511E]/70' : ''
+                    } ${
                       isSettlementDone
                         ? `${tileSurface} border-[#F4511E]/40`
                         : !isHandoverSaved
@@ -1003,9 +1094,17 @@ export default function InvoiceDetailWorkflowModal({
                     }`}
                   >
                     <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
-                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
-                        <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        <span>{tr('2. Rincian Pelunasan', '2. Payment Settlement Details')}</span>
+                      <span className={`inline-flex items-center gap-2 font-bold text-xs flex-wrap ${strongText}`}>
+                        <span
+                          data-testid="invoice-stage-nav-badge-2"
+                          className={stageNavBadgeClass(isSettlementDone)}
+                        >
+                          {tr('Tahap 2', 'Stage 2')}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
+                          <span>{tr('Rincian Pelunasan', 'Payment Settlement Details')}</span>
+                        </span>
                       </span>
                       <span
                         data-testid="invoice-settlement-status-badge"
@@ -1102,8 +1201,8 @@ export default function InvoiceDetailWorkflowModal({
                       <span className={`text-[11px] ${mutedText}`}>
                         {!isHandoverSaved
                           ? tr(
-                              'Terkunci: selesaikan 1. Rincian Serah Terima (Tanggal Serah Terima) terlebih dahulu.',
-                              'Locked: complete 1. Handover Details (Handover Date) first.'
+                              'Terkunci: selesaikan Tahap 1 (Rincian Serah Terima) terlebih dahulu.',
+                              'Locked: complete Stage 1 (Handover Details) first.'
                             )
                           : isSettlementDone
                             ? tr(

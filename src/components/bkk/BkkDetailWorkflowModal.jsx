@@ -36,7 +36,7 @@ import {
   exactMultiply,
   exactSum,
 } from '../../utils/formatters';
-import { Modal, Button, Select } from '../../components/ui';
+import { Modal, Button, Select, WorkflowStageNav } from '../../components/ui';
 
 export default function BkkDetailWorkflowModal({
   isOpen,
@@ -113,6 +113,51 @@ export default function BkkDetailWorkflowModal({
 
   // Track the BKK ID to initialize modal state strictly ONCE per item opening
   const lastOpenedIdRef = useRef(null);
+
+  // Workflow stage navigation refs & highlight state
+  const stageRefs = useRef({});
+  const highlightTimerRef = useRef(null);
+  const [pendingScrollStage, setPendingScrollStage] = useState(null);
+  const [highlightedStage, setHighlightedStage] = useState(null);
+
+  const handleNavigateToStage = useCallback((stageId) => {
+    setActiveTab('summary');
+    setPendingScrollStage(stageId);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingScrollStage || activeTab !== 'summary') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const targetEl = stageRefs.current[pendingScrollStage];
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setHighlightedStage(pendingScrollStage);
+        if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = setTimeout(() => {
+          setHighlightedStage((prev) => (prev === pendingScrollStage ? null : prev));
+        }, 1800);
+      }
+      setPendingScrollStage(null);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pendingScrollStage, activeTab]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPendingScrollStage(null);
+      setHighlightedStage(null);
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    }
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen && bkkItem?.id) {
@@ -600,12 +645,12 @@ export default function BkkDetailWorkflowModal({
         addToast(
           stage === 1
             ? tr(
-              'Pembukuan Tahap 1 berhasil disimpan. Tahap 4 (Pembukuan Tahap 2) kini aktif.',
-              'Bookkeeping Stage 1 saved. Stage 4 (Bookkeeping Stage 2) is now enabled.'
+              'Pembukuan Tahap 1 berhasil disimpan. Tahap 3 (Pembukuan Tahap 2) kini aktif.',
+              'Bookkeeping Stage 1 saved. Stage 3 (Bookkeeping Stage 2) is now enabled.'
             )
             : tr(
-              'Pembukuan Tahap 2 berhasil disimpan. Seluruh 4 tahap selesai — status Cashout otomatis berubah menjadi Lunas (Paid).',
-              'Bookkeeping Stage 2 saved. All 4 stages completed — Cashout status is now Paid.'
+              'Pembukuan Tahap 2 berhasil disimpan. Seluruh 3 tahap selesai — status Cashout otomatis berubah menjadi Lunas (Paid).',
+              'Bookkeeping Stage 2 saved. All 3 stages completed — Cashout status is now Paid.'
             ),
           'success'
         );
@@ -640,6 +685,45 @@ export default function BkkDetailWorkflowModal({
     );
   };
 
+  const stageNavBadgeClass = (isDone) =>
+    `inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+      isDone ? 'bg-[#F4511E] border-[#F4511E] text-white' : accentNotice
+    }`;
+
+  const workflowStages = [
+    {
+      id: 'stage-1',
+      stageLabel: tr('Tahap 1', 'Stage 1'),
+      title: tr('Sinkronisasi Eksternal', 'External System Sync'),
+      status: isFinanceSyncApproved
+        ? 'completed'
+        : isFinanceSyncRejected
+          ? 'rejected'
+          : isFinanceSyncPending
+            ? 'pending'
+            : 'active',
+      testId: 'bkk-nav-stage-1',
+    },
+    {
+      id: 'stage-2',
+      stageLabel: tr('Tahap 2', 'Stage 2'),
+      title: tr('Pembukuan Tahap 1', 'Bookkeeping Stage 1'),
+      status: stage1Done ? 'completed' : !uploadsCompleted ? 'locked' : 'active',
+      testId: 'bkk-nav-stage-2',
+    },
+    {
+      id: 'stage-3',
+      stageLabel: tr('Tahap 3', 'Stage 3'),
+      title: tr('Pembukuan Tahap 2', 'Bookkeeping Stage 2'),
+      status: stage2Done
+        ? 'completed'
+        : !uploadsCompleted || !stage1Done
+          ? 'locked'
+          : 'active',
+      testId: 'bkk-nav-stage-3',
+    },
+  ];
+
   return (
     <>
       <Modal
@@ -647,6 +731,14 @@ export default function BkkDetailWorkflowModal({
         onClose={onClose}
         title={tr('Detail & Validasi Bukti Kas Keluar', 'Cash Out Details & Validation')}
         subtitle={`${bkkItem.kodeTransaksi || bkkItem.id} • ${bkkItem.nomorRO || '-'}`}
+        headerExtra={
+          <WorkflowStageNav
+            stages={workflowStages}
+            activeStageId={highlightedStage}
+            onSelectStage={handleNavigateToStage}
+            ariaLabel={tr('Navigasi tahapan alur kerja Cashout', 'Cashout workflow stage navigation')}
+          />
+        }
         maxWidth="max-w-4xl"
       >
         <div className="p-5 space-y-5 font-sans text-xs">
@@ -1504,17 +1596,30 @@ export default function BkkDetailWorkflowModal({
                 </div>
               )}
 
-              {/* BLOCK 4: External Sync Validation (Unified Finance & Journal Approval Request + 3-col IDs + Settlement strip) */}
-              <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
+              {/* BLOCK 4: External Sync Validation — Stage 1 (Unified Finance & Journal Approval Request + 3-col IDs + Settlement strip) */}
+              <div
+                ref={(el) => { stageRefs.current['stage-1'] = el; }}
+                className={`border rounded-xl p-4 space-y-3.5 scroll-mt-4 transition-all duration-300 ${cardSurface} ${
+                  highlightedStage === 'stage-1' ? 'ring-2 ring-[#F4511E]/70' : ''
+                }`}
+              >
                 <div className={`flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b ${dividerClass}`}>
                   <div>
-                    <span className={`text-xs font-bold uppercase tracking-wider block ${strongText}`}>
-                      {tr('Validasi Sinkronisasi Sistem Eksternal', 'External System Sync Validation')}
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        data-testid="bkk-stage-nav-badge-1"
+                        className={stageNavBadgeClass(isFinanceSyncApproved)}
+                      >
+                        {tr('Tahap 1', 'Stage 1')}
+                      </span>
+                      <span className={`text-xs font-bold uppercase tracking-wider ${strongText}`}>
+                        {tr('Validasi Sinkronisasi Sistem Eksternal', 'External System Sync Validation')}
+                      </span>
+                    </div>
                     <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
                       {tr(
-                        'Kirim permintaan persetujuan ke Program Manajemen Keuangan. Setelah disetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis untuk membuka Pembukuan Tahap 3 & 4.',
-                        'Send an approval request to the Financial Management Program. Once approved, Finance ID, Journal UMH ID, and Journal BKK ID sync automatically to unlock Bookkeeping Stages 3 & 4.'
+                        'Kirim permintaan persetujuan ke Program Manajemen Keuangan. Setelah disetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis untuk membuka Pembukuan Tahap 2 & 3.',
+                        'Send an approval request to the Financial Management Program. Once approved, Finance ID, Journal UMH ID, and Journal BKK ID sync automatically to unlock Bookkeeping Stages 2 & 3.'
                       )}
                     </span>
                   </div>
@@ -1684,8 +1789,8 @@ export default function BkkDetailWorkflowModal({
                   <p className={`text-[11px] leading-relaxed ${mutedText}`}>
                     {isFinanceSyncApproved
                       ? tr(
-                        `Disinkronkan oleh ${bkkItem.financeUploadedBy || 'Financial Management System'} pada ${formatDate(bkkItem.financeUploadedAt)}. Pembukuan Tahap 3 & 4 kini aktif.`,
-                        `Synced by ${bkkItem.financeUploadedBy || 'Financial Management System'} on ${formatDate(bkkItem.financeUploadedAt)}. Bookkeeping Stages 3 & 4 are now active.`
+                        `Disinkronkan oleh ${bkkItem.financeUploadedBy || 'Financial Management System'} pada ${formatDate(bkkItem.financeUploadedAt)}. Pembukuan Tahap 2 & 3 kini aktif.`,
+                        `Synced by ${bkkItem.financeUploadedBy || 'Financial Management System'} on ${formatDate(bkkItem.financeUploadedAt)}. Bookkeeping Stages 2 & 3 are now active.`
                       )
                       : isFinanceSyncPending
                         ? tr(
@@ -1785,24 +1890,27 @@ export default function BkkDetailWorkflowModal({
                 </div>
               </div>
 
-              {/* BLOCK 5: Bookkeeping Stages 3 & 4 (Clean Symmetrical Cards) */}
+              {/* BLOCK 5: Bookkeeping Stages 2 & 3 (Clean Symmetrical Cards) */}
               <div className={`border rounded-xl p-4 space-y-3.5 ${cardSurface}`}>
                 <div className={`pb-2.5 border-b ${dividerClass}`}>
                   <span className={`text-xs font-bold uppercase tracking-wider block ${strongText}`}>
-                    {tr('Pembukuan Tahap 3 & 4', 'Bookkeeping Stages 3 & 4')}
+                    {tr('Pembukuan Tahap 2 & 3', 'Bookkeeping Stages 2 & 3')}
                   </span>
                   <span className={`text-[11px] block mt-0.5 ${mutedText}`}>
                     {tr(
-                      'Selesaikan Tahap 1 & 2 terlebih dahulu. Setelah Tahap 3 dan Tahap 4 selesai secara berurutan, status Cashout otomatis berubah menjadi Lunas (Paid).',
-                      'Complete Stages 1 & 2 first. Once Stages 3 and 4 are completed in order, Cashout status automatically updates to Paid.'
+                      'Selesaikan Tahap 1 terlebih dahulu. Setelah Tahap 2 dan Tahap 3 selesai secara berurutan, status Cashout otomatis berubah menjadi Lunas (Paid).',
+                      'Complete Stage 1 first. Once Stages 2 and 3 are completed in order, Cashout status automatically updates to Paid.'
                     )}
                   </span>
                 </div>
 
                 <div className="space-y-3">
-                  {/* 3. Bookkeeping Stage 1 (Balanced 2-col grid + completion badge & locking) */}
+                  {/* Stage 2: Bookkeeping Stage 1 (Balanced 2-col grid + completion badge & locking) */}
                   <div
-                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${stage1Done
+                    ref={(el) => { stageRefs.current['stage-2'] = el; }}
+                    className={`p-3.5 rounded-xl border space-y-3 scroll-mt-4 transition-all duration-300 ${
+                      highlightedStage === 'stage-2' ? 'ring-2 ring-[#F4511E]/70' : ''
+                    } ${stage1Done
                       ? `${tileSurface} border-[#F4511E]/40`
                       : !uploadsCompleted
                         ? `${tileSurface} opacity-75`
@@ -1810,9 +1918,17 @@ export default function BkkDetailWorkflowModal({
                       }`}
                   >
                     <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
-                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
-                        <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        <span>{tr('3. Pembukuan Tahap 1', '3. Bookkeeping Stage 1')}</span>
+                      <span className={`inline-flex items-center gap-2 font-bold text-xs flex-wrap ${strongText}`}>
+                        <span
+                          data-testid="bkk-stage-nav-badge-2"
+                          className={stageNavBadgeClass(stage1Done)}
+                        >
+                          {tr('Tahap 2', 'Stage 2')}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Landmark className="w-4 h-4 text-[#F4511E] shrink-0" />
+                          <span>{tr('Pembukuan Tahap 1', 'Bookkeeping Stage 1')}</span>
+                        </span>
                       </span>
                       <span
                         data-testid="bkk-stage-1-status-badge"
@@ -1934,15 +2050,15 @@ export default function BkkDetailWorkflowModal({
                           )
                           : !uploadsCompleted
                             ? tr(
-                              'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
-                              'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
+                              'Terkunci: selesaikan Tahap 1 (Validasi Sinkronisasi Sistem Eksternal) terlebih dahulu.',
+                              'Locked: complete Stage 1 (External System Sync Validation) first.'
                             )
                             : !isStage1FormValid
                               ? tr(
                                 'Wajib isi Tanggal Pembukuan, Nomor Referensi, dan Kirim dari Rekening untuk mengaktifkan Simpan.',
                                 'Bookkeeping Date, Reference Number, and Send from Account are required to enable Save.'
                               )
-                              : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 3.', 'Ready to save — click Save to complete Stage 3.')}
+                              : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 2.', 'Ready to save — click Save to complete Stage 2.')}
                       </span>
                       <Button
                         size="sm"
@@ -1964,9 +2080,12 @@ export default function BkkDetailWorkflowModal({
                     </div>
                   </div>
 
-                  {/* 4. Bookkeeping Stage 2 (Balanced 2-col row + completion badge & locking) */}
+                  {/* Stage 3: Bookkeeping Stage 2 (Balanced 2-col row + completion badge & locking) */}
                   <div
-                    className={`p-3.5 rounded-xl border space-y-3 transition-all ${stage2Done
+                    ref={(el) => { stageRefs.current['stage-3'] = el; }}
+                    className={`p-3.5 rounded-xl border space-y-3 scroll-mt-4 transition-all duration-300 ${
+                      highlightedStage === 'stage-3' ? 'ring-2 ring-[#F4511E]/70' : ''
+                    } ${stage2Done
                       ? `${tileSurface} border-[#F4511E]/40`
                       : !uploadsCompleted || !stage1Done
                         ? `${tileSurface} opacity-75`
@@ -1974,9 +2093,17 @@ export default function BkkDetailWorkflowModal({
                       }`}
                   >
                     <div className={`flex items-center justify-between gap-2 pb-2 border-b ${dividerClass}`}>
-                      <span className={`inline-flex items-center gap-1.5 font-bold text-xs ${strongText}`}>
-                        <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
-                        <span>{tr('4. Pembukuan Tahap 2', '4. Bookkeeping Stage 2')}</span>
+                      <span className={`inline-flex items-center gap-2 font-bold text-xs flex-wrap ${strongText}`}>
+                        <span
+                          data-testid="bkk-stage-nav-badge-3"
+                          className={stageNavBadgeClass(stage2Done)}
+                        >
+                          {tr('Tahap 3', 'Stage 3')}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Database className="w-4 h-4 text-[#F4511E] shrink-0" />
+                          <span>{tr('Pembukuan Tahap 2', 'Bookkeeping Stage 2')}</span>
+                        </span>
                       </span>
                       <span
                         data-testid="bkk-stage-2-status-badge"
@@ -2046,20 +2173,20 @@ export default function BkkDetailWorkflowModal({
                           )
                           : !uploadsCompleted
                             ? tr(
-                              'Terkunci: selesaikan Tahap 1 (Manajemen Keuangan) dan Tahap 2 (Program Jurnal) terlebih dahulu.',
-                              'Locked: complete Stage 1 (Financial Management) and Stage 2 (Journal Program) first.'
+                              'Terkunci: selesaikan Tahap 1 (Validasi Sinkronisasi Sistem Eksternal) terlebih dahulu.',
+                              'Locked: complete Stage 1 (External System Sync Validation) first.'
                             )
                             : !stage1Done
                               ? tr(
-                                'Terkunci: selesaikan Tahap 3 (Pembukuan Tahap 1) terlebih dahulu.',
-                                'Locked: complete Stage 3 (Bookkeeping Stage 1) first.'
+                                'Terkunci: selesaikan Tahap 2 (Pembukuan Tahap 1) terlebih dahulu.',
+                                'Locked: complete Stage 2 (Bookkeeping Stage 1) first.'
                               )
                               : !isStage2FormValid
                                 ? tr(
                                   'Wajib isi Tanggal Pembukuan untuk mengaktifkan Simpan.',
                                   'Bookkeeping Date is required to enable Save.'
                                 )
-                                : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 4.', 'Ready to save — click Save to complete Stage 4.')}
+                                : tr('Siap disimpan — klik Simpan untuk menyelesaikan Tahap 3.', 'Ready to save — click Save to complete Stage 3.')}
                       </span>
                       <Button
                         size="sm"
@@ -2228,8 +2355,8 @@ export default function BkkDetailWorkflowModal({
             <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
               {tr(
-                'Kirim permintaan persetujuan Cashout ini ke Program Manajemen Keuangan? Setelah Tim Keuangan menyetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis dan Pembukuan Tahap 3 & 4 akan aktif.',
-                'Send this Cashout approval request to the Financial Management Program? Once approved by the Finance team, Finance ID, Journal UMH ID, and Journal BKK ID will be populated automatically and Bookkeeping Stages 3 & 4 will unlock.'
+                'Kirim permintaan persetujuan Cashout ini ke Program Manajemen Keuangan? Setelah Tim Keuangan menyetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis dan Pembukuan Tahap 2 & 3 akan aktif.',
+                'Send this Cashout approval request to the Financial Management Program? Once approved by the Finance team, Finance ID, Journal UMH ID, and Journal BKK ID will be populated automatically and Bookkeeping Stages 2 & 3 will unlock.'
               )}
             </p>
           </div>

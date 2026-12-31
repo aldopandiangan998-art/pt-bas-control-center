@@ -9,6 +9,7 @@ export default function Modal({
   onClose,
   title,
   subtitle,
+  headerExtra,
   children,
   maxWidth = 'max-w-lg',
   showClose = true,
@@ -60,6 +61,7 @@ export default function Modal({
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className={clsx(
               'relative w-full rounded-xl overflow-hidden shadow-2xl z-10 my-auto transition-colors modal-box',
+              headerExtra && 'flex flex-col max-h-[90vh]',
               isDark
                 ? 'bg-[#131517] border border-[#2D3339] text-white'
                 : 'bg-white border border-slate-200 text-slate-900 shadow-2xl',
@@ -73,6 +75,7 @@ export default function Modal({
               <div
                 className={clsx(
                   'flex items-center justify-between px-4 py-3 border-b transition-colors',
+                  headerExtra && 'shrink-0',
                   isDark
                     ? 'bg-[#181B1E] border-[#24282C]'
                     : 'bg-slate-50 border-slate-200'
@@ -119,10 +122,13 @@ export default function Modal({
               </div>
             )}
 
+            {/* Optional pinned header extension (e.g. workflow navigation bar) */}
+            {headerExtra && <div className="shrink-0">{headerExtra}</div>}
+
             {/* Content */}
             <div
               className={clsx(
-                'max-h-[80vh] overflow-y-auto',
+                headerExtra ? 'flex-1 min-h-0 overflow-y-auto' : 'max-h-[80vh] overflow-y-auto',
                 isDark ? 'text-neutral-200' : 'text-slate-800'
               )}
             >

@@ -221,7 +221,7 @@ function TandaTerimaBlock({
       <div className="grid grid-cols-2 text-center text-[11px] mt-3">
         <div>
           <div className="mb-10">Yang menyerahkan,</div>
-          <div className="font-medium">{creatorName}</div>
+          <div className="font-medium">{creatorName || '\u00A0'}</div>
         </div>
         <div>
           <div className="text-[11px] mb-0.5">Gresik, {invoiceDate}</div>
@@ -310,10 +310,21 @@ export default function InvoicePrintModal({
 
   const statusStr = String(invoiceItem?.status || printData?.status || '').toLowerCase();
   const isPendingApproval = ['pending', 'pending_approval', 'menunggu_approval'].includes(statusStr);
-  const canPrint =
+  const hasHandoverDetails =
+    Boolean(printData?.tanggalSerahTerima || invoiceItem?.tanggalSerahTerima) &&
+    Boolean(printData?.disahkanOleh || invoiceItem?.disahkanOleh);
+  const hasSettlementDetails = Boolean(
+    printData?.bankAccountId ||
+      invoiceItem?.bankAccountId ||
+      (printData?.payment?.nomorRekening && printData.payment.nomorRekening !== '-') ||
+      invoiceItem?.kirimKeRekening
+  );
+  const isReadyToPrint = hasHandoverDetails && hasSettlementDetails;
+  const statusAllowsPrint =
     isPendingApproval ||
     ['approved', 'pending_verification', 'revision_required', 'paid'].includes(statusStr) ||
     String(invoiceItem?.statusBayar || '').toLowerCase() === 'lunas';
+  const canPrint = statusAllowsPrint && isReadyToPrint;
 
   const handlePrint = () => {
     if (!canPrint) return;
@@ -326,14 +337,15 @@ export default function InvoicePrintModal({
   };
 
   const companyName = String(printData?.company?.name || 'PT BINTANG ANDALAN SEMESTA').toUpperCase();
-  const creatorName = printData?.createdBy || invoiceItem.createdBy || 'Admin Penjualan';
+  const creatorName = printData?.disahkanOleh || invoiceItem?.disahkanOleh || '';
   const approverName = String(
-    printData?.approvedBy || invoiceItem.approvedBy || 'DAVID RUSIAH YUNUS'
+    printData?.disahkanOleh || invoiceItem?.disahkanOleh || ''
   ).toUpperCase();
   const printerName = currentUser?.name || 'Admin';
   const printedAtFormatted = formatPrintDateTime();
 
   const invoiceDate = printData?.tanggal || invoiceItem.tanggal || '-';
+  const handoverDate = printData?.tanggalSerahTerima || invoiceItem?.tanggalSerahTerima || invoiceDate;
   const tglWkt = formatTglWkt(printData?.createdAt || invoiceItem.createdAt, invoiceDate);
   const jenisPO = printData?.jenisPO || 'MATERIAL + JASA ANGKUT';
   const bentukMuatan = printData?.bentukMuatan || 'CURAH';
@@ -394,10 +406,18 @@ export default function InvoicePrintModal({
           </div>
 
           <div className="flex items-center gap-2">
-            {!canPrint && (
+            {!statusAllowsPrint && (
               <div className="px-2.5 py-1 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-1.5 font-medium">
                 <Lock className="w-3.5 h-3.5 text-rose-400" />
                 <span className="hidden md:inline">{tr('Dokumen Ditolak / Ditarik', 'Document Rejected / Withdrawn')}</span>
+              </div>
+            )}
+            {statusAllowsPrint && !isReadyToPrint && (
+              <div className="px-2.5 py-1 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-1.5 font-medium">
+                <Lock className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden md:inline">
+                  {tr('Isi Rincian Serah Terima & Pelunasan di Detail Invoice dulu', 'Fill Handover & Settlement Details first')}
+                </span>
               </div>
             )}
             {canPrint && isPendingApproval && (
@@ -464,7 +484,7 @@ export default function InvoicePrintModal({
                   bentukMuatan={bentukMuatan}
                   deliveryDatesStr={deliveryDatesStr}
                   totalVolume={totalVolume}
-                  invoiceDate={invoiceDate}
+                  invoiceDate={handoverDate}
                   creatorName={creatorName}
                 />
 
@@ -479,7 +499,7 @@ export default function InvoicePrintModal({
                   bentukMuatan={bentukMuatan}
                   deliveryDatesStr={deliveryDatesStr}
                   totalVolume={totalVolume}
-                  invoiceDate={invoiceDate}
+                  invoiceDate={handoverDate}
                   creatorName={creatorName}
                 />
               </div>
@@ -977,7 +997,7 @@ export default function InvoicePrintModal({
                     <span>{formatIdr(roundedGrandTotal)}</span>
                   </div>
                   <div className="w-64 text-center text-[11px] uppercase">
-                    {approverName}
+                    {approverName || '\u00A0'}
                   </div>
                 </div>
 

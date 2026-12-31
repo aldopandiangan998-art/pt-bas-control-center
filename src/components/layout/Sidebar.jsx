@@ -76,7 +76,7 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { sidebarOpen, closeMobileSidebar, sidebarCollapsed, toggleCollapseSidebar, isDark, language } = useApp();
   const { currentUser, isSuperAdmin, logout, users } = useAuth();
-  const { preOrders, bkkList, invoiceList, calendarBadge } = useData();
+  const { preOrders, calendarBadge } = useData();
   const { addToast } = useToast();
 
   // Pending RO counter for notification badge
@@ -84,26 +84,6 @@ export default function Sidebar() {
     if (!isSuperAdmin || !preOrders) return 0;
     return preOrders.filter((po) => po.status === 'MENUNGGU_APPROVAL').length;
   }, [preOrders, isSuperAdmin]);
-
-  // Pending BKK counter for notification badge (only items with signed document uploaded)
-  const pendingBkkCount = useMemo(() => {
-    if (!isSuperAdmin || !bkkList) return 0;
-    return bkkList.filter((b) => {
-      const s = String(b.status || '').toLowerCase();
-      const hasDoc = Boolean(b?.hasSignedDocument || b?.latestDocument || (Array.isArray(b?.documents) && b.documents.length > 0));
-      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
-    }).length;
-  }, [bkkList, isSuperAdmin]);
-
-  // Pending Invoice counter for Super Admin badge (only items with signed document uploaded)
-  const pendingInvoiceCount = useMemo(() => {
-    if (!isSuperAdmin || !invoiceList) return 0;
-    return invoiceList.filter((inv) => {
-      const s = (inv.status || '').toLowerCase();
-      const hasDoc = Boolean(inv?.hasSignedDocument || inv?.latestDocument || (Array.isArray(inv?.documents) && inv.documents.length > 0));
-      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
-    }).length;
-  }, [invoiceList, isSuperAdmin]);
 
   // Pending Admin Registration counter for Super Admin badge
   const pendingAdminCount = useMemo(() => {
@@ -148,10 +128,8 @@ export default function Sidebar() {
         'BKK (Cash Out)': 'Bukti Kas Keluar',
         'Input BKK': 'Buat Bukti Kas Keluar',
         'Daftar BKK': 'Daftar Bukti Kas Keluar',
-        'Persetujuan BKK': 'Persetujuan Bukti Kas Keluar',
         'Invoice': 'Faktur',
         'Daftar Invoice': 'Daftar Faktur',
-        'Persetujuan Invoice': 'Persetujuan Faktur',
         'Laporan': 'Laporan',
         'Pajak Pertambahan Nilai (PPN)': 'Pajak Pertambahan Nilai (PPN)',
         'Pajak Penghasilan Pasal 21 (PPh 21)': 'Pajak Penghasilan Pasal 21 (PPh 21)',
@@ -186,10 +164,8 @@ export default function Sidebar() {
       'BKK (Cash Out)': 'Cash Out',
       'Input BKK': 'Create Cash Out',
       'Daftar BKK': 'Cash Out List',
-      'Persetujuan BKK': 'Cash Out Approval',
       'Invoice': 'Invoice',
       'Daftar Invoice': 'Invoice List',
-      'Persetujuan Invoice': 'Invoice Approval',
       'Laporan': 'Reports',
       'Data Master': 'Master Data',
       'Approval Registrasi Admin': 'Admin Registration Approval',
@@ -197,8 +173,6 @@ export default function Sidebar() {
       'Pengaturan': 'Settings',
       'Approval RO': 'Receiver Order Approval',
       'Persetujuan RO': 'Receiver Order Approval',
-      'Approval Invoice': 'Invoice Approval',
-      'Approval BKK': 'Cash Out Approval',
       'Pajak Pertambahan Nilai (PPN)': 'Value Added Tax (PPN)',
       'Pajak Penghasilan Pasal 21 (PPh 21)': 'Income Tax Art. 21 (PPh 21)',
       'Pajak Penghasilan Pasal 23 (PPh 23)': 'Income Tax Art. 23 (PPh 23)',
@@ -297,8 +271,7 @@ export default function Sidebar() {
   // Track expanded state for expandable submenus
   const [openSubmenus, setOpenSubmenus] = useState(() => ({
     '/pre-orders': location.pathname === '/pre-orders' || location.pathname === '/approval-ro',
-    '/bkk': location.pathname === '/bkk' || location.pathname === '/approval-bkk',
-    '/invoices': location.pathname === '/invoices' || location.pathname === '/approval-invoice',
+    '/bkk': location.pathname === '/bkk',
     '/master-data': location.pathname === '/master-data',
     '/laporan': location.pathname.startsWith('/laporan'),
   }));
@@ -308,11 +281,8 @@ export default function Sidebar() {
     if (location.pathname === '/pre-orders' || location.pathname === '/approval-ro') {
       setOpenSubmenus((prev) => ({ ...prev, '/pre-orders': true }));
     }
-    if (location.pathname === '/bkk' || location.pathname === '/approval-bkk') {
+    if (location.pathname === '/bkk') {
       setOpenSubmenus((prev) => ({ ...prev, '/bkk': true }));
-    }
-    if (location.pathname === '/invoices' || location.pathname === '/approval-invoice') {
-      setOpenSubmenus((prev) => ({ ...prev, '/invoices': true }));
     }
     if (location.pathname === '/master-data') {
       setOpenSubmenus((prev) => ({ ...prev, '/master-data': true }));
@@ -328,16 +298,12 @@ export default function Sidebar() {
 
   const getParentPendingCount = (path) => {
     if (path === '/pre-orders' || path === '/approval-ro') return pendingRoCount;
-    if (path === '/bkk' || path === '/approval-bkk') return pendingBkkCount;
-    if (path === '/invoices' || path === '/approval-invoice') return pendingInvoiceCount;
     if (path === '/approval-admin') return pendingAdminCount;
     return 0;
   };
 
   const getChildPendingCount = (childPath) => {
     if (childPath === '/approval-ro') return pendingRoCount;
-    if (childPath === '/approval-bkk') return pendingBkkCount;
-    if (childPath === '/approval-invoice') return pendingInvoiceCount;
     if (childPath === '/approval-admin') return pendingAdminCount;
     return 0;
   };
@@ -457,9 +423,7 @@ export default function Sidebar() {
                   const isParentActive =
                     location.pathname === link.path ||
                     (link.path === '/laporan' && location.pathname.startsWith('/laporan')) ||
-                    (link.path === '/pre-orders' && location.pathname === '/approval-ro') ||
-                    (link.path === '/bkk' && location.pathname === '/approval-bkk') ||
-                    (link.path === '/invoices' && location.pathname === '/approval-invoice');
+                    (link.path === '/pre-orders' && location.pathname === '/approval-ro');
                   const parentBadgeCount = getParentPendingCount(link.path);
 
                   // 1. Render item with submenu (e.g. Received Order, BKK, Invoice, Laporan, Data Master)
@@ -581,8 +545,6 @@ export default function Sidebar() {
                   // 2. Normal Single NavLink
                   const isRoApproval = link.path === '/approval-ro';
                   const isAdminApproval = link.path === '/approval-admin';
-                  const isBkkApproval = link.path === '/approval-bkk';
-                  const isInvoiceApproval = link.path === '/approval-invoice';
                   const isKalender = link.path === '/kalender';
                   const calendarCount = calendarBadge?.totalActiveDeadlines || 0;
                   const isCriticalKalender = isKalender && (calendarBadge?.criticalCount || 0) > 0;
@@ -590,7 +552,7 @@ export default function Sidebar() {
                     ? calendarCount
                     : isRoApproval
                       ? pendingRoCount
-                      : (isAdminApproval ? pendingAdminCount : (isBkkApproval ? pendingBkkCount : (isInvoiceApproval ? pendingInvoiceCount : 0)));
+                      : (isAdminApproval ? pendingAdminCount : 0);
                   const showBadge = badgeCount > 0;
 
                   return (

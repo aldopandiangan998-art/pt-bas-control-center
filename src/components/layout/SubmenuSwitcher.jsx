@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
 import { NAV_CATEGORIES } from '../../utils/constants';
 
 const ICON_MAP = {
@@ -46,9 +45,7 @@ const LABEL_ID = {
   'Persetujuan Received Order': 'Persetujuan',
   'Input BKK': 'Buat BKK',
   'Daftar BKK': 'Daftar BKK',
-  'Persetujuan BKK': 'Persetujuan',
   'Daftar Invoice': 'Daftar Faktur',
-  'Persetujuan Invoice': 'Persetujuan',
   'Pajak Pertambahan Nilai (PPN)': 'PPN (11%)',
   'Pajak Penghasilan Pasal 21 (PPh 21)': 'PPh 21',
   'Pajak Penghasilan Pasal 23 (PPh 23)': 'PPh 23',
@@ -70,9 +67,7 @@ const LABEL_EN = {
   'Persetujuan Received Order': 'Approval',
   'Input BKK': 'Create BKK',
   'Daftar BKK': 'BKK List',
-  'Persetujuan BKK': 'Approval',
   'Daftar Invoice': 'Invoice List',
-  'Persetujuan Invoice': 'Approval',
   'Pajak Pertambahan Nilai (PPN)': 'VAT (PPN)',
   'Pajak Penghasilan Pasal 21 (PPh 21)': 'PPh 21',
   'Pajak Penghasilan Pasal 23 (PPh 23)': 'PPh 23',
@@ -100,7 +95,6 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
   const { isDark: appIsDark, language } = useApp();
   const isDark = forceDark || appIsDark;
   const { isSuperAdmin } = useAuth();
-  const { bkkList, invoiceList } = useData();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -136,23 +130,7 @@ export default function SubmenuSwitcher({ modulePath, className = '', forceDark 
     return parentItem.children.filter((child) => isSuperAdmin || !child.superAdminOnly);
   }, [parentItem, isSuperAdmin]);
 
-  // Cashouts auto-transition to Paid once all 4 stages complete (no Super Admin approval queue)
-  const pendingBkkCount = 0;
-
-  const pendingInvoiceCount = useMemo(() => {
-    if (!isSuperAdmin || !invoiceList) return 0;
-    return invoiceList.filter((inv) => {
-      const s = String(inv.status || '').toLowerCase();
-      const hasDoc = Boolean(inv?.hasSignedDocument || inv?.latestDocument || (Array.isArray(inv?.documents) && inv.documents.length > 0));
-      return (s === 'pending' || s === 'pending_approval' || s === 'menunggu_approval') && hasDoc;
-    }).length;
-  }, [invoiceList, isSuperAdmin]);
-
-  const getBadgeCount = (childPath) => {
-    if (childPath === '/approval-bkk') return pendingBkkCount;
-    if (childPath === '/approval-invoice') return pendingInvoiceCount;
-    return 0;
-  };
+  const getBadgeCount = () => 0;
 
   const currentTab = new URLSearchParams(location.search).get('tab');
 

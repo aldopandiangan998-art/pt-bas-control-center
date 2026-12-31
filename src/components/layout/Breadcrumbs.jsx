@@ -59,27 +59,11 @@ export default function Breadcrumbs({ className = 'mb-3.5' }) {
       ];
     }
 
-    if (path === '/approval-bkk') {
-      return [
-        homeItem,
-        { label: tr('Bukti Kas Keluar', 'Cash Out'), path: '/bkk?tab=list' },
-        { label: tr('Persetujuan Bukti Kas Keluar', 'Cash Out Approval') },
-      ];
-    }
-
     if (path === '/invoices') {
       return [
         homeItem,
         { label: tr('Faktur', 'Invoice'), path: '/invoices' },
         { label: tr('Daftar Faktur', 'Invoice List') },
-      ];
-    }
-
-    if (path === '/approval-invoice') {
-      return [
-        homeItem,
-        { label: tr('Faktur', 'Invoice'), path: '/invoices' },
-        { label: tr('Persetujuan Faktur', 'Invoice Approval') },
       ];
     }
 

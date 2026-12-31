@@ -1668,9 +1668,6 @@ export default function BkkPage() {
                   {tr('Pilih pesanan yang telah memiliki Jurnal LOCKED untuk pengeluaran kas supplier', 'Select orders with LOCKED Journals for supplier cash disbursement')}
                 </p>
               </div>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${accentNoticeClass}`}>
-                {tr('Alur Sah PT BAS', 'Official PT BAS Flow')}
-              </span>
             </div>
 
             {/* ── SECTION 1: CUSTOMER & ORDER ── */}

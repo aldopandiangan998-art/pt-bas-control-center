@@ -132,7 +132,6 @@ export const NAV_CATEGORIES = [
         children: [
           { path: '/bkk?tab=create', tab: 'create', label: 'Input BKK', icon: 'PlusCircle' },
           { path: '/bkk?tab=list', tab: 'list', label: 'Daftar BKK', icon: 'List' },
-          { path: '/approval-bkk', label: 'Persetujuan BKK', icon: 'ShieldCheck', superAdminOnly: true },
         ],
       },
       {
@@ -140,10 +139,6 @@ export const NAV_CATEGORIES = [
         label: 'Invoice',
         icon: 'Receipt',
         description: 'Tagihan penjualan ke customer',
-        children: [
-          { path: '/invoices', label: 'Daftar Invoice', icon: 'FileText' },
-          { path: '/approval-invoice', label: 'Persetujuan Invoice', icon: 'ShieldCheck', superAdminOnly: true },
-        ],
       },
       {
         path: '/laporan',

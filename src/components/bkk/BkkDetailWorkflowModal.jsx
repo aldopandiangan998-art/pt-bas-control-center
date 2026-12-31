@@ -474,11 +474,19 @@ export default function BkkDetailWorkflowModal({
     }
   };
 
+  const selectedResubmitPeriode =
+    typeof confirmUploadStep === 'object' && confirmUploadStep?.periode
+      ? confirmUploadStep.periode
+      : null;
+
   const handleConfirmUploadCommand = async () => {
     if (!confirmUploadStep || !bkkItem?.id) return;
     setIsExecutingCommand(true);
     try {
-      const res = await requestBkkFinanceApproval(bkkItem.id);
+      const res = await requestBkkFinanceApproval(
+        bkkItem.id,
+        selectedResubmitPeriode ? { periode: selectedResubmitPeriode } : undefined
+      );
       if (res?.success) {
         addToast(
           tr(
@@ -1756,9 +1764,28 @@ export default function BkkDetailWorkflowModal({
                               testId: `bkk-journal-bkk-ref-value-${req.periode}`,
                             })}
                           </div>
-                          {reqStatus === 'REJECTED' && req.rejectionReason && (
-                            <div className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${accentNotice}`}>
-                              {tr('Alasan Penolakan:', 'Rejection Reason:')} {req.rejectionReason}
+                          {reqStatus === 'REJECTED' && (
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
+                              {req.rejectionReason ? (
+                                <div className={`text-[11px] px-2.5 py-1.5 rounded-lg border flex-1 ${accentNotice}`}>
+                                  {tr('Alasan Penolakan:', 'Rejection Reason:')} {req.rejectionReason}
+                                </div>
+                              ) : (
+                                <div />
+                              )}
+                              {canRequestFinanceApproval && (
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  icon={Send}
+                                  disabled={isExecutingCommand}
+                                  onClick={() => setConfirmUploadStep({ mode: 'unified', periode: req.periode })}
+                                  data-testid={`bkk-resubmit-period-btn-${req.periode}`}
+                                  className="h-8 px-3 text-[11px] whitespace-nowrap justify-center shrink-0 bg-[#F4511E] hover:bg-[#D84315] border-[#F4511E] text-white font-semibold"
+                                >
+                                  {tr(`Kirim Ulang ${req.periode}`, `Re-submit ${req.periode}`)}
+                                </Button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -2358,10 +2385,15 @@ export default function BkkDetailWorkflowModal({
           <div className={`p-3.5 rounded-xl border flex items-start gap-2.5 leading-relaxed ${accentNotice}`}>
             <Landmark className="w-4 h-4 shrink-0 text-[#F4511E] mt-0.5" />
             <p className={isDark ? 'text-neutral-200' : 'text-slate-700'}>
-              {tr(
-                'Kirim permintaan persetujuan Cashout ini ke Program Manajemen Keuangan? Setelah Tim Keuangan menyetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis dan Pembukuan Tahap 2 & 3 akan aktif.',
-                'Send this Cashout approval request to the Financial Management Program? Once approved by the Finance team, Finance ID, Journal UMH ID, and Journal BKK ID will be populated automatically and Bookkeeping Stages 2 & 3 will unlock.'
-              )}
+              {selectedResubmitPeriode
+                ? tr(
+                  `Kirim ulang pengajuan persetujuan khusus untuk periode ${selectedResubmitPeriode} ke Program Manajemen Keuangan? Periode lain yang sudah disetujui atau masih menunggu tidak akan dikirim ulang.`,
+                  `Re-submit the approval request specifically for period ${selectedResubmitPeriode} to the Financial Management Program? Other approved or pending periods will not be re-submitted.`
+                )
+                : tr(
+                  'Kirim permintaan persetujuan Cashout ini ke Program Manajemen Keuangan? Setelah Tim Keuangan menyetujui, ID Keuangan, Journal UMH, dan Journal BKK akan terisi otomatis dan Pembukuan Tahap 2 & 3 akan aktif.',
+                  'Send this Cashout approval request to the Financial Management Program? Once approved by the Finance team, Finance ID, Journal UMH ID, and Journal BKK ID will be populated automatically and Bookkeeping Stages 2 & 3 will unlock.'
+                )}
             </p>
           </div>
           <div className={`flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t ${dividerClass}`}>

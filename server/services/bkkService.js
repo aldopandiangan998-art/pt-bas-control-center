@@ -1678,7 +1678,7 @@ function syncParentBkkFromFinanceRequests(db, bkkId) {
   };
 }
 
-export async function requestBkkFinanceApproval(db, actor, bkkId) {
+export async function requestBkkFinanceApproval(db, actor, bkkId, options = {}) {
   if (!actor || !['ADMIN', 'SUPERADMIN'].includes(String(actor.role || '').toUpperCase())) {
     throw new HttpError(
       403,
@@ -1715,10 +1715,25 @@ export async function requestBkkFinanceApproval(db, actor, bkkId) {
     (bkk.financeRequests || []).map((r) => [r.periode, r])
   );
 
-  // Skip already-APPROVED month groups on retry so we don't duplicate approved transactions in Finance
-  const pendingGroups = groups.filter((g) => existingReqs.get(g.periode)?.syncStatus !== 'APPROVED');
+  // Only send/re-send periods that are REJECTED or not yet submitted (NONE).
+  // Periods already APPROVED or still PENDING_APPROVAL are preserved untouched.
+  const targetPeriode = options?.periode ? String(options.periode).trim() : null;
+  if (targetPeriode && !groups.some((g) => g.periode === targetPeriode)) {
+    throw new HttpError(404, `Periode ${targetPeriode} tidak ditemukan pada BKK ini.`);
+  }
+  const pendingGroups = groups.filter((g) => {
+    const reqStatus = String(existingReqs.get(g.periode)?.syncStatus || 'NONE').toUpperCase();
+    const isEligible = reqStatus === 'REJECTED' || reqStatus === 'NONE';
+    if (!isEligible) return false;
+    return targetPeriode ? g.periode === targetPeriode : true;
+  });
   if (pendingGroups.length === 0) {
-    throw new HttpError(400, 'Seluruh transaksi bulan pada BKK ini sudah disetujui oleh Keuangan.');
+    throw new HttpError(
+      400,
+      targetPeriode
+        ? `Periode ${targetPeriode} sudah disetujui atau sedang menunggu persetujuan Keuangan.`
+        : 'Seluruh transaksi bulan pada BKK ini sudah disetujui atau sedang menunggu persetujuan Keuangan.'
+    );
   }
 
   // Outbound HTTP calls run outside SQLite transaction so the DB is never locked on network I/O

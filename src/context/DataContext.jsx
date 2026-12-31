@@ -2370,11 +2370,15 @@ export function DataProvider({ children }) {
 
   // Execute sequential Cashout validation commands (1. Journal Program, 2. Financial Management Program)
   const runBkkValidationUpload = useCallback(
-    async (bkkId, endpoint, fallbackError) => {
+    async (bkkId, endpoint, fallbackError, body = null) => {
       try {
+        const hasBody = body && Object.keys(body).length > 0;
         const res = await fetch(`/api/bkk/${encodeURIComponent(bkkId)}/${endpoint}`, {
           method: 'POST',
-          headers: getAuthHeaders(),
+          headers: hasBody
+            ? { ...getAuthHeaders(), 'Content-Type': 'application/json' }
+            : getAuthHeaders(),
+          ...(hasBody ? { body: JSON.stringify(body) } : {}),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -2429,14 +2433,15 @@ export function DataProvider({ children }) {
   );
 
   const requestBkkFinanceApproval = useCallback(
-    (bkkId) =>
+    (bkkId, options = null) =>
       runBkkValidationUpload(
         bkkId,
         'request-finance-approval',
         tr(
           'Gagal mengirim permintaan persetujuan ke Program Manajemen Keuangan.',
           'Failed to send approval request to Financial Management Program.'
-        )
+        ),
+        options?.periode ? { periode: options.periode } : null
       ),
     [runBkkValidationUpload, tr]
   );

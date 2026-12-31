@@ -1625,7 +1625,6 @@ export function createApp({
           const ph = bkkIds.map(() => '?').join(',');
           db.prepare(`DELETE FROM pph21_records WHERE bkkId IN (${ph})`).run(...bkkIds);
           db.prepare(`DELETE FROM pph23_records WHERE bkkId IN (${ph})`).run(...bkkIds);
-          db.prepare(`DELETE FROM bkk_documents WHERE bkkId IN (${ph})`).run(...bkkIds);
           db.prepare(`DELETE FROM bkk_audit_logs WHERE bkkId IN (${ph})`).run(...bkkIds);
           db.prepare(`DELETE FROM bkk_line WHERE bkkId IN (${ph})`).run(...bkkIds);
           while (
@@ -2188,29 +2187,6 @@ export function createApp({
     const rows = db.prepare('SELECT * FROM bkk_audit_logs WHERE bkkId = ? ORDER BY id DESC').all(Number(req.params.id));
     res.json(rows);
   });
-
-  app.get('/api/bkk/documents/file/:docId', (req, res) => {
-    const doc = db.prepare('SELECT * FROM bkk_documents WHERE id = ?').get(Number(req.params.docId));
-    return serveDocumentFile(res, doc, effectiveBkkUploadsDir);
-  });
-
-  app.get('/api/bkk/:id/documents', (req, res) => {
-    const rows = db.prepare('SELECT * FROM bkk_documents WHERE bkkId = ? ORDER BY version DESC, id DESC').all(Number(req.params.id));
-    res.json(withBkkDocUrls(rows));
-  });
-
-  app.post('/api/bkk/:id/documents', asyncRoute(async (req, res) => {
-    const fileMeta = await saveUploadedDocument(req, effectiveBkkUploadsDir, 'bkk', 'BKK');
-    try {
-      const doc = bkkService.addBkkDocument(db, req.user, req.params.id, fileMeta);
-      res.status(201).json({ success: true, data: { ...doc, fileUrl: `/api/bkk/documents/file/${doc.id}` } });
-    } catch (err) {
-      if (fileMeta._diskPath && fs.existsSync(fileMeta._diskPath)) {
-        try { fs.unlinkSync(fileMeta._diskPath); } catch { }
-      }
-      throw err;
-    }
-  }));
 
   app.delete('/api/bkk/:id', (_req, res) => {
     res.status(403).json({

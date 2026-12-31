@@ -70,5 +70,92 @@ src/
 ```
 
 ---
+
+## 🔗 Integrasi BKK ↔ Platform Manajemen Keuangan & Jurnal
+
+### Kebutuhan Konfigurasi (`.env`)
+- `FINANCE_API_URL` — URL endpoint Platform Manajemen Keuangan untuk menerima pengajuan BKK (jika kosong, sistem otomatis memakai mode dummy lokal).
+- `FINANCE_API_KEY` & `FINANCE_API_AUTH_HEADER` — API key / Bearer token untuk autentikasi ke Platform Keuangan.
+- `FINANCE_API_TIMEOUT_MS` — Timeout request HTTP (default `15000` ms).
+- `FINANCE_KODE_LOKASI` — Kode lokasi perusahaan (default `BAS`).
+
+### Aturan & Alur Penting
+1. **Keunikan `id_trx_keu` (`financeCommandRef`)**: Setiap pengajuan BKK (atau per periode bulan pada BKK multi-bulan) wajib mendapatkan `id_trx_keu` yang **unik** dari Platform Keuangan. Jika `id_trx_keu` yang dikembalikan sudah dipakai BKK lain, sistem menolak penyimpanan dengan error `409` (`BKK_FINANCE_DUPLICATE_TRX_ID`).
+2. **Multi-Bulan**: Jika 1 BKK mencakup lebih dari 1 bulan beban (`YYYY-MM`), sistem memecahnya menjadi 1 pengajuan per bulan (`bkk_finance_requests`).
+3. **Reject / Cancel**: Saat Platform Keuangan mengirim penolakan ke `/api/bkk/finance-reject`, `financeCommandRef` pada periode terkait otomatis dihapus (`NULL`) agar siap diajukan ulang, sedangkan periode lain tetap aman.
+4. **Kirim Ulang**: Tombol kirim ulang (termasuk per periode pada BKK multi-bulan) hanya mengirim ulang periode berstatus `REJECTED` atau `NONE`—periode yang sudah `APPROVED` atau masih `PENDING_APPROVAL` tidak dikirim ulang.
+
+### Demo Payload & Response API
+
+#### 1. Pengajuan dari Control Center → Platform Keuangan (`POST <FINANCE_API_URL>`)
+```json
+{
+  "no_dokumen": "CO/BAS/2026/12/003",
+  "tanggal_nota": "2026-12-29",
+  "tanggal_beban": "2026-12-31",
+  "kode_lokasi": "BAS",
+  "coa": "5101.01",
+  "id_supplier": "SUP-001",
+  "nominal": 799500,
+  "nomor_faktur": "CO/BAS/2026/12/003",
+  "keterangan": "BASE COURSE, RO/BAS/2026/12/001"
+}
+```
+
+#### 2. Callback Approve dari Platform Keuangan (`POST /api/bkk/finance-approve`)
+**Request:**
+```json
+{
+  "id_trx_keu": "26/12/BAS/VOU/00037",
+  "dilunasi_oleh": "UJI COBA",
+  "jurnal_umh": "UJI-UMH",
+  "jurnal_bkk": "UJI-BKK",
+  "tgl_pelunasan": "2026-12-30"
+}
+```
+**Response:**
+```json
+{
+  "success": true,
+  "message": "BKK berhasil disetujui dan ID referensi dari Manajemen Keuangan & Jurnal telah disimpan.",
+  "data": {
+    "id_trx_keu": "26/12/BAS/VOU/00037",
+    "dilunasi_oleh": "UJI COBA",
+    "jurnal_umh": "UJI-UMH",
+    "jurnal_bkk": "UJI-BKK",
+    "tgl_pelunasan": "2026-12-30"
+  }
+}
+```
+
+#### 3. Callback Reject dari Platform Keuangan (`POST /api/bkk/finance-reject`)
+**Request:**
+```json
+{
+  "id_trx_keu": "26/12/BAS/VOU/00037",
+  "alasan_reject": "Nominal tidak sesuai dengan lampiran."
+}
+```
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Penolakan BKK dari Manajemen Keuangan berhasil dicatat.",
+  "data": {
+    "id_trx_keu": "26/12/BAS/VOU/00037",
+    "alasan_reject": "Nominal tidak sesuai dengan lampiran."
+  }
+}
+```
+
+#### 4. Kirim Ulang Periode Tertentu (`POST /api/bkk/:id/request-finance-approval`)
+**Request (opsional, untuk BKK multi-bulan):**
+```json
+{
+  "periode": "2026-12"
+}
+```
+
+---
 &copy; 2026 **PT BAS Control Center** • PT Berkah Alam Semesta.
 

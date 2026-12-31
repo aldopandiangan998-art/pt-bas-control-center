@@ -265,9 +265,7 @@ function formatBkkRow(db, row) {
     .prepare('SELECT * FROM bkk_audit_logs WHERE bkkId = ? ORDER BY id DESC')
     .all(row.id);
 
-  const documents = db
-    .prepare('SELECT * FROM bkk_documents WHERE bkkId = ? ORDER BY version DESC, id DESC')
-    .all(row.id);
+  const documents = [];
 
   let financeRequests = [];
   try {
@@ -1774,9 +1772,31 @@ export async function requestBkkFinanceApproval(db, actor, bkkId, options = {}) 
         updatedAt = excluded.updatedAt
     `);
 
+    const findRefConflictStmt = db.prepare(`
+      SELECT r.bkkId, r.periode, b.nomorBKK
+      FROM bkk_finance_requests r
+      LEFT JOIN bkk b ON b.id = r.bkkId
+      WHERE r.financeCommandRef = ?
+        AND NOT (r.bkkId = ? AND r.periode = ?)
+      LIMIT 1
+    `);
+
     const auditTransactions = [];
     for (const { group, cmdResult } of cmdResults) {
       const idTrxKeu = String(cmdResult.idTrxKeu || cmdResult.requestRef || '').trim() || null;
+      if (idTrxKeu) {
+        const conflict = findRefConflictStmt.get(idTrxKeu, bkk.id, group.periode);
+        if (conflict) {
+          const ownerLabel = conflict.nomorBKK
+            ? `${conflict.nomorBKK} (periode ${conflict.periode})`
+            : `BKK #${conflict.bkkId} (periode ${conflict.periode})`;
+          throw new HttpError(
+            409,
+            `ID Transaksi Keuangan "${idTrxKeu}" yang dikembalikan oleh API Keuangan sudah digunakan oleh ${ownerLabel}.`,
+            'BKK_FINANCE_DUPLICATE_TRX_ID'
+          );
+        }
+      }
       upsertStmt.run(
         bkk.id,
         group.periode,
@@ -2654,7 +2674,6 @@ export function hardDeleteBkk(db, actor, bkkId) {
       db.prepare('DELETE FROM pph23_records WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_finance_requests WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_adjustment WHERE bkkId = ?').run(bkk.id);
-      db.prepare('DELETE FROM bkk_documents WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_audit_logs WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk_line WHERE bkkId = ?').run(bkk.id);
       db.prepare('DELETE FROM bkk WHERE id = ?').run(bkk.id);

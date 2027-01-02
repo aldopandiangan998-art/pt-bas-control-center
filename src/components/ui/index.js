@@ -9,3 +9,5 @@ export { default as IndeterminateCheckbox } from './IndeterminateCheckbox';
 export { default as Checkbox } from './Checkbox';
 export { default as ViewToggle } from './ViewToggle';
 export { default as SearchBar } from './SearchBar';
+export { default as Pagination } from './Pagination';
+export { default as FilterTabs } from './FilterTabs';

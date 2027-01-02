@@ -36,7 +36,7 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate, deriveGiDates } from '../../utils/formatters';
-import { Modal, Button, Card, Badge, SearchBar, Checkbox, IndeterminateCheckbox, Select } from '../../components/ui';
+import { Modal, Button, Card, Badge, SearchBar, Checkbox, IndeterminateCheckbox, Select, Pagination, FilterTabs } from '../../components/ui';
 import BkkPrintModal from '../../components/bkk/BkkPrintModal';
 import BkkDetailWorkflowModal from '../../components/bkk/BkkDetailWorkflowModal';
 
@@ -1402,6 +1402,20 @@ export default function BkkPage() {
 
 
 
+  // ── Pagination State ──
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchFilter, statusFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredBkk.length / pageSize));
+  const paginatedBkk = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredBkk.slice(start, start + pageSize);
+  }, [filteredBkk, currentPage, pageSize]);
+
   // Shared visual tokens (Single-tone #F4511E + neutral grays/slate, Dark/Light aware)
   const sectionCardClass = isDark
     ? 'bg-[#14171A] border-[#22262A]'
@@ -1472,15 +1486,12 @@ export default function BkkPage() {
             onChange={(e) => setSearchFilter(e.target.value)}
             onClear={() => setSearchFilter('')}
             placeholder={tr('Ketik nomor transaksi, customer, supplier, material...', 'Type transaction number, customer, supplier, material...')}
-            size="md"
+            size="sm"
+            className={isDark ? 'bg-[#14171A] border-[#262A30] rounded-lg h-9' : 'rounded-lg h-9'}
           />
 
-          {/* ── Toolbar: count + controls ── */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
-            <span className={`text-xs ${labelMutedClass}`}>
-              {tr('Total', 'Total')} <strong className={`font-mono tabular-nums ${textStrongClass}`}>{filteredBkk.length}</strong> {tr('Bukti Kas Keluar (BKK)', 'Cash-Out Vouchers (BKK)')}
-            </span>
-
+          {/* ── Toolbar: controls ── */}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 px-0.5">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -1569,31 +1580,17 @@ export default function BkkPage() {
           </div>
 
           {/* ── Status Chips ── */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {[
-              { id: 'ALL', label: tr('Semua', 'All'), count: counts.all, Icon: null },
-              { id: 'REVISI', label: tr('Revisi', 'Revision'), count: counts.revision, Icon: RotateCw },
-              { id: 'LUNAS', label: tr('Lunas', 'Paid'), count: counts.paid, Icon: CheckCircle2 },
-            ].map(({ id, label, count, Icon }) => {
-              const active = statusFilter === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setStatusFilter(id)}
-                  className={`h-8 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${active
-                    ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
-                    : isDark
-                      ? 'bg-[#14171A] border-[#262A30] text-neutral-400 hover:text-white hover:border-[#F4511E]/50'
-                      : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-[#F4511E]/50'
-                    }`}
-                >
-                  {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
-                  <span>{label}</span>
-                  <span className="font-mono tabular-nums opacity-85">({count})</span>
-                </button>
-              );
-            })}
+          <div className="overflow-x-auto pb-1">
+            <FilterTabs
+              activeKey={statusFilter}
+              onChange={setStatusFilter}
+              isDark={isDark}
+              tabs={[
+                { key: 'ALL', label: tr('Semua', 'All'), count: counts.all },
+                { key: 'REVISI', label: tr('Revisi', 'Revision'), count: counts.revision, icon: RotateCw },
+                { key: 'LUNAS', label: tr('Lunas', 'Paid'), count: counts.paid, icon: CheckCircle2 },
+              ]}
+            />
           </div>
 
           {/* ── BKK Items List ── */}
@@ -1614,7 +1611,7 @@ export default function BkkPage() {
             </div>
           ) : viewMode === 'grid' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredBkk.map((item) => (
+              {paginatedBkk.map((item) => (
                 <CashOutCard
                   key={item.id}
                   item={item}
@@ -1630,7 +1627,7 @@ export default function BkkPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredBkk.map((item) => (
+              {paginatedBkk.map((item) => (
                 <CashOutCard
                   key={item.id}
                   item={item}
@@ -1644,6 +1641,18 @@ export default function BkkPage() {
                 />
               ))}
             </div>
+          )}
+
+          {filteredBkk.length > 0 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredBkk.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+              className="rounded-xl border border-[#22262A]"
+            />
           )}
         </div>
       )}

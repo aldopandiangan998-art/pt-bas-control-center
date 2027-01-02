@@ -45,7 +45,7 @@ import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { DEFAULT_MATERIALS } from '../../utils/constants';
 import { formatCurrency, formatVolume, getWibDateString } from '../../utils/formatters';
-import { Button, Badge, Card, Modal, ViewToggle, SearchBar, Checkbox, Select } from '../../components/ui';
+import { Button, Badge, Card, Modal, ViewToggle, SearchBar, Checkbox, Select, Pagination, FilterTabs } from '../../components/ui';
 import {
   RO_TYPES,
   ITEM_TYPES,
@@ -951,10 +951,24 @@ export default function PreOrderPage() {
     });
   }, [safePreOrders, searchQuery, statusFilter, customerFilter, materialFilter, startDate, endDate, sortBy, customers]);
 
+  // ── Pagination State ──
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, customerFilter, materialFilter, startDate, endDate, sortBy, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPreOrders.length / pageSize));
+  const paginatedPreOrders = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredPreOrders.slice(start, start + pageSize);
+  }, [filteredPreOrders, currentPage, pageSize]);
+
   // ── Grouped orders by customer/perusahaan ──
   const groupedOrders = useMemo(() => {
     const map = new Map();
-    filteredPreOrders.forEach((po) => {
+    paginatedPreOrders.forEach((po) => {
       const key = po.customer || otherCustomerLabel;
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(po);
@@ -966,7 +980,7 @@ export default function PreOrderPage() {
       const satuan = orders[0]?.satuan || 'm³';
       return { customer, orders, totalVolume, totalNilai, approvedCount, satuan };
     });
-  }, [filteredPreOrders, otherCustomerLabel]);
+  }, [paginatedPreOrders, otherCustomerLabel]);
 
   // Dynamic currency options mapped from active currencies in DataContext
   const mataUangOptions = useMemo(() => {
@@ -1812,26 +1826,19 @@ export default function PreOrderPage() {
             {filterOpen && (
               <div className="bg-[#121417] border border-[#20242A] rounded-xl p-3.5 space-y-3 font-mono text-xs">
                 {/* Status tabs */}
-                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#20242A]">
-                  {[
-                    { id: 'ALL', label: tr('Semua Status', 'All Status') },
-                    { id: 'PENDING', label: tr('Menunggu Persetujuan', 'Pending Approval') },
-                    { id: 'AKTIF', label: tr('Aktif', 'Active') },
-                    { id: 'SELESAI', label: tr('Selesai', 'Completed') },
-                    { id: 'OVER', label: tr('Kelebihan Kirim', 'Over-Delivery') },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setStatusFilter(tab.id)}
-                      className={`px-3 py-1 rounded-lg text-xs transition-colors cursor-pointer ${statusFilter === tab.id
-                        ? 'bg-[#F4511E] text-white font-bold'
-                        : 'bg-[#1A1D22] text-neutral-400 hover:text-white'
-                        }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+                <div className="pb-2 border-b border-[#20242A]">
+                  <FilterTabs
+                    activeKey={statusFilter}
+                    onChange={setStatusFilter}
+                    isDark={isDark}
+                    tabs={[
+                      { key: 'ALL', label: tr('Semua Status', 'All Status') },
+                      { key: 'PENDING', label: tr('Menunggu Persetujuan', 'Pending Approval'), icon: Clock },
+                      { key: 'AKTIF', label: tr('Aktif', 'Active'), icon: CheckCircle2 },
+                      { key: 'SELESAI', label: tr('Selesai', 'Completed'), icon: CheckCircle2 },
+                      { key: 'OVER', label: tr('Kelebihan Kirim', 'Over-Delivery'), icon: AlertCircle },
+                    ]}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -2262,7 +2269,7 @@ export default function PreOrderPage() {
             ) : (
               /* ── GRID VIEW: SYMMETRICAL SINGLE-TONE CARDS ── */
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredPreOrders.map((po) => {
+                {paginatedPreOrders.map((po) => {
                   const isSelected = selectedIds.has(po.id);
 
                   return (
@@ -2505,6 +2512,18 @@ export default function PreOrderPage() {
                   );
                 })}
               </div>
+            )}
+
+            {filteredPreOrders.length > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredPreOrders.length}
+                pageSize={pageSize}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+                className="rounded-xl border border-[#20242A]"
+              />
             )}
           </main>
 

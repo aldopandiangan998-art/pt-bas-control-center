@@ -30,7 +30,7 @@ import {
   ChevronDown,
   Receipt,
 } from 'lucide-react';
-import { Button } from '../../components/ui';
+import { Button, Pagination } from '../../components/ui';
 import InvoicePrintModal from '../../components/invoice/InvoicePrintModal';
 import InvoiceDetailWorkflowModal from '../../components/invoice/InvoiceDetailWorkflowModal';
 
@@ -274,11 +274,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr, is
                   if (canPrintInvoice) onPrint();
                 }}
                 disabled={!canPrintInvoice}
-                className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                  canPrintInvoice
-                    ? `${actionBtnClass} cursor-pointer`
-                    : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
-                }`}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${canPrintInvoice
+                  ? `${actionBtnClass} cursor-pointer`
+                  : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
+                  }`}
                 title={canPrintInvoice ? tr('Cetak Faktur', 'Print Invoice') : tr('Faktur ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')}
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -445,11 +444,10 @@ function InvoiceCard({ inv, onInfo, onPrint, viewMode = 'list', language, tr, is
                 if (canPrintInvoice) onPrint();
               }}
               disabled={!canPrintInvoice}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                canPrintInvoice
-                  ? `${actionBtnClass} cursor-pointer`
-                  : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
-              }`}
+              className={`h-8 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${canPrintInvoice
+                ? `${actionBtnClass} cursor-pointer`
+                : `${innerBox} ${mutedText} cursor-not-allowed opacity-50`
+                }`}
               title={canPrintInvoice ? tr('Cetak Faktur Resmi', 'Print Official Invoice') : tr('Faktur ditolak atau ditarik tidak dapat dicetak', 'Rejected or withdrawn invoice cannot be printed')}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -518,7 +516,7 @@ export default function InvoicePage() {
     setViewMode(mode);
     try {
       localStorage.setItem('invoice_view_mode', mode);
-    } catch {}
+    } catch { }
   };
 
   // Available completed orders for Invoice creation
@@ -642,6 +640,20 @@ export default function InvoicePage() {
       .sort((a, b) => new Date(b.createdAt || b.tanggal || 0) - new Date(a.createdAt || a.tanggal || 0));
   }, [invoiceList, statusFilter, searchQuery]);
 
+  // ── Pagination State ──
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredInvoices.length / pageSize));
+  const paginatedInvoices = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredInvoices.slice(start, start + pageSize);
+  }, [filteredInvoices, currentPage, pageSize]);
+
   const handleResetList = () => {
     setSearchQuery('');
     setStatusFilter('ALL');
@@ -763,9 +775,8 @@ export default function InvoicePage() {
   return (
     <div className="w-full space-y-5 pb-6">
       {/* ── TOP HEADER WITH TAB SWITCHER (Identical to BKK Page) ── */}
-      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${
-        isDark ? 'border-[#24282C]' : 'border-slate-200'
-      }`}>
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b transition-colors ${isDark ? 'border-[#24282C]' : 'border-slate-200'
+        }`}>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -776,11 +787,10 @@ export default function InvoicePage() {
                 navigate('/');
               }
             }}
-            className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0 ${
-              isDark
-                ? 'text-neutral-300 hover:text-white hover:bg-neutral-800'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-            }`}
+            className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0 ${isDark
+              ? 'text-neutral-300 hover:text-white hover:bg-neutral-800'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+              }`}
             title={tr('Kembali', 'Back')}
           >
             <ArrowLeft className="w-5 h-5" />
@@ -841,21 +851,20 @@ export default function InvoicePage() {
                     p === 'ALL'
                       ? 'PENDING'
                       : p === 'PENDING'
-                      ? 'APPROVED'
-                      : p === 'APPROVED'
-                      ? 'VERIFIKASI'
-                      : p === 'VERIFIKASI'
-                      ? 'REVISI'
-                      : p === 'REVISI'
-                      ? 'LUNAS'
-                      : 'ALL'
+                        ? 'APPROVED'
+                        : p === 'APPROVED'
+                          ? 'VERIFIKASI'
+                          : p === 'VERIFIKASI'
+                            ? 'REVISI'
+                            : p === 'REVISI'
+                              ? 'LUNAS'
+                              : 'ALL'
                   )
                 }
-                className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer ${
-                  statusFilter !== 'ALL'
-                    ? 'bg-[#F4511E]/20 text-[#F4511E]'
-                    : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
-                }`}
+                className={`w-8 h-8 flex items-center justify-center rounded-full transition-colors cursor-pointer ${statusFilter !== 'ALL'
+                  ? 'bg-[#F4511E]/20 text-[#F4511E]'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
+                  }`}
                 title={tr(`Filter Status: ${statusFilter}`, `Status Filter: ${statusFilter}`)}
               >
                 <Filter className="w-4 h-4" />
@@ -888,11 +897,10 @@ export default function InvoicePage() {
                 <button
                   type="button"
                   onClick={() => handleSetViewMode('list')}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-                    viewMode === 'list'
-                      ? 'bg-[#F4511E] text-white shadow-xs'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                  }`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${viewMode === 'list'
+                    ? 'bg-[#F4511E] text-white shadow-xs'
+                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
+                    }`}
                   title={tr('Tampilan List', 'List View')}
                 >
                   <LayoutList className="w-3.5 h-3.5" />
@@ -901,11 +909,10 @@ export default function InvoicePage() {
                 <button
                   type="button"
                   onClick={() => handleSetViewMode('grid')}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-                    viewMode === 'grid'
-                      ? 'bg-[#F4511E] text-white shadow-xs'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
-                  }`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${viewMode === 'grid'
+                    ? 'bg-[#F4511E] text-white shadow-xs'
+                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'
+                    }`}
                   title={tr('Tampilan Grid', 'Grid View')}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -920,22 +927,20 @@ export default function InvoicePage() {
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer whitespace-nowrap ${
-                statusFilter === 'ALL'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-              }`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer whitespace-nowrap ${statusFilter === 'ALL'
+                ? 'bg-[#F4511E] text-white shadow-sm'
+                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+                }`}
             >
               {tr('SEMUA', 'ALL')} ({counts.all})
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter('LUNAS')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                statusFilter === 'LUNAS'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-              }`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${statusFilter === 'LUNAS'
+                ? 'bg-[#F4511E] text-white shadow-sm'
+                : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
+                }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{tr('LUNAS', 'PAID')} ({counts.paid})</span>
@@ -966,7 +971,7 @@ export default function InvoicePage() {
                   : 'space-y-3'
               }
             >
-              {filteredInvoices.map((inv) => (
+              {paginatedInvoices.map((inv) => (
                 <InvoiceCard
                   key={inv.id || inv.nomorInvoice}
                   inv={inv}
@@ -979,6 +984,18 @@ export default function InvoicePage() {
                 />
               ))}
             </div>
+          )}
+
+          {filteredInvoices.length > 0 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredInvoices.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+              className="rounded-xl border border-[#22262A]"
+            />
           )}
         </div>
       )}
@@ -1089,11 +1106,10 @@ export default function InvoicePage() {
                                 key={`${ord.jurnalId}-${ord.nomorRO}`}
                                 type="button"
                                 onClick={() => handleSelectOrder(ord)}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-mono transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
-                                  isSel
-                                    ? 'bg-[#F4511E]/15 border-[#F4511E] text-[#F4511E] font-bold'
-                                    : 'bg-[#181B1E] border-[#2A2E35] text-neutral-400 hover:text-white'
-                                }`}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-mono transition-all cursor-pointer whitespace-nowrap shrink-0 border ${isSel
+                                  ? 'bg-[#F4511E]/15 border-[#F4511E] text-[#F4511E] font-bold'
+                                  : 'bg-[#181B1E] border-[#2A2E35] text-neutral-400 hover:text-white'
+                                  }`}
                               >
                                 {ord.nomorRO} ({ord.totalVolume} m³)
                               </button>

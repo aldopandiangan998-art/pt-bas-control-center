@@ -32,7 +32,7 @@ export default function Badge({
     <span className={clsx('status-pill transition-colors', variantClass, sizeClass, className)}>
       {dot && (
         <span
-          className={clsx('w-1.5 h-1.5 rounded-full', {
+          className={clsx('w-1.5 h-1.5 rounded-full shrink-0', {
             'bg-emerald-500': variant === 'success',
             'bg-amber-500': variant === 'warning' || variant === 'timber',
             'bg-rose-500': variant === 'error' || variant === 'danger',

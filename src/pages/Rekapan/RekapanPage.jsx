@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -31,7 +31,7 @@ import {
   Check,
 } from 'lucide-react';
 import { formatCurrency, formatVolume, formatDate, deriveGiDates, summarizeDateRange } from '../../utils/formatters';
-import { Button, Badge, Card, Input, Select, Modal, SearchBar, Checkbox } from '../../components/ui';
+import { Button, Badge, Card, Input, Select, Modal, SearchBar, Checkbox, Pagination, FilterTabs } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { useData } from '../../context/DataContext';
 import { useApp } from '../../context/AppContext';
@@ -329,6 +329,20 @@ export default function RekapanPage() {
 
     return groups;
   }, [filteredData]);
+
+  // ── Pagination State (Ledger) ──
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerPageSize, setLedgerPageSize] = useState(10);
+
+  useEffect(() => {
+    setLedgerPage(1);
+  }, [searchQuery, customerFilter, materialFilter, taxFilter, startDate, endDate, ledgerPageSize]);
+
+  const totalLedgerPages = Math.max(1, Math.ceil(groupedLedgerData.length / ledgerPageSize));
+  const paginatedLedgerGroups = useMemo(() => {
+    const start = (ledgerPage - 1) * ledgerPageSize;
+    return groupedLedgerData.slice(start, start + ledgerPageSize);
+  }, [groupedLedgerData, ledgerPage, ledgerPageSize]);
 
   const toggleRoGroupCollapse = (roKey) => {
     setCollapsedRoKeys((prev) => {
@@ -732,13 +746,12 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setActiveTab('ledger')}
-              className={`h-full px-3 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'ledger'
-                  ? 'bg-[#F4511E] text-white shadow-xs'
-                  : isDark
-                    ? 'text-neutral-400 hover:text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`h-full px-3 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${activeTab === 'ledger'
+                ? 'bg-[#F4511E] text-white shadow-xs'
+                : isDark
+                  ? 'text-neutral-400 hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Layers className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Buku Besar Rekapan Jurnal', 'Good Issue Journal Ledger')}</span>
@@ -747,13 +760,12 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setActiveTab('orders')}
-              className={`h-full px-3 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'orders'
-                  ? 'bg-[#F4511E] text-white shadow-xs'
-                  : isDark
-                    ? 'text-neutral-400 hover:text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`h-full px-3 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${activeTab === 'orders'
+                ? 'bg-[#F4511E] text-white shadow-xs'
+                : isDark
+                  ? 'text-neutral-400 hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Truck className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Detail Pesanan Masuk', 'Receiver Order Details')}</span>
@@ -791,11 +803,10 @@ export default function RekapanPage() {
                 'Cari nomor pesanan, PO, pelanggan, material, no. surat jalan, nopol armada, status...',
                 'Search order number, PO, customer, material, good issue no., fleet plate no., status...'
               )}
-              className={`w-full h-10 border focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 text-xs focus:outline-none transition-all font-sans ${
-                isDark
-                  ? 'bg-[#1A1D22] border-[#2B3037] text-white placeholder-neutral-500'
-                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
-              }`}
+              className={`w-full h-10 border focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 rounded-xl pl-10 pr-28 text-xs focus:outline-none transition-all font-sans ${isDark
+                ? 'bg-[#1A1D22] border-[#2B3037] text-white placeholder-neutral-500'
+                : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
+                }`}
             />
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery.trim() && (
@@ -807,9 +818,8 @@ export default function RekapanPage() {
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className={`p-1 rounded-md transition-colors cursor-pointer ${
-                    isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-900 hover:bg-slate-200/70'
-                  }`}
+                  className={`p-1 rounded-md transition-colors cursor-pointer ${isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-900 hover:bg-slate-200/70'
+                    }`}
                   title={tr('Hapus pencarian (Esc)', 'Clear search (Esc)')}
                 >
                   <X className="w-3.5 h-3.5" />
@@ -822,13 +832,12 @@ export default function RekapanPage() {
             <button
               type="button"
               onClick={() => setFilterPanelOpen(!filterPanelOpen)}
-              className={`h-10 flex items-center justify-center gap-2 px-3.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                filterPanelOpen || (hasActiveFilters && (statusFilter !== 'ALL' || startDate || endDate))
-                  ? accentNoticeClass
-                  : isDark
-                    ? 'border-[#2B3037] text-neutral-300 hover:border-[#F4511E] hover:text-white bg-[#1A1D22]'
-                    : 'border-slate-200 text-slate-700 hover:border-[#F4511E] hover:text-slate-900 bg-white'
-              }`}
+              className={`h-10 flex items-center justify-center gap-2 px-3.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${filterPanelOpen || (hasActiveFilters && (statusFilter !== 'ALL' || startDate || endDate))
+                ? accentNoticeClass
+                : isDark
+                  ? 'border-[#2B3037] text-neutral-300 hover:border-[#F4511E] hover:text-white bg-[#1A1D22]'
+                  : 'border-slate-200 text-slate-700 hover:border-[#F4511E] hover:text-slate-900 bg-white'
+                }`}
               title={tr('Filter Status & Tanggal', 'Filter Status & Date')}
             >
               <Filter className="w-3.5 h-3.5 shrink-0" />
@@ -841,11 +850,10 @@ export default function RekapanPage() {
               onClick={() => {
                 addToast(tr('Data rekapan diperbarui', 'Recap data refreshed'), 'info');
               }}
-              className={`h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                isDark
-                  ? 'border-[#2B3037] text-neutral-300 hover:text-white hover:border-[#F4511E] bg-[#1A1D22]'
-                  : 'border-slate-200 text-slate-700 hover:text-slate-900 hover:border-[#F4511E] bg-white'
-              }`}
+              className={`h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${isDark
+                ? 'border-[#2B3037] text-neutral-300 hover:text-white hover:border-[#F4511E] bg-[#1A1D22]'
+                : 'border-slate-200 text-slate-700 hover:text-slate-900 hover:border-[#F4511E] bg-white'
+                }`}
               title={tr('Perbarui Data', 'Refresh Data')}
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -863,11 +871,13 @@ export default function RekapanPage() {
             className="h-9.5 rounded-xl font-sans"
           >
             <option value="ALL">{tr('Semua Pelanggan', 'All Customers')}</option>
-            {(customers || []).map((c) => (
-              <option key={c.id} value={c.name}>
-                {c.name} {c.alias ? `(${c.alias})` : ''}
-              </option>
-            ))}
+            {[...(customers || [])]
+              .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'id'))
+              .map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name} {c.alias ? `(${c.alias})` : ''}
+                </option>
+              ))}
           </Select>
 
           <Select
@@ -883,28 +893,17 @@ export default function RekapanPage() {
           </Select>
 
           <div className="sm:col-span-2 lg:col-span-1">
-            <div className={`grid grid-cols-3 gap-1 p-1 rounded-xl border h-9.5 items-center ${subSurfaceClass}`}>
-              {[
-                { id: 'all', label: tr('Semua Pajak', 'All Tax') },
-                { id: 'non-ppn', label: tr('Non-PPN', 'Non-VAT') },
-                { id: 'ppn', label: tr('PPN 11%', 'VAT 11%') },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTaxFilter(t.id)}
-                  className={`h-full px-2 text-[11px] rounded-lg transition-all cursor-pointer truncate ${
-                    taxFilter === t.id
-                      ? 'bg-[#F4511E] text-white font-semibold shadow-xs'
-                      : isDark
-                        ? 'text-neutral-400 hover:text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <FilterTabs
+              activeKey={taxFilter}
+              onChange={setTaxFilter}
+              isDark={isDark}
+              className="w-full justify-between"
+              tabs={[
+                { key: 'all', label: tr('Semua Pajak', 'All Tax') },
+                { key: 'non-ppn', label: tr('Non-PPN', 'Non-VAT') },
+                { key: 'ppn', label: tr('PPN 11%', 'VAT 11%') },
+              ]}
+            />
           </div>
         </div>
 
@@ -928,13 +927,12 @@ export default function RekapanPage() {
                     key={s.id}
                     type="button"
                     onClick={() => setStatusFilter(s.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] text-center transition-colors cursor-pointer border ${
-                      statusFilter === s.id
-                        ? 'bg-[#F4511E] border-[#F4511E] text-white font-semibold'
-                        : isDark
-                          ? 'bg-[#171A1E] border-[#262B33] text-neutral-400 hover:text-white hover:border-[#F4511E]/50'
-                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-[#F4511E]/50'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] text-center transition-colors cursor-pointer border ${statusFilter === s.id
+                      ? 'bg-[#F4511E] border-[#F4511E] text-white font-semibold'
+                      : isDark
+                        ? 'bg-[#171A1E] border-[#262B33] text-neutral-400 hover:text-white hover:border-[#F4511E]/50'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-[#F4511E]/50'
+                      }`}
                   >
                     {s.label}
                   </button>
@@ -951,9 +949,8 @@ export default function RekapanPage() {
                   type="date"
                   value={startDate}
                   onChange={(e) => handleMulaiChange(e.target.value)}
-                  className={`w-full h-9 border rounded-lg px-3 text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] ${
-                    isDark ? 'bg-[#171A1E] border-[#262B33] text-white' : 'bg-white border-slate-200 text-slate-900'
-                  }`}
+                  className={`w-full h-9 border rounded-lg px-3 text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] ${isDark ? 'bg-[#171A1E] border-[#262B33] text-white' : 'bg-white border-slate-200 text-slate-900'
+                    }`}
                 />
               </div>
 
@@ -966,9 +963,8 @@ export default function RekapanPage() {
                   value={endDate}
                   min={startDate || undefined}
                   onChange={(e) => handleAkhirChange(e.target.value)}
-                  className={`w-full h-9 border rounded-lg px-3 text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] ${
-                    isDark ? 'bg-[#171A1E] border-[#262B33] text-white' : 'bg-white border-slate-200 text-slate-900'
-                  }`}
+                  className={`w-full h-9 border rounded-lg px-3 text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] ${isDark ? 'bg-[#171A1E] border-[#262B33] text-white' : 'bg-white border-slate-200 text-slate-900'
+                    }`}
                 />
               </div>
             </div>
@@ -1286,6 +1282,18 @@ export default function RekapanPage() {
               })}
             </div>
           )}
+
+          {groupedLedgerData.length > 0 && (
+            <Pagination
+              currentPage={ledgerPage}
+              totalPages={totalLedgerPages}
+              totalItems={groupedLedgerData.length}
+              pageSize={ledgerPageSize}
+              onPageChange={setLedgerPage}
+              onPageSizeChange={setLedgerPageSize}
+              className="rounded-xl border border-neutral-800/80"
+            />
+          )}
         </div>
       )}
 
@@ -1366,7 +1374,7 @@ export default function RekapanPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {groupedLedgerData.map((group) => {
+              {paginatedLedgerGroups.map((group) => {
                 const isGroupCollapsed = collapsedRoKeys.has(group.roKey);
                 return (
                   <div
@@ -1377,9 +1385,8 @@ export default function RekapanPage() {
                     <button
                       type="button"
                       onClick={() => toggleRoGroupCollapse(group.roKey)}
-                      className={`w-full flex flex-wrap items-center justify-between gap-2 text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${
-                        isGroupCollapsed ? '' : `pb-2.5 border-b ${dividerLineClass}`
-                      }`}
+                      className={`w-full flex flex-wrap items-center justify-between gap-2 text-xs text-left cursor-pointer hover:opacity-90 transition-opacity ${isGroupCollapsed ? '' : `pb-2.5 border-b ${dividerLineClass}`
+                        }`}
                       title={isGroupCollapsed ? tr('Tampilkan daftar jurnal pesanan ini', 'Show this order journal list') : tr('Sembunyikan daftar jurnal pesanan ini', 'Hide this order journal list')}
                     >
                       <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -1419,14 +1426,14 @@ export default function RekapanPage() {
                           const journalSjs = rek.statusLock === 'LOCKED' ? details : pendingSjs;
                           const pendingMatSummary = rek.statusLock !== 'LOCKED' && pendingSjs.length > 0
                             ? Object.values(
-                                pendingSjs.reduce((acc, sj) => {
-                                  const mat = sj.material || rek.material || 'MATERIAL';
-                                  if (!acc[mat]) acc[mat] = { material: mat, ritase: 0, volume: 0 };
-                                  acc[mat].ritase += 1;
-                                  acc[mat].volume = Number((acc[mat].volume + (Number(sj.volumeAkhir) || 0)).toFixed(2));
-                                  return acc;
-                                }, {})
-                              )
+                              pendingSjs.reduce((acc, sj) => {
+                                const mat = sj.material || rek.material || 'MATERIAL';
+                                if (!acc[mat]) acc[mat] = { material: mat, ritase: 0, volume: 0 };
+                                acc[mat].ritase += 1;
+                                acc[mat].volume = Number((acc[mat].volume + (Number(sj.volumeAkhir) || 0)).toFixed(2));
+                                return acc;
+                              }, {})
+                            )
                             : [];
                           const targetVol = Number(rek.targetVolume) || 0;
                           const currentVol = Number(rek.totalVolume) || 0;
@@ -1610,11 +1617,10 @@ export default function RekapanPage() {
                                           isLoading={unlockingId === rek.id}
                                           disabled={Boolean(rek.hasActiveBkk || rek.hasActiveInvoice)}
                                           onClick={() => handleOpenUnlockModal(rek)}
-                                          className={`h-8 px-3 justify-center whitespace-nowrap ${
-                                            rek.hasActiveBkk || rek.hasActiveInvoice
-                                              ? 'opacity-40 cursor-not-allowed'
-                                              : 'hover:border-[#F4511E] hover:text-[#F4511E] cursor-pointer'
-                                          }`}
+                                          className={`h-8 px-3 justify-center whitespace-nowrap ${rek.hasActiveBkk || rek.hasActiveInvoice
+                                            ? 'opacity-40 cursor-not-allowed'
+                                            : 'hover:border-[#F4511E] hover:text-[#F4511E] cursor-pointer'
+                                            }`}
                                           title={
                                             rek.hasActiveBkk || rek.hasActiveInvoice
                                               ? tr('Jurnal tidak dapat dibuka kuncinya karena sudah terikat Bukti Kas Keluar atau Faktur aktif.', 'Journal cannot be unlocked because it is already linked to an active Cash Out or Invoice.')
@@ -1673,11 +1679,10 @@ export default function RekapanPage() {
                                           navigate('/bkk', { state: { order: rek, fromRekapan: true, activeTab: 'create' } });
                                           addToast(tr(`Beralih ke Bukti Kas Keluar untuk ${rek.nomorRO || rek.id}`, `Switching to Cash Out for ${rek.nomorRO || rek.id}`), 'info');
                                         }}
-                                        className={`h-8 px-3 justify-center whitespace-nowrap ${
-                                          !hasLockedJurnal
-                                            ? 'opacity-40 cursor-not-allowed'
-                                            : 'hover:border-[#F4511E] hover:text-[#F4511E] cursor-pointer'
-                                        }`}
+                                        className={`h-8 px-3 justify-center whitespace-nowrap ${!hasLockedJurnal
+                                          ? 'opacity-40 cursor-not-allowed'
+                                          : 'hover:border-[#F4511E] hover:text-[#F4511E] cursor-pointer'
+                                          }`}
                                         title={
                                           !hasLockedJurnal
                                             ? tr('Minimal 1 Jurnal harus dikunci sebelum Bukti Kas Keluar dapat dibuat.', 'At least 1 Journal must be locked before creating a Cash Out.')
@@ -1699,6 +1704,18 @@ export default function RekapanPage() {
                 );
               })}
             </div>
+          )}
+
+          {groupedLedgerData.length > 0 && (
+            <Pagination
+              currentPage={ledgerPage}
+              totalPages={totalLedgerPages}
+              totalItems={groupedLedgerData.length}
+              pageSize={ledgerPageSize}
+              onPageChange={setLedgerPage}
+              onPageSizeChange={setLedgerPageSize}
+              className="rounded-xl border border-neutral-800/80"
+            />
           )}
         </div>
       )}
@@ -1892,9 +1909,8 @@ export default function RekapanPage() {
                                 placeholder={tr('Input No. Nota...', 'Enter Ticket No...')}
                                 autoFocus
                                 disabled={savingNotaSjId === sj.id}
-                                className={`w-28 border border-[#F4511E]/60 rounded px-2 py-1 text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] ${
-                                  isDark ? 'bg-[#0E1012] text-white' : 'bg-white text-slate-900'
-                                }`}
+                                className={`w-28 border border-[#F4511E]/60 rounded px-2 py-1 text-xs font-mono tabular-nums focus:outline-none focus:border-[#F4511E] ${isDark ? 'bg-[#0E1012] text-white' : 'bg-white text-slate-900'
+                                  }`}
                               />
                               <button
                                 type="button"
@@ -1909,9 +1925,8 @@ export default function RekapanPage() {
                                 type="button"
                                 onClick={handleCancelEditNota}
                                 disabled={savingNotaSjId === sj.id}
-                                className={`p-1 rounded transition-colors cursor-pointer disabled:opacity-50 ${
-                                  isDark ? 'bg-neutral-800 text-neutral-400 hover:text-white' : 'bg-slate-200 text-slate-600 hover:text-slate-900'
-                                }`}
+                                className={`p-1 rounded transition-colors cursor-pointer disabled:opacity-50 ${isDark ? 'bg-neutral-800 text-neutral-400 hover:text-white' : 'bg-slate-200 text-slate-600 hover:text-slate-900'
+                                  }`}
                                 title={tr('Batal', 'Cancel')}
                               >
                                 <X className="w-3.5 h-3.5" />
@@ -1926,9 +1941,8 @@ export default function RekapanPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleStartEditNota(sj)}
-                                  className={`p-1 rounded transition-colors cursor-pointer ${
-                                    isDark ? 'text-neutral-500 hover:text-[#F4511E] hover:bg-[#F4511E]/10' : 'text-slate-400 hover:text-[#F4511E] hover:bg-[#F4511E]/10'
-                                  }`}
+                                  className={`p-1 rounded transition-colors cursor-pointer ${isDark ? 'text-neutral-500 hover:text-[#F4511E] hover:bg-[#F4511E]/10' : 'text-slate-400 hover:text-[#F4511E] hover:bg-[#F4511E]/10'
+                                    }`}
                                   title={tr('Isi / Edit No. Nota Timbangan', 'Enter / Edit Weighbridge Ticket No.')}
                                 >
                                   <Pencil className="w-3 h-3" />
@@ -2240,11 +2254,10 @@ export default function RekapanPage() {
                 placeholder={tr('Contoh: Menambahkan Surat Jalan yang terlewat pada tanggal tersebut...', 'Example: Adding missed Good Issues on that date...')}
                 required
                 disabled={Boolean(unlockingId)}
-                className={`w-full rounded-lg border px-3 py-2 text-xs font-sans focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${
-                  isDark
-                    ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
-                    : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
-                }`}
+                className={`w-full rounded-lg border px-3 py-2 text-xs font-sans focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${isDark
+                  ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+                  : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
+                  }`}
               />
             </div>
 

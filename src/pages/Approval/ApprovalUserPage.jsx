@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import StatCard from '../../components/ui/StatCard';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   UserCheck,
@@ -333,117 +334,74 @@ export default function ApprovalUserPage() {
 
       {/* ══════════ EXECUTIVE KPI METRIC CARDS ══════════ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* KPI 1: Menunggu Persetujuan */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan'}
-            </span>
-            <span className="p-1.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <Clock className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-400 font-mono">
-              {metrics.pending}
-            </span>
-            <span className={`text-xs font-medium ${metrics.pending > 0 ? 'text-amber-300' : 'text-neutral-400'}`}>
-              {metrics.pending > 0
-                ? (language === 'en' ? `${metrics.pending} on hold` : `${metrics.pending} akun tertahan`)
-                : (language === 'en' ? 'queue clear' : 'antrean bersih')}
-            </span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {metrics.pending > 0
+        <StatCard
+          title={language === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan'}
+          value={metrics.pending}
+          badgeText={
+            metrics.pending > 0
+              ? (language === 'en' ? `${metrics.pending} on hold` : `${metrics.pending} akun tertahan`)
+              : (language === 'en' ? 'queue clear' : 'antrean bersih')
+          }
+          subtitle={
+            metrics.pending > 0
               ? (language === 'en'
                 ? `${metrics.pending} registration requests awaiting Super Admin verification`
                 : `${metrics.pending} permohonan pendaftaran menunggu verifikasi Super Admin`)
               : (language === 'en'
                 ? 'All registration applications have been verified'
-                : 'Semua permohonan registrasi telah selesai diverifikasi')}
-          </p>
-        </Card>
+                : 'Semua permohonan registrasi telah selesai diverifikasi')
+          }
+          icon={Clock}
+          tone="amber"
+        />
 
-        {/* KPI 2: Admin Aktif */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {language === 'en' ? 'Approved Admins' : 'Admin Disetujui'}
-            </span>
-            <span className="p-1.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <CheckCircle2 className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-400 font-mono">
-              {metrics.approved}
-            </span>
-            <span className="text-xs text-emerald-300 font-medium">
-              {metrics.total > 0
-                ? `${metrics.approvalRate}% ${language === 'en' ? 'active' : 'aktif'}`
-                : (language === 'en' ? 'active' : 'aktif')}
-            </span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {metrics.total > 0
+        <StatCard
+          title={language === 'en' ? 'Approved Admins' : 'Admin Disetujui'}
+          value={metrics.approved}
+          badgeText={
+            metrics.total > 0
+              ? `${metrics.approvalRate}% ${language === 'en' ? 'active' : 'aktif'}`
+              : (language === 'en' ? 'active' : 'aktif')
+          }
+          subtitle={
+            metrics.total > 0
               ? (language === 'en'
                 ? `${metrics.approved} of ${metrics.total} admin accounts are actively operating`
                 : `${metrics.approved} dari ${metrics.total} akun admin telah aktif beroperasi`)
-              : (language === 'en' ? 'No admin accounts registered yet' : 'Belum ada akun admin yang terdaftar')}
-          </p>
-        </Card>
+              : (language === 'en' ? 'No admin accounts registered yet' : 'Belum ada akun admin yang terdaftar')
+          }
+          icon={CheckCircle2}
+          tone="emerald"
+          progress={metrics.total > 0 ? metrics.approvalRate : 0}
+        />
 
-        {/* KPI 3: Total Registrasi Akun */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {language === 'en' ? 'Total Applications' : 'Total Pengajuan'}
-            </span>
-            <span className="p-1.5 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              <Users className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-white font-mono">
-              {metrics.total}
-            </span>
-            <span className="text-xs text-blue-300 font-medium">
-              {language === 'en' ? 'total registrants' : 'total pendaftar'}
-            </span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {metrics.total > 0
+        <StatCard
+          title={language === 'en' ? 'Total Applications' : 'Total Pengajuan'}
+          value={metrics.total}
+          badgeText={language === 'en' ? 'total registrants' : 'total pendaftar'}
+          subtitle={
+            metrics.total > 0
               ? (language === 'en'
                 ? `${metrics.approved} Approved • ${metrics.pending} Pending Approval`
                 : `${metrics.approved} Disetujui • ${metrics.pending} Menunggu Persetujuan`)
-              : (language === 'en' ? 'No registration history yet' : 'Belum ada riwayat pendaftaran akun baru')}
-          </p>
-        </Card>
+              : (language === 'en' ? 'No registration history yet' : 'Belum ada riwayat pendaftaran akun baru')
+          }
+          icon={Users}
+          tone="blue"
+        />
 
-        {/* KPI 4: Super Admin */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              Super Admin
-            </span>
-            <span className="p-1.5 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-purple-300 font-mono">
-              {metrics.superAdminCount}
-            </span>
-            <span className="text-xs text-purple-300 font-medium">
-              {language === 'en' ? 'executive authority' : 'otoritas direksi'}
-            </span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {currentUser?.name
+        <StatCard
+          title="Super Admin"
+          value={metrics.superAdminCount}
+          badgeText={language === 'en' ? 'executive authority' : 'otoritas direksi'}
+          subtitle={
+            currentUser?.name
               ? `${currentUser.name} (${currentUser.branch || (language === 'en' ? 'HQ & Gresik Hub' : 'Pusat & Hub Gresik')})`
-              : (language === 'en' ? 'Sole verification & approval authority' : 'Pemegang hak verifikasi & persetujuan tunggal')}
-          </p>
-        </Card>
+              : (language === 'en' ? 'Sole verification & approval authority' : 'Pemegang hak verifikasi & persetujuan tunggal')
+          }
+          icon={ShieldCheck}
+          tone="purple"
+        />
       </div>
 
       {/* ══════════ FILTER & ACTION TOOLBAR ══════════ */}
@@ -590,7 +548,6 @@ export default function ApprovalUserPage() {
                 <span>{language === 'en' ? 'Select All on This Page' : 'Pilih Semua di Halaman Ini'}</span>
               </button>
             </div>
-            <div>{language === 'en' ? `Showing ${filteredUsers.length} accounts` : `Menampilkan ${filteredUsers.length} akun`}</div>
           </div>
 
           {/* View: Grid or List */}

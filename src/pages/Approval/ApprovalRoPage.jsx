@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import StatCard from '../../components/ui/StatCard';
 import Breadcrumbs from '../../components/layout/Breadcrumbs';
 import SubmenuSwitcher from '../../components/layout/SubmenuSwitcher';
 import {
@@ -36,7 +37,7 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatVolume, formatDate } from '../../utils/formatters';
-import { Button, Badge, Card, Modal, SearchBar, Checkbox, Select } from '../../components/ui';
+import { Button, Badge, Card, Modal, SearchBar, Checkbox, Select, FilterTabs } from '../../components/ui';
 
 export default function ApprovalRoPage() {
   const navigate = useNavigate();
@@ -122,7 +123,7 @@ export default function ApprovalRoPage() {
     (preOrders || []).forEach((po) => {
       if (po?.customer) set.add(po.customer);
     });
-    return Array.from(set).sort();
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
   }, [preOrders]);
 
   // Status normalization helpers
@@ -436,91 +437,56 @@ export default function ApprovalRoPage() {
 
       {/* ══════════ EXECUTIVE KPI METRIC CARDS ══════════ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* KPI 1: Menunggu Persetujuan */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {tr('Menunggu Keputusan', 'Pending Decision')}
-            </span>
-            <span className="p-1.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <Clock className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-white font-mono">
-              {pendingMetrics.count}
-            </span>
-            <span className="text-xs text-amber-400 font-medium">{tr('kontrak tertahan', 'contracts on hold')}</span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {tr('Total volume:', 'Total volume:')} <strong className="text-neutral-200">{formatVolume(pendingMetrics.totalVolume)}</strong>
-          </p>
-        </Card>
+        <StatCard
+          title={tr('Menunggu Keputusan', 'Pending Decision')}
+          value={pendingMetrics.count}
+          badgeText={tr('kontrak tertahan', 'contracts on hold')}
+          subtitle={
+            <>
+              {tr('Total volume:', 'Total volume:')}{' '}
+              <strong className="text-neutral-200">{formatVolume(pendingMetrics.totalVolume)}</strong>
+            </>
+          }
+          icon={Clock}
+          tone="amber"
+        />
 
-        {/* KPI 2: Total Nilai Pesanan Pending */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {tr('Nilai Kontrak Menunggu', 'Pending Contract Value')}
-            </span>
-            <span className="p-1.5 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              <Receipt className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-white font-mono truncate">
-              {formatCurrency(pendingMetrics.totalNilaiPesanan, false)}
-            </span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {tr('Potensi omset bruto penjualan', 'Potential gross sales revenue')}
-          </p>
-        </Card>
+        <StatCard
+          title={tr('Nilai Kontrak Menunggu', 'Pending Contract Value')}
+          value={formatCurrency(pendingMetrics.totalNilaiPesanan, false)}
+          subtitle={tr('Potensi omset bruto penjualan', 'Potential gross sales revenue')}
+          icon={Receipt}
+          tone="blue"
+        />
 
-        {/* KPI 3: Estimasi Laba Kotor Pending */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {tr('Estimasi Laba Kotor', 'Estimated Gross Profit')}
-            </span>
-            <span className="p-1.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <TrendingUp className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-emerald-400 font-mono truncate">
-              {formatCurrency(pendingMetrics.totalEstimasiMargin, false)}
-            </span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {tr('Rata-rata margin:', 'Average margin:')}{' '}
-            <strong className={pendingMetrics.averageMarginPct >= 10 ? 'text-emerald-400' : 'text-amber-400'}>
-              {pendingMetrics.averageMarginPct.toFixed(1)}%
-            </strong>
-          </p>
-        </Card>
+        <StatCard
+          title={tr('Estimasi Laba Kotor', 'Estimated Gross Profit')}
+          value={formatCurrency(pendingMetrics.totalEstimasiMargin, false)}
+          subtitle={
+            <>
+              {tr('Rata-rata margin:', 'Average margin:')}{' '}
+              <strong className={pendingMetrics.averageMarginPct >= 10 ? 'text-emerald-400' : 'text-amber-400'}>
+                {pendingMetrics.averageMarginPct.toFixed(1)}%
+              </strong>
+            </>
+          }
+          icon={TrendingUp}
+          tone="emerald"
+        />
 
-        {/* KPI 4: Total Disetujui */}
-        <Card className="p-4 bg-[#14171A] border border-[#22262A] relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider">
-              {tr('Disetujui / Selesai', 'Approved / Completed')}
-            </span>
-            <span className="p-1.5 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20">
-              <CheckCircle2 className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-white font-mono">
-              {counts.approved}
-            </span>
-            <span className="text-xs text-neutral-400">{tr('telah aktif', 'active')}</span>
-          </div>
-          <p className="text-xs text-neutral-400 mt-1">
-            {tr('Ditolak:', 'Rejected:')}{' '}
-            <strong className="text-rose-400">{counts.rejected}</strong> {tr('berkas', 'files')}
-          </p>
-        </Card>
+        <StatCard
+          title={tr('Disetujui / Selesai', 'Approved / Completed')}
+          value={counts.approved}
+          badgeText={tr('telah aktif', 'active')}
+          subtitle={
+            <>
+              {tr('Ditolak:', 'Rejected:')}{' '}
+              <strong className="text-rose-400">{counts.rejected}</strong> {tr('berkas', 'files')}
+            </>
+          }
+          icon={CheckCircle2}
+          tone="purple"
+        />
       </div>
 
       {/* ══════════ TABS & DEDICATED SEARCH/FILTER TOOLBAR ══════════ */}
@@ -528,109 +494,23 @@ export default function ApprovalRoPage() {
         {/* ROW 1: STATUS SEGMENTED TABS & CONTEXT SUMMARY */}
         <div className="p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Segmented Control for Status Tabs */}
-          <div className="inline-flex p-1 rounded-xl bg-[#0E1012] border border-[#22262A] flex-wrap sm:flex-nowrap gap-1">
-            {/* 1. Perlu Persetujuan (The Primary Executive Action Tab) */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('pending');
-                setSelectedIds(new Set());
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'pending'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs font-bold'
-                : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60 border border-transparent font-medium'
-                }`}
-            >
-              <Clock className="w-3.5 h-3.5 text-amber-400" />
-              <span>{language === 'en' ? 'Needs Approval' : 'Perlu Persetujuan'}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded font-bold font-mono ${activeTab === 'pending'
-                  ? 'bg-amber-400 text-black shadow-2xs'
-                  : 'bg-[#1C1F23] text-amber-400/90 border border-amber-900/30'
-                  }`}
-              >
-                {counts.pending}
-              </span>
-            </button>
+          <FilterTabs
+            activeKey={activeTab}
+            onChange={(key) => {
+              setActiveTab(key);
+              setSelectedIds(new Set());
+            }}
+            isDark
+            tabs={[
+              { key: 'pending', label: tr('Perlu Persetujuan', 'Needs Approval'), icon: Clock, count: counts.pending },
+              { key: 'approved', label: tr('Disetujui', 'Approved'), icon: CheckCircle2, count: counts.approved },
+              { key: 'rejected', label: tr('Ditolak', 'Rejected'), icon: XCircle, count: counts.rejected },
+              { key: 'all', label: tr('Semua Kontrak', 'All Contracts'), icon: Layers, count: counts.all },
+            ]}
+          />
 
-            {/* 2. Disetujui */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('approved');
-                setSelectedIds(new Set());
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'approved'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs font-bold'
-                : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60 border border-transparent font-medium'
-                }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{language === 'en' ? 'Approved' : 'Disetujui'}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded font-bold font-mono ${activeTab === 'approved'
-                  ? 'bg-emerald-400 text-black shadow-2xs'
-                  : 'bg-[#1C1F23] text-neutral-400 border border-[#2B3037]'
-                  }`}
-              >
-                {counts.approved}
-              </span>
-            </button>
-
-            {/* 3. Ditolak */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('rejected');
-                setSelectedIds(new Set());
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'rejected'
-                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-xs font-bold'
-                : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60 border border-transparent font-medium'
-                }`}
-            >
-              <XCircle className="w-3.5 h-3.5 text-rose-400" />
-              <span>{language === 'en' ? 'Rejected' : 'Ditolak'}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded font-bold font-mono ${activeTab === 'rejected'
-                  ? 'bg-rose-500 text-white shadow-2xs'
-                  : 'bg-[#1C1F23] text-neutral-400 border border-[#2B3037]'
-                  }`}
-              >
-                {counts.rejected}
-              </span>
-            </button>
-
-            {/* 4. Semua Kontrak */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('all');
-                setSelectedIds(new Set());
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'all'
-                ? 'bg-[#F4511E]/20 text-[#FF7043] border border-[#F4511E]/40 shadow-xs font-bold'
-                : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60 border border-transparent font-medium'
-                }`}
-            >
-              <Layers className="w-3.5 h-3.5 text-[#F4511E]" />
-              <span>{tr('Semua Kontrak', 'All Contracts')}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded font-bold font-mono ${activeTab === 'all'
-                  ? 'bg-[#F4511E] text-white shadow-2xs'
-                  : 'bg-[#1C1F23] text-neutral-400 border border-[#2B3037]'
-                  }`}
-              >
-                {counts.all}
-              </span>
-            </button>
-          </div>
-
-          {/* Right: Real-time Count & Reset Filter Indicator */}
+          {/* Right: Reset Filter Indicator */}
           <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
-            <span>
-              {tr('Menampilkan', 'Showing')} <strong className="text-white">{filteredList.length}</strong> {tr('kontrak', 'contracts')}
-            </span>
             {hasActiveFilters && (
               <button
                 type="button"

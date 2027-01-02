@@ -1607,6 +1607,47 @@ export function createApp({
   app.post('/api/ro/:id/reject', requireSuperAdmin, handleRejectRo);
   app.patch('/api/pre-orders/:id/reject', requireSuperAdmin, handleRejectRo);
 
+  app.get('/api/pre-orders/:id/connections', requireSuperAdmin, (req, res) => {
+    const ro = db.prepare('SELECT id, nomorRO FROM ro WHERE id = ?').get(Number(req.params.id));
+    if (!ro) return res.status(404).json({ success: false, message: 'RO tidak ditemukan.' });
+
+    const goodIssues = db
+      .prepare('SELECT id, nomorSuratJalan, status FROM surat_jalan WHERE roId = ? ORDER BY id DESC')
+      .all(ro.id);
+    const jurnals = db
+      .prepare('SELECT id, tanggal, statusLock FROM jurnal WHERE roId = ? ORDER BY id DESC')
+      .all(ro.id)
+      .map((j) => ({
+        id: j.id,
+        nomorJurnal: j.tanggal ? `Rekapan ${j.tanggal}` : `Jurnal #${j.id}`,
+        status: j.statusLock || 'UNLOCKED',
+      }));
+    const bkks = db
+      .prepare('SELECT id, nomorBKK, status, tanggalLunas, financeSyncStatus, totalNetto FROM bkk WHERE roId = ? ORDER BY id DESC')
+      .all(ro.id)
+      .map((b) => ({
+        ...b,
+        statusBayar: b.status === 'APPROVED' || b.tanggalLunas ? 'Lunas' : 'Belum Dibayar',
+      }));
+    const invoices = db
+      .prepare('SELECT id, nomorInvoice, status, statusBayar, totalTagihan FROM invoice WHERE roId = ? ORDER BY id DESC')
+      .all(ro.id);
+
+    const totalConnections = goodIssues.length + jurnals.length + bkks.length + invoices.length;
+    res.json({
+      success: true,
+      data: {
+        roId: ro.id,
+        nomorRO: ro.nomorRO,
+        totalConnections,
+        goodIssues,
+        jurnals,
+        bkks,
+        invoices,
+      },
+    });
+  });
+
   app.delete('/api/pre-orders/:id', requireSuperAdmin, (req, res) => {
     const ro = db.prepare('SELECT * FROM ro WHERE id = ?').get(Number(req.params.id));
     if (!ro) return res.status(404).json({ success: false, message: 'RO tidak ditemukan.' });
@@ -1625,6 +1666,7 @@ export function createApp({
           const ph = bkkIds.map(() => '?').join(',');
           db.prepare(`DELETE FROM pph21_records WHERE bkkId IN (${ph})`).run(...bkkIds);
           db.prepare(`DELETE FROM pph23_records WHERE bkkId IN (${ph})`).run(...bkkIds);
+          db.prepare(`DELETE FROM bkk_finance_requests WHERE bkkId IN (${ph})`).run(...bkkIds);
           db.prepare(`DELETE FROM bkk_audit_logs WHERE bkkId IN (${ph})`).run(...bkkIds);
           db.prepare(`DELETE FROM bkk_line WHERE bkkId IN (${ph})`).run(...bkkIds);
           while (

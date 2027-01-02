@@ -37,6 +37,7 @@ import {
   Minus,
   Sparkles,
   Edit3,
+  ExternalLink,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData, generateNomorRO } from '../../context/DataContext';
@@ -594,6 +595,44 @@ export default function PreOrderPage() {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [poToDelete, setPoToDelete] = useState(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [roConnections, setRoConnections] = useState(null);
+  const [isLoadingConnections, setIsLoadingConnections] = useState(false);
+  const [connectionsError, setConnectionsError] = useState('');
+  const [deleteConfirmRoInput, setDeleteConfirmRoInput] = useState('');
+
+  useEffect(() => {
+    if (!deleteModalOpen || !poToDelete?.id) {
+      setRoConnections(null);
+      setConnectionsError('');
+      setDeleteConfirmRoInput('');
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingConnections(true);
+    setConnectionsError('');
+    setDeleteConfirmRoInput('');
+    const token = currentUser?.token || '';
+    fetch(`/api/pre-orders/${encodeURIComponent(poToDelete.id)}/connections`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then(async (r) => {
+        const json = await r.json().catch(() => ({}));
+        if (!r.ok || !json?.success) {
+          throw new Error(json?.message || `HTTP ${r.status}`);
+        }
+        if (!cancelled) setRoConnections(json.data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setRoConnections(null);
+          setConnectionsError(err?.message || 'Gagal memuat koneksi RO.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingConnections(false);
+      });
+    return () => { cancelled = true; };
+  }, [deleteModalOpen, poToDelete?.id]);
 
   // ── Customer PO Modal State ──
   const [poModalOpen, setPoModalOpen] = useState(false);
@@ -1184,11 +1223,11 @@ export default function PreOrderPage() {
     const currentSup = resolveSupplierFromItems(items, allMaterials, tr);
     const sameSupplierUnused = currentSup.supplierId
       ? availableMaterials.find(
-          (m) =>
-            !usedNames.has(m.name || m.nama) &&
-            Array.isArray(m.suppliers) &&
-            m.suppliers.some((s) => String(s.supplierId || s.id) === currentSup.supplierId)
-        )
+        (m) =>
+          !usedNames.has(m.name || m.nama) &&
+          Array.isArray(m.suppliers) &&
+          m.suppliers.some((s) => String(s.supplierId || s.id) === currentSup.supplierId)
+      )
       : null;
     const nextMat =
       sameSupplierUnused ||
@@ -1516,14 +1555,12 @@ export default function PreOrderPage() {
      RENDER
   ══════════════════════════════════════════════════════════════════ */
   return (
-    <div className={`w-full space-y-5 sm:space-y-6 pb-28 font-sans select-none relative transition-colors ${
-      isDark ? 'text-white' : 'text-slate-900'
-    }`}>
+    <div className={`w-full space-y-5 sm:space-y-6 pb-28 font-sans select-none relative transition-colors ${isDark ? 'text-white' : 'text-slate-900'
+      }`}>
 
       {/* ── TOP APP BAR matching user screenshot ── */}
-      <header className={`pb-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-        isDark ? 'border-[#22262A]' : 'border-slate-200'
-      }`}>
+      <header className={`pb-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${isDark ? 'border-[#22262A]' : 'border-slate-200'
+        }`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -1534,11 +1571,10 @@ export default function PreOrderPage() {
                 navigate('/');
               }
             }}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              isDark
-                ? 'text-neutral-300 hover:text-white hover:bg-white/10'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-            }`}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${isDark
+              ? 'text-neutral-300 hover:text-white hover:bg-white/10'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+              }`}
             title={tr('Kembali', 'Back')}
             aria-label={tr('Kembali', 'Back')}
           >
@@ -1625,11 +1661,10 @@ export default function PreOrderPage() {
                   <button
                     type="button"
                     onClick={() => setFilterOpen(!filterOpen)}
-                    className={`h-9 flex items-center gap-1.5 px-3 rounded-xl border text-xs font-sans font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-                      filterOpen || (hasActiveFilters && statusFilter !== 'ALL')
-                        ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
-                        : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
-                    }`}
+                    className={`h-9 flex items-center gap-1.5 px-3 rounded-xl border text-xs font-sans font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${filterOpen || (hasActiveFilters && statusFilter !== 'ALL')
+                      ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
+                      : 'border-[#2B3037] text-neutral-300 hover:border-neutral-500 bg-[#1C1F24]'
+                      }`}
                     title={tr('Filter Status & Detail', 'Filter Status & Details')}
                   >
                     <Filter className="w-3.5 h-3.5" />
@@ -1640,11 +1675,10 @@ export default function PreOrderPage() {
                   <button
                     type="button"
                     onClick={handleToggleCalendar}
-                    className={`w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
-                      calendarOpen || startDate || endDate
-                        ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
-                        : 'border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24]'
-                    }`}
+                    className={`w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${calendarOpen || startDate || endDate
+                      ? 'border-[#F4511E] text-[#F4511E] bg-[#F4511E]/10'
+                      : 'border-[#2B3037] text-neutral-400 hover:text-white hover:border-neutral-500 bg-[#1C1F24]'
+                      }`}
                     title={tr('Filter Rentang Tanggal', 'Filter Date Range')}
                   >
                     <Calendar className="w-4 h-4" />
@@ -1674,11 +1708,10 @@ export default function PreOrderPage() {
                     <button
                       type="button"
                       onClick={handleSelectAll}
-                      className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                        selectedIds.size > 0
-                          ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
-                          : 'border-neutral-500 hover:border-neutral-300 bg-transparent'
-                      }`}
+                      className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${selectedIds.size > 0
+                        ? 'bg-[#F4511E] border-[#F4511E] text-white shadow-xs'
+                        : 'border-neutral-500 hover:border-neutral-300 bg-transparent'
+                        }`}
                       title={selectedIds.size === filteredPreOrders.length ? tr('Batal pilih semua', 'Deselect all') : tr('Pilih semua', 'Select all')}
                     >
                       {selectedIds.size === filteredPreOrders.length && filteredPreOrders.length > 0 && (
@@ -1910,19 +1943,17 @@ export default function PreOrderPage() {
                   return (
                     <div
                       key={customer}
-                      className={`rounded-xl border overflow-hidden transition-colors ${
-                        isDark
-                          ? 'bg-[#121417] border-[#22262A] shadow-md'
-                          : 'bg-white border-slate-200 shadow-sm'
-                      }`}
+                      className={`rounded-xl border overflow-hidden transition-colors ${isDark
+                        ? 'bg-[#121417] border-[#22262A] shadow-md'
+                        : 'bg-white border-slate-200 shadow-sm'
+                        }`}
                     >
                       {/* ── Group Header Row ── */}
                       <div
-                        className={`flex items-center justify-between gap-3 px-4 py-3 border-b ${
-                          isDark
-                            ? 'bg-[#15181C] border-[#22262A]'
-                            : 'bg-slate-50 border-slate-200'
-                        }`}
+                        className={`flex items-center justify-between gap-3 px-4 py-3 border-b ${isDark
+                          ? 'bg-[#15181C] border-[#22262A]'
+                          : 'bg-slate-50 border-slate-200'
+                          }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           {/* Group select checkbox */}
@@ -1937,20 +1968,18 @@ export default function PreOrderPage() {
                           <button
                             type="button"
                             onClick={() => toggleGroupCollapse(customer)}
-                            className={`w-6 h-6 flex items-center justify-center rounded-md transition-colors cursor-pointer shrink-0 ${
-                              isDark
-                                ? 'text-neutral-400 hover:text-white hover:bg-white/5'
-                                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/70'
-                            }`}
+                            className={`w-6 h-6 flex items-center justify-center rounded-md transition-colors cursor-pointer shrink-0 ${isDark
+                              ? 'text-neutral-400 hover:text-white hover:bg-white/5'
+                              : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/70'
+                              }`}
                           >
                             {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                           </button>
 
                           {/* Customer name */}
                           <span
-                            className={`text-sm font-bold uppercase tracking-wide truncate ${
-                              isDark ? 'text-white' : 'text-slate-900'
-                            }`}
+                            className={`text-sm font-bold uppercase tracking-wide truncate ${isDark ? 'text-white' : 'text-slate-900'
+                              }`}
                           >
                             {customer}
                           </span>
@@ -1963,27 +1992,24 @@ export default function PreOrderPage() {
                           </span>
                           {approvedCount > 0 && (
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
-                                isDark
-                                  ? 'bg-[#F4511E]/12 text-[#FF8A65] border-[#F4511E]/35'
-                                  : 'bg-[#F4511E]/10 text-[#C2410C] border-[#F4511E]/30'
-                              }`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${isDark
+                                ? 'bg-[#F4511E]/12 text-[#FF8A65] border-[#F4511E]/35'
+                                : 'bg-[#F4511E]/10 text-[#C2410C] border-[#F4511E]/30'
+                                }`}
                             >
                               <span className="font-mono tabular-nums mr-1">{approvedCount}</span>
                               {tr('disetujui', 'approved')}
                             </span>
                           )}
                           <span
-                            className={`font-mono tabular-nums font-bold ${
-                              isDark ? 'text-white' : 'text-slate-900'
-                            }`}
+                            className={`font-mono tabular-nums font-bold ${isDark ? 'text-white' : 'text-slate-900'
+                              }`}
                           >
                             IDR {formatNumber(totalNilai)}
                           </span>
                           <span
-                            className={`font-mono tabular-nums text-[11px] hidden sm:inline ${
-                              isDark ? 'text-neutral-400' : 'text-slate-500'
-                            }`}
+                            className={`font-mono tabular-nums text-[11px] hidden sm:inline ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                              }`}
                           >
                             {formatNumber(totalVolume)} {satuan}
                           </span>
@@ -1996,11 +2022,10 @@ export default function PreOrderPage() {
                           <table className="w-full text-xs font-sans">
                             <thead>
                               <tr
-                                className={`border-b text-[10px] font-semibold uppercase tracking-wider ${
-                                  isDark
-                                    ? 'border-[#1F2329] text-neutral-400 bg-[#13161A]'
-                                    : 'border-slate-200 text-slate-500 bg-slate-50/70'
-                                }`}
+                                className={`border-b text-[10px] font-semibold uppercase tracking-wider ${isDark
+                                  ? 'border-[#1F2329] text-neutral-400 bg-[#13161A]'
+                                  : 'border-slate-200 text-slate-500 bg-slate-50/70'
+                                  }`}
                               >
                                 <th className="w-10 px-4 py-2.5 text-center" aria-label={tr('Pilih', 'Select')} />
                                 <th className="px-3 py-2.5 text-left min-w-[96px]">{tr('Tanggal', 'Date')}</th>
@@ -2023,23 +2048,20 @@ export default function PreOrderPage() {
                                 return (
                                   <tr
                                     key={po.id}
-                                    className={`border-b transition-colors align-middle ${
-                                      isDark
-                                        ? `border-[#1A1D22] ${
-                                            isSelected
-                                              ? 'bg-[#F4511E]/8'
-                                              : idx % 2 === 0
-                                              ? 'bg-transparent'
-                                              : 'bg-white/[0.015]'
-                                          } hover:bg-white/[0.035]`
-                                        : `border-slate-100 ${
-                                            isSelected
-                                              ? 'bg-[#F4511E]/6'
-                                              : idx % 2 === 0
-                                              ? 'bg-white'
-                                              : 'bg-slate-50/50'
-                                          } hover:bg-slate-50`
-                                    }`}
+                                    className={`border-b transition-colors align-middle ${isDark
+                                      ? `border-[#1A1D22] ${isSelected
+                                        ? 'bg-[#F4511E]/8'
+                                        : idx % 2 === 0
+                                          ? 'bg-transparent'
+                                          : 'bg-white/[0.015]'
+                                      } hover:bg-white/[0.035]`
+                                      : `border-slate-100 ${isSelected
+                                        ? 'bg-[#F4511E]/6'
+                                        : idx % 2 === 0
+                                          ? 'bg-white'
+                                          : 'bg-slate-50/50'
+                                      } hover:bg-slate-50`
+                                      }`}
                                   >
                                     {/* Checkbox */}
                                     <td className="px-4 py-3 text-center">
@@ -2054,9 +2076,8 @@ export default function PreOrderPage() {
 
                                     {/* Tanggal */}
                                     <td
-                                      className={`px-3 py-3 whitespace-nowrap font-mono tabular-nums text-[11px] ${
-                                        isDark ? 'text-neutral-300' : 'text-slate-600'
-                                      }`}
+                                      className={`px-3 py-3 whitespace-nowrap font-mono tabular-nums text-[11px] ${isDark ? 'text-neutral-300' : 'text-slate-600'
+                                        }`}
                                     >
                                       {po.tanggal || '-'}
                                     </td>
@@ -2064,9 +2085,8 @@ export default function PreOrderPage() {
                                     {/* No. Dokumen */}
                                     <td className="px-3 py-3">
                                       <div
-                                        className={`font-mono tabular-nums font-semibold text-xs ${
-                                          isDark ? 'text-white' : 'text-slate-900'
-                                        }`}
+                                        className={`font-mono tabular-nums font-semibold text-xs ${isDark ? 'text-white' : 'text-slate-900'
+                                          }`}
                                       >
                                         {po.nomorRO || po.nomorRo || (generateNomorRO ? generateNomorRO(po.customer, preOrders, po.tanggal, customers) : '')}
                                       </div>
@@ -2074,9 +2094,8 @@ export default function PreOrderPage() {
                                         {po.nomorPo ? (
                                           <>
                                             <span
-                                              className={`font-mono tabular-nums text-[11px] truncate max-w-[140px] ${
-                                                isDark ? 'text-neutral-400' : 'text-slate-500'
-                                              }`}
+                                              className={`font-mono tabular-nums text-[11px] truncate max-w-[140px] ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                                                }`}
                                             >
                                               PO: {po.nomorPo}
                                             </span>
@@ -2086,11 +2105,10 @@ export default function PreOrderPage() {
                                                 e.stopPropagation();
                                                 handleOpenPoModal(po);
                                               }}
-                                              className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${
-                                                isDark
-                                                  ? 'text-neutral-500 hover:text-[#F4511E]'
-                                                  : 'text-slate-400 hover:text-[#F4511E]'
-                                              }`}
+                                              className={`p-0.5 rounded transition-colors cursor-pointer shrink-0 ${isDark
+                                                ? 'text-neutral-500 hover:text-[#F4511E]'
+                                                : 'text-slate-400 hover:text-[#F4511E]'
+                                                }`}
                                               title={tr('Ubah Nomor PO Pelanggan', 'Edit Customer PO Number')}
                                             >
                                               <Edit3 className="w-3 h-3" />
@@ -2103,11 +2121,10 @@ export default function PreOrderPage() {
                                               e.stopPropagation();
                                               handleOpenPoModal(po);
                                             }}
-                                            className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                                              isDark
-                                                ? 'text-[#FF8A65] bg-[#F4511E]/10 border-[#F4511E]/30 hover:bg-[#F4511E]/20'
-                                                : 'text-[#C2410C] bg-[#F4511E]/8 border-[#F4511E]/25 hover:bg-[#F4511E]/15'
-                                            }`}
+                                            className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${isDark
+                                              ? 'text-[#FF8A65] bg-[#F4511E]/10 border-[#F4511E]/30 hover:bg-[#F4511E]/20'
+                                              : 'text-[#C2410C] bg-[#F4511E]/8 border-[#F4511E]/25 hover:bg-[#F4511E]/15'
+                                              }`}
                                             title={tr('Masukkan Nomor PO Pelanggan', 'Enter Customer PO Number')}
                                           >
                                             <Plus className="w-2.5 h-2.5" />
@@ -2120,16 +2137,14 @@ export default function PreOrderPage() {
                                     {/* Material */}
                                     <td className="px-3 py-3">
                                       <div
-                                        className={`font-semibold uppercase text-xs ${
-                                          isDark ? 'text-white' : 'text-slate-900'
-                                        }`}
+                                        className={`font-semibold uppercase text-xs ${isDark ? 'text-white' : 'text-slate-900'
+                                          }`}
                                       >
                                         {po.materialName || po.items?.[0]?.nama || '-'}
                                       </div>
                                       <div
-                                        className={`text-[10px] uppercase mt-0.5 ${
-                                          isDark ? 'text-neutral-400' : 'text-slate-500'
-                                        }`}
+                                        className={`text-[10px] uppercase mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                                          }`}
                                       >
                                         {getJenisRoLabel(po.jenisRO || po.jenis || '-')}
                                       </div>
@@ -2138,16 +2153,14 @@ export default function PreOrderPage() {
                                     {/* Volume */}
                                     <td className="px-3 py-3 text-right whitespace-nowrap">
                                       <span
-                                        className={`font-mono tabular-nums font-bold ${
-                                          isDark ? 'text-white' : 'text-slate-900'
-                                        }`}
+                                        className={`font-mono tabular-nums font-bold ${isDark ? 'text-white' : 'text-slate-900'
+                                          }`}
                                       >
                                         {formatNumber(po.totalOrder || 0)}
                                       </span>
                                       <span
-                                        className={`ml-1 text-[11px] ${
-                                          isDark ? 'text-neutral-400' : 'text-slate-500'
-                                        }`}
+                                        className={`ml-1 text-[11px] ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                                          }`}
                                       >
                                         {po.satuan || 'm³'}
                                       </span>
@@ -2156,16 +2169,14 @@ export default function PreOrderPage() {
                                     {/* Harga / Nilai */}
                                     <td className="px-3 py-3 text-right whitespace-nowrap">
                                       <div
-                                        className={`font-mono tabular-nums font-bold ${
-                                          isDark ? 'text-white' : 'text-slate-900'
-                                        }`}
+                                        className={`font-mono tabular-nums font-bold ${isDark ? 'text-white' : 'text-slate-900'
+                                          }`}
                                       >
                                         IDR {formatNumber(nilaiTotal)}
                                       </div>
                                       <div
-                                        className={`font-mono tabular-nums text-[10px] mt-0.5 ${
-                                          isDark ? 'text-neutral-400' : 'text-slate-500'
-                                        }`}
+                                        className={`font-mono tabular-nums text-[10px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                                          }`}
                                       >
                                         {tr('HJ', 'Sell')}: IDR {formatNumber(hargaJual)}/{po.satuan || 'm³'}
                                       </div>
@@ -2181,17 +2192,15 @@ export default function PreOrderPage() {
                                     {/* Customer */}
                                     <td className="px-3 py-3">
                                       <div
-                                        className={`font-semibold uppercase truncate max-w-[140px] ${
-                                          isDark ? 'text-white' : 'text-slate-900'
-                                        }`}
+                                        className={`font-semibold uppercase truncate max-w-[140px] ${isDark ? 'text-white' : 'text-slate-900'
+                                          }`}
                                         title={po.customer}
                                       >
                                         {po.customer}
                                       </div>
                                       <div
-                                        className={`text-[10px] mt-0.5 ${
-                                          isDark ? 'text-neutral-400' : 'text-slate-500'
-                                        }`}
+                                        className={`text-[10px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-slate-500'
+                                          }`}
                                       >
                                         {po.jenisPajak || 'PKP'} · TOP: {po.top || '-'}
                                       </div>
@@ -2204,11 +2213,10 @@ export default function PreOrderPage() {
                                           <button
                                             type="button"
                                             onClick={() => handleBuatSuratJalan(po)}
-                                            className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                                              isDark
-                                                ? 'border-[#F4511E]/35 bg-[#F4511E]/10 text-[#FF8A65] hover:bg-[#F4511E] hover:text-white hover:border-[#F4511E]'
-                                                : 'border-[#F4511E]/30 bg-[#F4511E]/8 text-[#C2410C] hover:bg-[#F4511E] hover:text-white hover:border-[#F4511E]'
-                                            }`}
+                                            className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${isDark
+                                              ? 'border-[#F4511E]/35 bg-[#F4511E]/10 text-[#FF8A65] hover:bg-[#F4511E] hover:text-white hover:border-[#F4511E]'
+                                              : 'border-[#F4511E]/30 bg-[#F4511E]/8 text-[#C2410C] hover:bg-[#F4511E] hover:text-white hover:border-[#F4511E]'
+                                              }`}
                                             title={tr('Buat Surat Jalan', 'Create Good Issue')}
                                           >
                                             <Truck className="w-3.5 h-3.5" />
@@ -2217,11 +2225,10 @@ export default function PreOrderPage() {
                                         <button
                                           type="button"
                                           onClick={() => { setSelectedDetailPo(po); setDetailModalOpen(true); }}
-                                          className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                                            isDark
-                                              ? 'border-[#2B3037] bg-[#1A1D22] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
-                                              : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
-                                          }`}
+                                          className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${isDark
+                                            ? 'border-[#2B3037] bg-[#1A1D22] text-neutral-300 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                            : 'border-slate-200 bg-white text-slate-600 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                            }`}
                                           title={tr('Detail', 'Details')}
                                         >
                                           <Info className="w-3.5 h-3.5" />
@@ -2230,11 +2237,10 @@ export default function PreOrderPage() {
                                           <button
                                             type="button"
                                             onClick={() => { setPoToDelete(po); setDeleteModalOpen(true); }}
-                                            className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                                              isDark
-                                                ? 'border-[#2B3037] bg-[#1A1D22] text-neutral-400 hover:border-[#F4511E] hover:text-[#F4511E]'
-                                                : 'border-slate-200 bg-white text-slate-500 hover:border-[#F4511E] hover:text-[#F4511E]'
-                                            }`}
+                                            className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${isDark
+                                              ? 'border-[#2B3037] bg-[#1A1D22] text-neutral-400 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                              : 'border-slate-200 bg-white text-slate-500 hover:border-[#F4511E] hover:text-[#F4511E]'
+                                              }`}
                                             title={tr('Hapus', 'Delete')}
                                           >
                                             <Trash2 className="w-3.5 h-3.5" />
@@ -2262,19 +2268,16 @@ export default function PreOrderPage() {
                   return (
                     <div
                       key={po.id}
-                      className={`border rounded-xl overflow-hidden transition-all flex flex-col justify-between ${
-                        isDark
-                          ? `bg-[#121417] shadow-md ${
-                              isSelected
-                                ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
-                                : 'border-[#22262A] hover:border-[#323842]'
-                            }`
-                          : `bg-white shadow-sm ${
-                              isSelected
-                                ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
-                                : 'border-slate-200 hover:border-slate-300'
-                            }`
-                      }`}
+                      className={`border rounded-xl overflow-hidden transition-all flex flex-col justify-between ${isDark
+                        ? `bg-[#121417] shadow-md ${isSelected
+                          ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
+                          : 'border-[#22262A] hover:border-[#323842]'
+                        }`
+                        : `bg-white shadow-sm ${isSelected
+                          ? 'border-[#F4511E] ring-1 ring-[#F4511E]'
+                          : 'border-slate-200 hover:border-slate-300'
+                        }`
+                        }`}
                     >
                       {/* Grid Card Body */}
                       <div className="p-4 space-y-3.5 font-sans flex-1 flex flex-col">
@@ -2304,11 +2307,10 @@ export default function PreOrderPage() {
 
                         {/* Volume + Unit Hero Box (symmetrical left/right alignment) */}
                         <div
-                          className={`border rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 ${
-                            isDark
-                              ? 'bg-[#171A1E] border-[#24282E]'
-                              : 'bg-slate-50 border-slate-200'
-                          }`}
+                          className={`border rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 ${isDark
+                            ? 'bg-[#171A1E] border-[#24282E]'
+                            : 'bg-slate-50 border-slate-200'
+                            }`}
                         >
                           <div className="min-w-0">
                             <div className={`text-xl font-mono tabular-nums font-bold tracking-tight leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -2320,11 +2322,10 @@ export default function PreOrderPage() {
                           </div>
                           <div className="text-right shrink-0">
                             <span
-                              className={`inline-flex items-center text-[10px] px-2 py-0.5 rounded-md border font-semibold uppercase tracking-wider ${
-                                isDark
-                                  ? 'bg-[#F4511E]/12 text-[#FF8A65] border-[#F4511E]/30'
-                                  : 'bg-[#F4511E]/10 text-[#C2410C] border-[#F4511E]/25'
-                              }`}
+                              className={`inline-flex items-center text-[10px] px-2 py-0.5 rounded-md border font-semibold uppercase tracking-wider ${isDark
+                                ? 'bg-[#F4511E]/12 text-[#FF8A65] border-[#F4511E]/30'
+                                : 'bg-[#F4511E]/10 text-[#C2410C] border-[#F4511E]/25'
+                                }`}
                             >
                               {po.jenisPajak || po.jenisWajibPajak || 'PKP'}
                             </span>
@@ -2349,9 +2350,8 @@ export default function PreOrderPage() {
 
                         {/* RO & PO Numbers & Customer */}
                         <div
-                          className={`space-y-1.5 text-xs pt-3 border-t flex-1 ${
-                            isDark ? 'border-[#1E2228]' : 'border-slate-100'
-                          }`}
+                          className={`space-y-1.5 text-xs pt-3 border-t flex-1 ${isDark ? 'border-[#1E2228]' : 'border-slate-100'
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className={`text-[11px] shrink-0 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
@@ -2375,11 +2375,10 @@ export default function PreOrderPage() {
                                   e.stopPropagation();
                                   handleOpenPoModal(po);
                                 }}
-                                className={`p-0.5 rounded shrink-0 cursor-pointer transition-colors ${
-                                  isDark
-                                    ? 'text-neutral-500 hover:text-[#F4511E]'
-                                    : 'text-slate-400 hover:text-[#F4511E]'
-                                }`}
+                                className={`p-0.5 rounded shrink-0 cursor-pointer transition-colors ${isDark
+                                  ? 'text-neutral-500 hover:text-[#F4511E]'
+                                  : 'text-slate-400 hover:text-[#F4511E]'
+                                  }`}
                                 title={po.nomorPo ? tr('Ubah Nomor PO', 'Edit PO Number') : tr('Masukkan Nomor PO', 'Enter PO Number')}
                               >
                                 <Edit3 className="w-3 h-3" />
@@ -2396,16 +2395,14 @@ export default function PreOrderPage() {
 
                         {/* Prices HB & HJ: Equal Side-by-Side Tiles */}
                         <div
-                          className={`grid grid-cols-2 gap-2.5 pt-3 border-t ${
-                            isDark ? 'border-[#1E2228]' : 'border-slate-100'
-                          }`}
+                          className={`grid grid-cols-2 gap-2.5 pt-3 border-t ${isDark ? 'border-[#1E2228]' : 'border-slate-100'
+                            }`}
                         >
                           <div
-                            className={`border rounded-lg p-2.5 ${
-                              isDark
-                                ? 'bg-[#171A1E] border-[#24282E]'
-                                : 'bg-slate-50 border-slate-200'
-                            }`}
+                            className={`border rounded-lg p-2.5 ${isDark
+                              ? 'bg-[#171A1E] border-[#24282E]'
+                              : 'bg-slate-50 border-slate-200'
+                              }`}
                           >
                             <span className={`text-[10px] block uppercase font-semibold tracking-wider ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                               {tr('Harga Beli', 'Buy Price')}
@@ -2422,11 +2419,10 @@ export default function PreOrderPage() {
                           </div>
 
                           <div
-                            className={`border rounded-lg p-2.5 ${
-                              isDark
-                                ? 'bg-[#171A1E] border-[#24282E]'
-                                : 'bg-slate-50 border-slate-200'
-                            }`}
+                            className={`border rounded-lg p-2.5 ${isDark
+                              ? 'bg-[#171A1E] border-[#24282E]'
+                              : 'bg-slate-50 border-slate-200'
+                              }`}
                           >
                             <span className={`text-[10px] block uppercase font-semibold tracking-wider ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                               {tr('Harga Jual', 'Sell Price')}
@@ -2454,21 +2450,19 @@ export default function PreOrderPage() {
 
                         return (
                           <div
-                            className={`border-t grid ${colClass} ${
-                              isDark
-                                ? 'border-[#22262A] bg-[#0F1114]'
-                                : 'border-slate-200 bg-slate-50'
-                            }`}
+                            className={`border-t grid ${colClass} ${isDark
+                              ? 'border-[#22262A] bg-[#0F1114]'
+                              : 'border-slate-200 bg-slate-50'
+                              }`}
                           >
                             {showSj && (
                               <button
                                 type="button"
                                 onClick={() => handleBuatSuratJalan(po)}
-                                className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                  isDark
-                                    ? 'text-[#FF8A65] hover:bg-[#F4511E]/12 active:bg-[#F4511E]/20'
-                                    : 'text-[#C2410C] hover:bg-[#F4511E]/10 active:bg-[#F4511E]/15'
-                                }`}
+                                className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${isDark
+                                  ? 'text-[#FF8A65] hover:bg-[#F4511E]/12 active:bg-[#F4511E]/20'
+                                  : 'text-[#C2410C] hover:bg-[#F4511E]/10 active:bg-[#F4511E]/15'
+                                  }`}
                                 title={tr('Buat Surat Jalan', 'Create Good Issue')}
                               >
                                 <Truck className="w-4 h-4" />
@@ -2480,11 +2474,10 @@ export default function PreOrderPage() {
                                 setSelectedDetailPo(po);
                                 setDetailModalOpen(true);
                               }}
-                              className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${showSj ? dividerClass : ''} ${
-                                isDark
-                                  ? 'text-neutral-300 hover:text-[#F4511E] hover:bg-white/5'
-                                  : 'text-slate-600 hover:text-[#F4511E] hover:bg-slate-100'
-                              }`}
+                              className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${showSj ? dividerClass : ''} ${isDark
+                                ? 'text-neutral-300 hover:text-[#F4511E] hover:bg-white/5'
+                                : 'text-slate-600 hover:text-[#F4511E] hover:bg-slate-100'
+                                }`}
                               title={tr('Detail Pesanan Masuk', 'Receiver Order Details')}
                             >
                               <Info className="w-4 h-4" />
@@ -2496,11 +2489,10 @@ export default function PreOrderPage() {
                                   setPoToDelete(po);
                                   setDeleteModalOpen(true);
                                 }}
-                                className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${dividerClass} ${
-                                  isDark
-                                    ? 'text-neutral-400 hover:text-[#F4511E] hover:bg-white/5'
-                                    : 'text-slate-500 hover:text-[#F4511E] hover:bg-slate-100'
-                                }`}
+                                className={`h-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${dividerClass} ${isDark
+                                  ? 'text-neutral-400 hover:text-[#F4511E] hover:bg-white/5'
+                                  : 'text-slate-500 hover:text-[#F4511E] hover:bg-slate-100'
+                                  }`}
                                 title={tr('Hapus Pesanan Masuk', 'Delete Receiver Order')}
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -2519,11 +2511,10 @@ export default function PreOrderPage() {
           {/* ── FLOATING MULTI-SELECT BAR (when items checked) ── */}
           {selectedIds.size > 0 && (
             <div
-              className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-40 border rounded-full px-4 py-2 shadow-2xl flex items-center gap-3 font-sans text-xs ${
-                isDark
-                  ? 'bg-[#16191D] border-[#2B313C]'
-                  : 'bg-white border-slate-200'
-              }`}
+              className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-40 border rounded-full px-4 py-2 shadow-2xl flex items-center gap-3 font-sans text-xs ${isDark
+                ? 'bg-[#16191D] border-[#2B313C]'
+                : 'bg-white border-slate-200'
+                }`}
             >
               <span className={`font-semibold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {selectedIds.size} {tr('dipilih', 'selected')}
@@ -2712,11 +2703,10 @@ export default function PreOrderPage() {
                     </div>
 
                     <div
-                      className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
-                        isDark
-                          ? 'bg-[#F4511E]/10 border-[#F4511E]/30'
-                          : 'bg-[#F4511E]/8 border-[#F4511E]/25'
-                      }`}
+                      className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 ${isDark
+                        ? 'bg-[#F4511E]/10 border-[#F4511E]/30'
+                        : 'bg-[#F4511E]/8 border-[#F4511E]/25'
+                        }`}
                     >
                       <span className={`text-[11px] font-semibold uppercase tracking-wide ${isDark ? 'text-[#FF8A65]' : 'text-[#C2410C]'}`}>
                         {tr('Estimasi Margin Kotor', 'Estimated Gross Margin')}
@@ -2730,11 +2720,10 @@ export default function PreOrderPage() {
                   {/* Status Notice (for non-APPROVED states) */}
                   {(selectedDetailPo.status === 'COMPLETED' || selectedDetailPo.status === 'SELESAI' || selectedDetailPo.status === 'SELESAI_KIRIM') && (
                     <div
-                      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${
-                        isDark
-                          ? 'bg-neutral-500/10 border-neutral-500/25 text-neutral-300'
-                          : 'bg-slate-100 border-slate-200 text-slate-700'
-                      }`}
+                      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${isDark
+                        ? 'bg-neutral-500/10 border-neutral-500/25 text-neutral-300'
+                        : 'bg-slate-100 border-slate-200 text-slate-700'
+                        }`}
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0 text-[#F4511E]" />
                       <span>{tr('Pesanan Masuk Selesai (Final). Semua pengiriman dan penagihan telah dikunci.', 'Receiver Order Completed (Final). All deliveries and billing are locked.')}</span>
@@ -2745,11 +2734,10 @@ export default function PreOrderPage() {
                     selectedDetailPo.status !== 'SELESAI' &&
                     selectedDetailPo.status !== 'SELESAI_KIRIM' && (
                       <div
-                        className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${
-                          isDark
-                            ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
-                            : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]'
-                        }`}
+                        className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${isDark
+                          ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+                          : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]'
+                          }`}
                       >
                         <Clock className="w-4 h-4 shrink-0 text-[#F4511E]" />
                         <span>{tr('Menunggu persetujuan Super Admin sebelum Surat Jalan dapat diterbitkan', 'Awaiting Super Admin approval before Good Issue can be issued')}</span>
@@ -2912,11 +2900,10 @@ export default function PreOrderPage() {
                         value={inputPoNumber}
                         onChange={(e) => setInputPoNumber(e.target.value.slice(0, 50))}
                         placeholder={tr('Contoh: PO-LW-2026-001 atau 045/PO/X/2026', 'Example: PO-LW-2026-001 or 045/PO/X/2026')}
-                        className={`w-full border rounded-lg px-3.5 py-2.5 text-sm font-mono tabular-nums tracking-wide focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${
-                          isDark
-                            ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
-                            : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
-                        }`}
+                        className={`w-full border rounded-lg px-3.5 py-2.5 text-sm font-mono tabular-nums tracking-wide focus:outline-none focus:border-[#F4511E] focus:ring-1 focus:ring-[#F4511E]/30 transition-colors ${isDark
+                          ? 'bg-[#121518] border-[#252A32] text-white placeholder-neutral-500'
+                          : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
+                          }`}
                         autoFocus
                       />
                       <p className={`text-[11px] leading-relaxed ${labelClass}`}>
@@ -2946,11 +2933,10 @@ export default function PreOrderPage() {
 
                   {/* Notice Banner (Single-tone #F4511E) */}
                   <div
-                    className={`flex items-start gap-2 px-3.5 py-2.5 rounded-lg border text-xs leading-relaxed ${
-                      isDark
-                        ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
-                        : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]'
-                    }`}
+                    className={`flex items-start gap-2 px-3.5 py-2.5 rounded-lg border text-xs leading-relaxed ${isDark
+                      ? 'bg-[#F4511E]/10 border-[#F4511E]/30 text-[#FF8A65]'
+                      : 'bg-[#F4511E]/8 border-[#F4511E]/25 text-[#C2410C]'
+                      }`}
                   >
                     <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#F4511E]" />
                     <span>
@@ -3012,6 +2998,134 @@ export default function PreOrderPage() {
                   {tr('Tindakan ini akan menghapus data kontrak pesanan secara permanen dari sistem.', 'This action will permanently delete the order contract data from the system.')}
                 </p>
 
+                {/* Connected Documents & Statuses */}
+                {isLoadingConnections ? (
+                  <div className="p-3 rounded-lg bg-[#14171A] border border-[#262A30] text-neutral-400 text-[11px]">
+                    {tr('Memeriksa koneksi dokumen RO (GI, Rekapan Jurnal, CO, Invoice)...', 'Checking RO document connections (GI, Journal Recap, CO, Invoice)...')}
+                  </div>
+                ) : connectionsError ? (
+                  <div className="p-3 rounded-lg bg-rose-950/20 border border-rose-900/40 text-rose-300 text-[11px]">
+                    {tr('Gagal memuat koneksi RO:', 'Failed to load RO connections:')} {connectionsError}
+                  </div>
+                ) : roConnections && (
+                  <div className="space-y-2.5">
+                    {roConnections.totalConnections === 0 ? (
+                      <div className="p-2.5 rounded-lg bg-[#14171A] border border-[#262A30] text-neutral-400 text-[11px]">
+                        {tr('RO ini belum terhubung dengan Good Issue, Rekapan Jurnal, Cash Out, maupun Invoice.', 'This RO is not connected to any Good Issue, Journal Recap, Cash Out, or Invoice.')}
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-lg bg-rose-950/20 border border-rose-900/40 space-y-2.5 max-h-60 overflow-y-auto">
+                        <div className="flex items-center gap-2 text-rose-300 font-semibold text-[11px]">
+                          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                          <span>
+                            {tr(
+                              `RO ini terhubung dengan ${roConnections.totalConnections} dokumen (termasuk yang sudah Lunas/Belum). Semua akan ikut terhapus permanen:`,
+                              `This RO is connected to ${roConnections.totalConnections} document(s) (paid or unpaid). All will be permanently deleted:`
+                            )}
+                          </span>
+                        </div>
+
+                        {[
+                          {
+                            title: tr('Good Issue (Surat Jalan)', 'Good Issue (Waybill)'),
+                            route: '/surat-jalan',
+                            items: roConnections.goodIssues || [],
+                            renderItem: (it) => ({
+                              doc: it.nomorSuratJalan || `GI #${it.id}`,
+                              status: it.status || 'PENDING',
+                            }),
+                          },
+                          {
+                            title: tr('Rekapan Jurnal', 'Journal Recap'),
+                            route: '/rekapan',
+                            items: roConnections.jurnals || [],
+                            renderItem: (it) => ({
+                              doc: it.nomorJurnal || `Jurnal #${it.id}`,
+                              status: it.status || '-',
+                            }),
+                          },
+                          {
+                            title: tr('Cash Out (BKK)', 'Cash Out (BKK)'),
+                            route: '/bkk',
+                            items: roConnections.bkks || [],
+                            renderItem: (it) => ({
+                              doc: it.nomorBKK || `BKK #${it.id}`,
+                              status: `${it.status || '-'} • ${it.statusBayar || 'Belum Dibayar'}`,
+                            }),
+                          },
+                          {
+                            title: tr('Invoice', 'Invoice'),
+                            route: '/invoices',
+                            items: roConnections.invoices || [],
+                            renderItem: (it) => ({
+                              doc: it.nomorInvoice || `INV #${it.id}`,
+                              status: `${it.status || '-'} • ${it.statusBayar || 'Belum Dibayar'}`,
+                            }),
+                          },
+                        ]
+                          .filter((grp) => grp.items.length > 0)
+                          .map((grp) => (
+                            <div key={grp.title} className="space-y-1">
+                              <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">
+                                {grp.title}
+                              </div>
+                              <div className="space-y-1">
+                                {grp.items.map((it) => {
+                                  const info = grp.renderItem(it);
+                                  return (
+                                    <div
+                                      key={it.id}
+                                      className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#14171A] border border-[#262A30] text-[11px]"
+                                    >
+                                      <span className="text-white truncate">{info.doc}</span>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <span className="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-200 text-[10px]">
+                                          {info.status}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setDeleteModalOpen(false);
+                                            navigate(grp.route);
+                                          }}
+                                          title={tr(`Buka ${grp.title}`, `Open ${grp.title}`)}
+                                          aria-label={tr(`Buka ${grp.title}`, `Open ${grp.title}`)}
+                                          className="p-1 rounded bg-[#F4511E]/15 hover:bg-[#F4511E]/30 text-[#F4511E] border border-[#F4511E]/40 cursor-pointer transition-colors"
+                                        >
+                                          <ExternalLink className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
+                    {roConnections.totalConnections > 0 && (() => {
+                      const expectedRo = String(poToDelete.nomorRO || poToDelete.nomorRo || roConnections.nomorRO || poToDelete.id).trim();
+                      return (
+                        <div className="space-y-1.5 pt-1">
+                          <label className="block text-[11px] text-neutral-300">
+                            {tr('Ketik nomor RO', 'Type RO number')}{' '}
+                            <strong className="text-[#F4511E]">{expectedRo}</strong>{' '}
+                            {tr('untuk konfirmasi hapus permanen:', 'to confirm permanent deletion:')}
+                          </label>
+                          <input
+                            type="text"
+                            value={deleteConfirmRoInput}
+                            onChange={(e) => setDeleteConfirmRoInput(e.target.value)}
+                            placeholder={expectedRo}
+                            className="w-full px-3 py-2 rounded-lg bg-[#14171A] border border-[#262A30] text-white text-xs font-mono focus:outline-none focus:border-[#F4511E]"
+                          />
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
                 <div className="pt-2 flex items-center justify-end gap-2">
                   <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
                     {tr('Batal', 'Cancel')}
@@ -3019,6 +3133,11 @@ export default function PreOrderPage() {
                   <Button
                     variant="danger"
                     icon={Trash2}
+                    disabled={
+                      isLoadingConnections ||
+                      (Boolean(roConnections && roConnections.totalConnections > 0) &&
+                        deleteConfirmRoInput.trim() !== String(poToDelete.nomorRO || poToDelete.nomorRo || roConnections?.nomorRO || poToDelete.id).trim())
+                    }
                     onClick={async () => {
                       if (!isSuperAdmin) {
                         addToast(tr('Akses ditolak: Hanya Super Admin yang diizinkan untuk menghapus Pesanan Masuk.', 'Access denied: Only Super Admin is allowed to delete Receiver Orders.'), 'error');

@@ -214,26 +214,59 @@ export function AuthProvider({ children }) {
     const cleanEmail = email.trim().toLowerCase();
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail, password }),
-      });
+      let res = null;
+      let data = null;
+      const maxAttempts = 3;
 
-      const data = await res.json();
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: cleanEmail, password }),
+          });
 
-      if (res.ok && data.success) {
+          const rawText = await res.text();
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            data = null;
+          }
+
+          // Retry if backend is still starting up (502/503/504 or non-JSON proxy error)
+          if ((res.status >= 502 && res.status <= 504 || data === null) && attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 600));
+            continue;
+          }
+          break;
+        } catch (netErr) {
+          if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 600));
+            continue;
+          }
+          throw netErr;
+        }
+      }
+
+      if (res && res.ok && data?.success) {
         const sessionUser = data.token ? { ...data.user, token: data.token } : data.user;
+        try {
+          const serialized = JSON.stringify(sessionUser);
+          sessionStorage.setItem(AUTH_STORAGE_KEY, serialized);
+          localStorage.setItem(AUTH_STORAGE_KEY, serialized);
+        } catch {
+          // ignore storage quota errors
+        }
         setCurrentUser(sessionUser);
         return { success: true, user: sessionUser };
       }
 
       return {
         success: false,
-        isPendingApproval: data.isPendingApproval || false,
-        userName: data.userName || null,
-        userEmail: data.userEmail || cleanEmail,
-        message: data.message || 'Email atau kata sandi tidak valid.',
+        isPendingApproval: data?.isPendingApproval || false,
+        userName: data?.userName || null,
+        userEmail: data?.userEmail || cleanEmail,
+        message: data?.message || 'Email atau kata sandi tidak valid.',
       };
     } catch (err) {
       // Fallback to local DB if backend server is still starting

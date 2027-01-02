@@ -930,54 +930,6 @@ export default function InvoicePage() {
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('PENDING')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                statusFilter === 'PENDING'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>{tr('APPROVAL', 'APPROVAL')} ({counts.pending})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('APPROVED')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                statusFilter === 'APPROVED'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-              }`}
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>{tr('SIAP CETAK', 'READY TO PRINT')} ({counts.approved})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('VERIFIKASI')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                statusFilter === 'VERIFIKASI'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{tr('VERIFIKASI', 'VERIFICATION')} ({counts.verification})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('REVISI')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                statusFilter === 'REVISI'
-                  ? 'bg-[#F4511E] text-white shadow-sm'
-                  : 'bg-[#181B1E] text-neutral-400 hover:text-white border border-[#262A30]'
-              }`}
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>{tr('REVISI', 'REVISION')} ({counts.revision})</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setStatusFilter('LUNAS')}
               className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 statusFilter === 'LUNAS'

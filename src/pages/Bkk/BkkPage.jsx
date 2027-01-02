@@ -1572,9 +1572,6 @@ export default function BkkPage() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {[
               { id: 'ALL', label: tr('Semua', 'All'), count: counts.all, Icon: null },
-              { id: 'PENDING', label: tr('Approval', 'Approval'), count: counts.pending, Icon: Lock },
-              { id: 'APPROVED', label: tr('Siap Cetak', 'Ready to Print'), count: counts.approved, Icon: Printer },
-              { id: 'VERIFIKASI', label: tr('Verifikasi', 'Verification'), count: counts.verification, Icon: ShieldCheck },
               { id: 'REVISI', label: tr('Revisi', 'Revision'), count: counts.revision, Icon: RotateCw },
               { id: 'LUNAS', label: tr('Lunas', 'Paid'), count: counts.paid, Icon: CheckCircle2 },
             ].map(({ id, label, count, Icon }) => {
